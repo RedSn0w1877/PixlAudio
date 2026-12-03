@@ -119,7 +119,7 @@ class CatalogCanvasSource(
 
             val albums = ArrayList<JsonObject>()
             for (song in songs) {
-                val related = song.obj("relationships")?.obj("albums")?.get("data") as? JsonArray ?: continue
+                val related = (song as? JsonObject)?.obj("relationships")?.obj("albums")?.get("data") as? JsonArray ?: continue
                 related.forEach { (it as? JsonObject)?.let(albums::add) }
             }
             val ranked = albums.sortedBy { album ->

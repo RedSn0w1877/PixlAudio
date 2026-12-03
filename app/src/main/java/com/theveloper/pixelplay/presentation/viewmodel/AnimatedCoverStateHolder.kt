@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
 import android.content.Context
+import android.os.PowerManager
 import androidx.compose.runtime.Immutable
 import com.theveloper.pixelplay.data.canvas.AnimatedCoversMode
 import com.theveloper.pixelplay.data.canvas.CanvasGate
@@ -148,12 +149,19 @@ class AnimatedCoverStateHolder @Inject constructor(
         }
         try {
             showCurrent(song, mode)
-            prefetchNext(song, mode, queue.value)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "Animated cover failed")
             _diagnostics.value = Diagnostics(songId, Status.ERROR, detail = t.javaClass.simpleName)
+        }
+        // The next song's prefetch failing says nothing about this song's cover: keep its status.
+        try {
+            prefetchNext(song, mode, queue.value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Timber.tag(TAG).d(t, "Animated cover prefetch failed")
         }
     }
 
@@ -178,7 +186,8 @@ class AnimatedCoverStateHolder @Inject constructor(
             _diagnostics.value = describeMiss(songId, resolution)
             return
         }
-        val networkAllowed = CanvasGate.mayPlay(mode, conditions, videoCached = false)
+        // Network rules only: battery saver / remove animations are checked live by the card.
+        val networkAllowed = CanvasGate.mayPlay(mode, conditions.copy(batterySaver = false), videoCached = false)
         // A variant already on disk plays without touching the network (Wi-Fi only included).
         val cachedVariant = resolution.cachedVariantUrl
         val variantUrl: String
@@ -258,6 +267,8 @@ class AnimatedCoverStateHolder @Inject constructor(
             unmetered = !c.metered,
             online = c.network != StreamPrefetchPolicy.Network.OFFLINE,
             dataSaver = c.dataSaver,
+            // Battery saver also holds back the next song's video download (CanvasGate.mayPrefetchVideo).
+            batterySaver = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true,
         )
     }
 
