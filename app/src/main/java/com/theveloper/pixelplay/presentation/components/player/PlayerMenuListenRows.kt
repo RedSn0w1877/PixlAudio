@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.PhonelinkRing
@@ -53,6 +54,10 @@ import kotlin.math.roundToInt
 
 private val ListenRowOuter = 24.dp
 private val ListenRowInner = 6.dp
+private val ListenRowBottomShape = RoundedCornerShape(
+    topStart = ListenRowInner, topEnd = ListenRowInner,
+    bottomStart = ListenRowOuter, bottomEnd = ListenRowOuter
+)
 
 /**
  * The "Listen" group at the top of the song options sheet when it is opened for the song that is
@@ -63,6 +68,10 @@ private val ListenRowInner = 6.dp
  * Spatial audio shows the stored profile (or Off) the way the old button did, collected here so a
  * profile change recomposes only this row. Sing says what Sing is doing, with the lyrics toolbar's
  * own words.
+ *
+ * While Endless Listening is the queue's station, [onAskHostClick] is set and "Ask the host" closes the
+ * group: the station plays in this normal player (it has no screen of its own), so the host's chat
+ * (chips and mic) opens from here. "Less like this" is the song sheet's own "Not for me" row.
  */
 @Composable
 internal fun PlayerMenuListenRows(
@@ -71,6 +80,7 @@ internal fun PlayerMenuListenRows(
     onSingClick: () -> Unit,
     onSongTapClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onAskHostClick: (() -> Unit)? = null,
     spatialViewModel: SpatialAudioViewModel = hiltViewModel(),
     songTapSettings: SongTapSettingsViewModel = hiltViewModel(),
 ) {
@@ -121,10 +131,7 @@ internal fun PlayerMenuListenRows(
             onClick = onSingClick
         )
         ListenRow(
-            shape = RoundedCornerShape(
-                topStart = ListenRowInner, topEnd = ListenRowInner,
-                bottomStart = ListenRowOuter, bottomEnd = ListenRowOuter
-            ),
+            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
             badgeShape = MaterialShapes.Cookie6Sided.toShape(),
             icon = rememberVectorPainter(Icons.Rounded.PhonelinkRing),
             title = stringResource(R.string.songtap_title),
@@ -133,6 +140,18 @@ internal fun PlayerMenuListenRows(
             trailingEmphasized = songTapOn,
             onClick = onSongTapClick
         )
+        if (onAskHostClick != null) {
+            ListenRow(
+                shape = ListenRowBottomShape,
+                badgeShape = MaterialShapes.Flower.toShape(),
+                icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
+                title = stringResource(R.string.endless_ask_host),
+                supporting = stringResource(R.string.host_player_menu_line),
+                trailingLabel = null,
+                trailingEmphasized = false,
+                onClick = onAskHostClick
+            )
+        }
     }
 }
 

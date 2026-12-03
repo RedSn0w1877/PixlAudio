@@ -224,6 +224,8 @@ internal fun UnifiedPlayerSongInfoLayer(
         val isPlayingSong = remember(liveSong.id) {
             playerViewModel.stablePlayerState.value.currentSong?.id == liveSong.id
         }
+        // Endless Listening plays in this player: while it is the queue's station, "Ask the host" is one more row of the group.
+        val endlessActive = rememberEndlessActive(playerViewModel)
         val playerExtras: (@Composable () -> Unit)? = if (isPlayingSong && gestureHost != null) {
             {
                 com.theveloper.pixelplay.presentation.components.player.PlayerMenuListenRows(
@@ -243,7 +245,13 @@ internal fun UnifiedPlayerSongInfoLayer(
                     onSongTapClick = {
                         onDismissSongInfo()
                         onOpenSongTap()
-                    }
+                    },
+                    onAskHostClick = if (endlessActive) {
+                        {
+                            onDismissSongInfo()
+                            playerViewModel.brainSession.endless.openHostSheet()
+                        }
+                    } else null
                 )
             }
         } else null

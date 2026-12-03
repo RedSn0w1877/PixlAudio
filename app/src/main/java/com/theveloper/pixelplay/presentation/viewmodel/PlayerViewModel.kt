@@ -130,6 +130,8 @@ private const val HOME_MIX_PREVIEW_LIMIT = 48
 private const val EXTERNAL_SONG_ID_PREFIX = "external:"
 /** Cast start-up waits this long after launch (same as MusicService's deferred Cast sync). */
 private const val DEFERRED_CAST_STARTUP_DELAY_MS = 1_000L
+/** How long "open Endless in the player" waits for the station's first song before it gives up opening the sheet. */
+private const val ENDLESS_OPEN_TIMEOUT_MS = 15_000L
 
 internal fun List<Song>.toPlaybackQueue(): ImmutableList<Song> = when (this) {
     is PersistentList<Song> -> this
@@ -2289,6 +2291,27 @@ class PlayerViewModel @Inject constructor(
 
     /** Endless Listening: the station from the listener's taste islands; picked up when it is already the queue's. */
     fun startEndlessListening() = brainSession.stations.startEndless(stationPlayer)
+
+    /**
+     * Endless Listening from Home or its intro: starts the station (or picks it up) and opens the normal full player on it; there is no
+     * station screen of its own. The seeds are picked off the main thread, so the player opens once the station is the queue's and a song is
+     * up; when nothing starts (no seeds yet, casting) the start's own toast says why and the sheet stays as it was.
+     */
+    fun openEndlessInPlayer() {
+        val endless = brainSession.endless
+        // Picks a live station up (and plays it if it was paused), or starts a fresh one.
+        startEndlessListening()
+        if (endless.isActiveNow() && stablePlayerState.value.currentSong != null) {
+            expandPlayerSheet()
+            return
+        }
+        viewModelScope.launch {
+            val ready = withTimeoutOrNull(ENDLESS_OPEN_TIMEOUT_MS) {
+                combine(stablePlayerState, endless.active) { state, active -> active && state.currentSong != null }.first { it }
+            }
+            if (ready != null) expandPlayerSheet()
+        }
+    }
 
     /** "Start station" from a song: it plays first (or keeps playing), then music like it. */
     fun startSongStation(song: Song) = brainSession.stations.startSongStation(song, stationPlayer)

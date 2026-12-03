@@ -156,11 +156,6 @@ fun AskTaizoSheet(
         viewModel.setDjMode(hostMode)
         onDispose { viewModel.setDjMode(false) }
     }
-    // Opened from the station screen's quick asks or its mic (redesign batch 3): the chip is sent, or speech starts, once.
-    val endless = playerViewModel.brainSession.endless
-    val pendingChip = remember(hostMode) { if (hostMode) endless.takePendingChip() else null }
-    val startVoice = remember(hostMode) { hostMode && endless.takePendingVoice() }
-    LaunchedEffect(pendingChip) { pendingChip?.let(viewModel::hostChip) }
     val player = remember(playerViewModel) { PlayerViewModelTaizoPlayer(playerViewModel) }
     DisposableEffect(player) {
         viewModel.attachPlayer(player)
@@ -283,7 +278,6 @@ fun AskTaizoSheet(
                 onStop = viewModel::stop,
                 onClose = onDismissRequest,
                 hostMode = hostMode,
-                startVoice = startVoice,
             )
             Spacer(Modifier.height(12.dp))
           }
@@ -399,10 +393,9 @@ private fun TaizoInputPills(
     onStop: () -> Unit,
     onClose: () -> Unit,
     hostMode: Boolean = false,
-    startVoice: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // Host mode wears the station's colours (tertiary) and its left pill goes back to the station.
+    // Host mode wears the station's colours (tertiary) and its left pill goes back to the player.
     val pill = if (hostMode) scheme.tertiaryContainer else scheme.primaryContainer
     val onPill = if (hostMode) scheme.onTertiaryContainer else scheme.onPrimaryContainer
     val context = LocalContext.current
@@ -419,9 +412,6 @@ private fun TaizoInputPills(
         TextStyle(fontFamily = GoogleSansRounded, fontSize = 15.sp, lineHeight = 20.sp, color = onPill)
     }
     val cursor = remember(onPill) { SolidColor(onPill) }
-    LaunchedEffect(startVoice, voiceAvailable) {
-        if (startVoice && voiceAvailable) runCatching { voiceLauncher.launch(VoiceSearchAvailability.intent(hint)) }
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -438,7 +428,7 @@ private fun TaizoInputPills(
             contentAlignment = Alignment.Center,
         ) {
             if (hostMode) {
-                Icon(Icons.Rounded.AllInclusive, contentDescription = stringResource(R.string.host_back_to_station), tint = scheme.onSurface, modifier = Modifier.size(28.dp))
+                Icon(Icons.Rounded.AllInclusive, contentDescription = stringResource(R.string.host_back_to_player), tint = scheme.onSurface, modifier = Modifier.size(28.dp))
             } else {
                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close), tint = scheme.onSurface, modifier = Modifier.size(26.dp))
             }
@@ -984,10 +974,10 @@ internal val LocalTaizoHost = androidx.compose.runtime.staticCompositionLocalOf 
 /*
  * Ask the host, redesign batch 3 (project/AndroidAskHost.dc.html):
  *   header   52 dp host badge (Flower, tertiary, mic), 12 dp, "Your host" 28/34 sp w800 (wdth 125 + 75 in tertiary) over
- *            "Endless Listening" 14/20 onSurfaceVariant; Back to station as a 48 dp / 16 dp-corner surfaceContainerHigh button.
+ *            "Endless Listening" 14/20 onSurfaceVariant; Back to the player as a 48 dp / 16 dp-corner surfaceContainerHigh button.
  *   playing  60 dp strip, 20 dp corners, surfaceContainer, 10/12 dp padding: 40 dp art on a Sunny, 12 dp, title 14/20 medium over
  *            artist 13/18, "ON AIR" 12/16 w700 in tertiary with an 8 dp error dot, a 3 dp progress line 16 dp in, 4 dp up.
- *   chips    outlined 40 dp, 12 dp corners. Input pills in tertiaryContainer, the left pill (infinity) goes back to the station.
+ *   chips    outlined 40 dp, 12 dp corners. Input pills in tertiaryContainer, the left pill (infinity) goes back to the player.
  */
 @Composable
 private fun HostHeader(onClose: () -> Unit) {
@@ -1008,7 +998,7 @@ private fun HostHeader(onClose: () -> Unit) {
         }
         RedesignHeaderButton(
             icon = rememberVectorPainter(Icons.Rounded.KeyboardArrowDown),
-            contentDescription = stringResource(R.string.host_back_to_station),
+            contentDescription = stringResource(R.string.host_back_to_player),
             onClick = onClose,
             containerColor = scheme.surfaceContainerHigh,
             contentColor = scheme.onSurface,

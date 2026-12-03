@@ -445,10 +445,9 @@ fun HomeScreen(
     val openEndless: () -> Unit = {
         discoveryViewModel.onShelfActivated("made_for_you")
         scope.launch {
-            // First open shows the introduction; every other starts (or picks up) the station and opens it.
+            // First open shows the introduction; every other starts (or picks up) the station and opens the full player on it.
             if (playerViewModel.brainSession.endless.isIntroSeen()) {
-                if (!playerViewModel.brainSession.endless.active.value) playerViewModel.startEndlessListening()
-                navController.navigateSafely(Screen.EndlessStation.route)
+                playerViewModel.openEndlessInPlayer()
             } else {
                 navController.navigateSafely(Screen.EndlessIntro.route)
             }

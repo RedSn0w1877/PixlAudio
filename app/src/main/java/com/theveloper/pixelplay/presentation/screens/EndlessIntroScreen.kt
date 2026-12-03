@@ -85,7 +85,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.redesign.TwoToneTitle
-import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.screens.setup.LocalSetupReduceMotion
 import com.theveloper.pixelplay.presentation.screens.setup.rememberPageEntrance
 import com.theveloper.pixelplay.presentation.screens.setup.setupEntrance
@@ -103,7 +102,7 @@ import kotlinx.coroutines.launch
  * First open of the Home entry shows it; a long press on the entry and Settings › Endless Listening › How it works replay it.
  *
  *   header   safe area + 20 dp, 16 dp gutter, 48 dp: Close (page 1) or Back (pages 2-3) as a 48 dp surfaceContainerHigh circle;
- *            "Skip" (pages 1-2) 15 sp medium in primary, 48 dp tall, 18 dp side padding: skips straight to the station.
+ *            "Skip" (pages 1-2) 15 sp medium in primary, 48 dp tall, 18 dp side padding: skips straight to the station, in the normal full player.
  *   art      a 390 x 340 dp stage, 28 dp under the header, scaled to the width. Page 1: the infinity loop (34 dp stroke,
  *            primaryContainer) with four shapes riding it: ONE looping phase read in graphicsLayer only, so it never recomposes
  *            or allocates; it runs only on screen, in the foreground and without Reduce Motion. Page 2: the host's note cards
@@ -112,7 +111,7 @@ import kotlinx.coroutines.launch
  *            (line one wdth 125 / -1.6 sp, line two wdth 75 / -0.8 sp in the page colour), body 16/24 onSurfaceVariant.
  *   footer   24 dp gutter, 32 dp from the bottom, 64 dp: dots (active 28 x 8 in the page colour, others 8 x 8 outlineVariant,
  *            6 dp apart, springing) and the 64 dp pill (32 dp corners, 30/26 dp padding, 17 sp w600, 22 dp arrow); on page 3 the
- *            pill fills the row: "Start listening" with a 24 dp play icon.
+ *            pill fills the row: "Start listening" with a 24 dp play icon. Start and Skip mark the intro seen, leave it and open the full player on the station.
  * Page colours: 1 primary, 2 tertiary, 3 secondary (with their on-colours).
  */
 
@@ -146,11 +145,9 @@ fun EndlessIntroScreen(
     }
     val start = {
         viewModel.markSeen()
-        if (!playerViewModel.brainSession.endless.active.value) playerViewModel.startEndlessListening()
-        navController.navigate(Screen.EndlessStation.route) {
-            popUpTo(Screen.EndlessIntro.route) { inclusive = true }
-            launchSingleTop = true
-        }
+        // The intro leaves and the station plays in the normal full player (there is no station screen of its own).
+        navController.popBackStack()
+        playerViewModel.openEndlessInPlayer()
         Unit
     }
 

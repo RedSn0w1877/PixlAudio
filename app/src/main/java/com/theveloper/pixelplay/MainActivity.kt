@@ -754,9 +754,8 @@ class MainActivity : ComponentActivity() {
                 Screen.Accounts.route,
                 // PlaylistDetail and ArtistDetail keep the split-pill nav (parent tab selected)
                 // with the mini player above it, as in the new UI's mockups. So do the mix pages (batch 3).
-                // Endless Listening's intro and station are full screens of their own (no nav, no mini player).
+                // Endless Listening's intro is a full screen of its own (no nav, no mini player); the station plays in the normal player.
                 Screen.EndlessIntro.route,
-                Screen.EndlessStation.route,
                 Screen.RecentlyPlayed.route,
                 Screen.GenreDetail.route,
                 Screen.AlbumDetail.route,
@@ -1020,7 +1019,7 @@ class MainActivity : ComponentActivity() {
                                 .map { it.currentSong?.id != null }
                                 .distinctUntilChanged()
                         }.collectAsStateWithLifecycle(initialValue = false)
-                        val routesWithHiddenMiniPlayer = remember { setOf(Screen.NavBarCrRad.route, Screen.EndlessIntro.route, Screen.EndlessStation.route) }
+                        val routesWithHiddenMiniPlayer = remember { setOf(Screen.NavBarCrRad.route, Screen.EndlessIntro.route) }
                         val shouldHideMiniPlayer by remember(currentRouteProvider) {
                             derivedStateOf { currentRouteProvider() in routesWithHiddenMiniPlayer }
                         }
@@ -1246,7 +1245,7 @@ class MainActivity : ComponentActivity() {
         val actions = playerViewModel.brainSession.actions
         val whySheet by actions.whySheet.collectAsStateWithLifecycle()
         val howPicksWorkVisible by actions.howPicksWorkVisible.collectAsStateWithLifecycle()
-        // "Ask the host" of Endless Listening, from the queue header and the player: Ask Taizo in host mode (its chips, a short addendum).
+        // "Ask the host" of Endless Listening, from the queue header, the player's note line and its more-menu: Ask Taizo in host mode (its chips, a short addendum).
         val endless = playerViewModel.brainSession.endless
         val hostSheetOpen by endless.hostSheetOpen.collectAsStateWithLifecycle()
         if (hostSheetOpen) {

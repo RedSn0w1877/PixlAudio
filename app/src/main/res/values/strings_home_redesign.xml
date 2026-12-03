@@ -173,39 +173,13 @@
     <string name="endless_art_chip_2">Sad songs out</string>
     <string name="endless_art_chip_3">Same vibe</string>
 
-    <!-- Endless Listening station -->
-    <string name="endless_station_minimise">Minimise</string>
-    <string name="endless_station_options">Station options</string>
-    <string name="endless_on_air">ON AIR</string>
-    <string name="endless_track_of">Track %1$d of ∞</string>
-    <string name="endless_like_cd">Like %1$s</string>
-    <string name="endless_unlike_cd">Unlike %1$s</string>
-    <string name="endless_less_like_this">Less like this</string>
-    <string name="endless_previous">Previous</string>
-    <string name="endless_next">Next</string>
-    <string name="endless_play">Play</string>
-    <string name="endless_pause">Pause</string>
-    <string name="endless_up_next">Up next</string>
-    <string name="endless_host_notes_a">Host</string>
-    <string name="endless_host_notes_b">" notes"</string>
-    <string name="endless_note_eyebrow">FROM YOUR HOST</string>
-    <string name="endless_note_dismiss_cd">Swipe to dismiss the note</string>
-    <string name="endless_no_note">No note for this one. Ask the host anything.</string>
-    <string name="endless_open_player">Open the player</string>
-    <string name="endless_notes_on">Turn host notes off</string>
-    <string name="endless_notes_off">Turn host notes on</string>
-    <string name="endless_up_next_empty">Picking the next songs…</string>
-    <plurals name="endless_notes_count">
-        <item quantity="one">%d note</item>
-        <item quantity="other">%d notes</item>
-    </plurals>
-    <string name="endless_seek_cd">%1$s of %2$s</string>
-
     <!-- Ask the host (Ask Taizo in host mode) -->
     <string name="host_title_a">Your</string>
     <string name="host_title_b">" host"</string>
     <string name="host_subtitle">Endless Listening · %1$s</string>
     <string name="host_name">Host</string>
     <string name="host_input_hint">Ask the host anything</string>
-    <string name="host_back_to_station">Back to station</string>
+    <string name="host_back_to_player">Back to the player</string>
+    <string name="endless_on_air">ON AIR</string>
+    <string name="host_player_menu_line">Ask for something new, or why a song is on</string>
 </resources>
