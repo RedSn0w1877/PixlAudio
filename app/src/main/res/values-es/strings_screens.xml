@@ -71,7 +71,10 @@
     <string name="search_placeholder">Buscar…</string>
     <string name="search_cd_search_icon">Buscar</string>
     <string name="search_cd_clear_search_query">Borrar búsqueda</string>
+    <string name="nav_search_placeholder">Canciones, artistas, álbumes</string>
+    <string name="nav_search_cd_voice">Buscar por voz</string>
     <string name="search_recent_searches">Búsquedas recientes</string>
+    <string name="search_history_kind_query">Buscado</string>
     <string name="search_action_clear_all">Borrar todo</string>
     <string name="search_cd_search_history_icon">Historial</string>
     <string name="search_cd_delete_search_history_item">Eliminar elemento del historial de búsqueda</string>
@@ -91,6 +94,16 @@
     <string name="artist_action_change_photo">Cambiar foto</string>
     <string name="artist_action_reset_to_default">Restablecer predeterminado</string>
     <string name="artist_cd_shuffle_play">Aleatorio del artista</string>
+    <string name="artist_section_albums">Álbumes</string>
+    <string name="artist_section_songs_by_album">Canciones por álbum</string>
+    <string name="artist_cd_more_options">Más opciones</string>
+    <string name="artist_cd_open_album">Abrir %1$s</string>
+    <string name="artist_header_counts">%1$s · %2$s</string>
+    <plurals name="artist_album_count">
+        <item quantity="one">%d álbum</item>
+        <item quantity="many">%d álbumes</item>
+        <item quantity="other">%d álbumes</item>
+    </plurals>
 
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disco %d</string>
@@ -119,6 +132,11 @@
     <string name="playlist_cd_remove_songs">Quitar canciones</string>
     <string name="playlist_action_reorder_songs">Reordenar</string>
     <string name="playlist_cd_reorder_songs">Reordenar canciones</string>
+    <string name="playlist_header_meta">%1$s · %2$s</string>
+    <string name="playlist_owner_ai">Hecha con IA</string>
+    <string name="playlist_owner_spotify">De Spotify</string>
+    <string name="playlist_cd_shuffle_play">Reproducir la lista en aleatorio</string>
+    <string name="playlist_cd_cover">Portada de %1$s</string>
 
     <!-- EditTransitionScreen -->
     <string name="transition_title_global">Transiciones globales</string>

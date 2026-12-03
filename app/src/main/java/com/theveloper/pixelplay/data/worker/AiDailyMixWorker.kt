@@ -26,7 +26,6 @@ class AiDailyMixWorker @AssistedInject constructor(
     private val musicRepository: MusicRepository,
     private val dailyMixManager: DailyMixManager,
     private val dailyMixStateHolder: DailyMixStateHolder,
-    private val discoveryRepository: com.theveloper.pixelplay.data.recommendation.MusicDiscoveryRepository,
     private val tasteRepository: com.theveloper.pixelplay.data.recommendation.MusicTasteRepository,
     private val tasteAdjustments: com.theveloper.pixelplay.data.recommendation.TasteAdjustmentRepository
 ) : CoroutineWorker(appContext, workerParams) {
@@ -40,6 +39,10 @@ class AiDailyMixWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // The brain's mixes (stage 2a) are built by the brain, from the served log: this job (which contains
+        // no AI) would publish the legacy mixes over them. It runs only for the legacy engine.
+        if (dailyMixStateHolder.brainOwnsMixes()) return@withContext Result.success()
+
         if (PlaybackActivityTracker.isPlaybackActive && runAttemptCount < MAX_PLAYBACK_DEFERRALS) {
             Timber.d("AiDailyMixWorker deferring (playback active, attempt=$runAttemptCount)")
             return@withContext Result.retry()
@@ -52,8 +55,11 @@ class AiDailyMixWorker @AssistedInject constructor(
             val favoriteIds = musicRepository.getFavoriteSongIdsFlow().first()
             val picks = dailyMixManager.personalizedPicks(allSongs, favoriteIds, TARGET_MAX)
             val adjustments = tasteAdjustments.snapshot()
-            val daily = discoveryRepository.augment(picks.map { it.song }, allSongs, adjustments = adjustments)
-            val yourMix = discoveryRepository.augment(dailyMixManager.generateYourMix(allSongs, favoriteIds), allSongs, adjustments = adjustments)
+            // The eager catalog import is switched off (docs/brain-spec.md, section 13 "Retire", stage 1):
+            // the mixes are the library's own songs until stage 2 rebuilds them.
+            // `MusicDiscoveryRepository` and its eager import are deleted (docs/brain-spec.md, 13 "Retire", stage 2).
+            val daily = picks.map { it.song }
+            val yourMix = dailyMixManager.generateYourMix(allSongs, favoriteIds)
             dailyMixStateHolder.publishBackgroundMix(daily, yourMix)
             val known = allSongs.mapTo(hashSetOf()) { it.id }
             tasteRepository.saveReport(

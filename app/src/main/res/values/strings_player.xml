@@ -97,7 +97,24 @@
         <item quantity="other">%d tracks lined up.</item>
     </plurals>
     <string name="queue_source_fallback_label">Queue</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_hint_reorder">Drag to reorder, swipe to remove</string>
+    <string name="queue_up_next_from">Up next from %1$s</string>
+    <string name="queue_up_next">Up next</string>
+    <string name="queue_now_playing">Now playing</string>
+    <plurals name="queue_song_count">
+        <item quantity="one">1 song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
     <string name="queue_empty_label">Queue is empty.</string>
+    <!-- Autoplay line in the queue (music brain, stage 1). Sentence case, plain words. -->
+    <string name="queue_autoplay_title">Autoplay</string>
+    <string name="queue_autoplay_on">Taizo picks more after this</string>
+    <string name="queue_autoplay_from_library">From your library</string>
+    <string name="queue_autoplay_finding">Finding more like this</string>
+    <string name="queue_autoplay_changed_direction">Skipped three. Changing direction.</string>
+    <string name="queue_autoplay_off">Off. The queue ends after the last song</string>
+    <string name="queue_autoplay_off_casting">Off while casting. Cast plays only the songs you queued</string>
     <string name="queue_cd_reorder_song">Reorder song</string>
     <string name="queue_cd_toggle_shuffle_action">Toggle shuffle</string>
     <string name="queue_cd_toggle_repeat_action">Toggle repeat</string>
@@ -232,4 +249,9 @@
     <string name="lyrics_provided_by">Lyrics provided by</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
     <string name="lyrics_play_from_here">Play from here</string>
+
+    <!-- New UI (stage 3): the now-playing screen's 3-dot menu and its player rows. -->
+    <string name="player_cd_more_options">More options</string>
+    <string name="player_menu_spatial_line">Tap to change</string>
+    <string name="player_menu_sing_line">Sing along with the vocals off</string>
 </resources>

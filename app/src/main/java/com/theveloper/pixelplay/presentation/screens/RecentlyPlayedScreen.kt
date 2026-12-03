@@ -251,6 +251,7 @@ fun RecentlyPlayedScreen(
                             )
                         }
                         items(group.songs, key = { songUi -> songUi.song.id }, contentType = { "recently_played_song" }) { item ->
+                          androidx.compose.foundation.layout.Column {
                             EnhancedSongListItem(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 song = item.song,
@@ -268,6 +269,14 @@ fun RecentlyPlayedScreen(
                                     showSongInfoBottomSheet = true
                                 }
                             )
+                            // A track the engine played that is not in the library can be kept from here (7.2).
+                            if (com.theveloper.pixelplay.data.brain.EngineTrack.isEngineOnly(item.song)) {
+                                com.theveloper.pixelplay.presentation.components.EngineSaveRow(
+                                    onSave = { playerViewModel.brainSession.saveEngineSongs(listOf(item.song.id)) },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                          }
                         }
                     }
                 }
@@ -463,7 +472,7 @@ private fun rememberRecentlyPlayedTitleStyle(): TextStyle {
                         FontVariation.weight(560),
                         FontVariation.width(122f),
                         FontVariation.grade(40),
-                        FontVariation.Setting("ROND", 100f),
+                        FontVariation.Setting("ROND", com.theveloper.pixelplay.ui.theme.FlexAxis.ROND_HOUSE),
                         FontVariation.Setting("XTRA", 520f),
                         FontVariation.Setting("YOPQ", 90f),
                         FontVariation.Setting("YTLC", 505f)

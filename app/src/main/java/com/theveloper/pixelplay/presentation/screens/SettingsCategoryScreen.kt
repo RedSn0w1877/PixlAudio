@@ -198,6 +198,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.SettingsViewModel
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Notes
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -1061,6 +1062,16 @@ fun SettingsCategoryScreen(
                         SettingsSingCloudSection(navController = navController)
                     }
                 }
+                SettingsCategory.ENDLESS -> {
+                    item(key = "endless_section", contentType = "settings_subsection") {
+                        EndlessSettingsSection(navController = navController, playerViewModel = playerViewModel)
+                    }
+                }
+                SettingsCategory.SONG_TAP -> {
+                    item(key = "song_tap_settings", contentType = "settings_subsection") {
+                        SettingsSongTap(navController = navController)
+                    }
+                }
                 SettingsCategory.BEHAVIOR -> {
                     item(key = "behavior_gestures_haptics", contentType = "settings_subsection") {
                         SettingsGesturesAndHaptics(
@@ -1397,7 +1408,7 @@ fun SettingsCategoryScreen(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .clickable { showAdvancedAiSettings = !showAdvancedAiSettings },
                                 color = MaterialTheme.colorScheme.surfaceContainer
                             ) {
@@ -1763,6 +1774,53 @@ fun SettingsCategoryScreen(
                     item(key = "developer_maintenance", contentType = "settings_subsection") {
                         Column {
                             SettingsSubsection(title = stringResource(R.string.settings_maintenance_section)) {
+                                val brainEngine by settingsViewModel.brainEngine.collectAsStateWithLifecycle()
+                                val brainRefreshEnabled by settingsViewModel.brainRefreshEnabled.collectAsStateWithLifecycle()
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.brain_engine_title),
+                                    subtitle = stringResource(R.string.brain_engine_subtitle),
+                                    checked = brainEngine == com.theveloper.pixelplay.data.brain.BrainEngineChoice.BRAIN,
+                                    onCheckedChange = { settingsViewModel.setBrainEngine(it) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.brain_refresh_title),
+                                    subtitle = stringResource(R.string.brain_refresh_subtitle),
+                                    checked = brainRefreshEnabled,
+                                    onCheckedChange = { settingsViewModel.setBrainRefreshEnabled(it) },
+                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.brain_data_row_title),
+                                    subtitle = stringResource(R.string.brain_data_row_subtitle),
+                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely(Screen.BrainData.route) }
+                                )
+                                // Stage 5: what the phone measured from the song that is playing.
+                                BrainMeasureRow(brainSession = playerViewModel.brainSession)
+                                val brainSpotifyShapes by settingsViewModel.brainSpotifyShapesPicks.collectAsStateWithLifecycle()
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.brain_spotify_shapes_title),
+                                    subtitle = stringResource(R.string.brain_spotify_shapes_subtitle),
+                                    checked = brainSpotifyShapes,
+                                    onCheckedChange = { settingsViewModel.setBrainSpotifyShapesPicks(it) },
+                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                val exportContext = LocalContext.current
+                                ActionSettingsItem(
+                                    title = stringResource(R.string.brain_export_title),
+                                    subtitle = stringResource(R.string.brain_export_subtitle),
+                                    icon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    primaryActionLabel = stringResource(R.string.brain_export_action),
+                                    onPrimaryAction = {
+                                        playerViewModel.brainSession.exportPlayEvents { path ->
+                                            val message = if (path != null) exportContext.getString(R.string.brain_export_done, path)
+                                            else exportContext.getString(R.string.brain_export_failed)
+                                            Toast.makeText(exportContext, message, Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                )
                                 ActionSettingsItem(
                                     title = stringResource(R.string.settings_force_daily_mix_title),
                                     subtitle = stringResource(R.string.settings_force_daily_mix_subtitle),

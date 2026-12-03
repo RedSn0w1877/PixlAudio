@@ -47,6 +47,8 @@ import com.theveloper.pixelplay.data.model.Genre
 import com.theveloper.pixelplay.data.model.Lyrics
 import com.theveloper.pixelplay.data.model.LyricsSourcePreference
 import com.theveloper.pixelplay.data.model.SearchFilterType
+import com.theveloper.pixelplay.data.searchhistory.SearchHistoryKind
+import com.theveloper.pixelplay.data.searchhistory.SearchHistoryRules
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.data.model.toLibraryTabIdOrNull
@@ -108,6 +110,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -127,6 +130,8 @@ private const val HOME_MIX_PREVIEW_LIMIT = 48
 private const val EXTERNAL_SONG_ID_PREFIX = "external:"
 /** Cast start-up waits this long after launch (same as MusicService's deferred Cast sync). */
 private const val DEFERRED_CAST_STARTUP_DELAY_MS = 1_000L
+/** How long "open Endless in the player" waits for the station's first song before it gives up opening the sheet. */
+private const val ENDLESS_OPEN_TIMEOUT_MS = 15_000L
 
 internal fun List<Song>.toPlaybackQueue(): ImmutableList<Song> = when (this) {
     is PersistentList<Song> -> this
@@ -235,7 +240,9 @@ class PlayerViewModel @Inject constructor(
     /** The lyrics page's Sing button and the studio-instrumental state it owns. */
     private val lyricsSing: LyricsSingStateHolder,
     private val sessionToken: SessionToken,
-    private val mediaControllerFactory: com.theveloper.pixelplay.data.media.MediaControllerFactory
+    private val mediaControllerFactory: com.theveloper.pixelplay.data.media.MediaControllerFactory,
+    /** The music brain's UI state: the Autoplay line, engine-owned queue items, non-library songs. */
+    val brainSession: BrainSessionStateHolder
 ) : ViewModel() {
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
@@ -815,6 +822,8 @@ class PlayerViewModel @Inject constructor(
             }
         )
         themeStateHolder.initialize(viewModelScope)
+        // The spoken host of Endless Listening watches nothing and starts no voice until it is switched on and Endless Listening is the queue.
+        brainSession.endless.voice.attach(queue = { queueFlow.value }, why = { brainSession.queueWhy.value })
         playbackDispatchStateHolder.initialize(playbackDispatchCallbacks())
         mediaControllerSyncStateHolder.initialize(controllerSyncCallbacks())
 
@@ -1312,8 +1321,36 @@ class PlayerViewModel @Inject constructor(
         private set
 
     fun updateSearchQuery(query: String) {
+        searchQueryFilledOnly = false
         searchQuery = query
     }
+
+    /**
+     * True while [searchQuery] was only copied in from a Recent row's up-left arrow: it shows in the field but is not
+     * searched yet. Typing or submitting clears it. Read in the Search screen through a derived state.
+     */
+    var searchQueryFilledOnly by mutableStateOf(false)
+        private set
+
+    /** Puts [query] in the field without searching (the arrow on a Recent row). */
+    fun fillSearchQuery(query: String) {
+        searchQueryFilledOnly = true
+        searchQuery = query
+    }
+
+    /**
+     * Whether the nav bar's search field has focus. Written by the field's focus callback, read in the Search screen
+     * through a derived state so only the swap between the genre grid and the recent searches recomposes, never a keystroke.
+     */
+    var searchFieldFocused by mutableStateOf(false)
+        private set
+
+    fun updateSearchFieldFocused(focused: Boolean) {
+        if (searchFieldFocused != focused) searchFieldFocused = focused
+    }
+
+    /** The remembered searches, newest use first (50 at most); changes only on a write or a remove, never while typing. */
+    val searchHistory = searchStateHolder.searchHistory
 
     private var mediaController: MediaController? = null
     private val _isMediaControllerReady = MutableStateFlow(false)
@@ -1504,6 +1541,18 @@ class PlayerViewModel @Inject constructor(
     val dailyMixSongs: StateFlow<ImmutableList<Song>> = dailyMixStateHolder.dailyMixSongs
     val yourMixSongs: StateFlow<ImmutableList<Song>> = dailyMixStateHolder.yourMixSongs
     val isRegeneratingYourMix: StateFlow<Boolean> = dailyMixStateHolder.isRegeneratingYourMix
+
+    /** The reason under a row of the brain's mixes, by song id (8.2); empty for the legacy mixes. */
+    val mixReasons: StateFlow<Map<String, com.theveloper.pixelplay.data.brain.MixReason>> = dailyMixStateHolder.mixReasons
+
+    /** Song ids of the mix rows that are music the listener does not have yet (they offer Save). */
+    val mixNovelSongIds: StateFlow<Set<String>> = dailyMixStateHolder.novelSongIds
+
+    /** Called just before a mix is played, so its rows carry the mix and their reasons into the queue and the log. */
+    fun expectMixPlay(queueName: String, isYourMix: Boolean) = dailyMixStateHolder.expectMixPlay(queueName, isYourMix)
+
+    /** A surface that shows a mix opened: the brain's mix is read now (see [DailyMixStateHolder.onMixSurfaceOpened]). */
+    fun onMixSurfaceOpened(full: Boolean = true) { dailyMixStateHolder.onMixSurfaceOpened(full) }
 
     fun removeFromDailyMix(songId: String) {
         dailyMixStateHolder.removeFromDailyMix(songId)
@@ -1821,7 +1870,7 @@ class PlayerViewModel @Inject constructor(
         // launchColorSchemeProcessor() - Handled by ThemeStateHolder and on-demand calls
 
         loadPersistedDailyMix()
-        loadSearchHistory()
+        // The search history is read when the Search screen appears (and after a write), not at start-up.
 
         viewModelScope.launch {
             isSyncingStateFlow.collect { isSyncing ->
@@ -2202,6 +2251,122 @@ class PlayerViewModel @Inject constructor(
 
     fun playArtist(artist: Artist) =
         queueStateHolder.playArtist(artist, playbackSourceCallbacks())
+
+    // ── Music brain (docs/brain-spec.md, 8.3, 8.5): facade only; the state lives in the holders ──
+
+    private val stationPlayer = object : StationStateHolder.Player {
+        override val scope: kotlinx.coroutines.CoroutineScope get() = viewModelScope
+
+        override fun currentSongId(): String? = mediaController?.currentMediaItem?.mediaId
+
+        override fun clearUpcoming() {
+            val controller = mediaController ?: return
+            val next = controller.currentMediaItemIndex + 1
+            if (next in 1 until controller.mediaItemCount) controller.removeMediaItems(next, controller.mediaItemCount)
+        }
+
+        override fun playSeed(song: Song, queueName: String) {
+            playSongs(listOf(song), song, queueName)
+        }
+
+        override fun toast(message: String) = sendToast(message)
+
+        override fun resume(): Boolean {
+            val controller = mediaController ?: return false
+            if (controller.mediaItemCount == 0) return false
+            // A queue that was stopped (not cleared) is idle: it must be prepared before play does anything.
+            if (controller.playbackState == androidx.media3.common.Player.STATE_IDLE) controller.prepare()
+            if (!controller.isPlaying) controller.play()
+            return true
+        }
+
+        override fun queueHasAny(ids: List<String>): Boolean {
+            val controller = mediaController ?: return false
+            val count = controller.mediaItemCount
+            if (count == 0 || ids.isEmpty()) return false
+            for (i in 0 until count) if (controller.getMediaItemAt(i).mediaId in ids) return true
+            return false
+        }
+    }
+
+    /** Endless Listening: the station from the listener's taste islands; picked up when it is already the queue's. */
+    fun startEndlessListening() = brainSession.stations.startEndless(stationPlayer)
+
+    /**
+     * Endless Listening from Home or its intro: starts the station (or picks it up) and opens the normal full player on it; there is no
+     * station screen of its own. The seeds are picked off the main thread, so the player opens once the station is the queue's and a song is
+     * up; when nothing starts (no seeds yet, casting) the start's own toast says why and the sheet stays as it was.
+     */
+    fun openEndlessInPlayer() {
+        val endless = brainSession.endless
+        // Picks a live station up (and plays it if it was paused), or starts a fresh one.
+        startEndlessListening()
+        if (endless.isActiveNow() && stablePlayerState.value.currentSong != null) {
+            expandPlayerSheet()
+            return
+        }
+        viewModelScope.launch {
+            val ready = withTimeoutOrNull(ENDLESS_OPEN_TIMEOUT_MS) {
+                combine(stablePlayerState, endless.active) { state, active -> active && state.currentSong != null }.first { it }
+            }
+            if (ready != null) expandPlayerSheet()
+        }
+    }
+
+    /** "Start station" from a song: it plays first (or keeps playing), then music like it. */
+    fun startSongStation(song: Song) = brainSession.stations.startSongStation(song, stationPlayer)
+
+    /** "Start station" from an artist. [songs] are the artist's library songs when the caller has them. */
+    fun startArtistStation(artistName: String, songs: List<Song> = emptyList()) =
+        brainSession.stations.startArtistStation(artistName, songs, stationPlayer)
+
+    /** A station from an album: three of its songs seed it. */
+    fun startAlbumStation(albumName: String, songs: List<Song>) =
+        brainSession.stations.startAlbumStation(albumName, songs, stationPlayer)
+
+    /** A station from a playlist: five of its songs seed it. */
+    fun startPlaylistStation(playlistName: String, songs: List<Song>) =
+        brainSession.stations.startPlaylistStation(playlistName, songs, stationPlayer)
+
+    /** A station from a genre or a mood of the atlas (8.3); [onNothing] runs when none of the listener's songs sit under it. */
+    fun startGenreStation(kind: Int, atlasId: Int, name: String, onNothing: () -> Unit = {}) =
+        brainSession.stations.startGenreStation(kind, atlasId, name, stationPlayer, onNothing)
+
+    /** A Search tile: a station when the atlas knows the genre and the listener has songs under it, else [fallback]. */
+    fun startGenreStationByName(name: String, fallback: () -> Unit) {
+        viewModelScope.launch {
+            val id = withContext(kotlinx.coroutines.Dispatchers.Default) { brainSession.genreStations.idForName(name) }
+            if (id == com.theveloper.pixelplay.brain.GenreAtlas.NONE) fallback()
+            else startGenreStation(com.theveloper.pixelplay.data.brain.StationCard.KIND_GENRE, id, name, onNothing = fallback)
+        }
+    }
+
+    /** The Search tiles the atlas knows (8.10): a genre the atlas lacks gets no tile. Null while it is not known yet. */
+    suspend fun knownGenreTiles(names: List<String>): Set<String>? =
+        withContext(kotlinx.coroutines.Dispatchers.Default) {
+            if (!brainSession.brainEngineOn()) null else brainSession.genreStations.knownNames(names)
+        }
+
+    /** "More like this": the song's artist is boosted for two weeks. */
+    fun moreLikeThis(song: Song) = brainSession.actions.moreLikeThis(song)
+
+    /** "Don't count this": the song's plays, the one in flight included, stop shaping the picks. */
+    fun dontCount(song: Song) = brainSession.actions.dontCount(song, mediaController?.currentMediaItem?.mediaId)
+
+    /** "Don't count the last hour". */
+    fun dontCountLastHour() = brainSession.actions.dontCountLastHour(mediaController?.currentMediaItem?.mediaId)
+
+    /** An engine pick was swiped out of the queue unheard: a weak negative for the session. */
+    fun swipedEnginePick(song: Song) = brainSession.actions.swiped(song)
+
+    /** "Refresh picks" on the Autoplay line. */
+    fun refreshPicks() = brainSession.refreshPicks()
+
+    /** "Not for me": mutes the song in everything the app picks by itself; skips it when it is playing. */
+    fun notForMe(song: Song) {
+        val isCurrent = mediaController?.currentMediaItem?.mediaId == song.id
+        brainSession.actions.notForMe(song, isPlaying = isCurrent) { nextSong() }
+    }
 
     fun removeSongFromQueue(songId: String) {
         queueUndoStateHolder.removeSongFromQueue(
@@ -2649,8 +2814,23 @@ class PlayerViewModel @Inject constructor(
         playbackStateHolder.stopProgressUpdates()
     }
 
+    /**
+     * The songs for [songIds]. An id the library does not have but the music brain played (Autoplay, a
+     * station) resolves through its `playable` table, so Recently Played can show and replay it.
+     */
     fun observeSongs(songIds: List<String>): Flow<List<Song>> {
-        return musicRepository.getSongsByIds(songIds)
+        return musicRepository.getSongsByIds(songIds).transformLatest { found ->
+            if (found.size < songIds.size) {
+                // Home asks for this as the app starts. The library's own songs show at once; the
+                // brain's database is opened only after the app's first moments.
+                val wait = brainSession.engineLookupWaitMs()
+                if (wait > 0L) {
+                    emit(found)
+                    delay(wait)
+                }
+            }
+            emit(brainSession.withEngineSongs(songIds, found))
+        }
     }
 
     fun searchSongs(query: String): Flow<List<Song>> {
@@ -2744,12 +2924,24 @@ class PlayerViewModel @Inject constructor(
         searchStateHolder.updateSearchFilter(filterType)
     }
 
-    fun loadSearchHistory(limit: Int = 15) {
+    fun loadSearchHistory(limit: Int = SearchHistoryRules.CAP) {
         searchStateHolder.loadSearchHistory(limit)
     }
 
     fun onSearchQuerySubmitted(query: String) {
+        searchQueryFilledOnly = false
         searchStateHolder.onSearchQuerySubmitted(query)
+    }
+
+    /** A search result was opened or played: remembers the typed [query] with what it opened. */
+    fun onSearchResultOpened(
+        query: String,
+        kind: SearchHistoryKind?,
+        targetId: String?,
+        targetTitle: String?,
+        imageUrl: String?,
+    ) {
+        searchStateHolder.onSearchResultOpened(query, kind, targetId, targetTitle, imageUrl)
     }
 
     fun performSearch(query: String) {
@@ -2813,8 +3005,13 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun deleteSearchHistoryItem(query: String) {
-        searchStateHolder.deleteSearchHistoryItem(query)
+    /** Removes the remembered search with this folded [key]. */
+    fun deleteSearchHistoryItem(key: String) {
+        searchStateHolder.deleteSearchHistoryItem(key)
+    }
+
+    fun undoSearchHistoryRemoval() {
+        searchStateHolder.undoSearchHistoryRemoval()
     }
 
     fun clearSearchHistory() {

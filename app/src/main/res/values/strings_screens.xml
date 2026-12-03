@@ -87,17 +87,32 @@
     <string name="search_placeholder">Search…</string>
     <string name="search_cd_search_icon">Search</string>
     <string name="search_cd_clear_search_query">Clear search</string>
+    <string name="nav_search_placeholder">Songs, artists, albums</string>
+    <string name="nav_search_cd_voice">Search by voice</string>
     <string name="search_recent_searches">Recent searches</string>
     <string name="search_action_clear_all">Clear all</string>
     <string name="search_cd_search_history_icon">History</string>
     <string name="search_cd_delete_search_history_item">Delete search history item</string>
+    <string name="search_recent_strip_title">Recent</string>
+    <string name="search_history_fill_cd">Put %1$s in the search field</string>
+    <string name="search_history_remove_item_cd">Remove %1$s from recent searches</string>
+    <string name="search_history_remove_action">Remove from recent</string>
+    <string name="search_history_removed">Removed from recent searches</string>
+    <string name="search_history_cleared">Recent searches cleared</string>
+    <string name="search_history_private_hint">Private session is on, so searches aren\'t saved.</string>
+    <string name="search_history_kind_song">Song</string>
+    <string name="search_history_kind_album">Album</string>
+    <string name="search_history_kind_artist">Artist</string>
+    <string name="search_history_kind_playlist">Playlist</string>
     <string name="search_cd_no_results">No results</string>
     <string name="search_no_results_for_query">No results for \"%1$s\"</string>
     <string name="search_nothing_found">Nothing found</string>
     <string name="search_try_different_or_filters">Try a different search term or check your filters.</string>
     <string name="search_no_results_found">No results found.</string>
     <string name="browse_by_genre">Browse by genre</string>
-    <string name="search_browse_categories">Browse categories</string>
+    <string name="search_browse_categories">Browse</string>
+    <string name="search_history_kind_query">Searched</string>
+    <string name="search_top_result">Top result</string>
     <string name="no_genres_available">No genres available.</string>
 
     <!-- ArtistDetailScreen -->
@@ -111,6 +126,16 @@
     <string name="artist_action_change_photo">Change photo</string>
     <string name="artist_action_reset_to_default">Reset to default</string>
     <string name="artist_cd_shuffle_play">Shuffle play artist</string>
+    <string name="artist_section_albums">Albums</string>
+    <string name="artist_section_songs_by_album">Songs by album</string>
+    <string name="artist_cd_more_options">More options</string>
+    <string name="artist_cd_open_album">Open %1$s</string>
+    <!-- %1$s = "N songs", %2$s = "M albums" -->
+    <string name="artist_header_counts">%1$s · %2$s</string>
+    <plurals name="artist_album_count">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
 
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disc %d</string>
@@ -139,6 +164,12 @@
     <string name="playlist_cd_remove_songs">Remove songs</string>
     <string name="playlist_action_reorder_songs">Reorder</string>
     <string name="playlist_cd_reorder_songs">Reorder songs</string>
+    <!-- %1$s and %2$s: two parts of the playlist hero's meta line, e.g. "30 songs" and "1 h 52 min" -->
+    <string name="playlist_header_meta">%1$s · %2$s</string>
+    <string name="playlist_owner_ai">Made with AI</string>
+    <string name="playlist_owner_spotify">From Spotify</string>
+    <string name="playlist_cd_shuffle_play">Shuffle play playlist</string>
+    <string name="playlist_cd_cover">Cover of %1$s</string>
 
     <!-- EditTransitionScreen -->
     <string name="transition_title_global">Global transitions</string>

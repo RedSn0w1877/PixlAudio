@@ -1,5 +1,11 @@
 package com.theveloper.pixelplay.data.ai.claude.taizo
 
+import com.theveloper.pixelplay.brain.AssistantRules
+import com.theveloper.pixelplay.data.ai.claude.taizo.music.BrainAssistantEngine
+import com.theveloper.pixelplay.data.ai.claude.taizo.music.TaizoGrounding
+import com.theveloper.pixelplay.data.ai.claude.taizo.music.TaizoMusicTools
+import com.theveloper.pixelplay.data.brain.EngineTrack
+import com.theveloper.pixelplay.data.brain.EngineTrackSaver
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.network.spotify.SpotifyTrack
 import com.theveloper.pixelplay.data.preferences.PlaylistPreferencesRepository
@@ -51,7 +57,15 @@ class TaizoToolExecutor @Inject constructor(
     private val library: TaizoLibraryAccess,
     private val profileProvider: TasteProfileProvider,
     private val tasteAdjustments: TasteAdjustmentRepository,
+    private val musicEngine: BrainAssistantEngine,
+    private val engineTrackSaver: EngineTrackSaver,
 ) : TaizoToolRunner {
+
+    /** What this chat's tools returned: the refs a later call may use, and the names a reply may say (the grounding rule, 9.4). */
+    val grounding = TaizoGrounding()
+
+    /** The ten music tools (docs/brain-spec.md, 9.3). */
+    private val music = TaizoMusicTools(musicEngine, grounding)
 
     @Volatile
     var player: TaizoPlayer? = null
@@ -83,7 +97,14 @@ class TaizoToolExecutor @Inject constructor(
         turnAdjustments = 0
         untrustedContentSeen = false
         turnSideEffects = 0
+        music.beginTurn()
     }
+
+    /** A new chat starts with a clean slate: no refs, no returned names. */
+    fun newConversation() = grounding.reset()
+
+    /** Web text reached the model: its numbers and short strings are things the model may have read, not things a tool returned. */
+    override fun noteServerResult(text: String) = grounding.noteContext(text)
 
     override fun noteUntrustedContent() {
         untrustedContentSeen = true
@@ -111,6 +132,14 @@ class TaizoToolExecutor @Inject constructor(
             } else {
                 null
             }
+            in TaizoTools.musicToolNames -> {
+                val p = player
+                when {
+                    name == TaizoTools.START_STATION && p != null && p.currentSong() != null && p.queue().size > 1 ->
+                        "Replace your queue (${p.queue().size} songs) with a station?"
+                    else -> music.confirmationFor(name, input, untrustedContentSeen)
+                }
+            }
             TaizoTools.PLAY_SONGS -> {
                 val p = player ?: return null
                 val queueSize = p.queue().size
@@ -135,6 +164,8 @@ class TaizoToolExecutor @Inject constructor(
         if (name == TaizoTools.GET_LYRICS) untrustedContentSeen = true
         val result = runTool(name, input)
         if (name in SIDE_EFFECT_TOOLS) turnSideEffects++
+        // Every name and number a tool returned is something the reply may say; nothing else is (docs/brain-spec.md, 9.4).
+        grounding.noteToolResult(result)
         return result
     }
 
@@ -155,6 +186,7 @@ class TaizoToolExecutor @Inject constructor(
         TaizoTools.ADJUST_TASTE -> adjustTaste(input)
         TaizoTools.LIST_TASTE_ADJUSTMENTS -> listTasteAdjustments()
         TaizoTools.REMOVE_TASTE_ADJUSTMENT -> removeTasteAdjustment(input)
+        in TaizoTools.musicToolNames -> music.run(name, input, player)
         else -> throw IllegalArgumentException("Unknown tool: $name")
     }
 
@@ -368,6 +400,8 @@ class TaizoToolExecutor @Inject constructor(
         val resolved = resolve(input.strings("song_ids"), input.strings("queries"))
         if (resolved.songs.isEmpty()) throw IllegalStateException(notFoundMessage(resolved))
         val start = resolved.songs[(input.int("start_index") ?: 0).coerceIn(0, resolved.songs.lastIndex)]
+        // The picks carry the surface, the arm and the vector they were served with into the event log.
+        musicEngine.expectTags(QUEUE_NAME, resolved.songs)
         withContext(Dispatchers.Main) { p.playSongs(resolved.songs, start, QUEUE_NAME) }
         return buildJsonObject {
             put("ok", true)
@@ -382,6 +416,7 @@ class TaizoToolExecutor @Inject constructor(
         val resolved = resolve(input.strings("song_ids"), input.strings("queries"))
         if (resolved.songs.isEmpty()) throw IllegalStateException(notFoundMessage(resolved))
         val playNext = input.bool("play_next") ?: false
+        musicEngine.expectTags(QUEUE_NAME, resolved.songs)
         withContext(Dispatchers.Main) {
             if (p.currentSong() == null) p.playSongs(resolved.songs, resolved.songs.first(), QUEUE_NAME)
             else p.addToQueue(resolved.songs, playNext)
@@ -424,14 +459,18 @@ class TaizoToolExecutor @Inject constructor(
         if (resolved.songs.isEmpty() && (input.strings("song_ids").isNotEmpty() || input.strings("queries").isNotEmpty())) {
             throw IllegalStateException(notFoundMessage(resolved))
         }
+        val unsaved = saveEngineTracks(resolved.songs)
+        val usable = resolved.songs.filter { it.id !in unsaved }
+        if (usable.isEmpty() && resolved.songs.isNotEmpty()) throw IllegalStateException(NOT_SAVED_MESSAGE)
         val playlist = withContext(Dispatchers.IO) {
-            playlists.createPlaylist(name = name, songIds = resolved.songs.map { it.id }, isAiGenerated = true)
+            playlists.createPlaylist(name = name, songIds = usable.map { it.id }, isAiGenerated = true)
         }
         return buildJsonObject {
             put("ok", true)
             put("playlist_id", playlist.id)
             put("name", playlist.name)
-            put("songs", resolved.songs.size)
+            put("songs", usable.size)
+            putNotSaved(resolved.songs.filter { it.id in unsaved })
             putMissing(resolved)
         }.toString()
     }
@@ -445,11 +484,15 @@ class TaizoToolExecutor @Inject constructor(
             ?: throw IllegalArgumentException("No playlist called \"$wanted\". Playlists: ${all.take(30).joinToString(", ") { it.name }}")
         val resolved = resolve(input.strings("song_ids"), input.strings("queries"))
         if (resolved.songs.isEmpty()) throw IllegalStateException(notFoundMessage(resolved))
-        withContext(Dispatchers.IO) { playlists.addSongsToPlaylist(target.id, resolved.songs.map { it.id }) }
+        val unsaved = saveEngineTracks(resolved.songs)
+        val usable = resolved.songs.filter { it.id !in unsaved }
+        if (usable.isEmpty()) throw IllegalStateException(NOT_SAVED_MESSAGE)
+        withContext(Dispatchers.IO) { playlists.addSongsToPlaylist(target.id, usable.map { it.id }) }
         return buildJsonObject {
             put("ok", true)
             put("playlist", target.name)
-            put("added", resolved.songs.size)
+            put("added", usable.size)
+            putNotSaved(resolved.songs.filter { it.id in unsaved })
             putMissing(resolved)
         }.toString()
     }
@@ -574,10 +617,22 @@ class TaizoToolExecutor @Inject constructor(
         val wantedIds = cleanIds.take(TaizoTools.MAX_IDS_PER_CALL)
         val wantedQueries = cleanQueries.take(TaizoTools.MAX_QUERIES_PER_CALL)
         // One lookup for all the library ids (a 200-song playlist is one query, not 200).
-        val libraryIds = wantedIds.filter { !it.startsWith(SPOTIFY_PREFIX) }
+        val libraryIds = wantedIds.filter { !it.startsWith(SPOTIFY_PREFIX) && !isEngineRef(it) }
         val byId = if (libraryIds.isEmpty()) emptyMap() else musicRepository.getSongsByIds(libraryIds).first().associateBy { it.id }
         for (id in wantedIds) {
-            val song = if (id.startsWith(SPOTIFY_PREFIX)) spotifySong(id.removePrefix(SPOTIFY_PREFIX)) else byId[id] ?: librarySong(id)
+            if (id.startsWith(MIX_PREFIX)) {
+                // A mix built in this chat (build_mix): its songs, in order.
+                val mix = musicEngine.songsForMix(id.removePrefix(MIX_PREFIX))
+                if (mix.isNullOrEmpty()) missing += id else songs += mix
+                continue
+            }
+            val song = when {
+                // An engine ref (resolve_tracks, recommend, build_mix, ...): played through the `playable` path, never imported into the library.
+                // Only a ref a tool returned in this chat: one the model wrote from memory (or another chat issued) is reported missing.
+                isEngineRef(id) -> if (grounding.isKnownRef(id)) musicEngine.songForRef(id) else null
+                id.startsWith(SPOTIFY_PREFIX) -> spotifySong(id.removePrefix(SPOTIFY_PREFIX))
+                else -> byId[id] ?: librarySong(id)
+            }
             if (song != null) songs += song else missing += id
         }
         for (query in wantedQueries) {
@@ -591,6 +646,61 @@ class TaizoToolExecutor @Inject constructor(
             ignored = (cleanIds.size - wantedIds.size) + (cleanQueries.size - wantedQueries.size),
         )
     }
+
+    /** A playlist holds library songs: a track from outside the library is saved first, as "Add to playlist" does in the app. */
+    // ─── Cards under the answer (docs/brain-spec.md, 9.3 "What the listener gets"): no model call behind any of these ───────────────
+
+    /** The card of a mix this chat built. */
+    fun mixCard(mixId: String): com.theveloper.pixelplay.data.ai.claude.taizo.music.MixCard? = music.mixCard(mixId)
+
+    /** A chip tapped under a mix card: the stored request with that delta, built again by the engine. */
+    suspend fun adjustMix(mixId: String, chip: AssistantRules.Chip): com.theveloper.pixelplay.data.ai.claude.taizo.music.MixCard? = music.adjustMix(mixId, chip)
+
+    /** The Play button of a mix card (main thread). */
+    suspend fun playMix(mixId: String): Boolean = music.playMix(mixId, player)
+
+    /** The genres and artists the explain tools returned in this turn. */
+    fun namedThisTurn(): List<com.theveloper.pixelplay.brain.AssistantCards.Named> = music.namedThisTurn()
+
+    /**
+     * The Save button of a mix card: the mix becomes a playlist of the listener's. A track from outside the library is saved first (a
+     * playlist holds library rows); the mix keeps its card. Returns the playlist's song count, or null when there is nothing to save.
+     */
+    suspend fun saveMix(mixId: String): Int? {
+        val (title, songs) = music.songsOfMix(mixId) ?: return null
+        // All or nothing: a playlist that says "Saved" with songs missing from it would be a lie. The card shows that it did not work.
+        if (saveEngineTracks(songs).isNotEmpty()) return null
+        withContext(Dispatchers.IO) { playlists.createPlaylist(name = title, songIds = songs.map { it.id }, isAiGenerated = true) }
+        return songs.size
+    }
+
+    /**
+     * Saves the tracks of [songs] that are not in the library yet, then checks that each one really has a library row. Returns the ids that
+     * still have none (offline, an import error): the caller does not put those in a playlist and says so.
+     */
+    private suspend fun saveEngineTracks(songs: List<Song>): Set<String> {
+        val outside = songs.filter { EngineTrack.isEngineOnly(it) }.map { it.id }
+        if (outside.isEmpty()) return emptySet()
+        return withContext(Dispatchers.IO) {
+            try {
+                engineTrackSaver.saveAll(outside)
+                val present = musicRepository.getSongsByIds(outside).first().mapTo(HashSet()) { it.id }
+                outside.filter { it !in present }.toSet()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                outside.toSet()
+            }
+        }
+    }
+
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putNotSaved(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        putJsonArray("not_saved") { songs.forEach { add(it.title) } }
+        put("not_saved_note", "These songs could not be saved to the library just now (offline, or the import failed), so they are not in the playlist. Tell the user.")
+    }
+
+    private fun isEngineRef(id: String): Boolean = AssistantRules.parseRef(id) != null
 
     private suspend fun librarySong(id: String): Song? =
         musicRepository.getSongsByIds(listOf(id)).first().firstOrNull()
@@ -673,6 +783,8 @@ class TaizoToolExecutor @Inject constructor(
 
     companion object {
         const val SPOTIFY_PREFIX = "spotify:track:"
+        const val MIX_PREFIX = "mix:"
+        private const val NOT_SAVED_MESSAGE = "None of those songs could be saved to the library just now (offline, or the import failed), so nothing was added."
         const val QUEUE_NAME = "Taizo"
         const val LYRICS_TOOL_MAX_CHARS = 6_000
 
@@ -686,6 +798,8 @@ class TaizoToolExecutor @Inject constructor(
             TaizoTools.LIKE_SONG,
             TaizoTools.ADJUST_TASTE,
             TaizoTools.REMOVE_TASTE_ADJUSTMENT,
+            TaizoTools.START_STATION,
+            TaizoTools.STEER_SESSION,
         )
         const val MAX_ADJUSTMENTS_PER_TURN = 40
 

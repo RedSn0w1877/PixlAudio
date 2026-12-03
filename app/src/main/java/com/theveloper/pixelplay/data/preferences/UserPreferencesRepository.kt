@@ -250,6 +250,26 @@ class UserPreferencesRepository @Inject constructor(
         val IS_SHUFFLE_ON = booleanPreferencesKey("is_shuffle_on")
         val PERSISTENT_SHUFFLE_ENABLED = booleanPreferencesKey("persistent_shuffle_enabled")
         val DISABLE_CAST_AUTOPLAY = booleanPreferencesKey("disable_cast_autoplay")
+        // Music brain (docs/brain-spec.md, 7.1): Autoplay continues the queue; default on.
+        val BRAIN_AUTOPLAY_ENABLED = booleanPreferencesKey("brain_autoplay_enabled")
+        // Whether YouTube Music may be asked for related music; off means library-only autoplay.
+        val BRAIN_YOUTUBE_SOURCE_ENABLED = booleanPreferencesKey("brain_youtube_source_enabled")
+        // The station of the current queue (8.3) and the Familiar / Blend / Discover switch.
+        val BRAIN_STATION = stringPreferencesKey("brain_station")
+        val BRAIN_NOVELTY = intPreferencesKey("brain_novelty")
+        // Endless Listening: the intro was shown once, and the host's notes between songs (default on).
+        val ENDLESS_INTRO_SEEN = booleanPreferencesKey("endless_intro_seen")
+        val ENDLESS_HOST_NOTES = booleanPreferencesKey("endless_host_notes")
+        // The host says its notes aloud (off by default).
+        val ENDLESS_SPOKEN_NOTES = booleanPreferencesKey("endless_spoken_notes")
+        val BRAIN_PENDING_HISTORY_IMPORT = booleanPreferencesKey("brain_pending_history_import")
+        // Which engine ranks Daily Mix and Your Mix: 0 legacy, 1 brain (default). Developer mode flips it.
+        val BRAIN_ENGINE = intPreferencesKey("brain_engine")
+        // The one background job of the brain (BrainRefreshWorker); default on.
+        val BRAIN_REFRESH_ENABLED = booleanPreferencesKey("brain_refresh_enabled")
+        val BRAIN_ASSIST_HELP_ENABLED = booleanPreferencesKey("brain_assist_help_enabled")
+        val BRAIN_SPOTIFY_SHAPES_PICKS = booleanPreferencesKey("brain_spotify_shapes_picks")
+        val BRAIN_STATE_SEEN = booleanPreferencesKey("brain_state_seen")
         val RESUME_ON_HEADSET_RECONNECT = booleanPreferencesKey("resume_on_headset_reconnect")
         val SHOW_QUEUE_HISTORY = booleanPreferencesKey("show_queue_history")
         val PLAYBACK_QUEUE_SNAPSHOT = stringPreferencesKey("playback_queue_snapshot_v1")
@@ -588,6 +608,128 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setDisableCastAutoplay(disabled: Boolean) {
         dataStore.edit { it[PreferencesKeys.DISABLE_CAST_AUTOPLAY] = disabled }
+    }
+
+    val brainAutoplayEnabledFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_AUTOPLAY_ENABLED] ?: true }
+
+    suspend fun setBrainAutoplayEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_AUTOPLAY_ENABLED] = enabled }
+    }
+
+    val brainYouTubeSourceEnabledFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_YOUTUBE_SOURCE_ENABLED] ?: true }
+
+    suspend fun setBrainYouTubeSourceEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_YOUTUBE_SOURCE_ENABLED] = enabled }
+    }
+
+    /** The encoded station of the current queue (`Station.encode`), or null. */
+    val brainStationFlow: Flow<String?> =
+        pref { it[PreferencesKeys.BRAIN_STATION] }
+
+    suspend fun setBrainStation(encoded: String?) {
+        dataStore.edit {
+            if (encoded == null) it.remove(PreferencesKeys.BRAIN_STATION) else it[PreferencesKeys.BRAIN_STATION] = encoded
+        }
+    }
+
+    /** Endless Listening: true once its three-page introduction was shown (on Start listening or Not now). */
+    val endlessIntroSeenFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.ENDLESS_INTRO_SEEN] ?: false }
+
+    suspend fun setEndlessIntroSeen(seen: Boolean) {
+        dataStore.edit { it[PreferencesKeys.ENDLESS_INTRO_SEEN] = seen }
+    }
+
+    /** Endless Listening: the host's short notes about the songs coming up. On by default. */
+    val endlessHostNotesFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.ENDLESS_HOST_NOTES] ?: true }
+
+    suspend fun setEndlessHostNotes(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.ENDLESS_HOST_NOTES] = enabled }
+    }
+
+    /** Endless Listening: the host says its notes aloud between songs. Off by default; the system voice is not touched while it is off. */
+    val endlessSpokenNotesFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.ENDLESS_SPOKEN_NOTES] ?: false }
+
+    suspend fun setEndlessSpokenNotes(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.ENDLESS_SPOKEN_NOTES] = enabled }
+    }
+
+    /** 0 Familiar, 1 Blend (default), 2 Discover. */
+    val brainNoveltyFlow: Flow<Int> =
+        pref { it[PreferencesKeys.BRAIN_NOVELTY] ?: 1 }
+
+    suspend fun setBrainNovelty(level: Int) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_NOVELTY] = level }
+    }
+
+    /** Set by the setup page's "Import your listening history" link; Home opens the import once and clears it. */
+    val pendingHistoryImportFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_PENDING_HISTORY_IMPORT] ?: false }
+
+    suspend fun setPendingHistoryImport(pending: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_PENDING_HISTORY_IMPORT] = pending }
+    }
+
+    /** 0 legacy, 1 brain (default): the engine that ranks Daily Mix and Your Mix. */
+    val brainEngineFlow: Flow<Int> =
+        pref { it[PreferencesKeys.BRAIN_ENGINE] ?: 1 }
+
+    suspend fun setBrainEngine(engine: Int) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_ENGINE] = engine }
+    }
+
+    val brainRefreshEnabledFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_REFRESH_ENABLED] ?: true }
+
+    suspend fun setBrainRefreshEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_REFRESH_ENABLED] = enabled }
+    }
+
+    /** "Let Taizo help the engine" (stage 4, docs/brain-spec.md, 9.4 batch jobs): off unless the listener turns it on. */
+    val brainAssistHelpEnabledFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_ASSIST_HELP_ENABLED] ?: false }
+
+    suspend fun setBrainAssistHelpEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_ASSIST_HELP_ENABLED] = enabled }
+    }
+
+    /**
+     * One off switch per open-data knowledge source (docs/brain-spec.md, 3.7 "Switches"; owner decision on third-party terms):
+     * `deezer`, `musicbrainz`, `listenbrainz`, `wikidata`, `itunes`. Default on while the testers are friends and nothing in the
+     * brain is paid.
+     */
+    fun brainSourceEnabledFlow(source: String): Flow<Boolean> =
+        pref { it[androidx.datastore.preferences.core.booleanPreferencesKey("brain_source_$source")] ?: true }
+
+    suspend fun setBrainSourceEnabled(source: String, enabled: Boolean) {
+        dataStore.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("brain_source_$source")] = enabled }
+    }
+
+    /**
+     * "Use my Spotify music to shape picks" (docs/brain-spec.md, 15, owner question 1): the Spotify facts the
+     * brain keeps, and the likes, top lists, follows and imported Spotify plays it counts. Off removes them
+     * from the picks at the next rebuild. Default on.
+     */
+    val brainSpotifyShapesPicksFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_SPOTIFY_SHAPES_PICKS] ?: true }
+
+    suspend fun setBrainSpotifyShapesPicks(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.BRAIN_SPOTIFY_SHAPES_PICKS] = enabled }
+    }
+
+    /**
+     * True once the brain has had played tracks to rank by. A cheap marker so that app start can tell
+     * whether the brain may own the mixes without opening `brain.db` or loading its state.
+     */
+    val brainStateSeenFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.BRAIN_STATE_SEEN] ?: false }
+
+    suspend fun setBrainStateSeen() {
+        dataStore.edit { it[PreferencesKeys.BRAIN_STATE_SEEN] = true }
     }
 
     val resumeOnHeadsetReconnectFlow: Flow<Boolean> =

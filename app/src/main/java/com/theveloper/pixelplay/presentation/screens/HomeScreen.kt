@@ -54,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,13 @@ import com.theveloper.pixelplay.presentation.components.HomeGradientTopBar
 import com.theveloper.pixelplay.presentation.components.HomeGreetingCard
 import com.theveloper.pixelplay.presentation.components.HomeDiscoveryMixes
 import com.theveloper.pixelplay.presentation.components.HomeDiscoveryShelf
+import com.theveloper.pixelplay.presentation.components.HomeAllMixes
+import com.theveloper.pixelplay.presentation.components.HomeDateLine
+import com.theveloper.pixelplay.presentation.components.HomeHeroCard
+import com.theveloper.pixelplay.presentation.components.HomeJumpBackIn
+import com.theveloper.pixelplay.presentation.components.HomeKnowingStrip
+import com.theveloper.pixelplay.presentation.components.HomeMixShelf
+import com.theveloper.pixelplay.presentation.components.HomeStationShelf
 import com.theveloper.pixelplay.presentation.components.HomeQuickAction
 import com.theveloper.pixelplay.presentation.components.HomeQuickActionsRow
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
@@ -137,6 +145,8 @@ fun HomeScreen(
     val statsViewModel: StatsViewModel = hiltViewModel()
     val dailyMixSongs by playerViewModel.dailyMixSongs.collectAsStateWithLifecycle()
     val curatedYourMixSongs by playerViewModel.yourMixSongs.collectAsStateWithLifecycle()
+    // Home's mix card: today's saved brain mix is read back once the first seconds have passed (no state load).
+    androidx.compose.runtime.LaunchedEffect(Unit) { playerViewModel.onMixSurfaceOpened(full = false) }
     val homeMixPreviewSongs by playerViewModel.homeMixPreviewSongs.collectAsStateWithLifecycle()
     val playbackHistory by playerViewModel.playbackHistory.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -146,6 +156,26 @@ fun HomeScreen(
     val listeningHistoryStatus by listeningHistoryViewModel.status.collectAsStateWithLifecycle()
     val showListeningHistoryCard = !listeningHistoryStatus.homeCardDismissed && !listeningHistoryStatus.hasSpotifyExport
     val discovery by discoveryViewModel.state.collectAsStateWithLifecycle()
+    // The brain's Home plan (docs/brain-spec.md, 8.1, stage 2): read from its file before anything else; `owned` false is the legacy page.
+    val planUi by discoveryViewModel.planState.collectAsStateWithLifecycle()
+    // "See all" of Mix & match (the old "Mixes" chip) and of Fresh finds (the old "New" chip).
+    var showAllMixes by rememberSaveable { mutableStateOf(false) }
+    var showNewShelves by rememberSaveable { mutableStateOf(false) }
+    // Until the saved plan has been looked for, Home does not know which page it is: it draws nothing, then fades in once.
+    val homeContentAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (planUi.resolved) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 120),
+        label = "homeContentAlpha",
+    )
+    LaunchedEffect(Unit) { discoveryViewModel.onHomeShown() }
+    // "Import your listening history" from the setup page: the existing import opens once, as soon as Home is here.
+    val pendingHistoryImport by discoveryViewModel.pendingHistoryImport.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(pendingHistoryImport) {
+        if (pendingHistoryImport) {
+            discoveryViewModel.clearPendingHistoryImport()
+            navController.navigateSafely(Screen.ListeningHistory.route)
+        }
+    }
     val discoverySnackbar = remember { SnackbarHostState() }
     LaunchedEffect(homeMixPreviewSongs.isNotEmpty()) { discoveryViewModel.refresh() }
     val discoveryRefreshScope = rememberCoroutineScope()
@@ -159,6 +189,7 @@ fun HomeScreen(
                 pendingStartRefresh = discoveryRefreshScope.launch {
                     delay(HomeDiscoveryStartRefreshDelayMs)
                     discoveryViewModel.refresh()
+                    discoveryViewModel.onHomeShown()
                 }
             }
         }
@@ -270,39 +301,7 @@ fun HomeScreen(
     var showChangelogBottomSheet by remember { mutableStateOf(false) }
     var showJobsBottomSheet by remember { mutableStateOf(false) }
     val activeJobs by playerViewModel.activeJobs.collectAsStateWithLifecycle()
-    val homeGreeting by playerViewModel.homeGreeting.collectAsStateWithLifecycle()
-    val homeGreetingExpandedInsight by playerViewModel.homeGreetingExpandedInsight.collectAsStateWithLifecycle()
-    val isLoadingHomeGreetingInsight by playerViewModel.isLoadingHomeGreetingInsight.collectAsStateWithLifecycle()
-    val navBarCornerRadius by playerViewModel.navBarCornerRadius.collectAsStateWithLifecycle()
-    val navBarStyle by playerViewModel.navBarStyle.collectAsStateWithLifecycle()
-    val greetingHorizontalPadding = navBarEdgeInset(navBarStyle)
-
     var showAskTaizo by remember { mutableStateOf(false) }
-    val askTaizoLabel = stringResource(R.string.home_ask_taizo)
-    val homeQuickActions = remember(navController, playerViewModel, askTaizoLabel) {
-        persistentListOf(
-            HomeQuickAction(
-                label = askTaizoLabel,
-                iconRes = R.drawable.rounded_auto_awesome_24,
-                onClick = { showAskTaizo = true }
-            ),
-            HomeQuickAction(
-                label = "Shuffle All",
-                iconRes = R.drawable.rounded_shuffle_24,
-                onClick = { playerViewModel.shuffleAllSongs(queueName = "Shuffle All") }
-            ),
-            HomeQuickAction(
-                label = "Recently Played",
-                iconRes = R.drawable.rounded_schedule_24,
-                onClick = { navController.navigateSafely(Screen.RecentlyPlayed.route) }
-            ),
-            HomeQuickAction(
-                label = "Stats",
-                iconRes = R.drawable.rounded_monitoring_24,
-                onClick = { navController.navigateSafely(Screen.Stats.route) }
-            )
-        )
-    }
     var showBetaInfoBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
     val betaSheetState = rememberModalBottomSheetState()
@@ -314,10 +313,6 @@ fun HomeScreen(
 
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val density = LocalDensity.current
-    val scrollThresholdPx = remember(density) { with(density) { 180.dp.toPx() } }
-    val isScrolledPastThreshold = remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > scrollThresholdPx }
-    }
 
     // Persist the scroll position across navigation away/back. The Stats card and other
     // conditional sections can shift indices while data re-emits when returning, which
@@ -353,10 +348,132 @@ fun HomeScreen(
         needsScrollRestore = false
     }
 
-    val homeAmbientMotionEnabled = rememberNotCoveredByPlayer(playerViewModel)
+    // ---- Redesign batch 3 (Main.dc.html / AndroidHomeScrolled.dc.html): see components/redesign/HomeRedesign.kt for the numbers. ----
+    val weekOverview = homeStatsOverview?.takeIf { it.range == com.theveloper.pixelplay.data.stats.StatsTimeRange.WEEK }
+    val topSong = weekOverview?.topSongs?.firstOrNull()
+    val greetingWords = com.theveloper.pixelplay.presentation.components.redesign.rememberHomeGreeting(
+        weekPlays = weekOverview?.totalPlayCount,
+        topSong = topSong?.title,
+        topSongPlays = topSong?.playCount ?: 0,
+    )
+    val sectionTitles = com.theveloper.pixelplay.presentation.components.redesign.rememberHomeSectionTitles()
+    val showCollapsedHeader by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val collapsedAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showCollapsedHeader) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "homeCollapsedHeader",
+    )
+    val dailyMixTitle = stringResource(R.string.daily_mix_title)
+    val yourMixQueueName = stringResource(R.string.home_your_mix_queue_name)
 
-    // Drawer state for sidebar
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    // Every made-for-you card except Your Mix (the hero) and Endless Listening (its own pill), in the plan's order.
+    val planMixCards = remember(planUi.shelves, planUi.allMixes) {
+        val seen = HashSet<String>()
+        val out = ArrayList<com.theveloper.pixelplay.presentation.viewmodel.MixCardUi>()
+        planUi.shelves.forEach { shelf ->
+            if (shelf is com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Mixes) shelf.cards.forEach { if (seen.add(it.mixId)) out.add(it) }
+        }
+        planUi.allMixes.forEach { if (seen.add(it.mixId)) out.add(it) }
+        out.filter { it.mixId != "your" && it.kind != com.theveloper.pixelplay.data.brain.MixKinds.ENDLESS }
+    }
+    val hasPlanYourMix = remember(planUi.shelves, planUi.allMixes) {
+        planUi.allMixes.any { it.mixId == "your" } || planUi.shelves.any { shelf ->
+            shelf is com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Mixes && shelf.cards.any { it.mixId == "your" }
+        }
+    }
+    val legacyDailyArtists = remember(dailyMixSongs) {
+        dailyMixSongs.asSequence().map { it.displayArtist }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", ")
+    }
+    val mixTiles = remember(planMixCards, planUi.owned, dailyMixSongs.isEmpty(), legacyDailyArtists, dailyMixTitle) {
+        if (planUi.owned || planMixCards.isNotEmpty()) {
+            planMixCards.map { com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile(it.mixId, it.title, it.subtitle) }
+        } else if (dailyMixSongs.isNotEmpty()) {
+            listOf(com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile("daily", dailyMixTitle, legacyDailyArtists))
+        } else {
+            emptyList()
+        }
+    }
+    val openMixTile: (com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile) -> Unit = { tile ->
+        val card = planMixCards.firstOrNull { it.mixId == tile.key }
+        if (card != null) {
+            discoveryViewModel.onShelfActivated("made_for_you")
+            openMix(navController, card)
+        } else {
+            openMixById(navController, tile.key)
+        }
+    }
+
+    // "Rewind, replay": the places played from (the plan's tiles), or the last songs when there are none.
+    val rewindTiles = remember(planUi.tiles, recentlyPlayedSongs) {
+        if (planUi.tiles.isNotEmpty()) {
+            planUi.tiles.map { com.theveloper.pixelplay.presentation.components.redesign.HomeRewindTile(it.key, it.title, it.art) }
+        } else {
+            recentlyPlayedSongs.take(6).map {
+                com.theveloper.pixelplay.presentation.components.redesign.HomeRewindTile("song:" + it.song.id, it.song.title, it.song.albumArtUriString)
+            }
+        }
+    }
+    val onRewindTile: (com.theveloper.pixelplay.presentation.components.redesign.HomeRewindTile) -> Unit = { tile ->
+        val planTile = planUi.tiles.firstOrNull { it.key == tile.key }
+        if (planTile != null) {
+            if (planTile.mixId.isNotEmpty()) openMixById(navController, planTile.mixId)
+            else discoveryViewModel.playTile(planTile) { songs, start -> playerViewModel.showAndPlaySong(start, songs, planTile.title) }
+        } else {
+            val song = recentlyPlayedQueue.firstOrNull { "song:" + it.id == tile.key }
+            if (song != null) playerViewModel.playSongs(songsToPlay = recentlyPlayedQueue, startSong = song, queueName = "Recently Played")
+        }
+    }
+
+    // "Fresh finds" is the first track shelf; the others follow it in the same style.
+    val trackShelves = remember(planUi.owned, planUi.shelves, discovery.shelves) {
+        if (planUi.owned) {
+            planUi.shelves.filterIsInstance<com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Tracks>().map { it.section }
+        } else {
+            discovery.shelves
+        }
+    }
+    val stationShelves = remember(planUi.owned, planUi.shelves) {
+        if (planUi.owned) planUi.shelves.filterIsInstance<com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Stations>() else emptyList()
+    }
+    val playTrackShelf: (com.theveloper.pixelplay.data.recommendation.HomeMusicSection, Song) -> Unit = { section, song ->
+        if (planUi.owned) {
+            discoveryViewModel.playPlanShelf(section, song) { songs, start -> playerViewModel.showAndPlaySong(start, songs, section.title) }
+        } else {
+            discoveryViewModel.play(section, song) { songs, start -> playerViewModel.showAndPlaySong(start, songs, section.title) }
+        }
+    }
+    val openEndless: () -> Unit = {
+        discoveryViewModel.onShelfActivated("made_for_you")
+        scope.launch {
+            // First open shows the introduction; every other starts (or picks up) the station and opens the full player on it.
+            if (playerViewModel.brainSession.endless.isIntroSeen()) {
+                playerViewModel.openEndlessInPlayer()
+            } else {
+                navController.navigateSafely(Screen.EndlessIntro.route)
+            }
+        }
+    }
+    val playYourMix: (() -> Unit)? = if (yourMixSongs.isEmpty()) null else {
+        {
+            playerViewModel.expectMixPlay(yourMixQueueName, isYourMix = true)
+            if (usesFallbackHomeMix) playerViewModel.shuffleAllSongs(queueName = yourMixQueueName)
+            else playerViewModel.showAndPlaySong(yourMixSongs.first(), yourMixSongs, yourMixQueueName)
+        }
+    }
+    val footerLinks = listOf(
+        com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLink(stringResource(R.string.home_spatial_entry)) {
+            navController.navigateSafely(Screen.CloudProcessing.route)
+        },
+        com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLink(stringResource(R.string.home_shuffle_all_link)) {
+            playerViewModel.shuffleAllSongs(queueName = "Shuffle All")
+        },
+        com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLink(stringResource(R.string.home_stats_link)) {
+            navController.navigateSafely(Screen.Stats.route)
+        },
+        com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLink(stringResource(R.string.home_whats_new)) { showChangelogBottomSheet = true },
+        com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLink(stringResource(R.string.home_beta_info)) { showBetaInfoBottomSheet = true },
+    )
+    val openSettings: () -> Unit = { navController.navigateSafely(Screen.Settings.route) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -364,87 +481,186 @@ fun HomeScreen(
         Scaffold(
             snackbarHost = { SnackbarHost(discoverySnackbar) },
             modifier = Modifier.fillMaxSize(),
-            topBar = {
-                HomeGradientTopBar(
-                    onNavigationIconClick = {
-                        navController.navigateSafely(Screen.Settings.route)
-                    },
-                    onMoreOptionsClick = {
-                        showChangelogBottomSheet = true
-                    },
-                    onBetaClick = {
-                        showBetaInfoBottomSheet = true
-                    },
-                    onMenuClick = {
-                        // onOpenSidebar() // Disabled
-                    },
-                    isScrolled = isScrolledPastThreshold.value,
-                    activeJobCount = activeJobs.size,
-                    onJobsClick = { showJobsBottomSheet = true }
-                )
-            }
-        ) { innerPadding ->
+            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        ) { _ ->
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(MaterialTheme.colorScheme.surface)
+                    .graphicsLayer { alpha = homeContentAlpha },
                 contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = paddingValuesParent.calculateBottomPadding()
-                            + 38.dp + bottomPadding
+                    bottom = paddingValuesParent.calculateBottomPadding() + 38.dp + bottomPadding
                 ),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                item(
-                    key = "home_greeting",
-                    contentType = "home_greeting"
-                ) {
-                    HomeGreetingCard(
-                        greeting = homeGreeting,
-                        ambientMotionEnabled = homeAmbientMotionEnabled,
-                        cornerRadius = navBarCornerRadius.dp,
-                        expandedInsight = homeGreetingExpandedInsight,
-                        isLoadingInsight = isLoadingHomeGreetingInsight,
-                        onToggleExpanded = {
-                            if (homeGreetingExpandedInsight != null || isLoadingHomeGreetingInsight) {
-                                playerViewModel.collapseHomeGreetingInsight()
-                            } else {
-                                playerViewModel.expandHomeGreetingInsight()
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = greetingHorizontalPadding)
-                    )
-                }
-
-                item(
-                    key = "home_quick_actions",
-                    contentType = "home_quick_actions"
-                ) {
-                    HomeQuickActionsRow(
-                        actions = homeQuickActions,
-                        modifier = Modifier.fillMaxWidth()
+                item(key = "home_header", contentType = "home_header") {
+                    com.theveloper.pixelplay.presentation.components.redesign.HomeRedesignHeader(
+                        words = greetingWords,
+                        onAskTaizo = { showAskTaizo = true },
+                        onSettings = openSettings,
+                        jobCount = activeJobs.size,
+                        onJobs = { showJobsBottomSheet = true },
                     )
                 }
 
                 if (showListeningHistoryCard) {
-                    item(
-                        key = "home_listening_history_card",
-                        contentType = "home_listening_history_card"
-                    ) {
+                    item(key = "home_listening_history_card", contentType = "home_listening_history_card") {
                         HomeListeningHistoryCard(
                             onImport = { navController.navigateSafely(Screen.ListeningHistory.route) },
                             onDismiss = listeningHistoryViewModel::dismissHomeCard,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = greetingHorizontalPadding)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+                // 8.10: while the first radios are fetched, Home says so; it never shows a spinner or an empty state for it.
+                if (planUi.knowingTotal > 0) {
+                    item(key = "home_knowing", contentType = "home_knowing") { HomeKnowingStrip(planUi.knowingDone, planUi.knowingTotal) }
+                }
+                if (planUi.offerPicker) {
+                    item(key = "home_artist_picker", contentType = "home_artist_picker") {
+                        HomeArtistPickerCard(
+                            onPick = { navController.navigateSafely(Screen.ArtistPicker.route) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
                     }
                 }
 
-                if (discovery.mixes.isNotEmpty()) {
+                // Your mix: the day's hero card. Without one (and no plan) the old loading / empty states keep their place.
+                if (yourMixSongs.isNotEmpty() || hasPlanYourMix) {
+                    item(key = "home_your_mix_hero", contentType = "home_your_mix_hero") {
+                        com.theveloper.pixelplay.presentation.components.redesign.HomeYourMixHero(
+                            onOpen = { navController.navigateSafely(Screen.YourMixScreen.route) },
+                            onPlay = playYourMix,
+                        )
+                    }
+                } else if (!planUi.owned) {
+                    item(key = "your_mix_placeholder", contentType = "your_mix_placeholder") {
+                        if (shouldShowYourMixLoadingPlaceholder) {
+                            YourMixLoadingPlaceholder()
+                        } else {
+                            YourMixEmptyPlaceholder(
+                                onRefresh = {
+                                    homePlaceholderRefreshGeneration++
+                                    discoveryViewModel.refreshLibrary()
+                                    playerViewModel.forceUpdateDailyMix()
+                                }
+                            )
+                        }
+                    }
+                }
+
+                item(key = "home_endless_entry", contentType = "home_endless_entry") {
+                    com.theveloper.pixelplay.presentation.components.redesign.HomeEndlessEntry(
+                        onClick = openEndless,
+                        onLongClick = { navController.navigateSafely(Screen.EndlessIntro.route) },
+                    )
+                }
+
+                if (mixTiles.isNotEmpty()) {
+                    item(key = "home_mixes", contentType = "home_mixes") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader(
+                                wide = sectionTitles.mixesA,
+                                accent = sectionTitles.mixesB,
+                                actionLabel = if (mixTiles.size > 2) stringResource(if (showAllMixes) R.string.home_show_less else R.string.home_see_all) else null,
+                                onAction = { showAllMixes = !showAllMixes },
+                            )
+                            if (showAllMixes) {
+                                com.theveloper.pixelplay.presentation.components.redesign.HomeMixGrid(mixTiles, openMixTile)
+                            } else {
+                                com.theveloper.pixelplay.presentation.components.redesign.HomeMixShelfRow(mixTiles, openMixTile)
+                            }
+                        }
+                    }
+                }
+
+                planUi.hero?.let { hero ->
+                    item(key = "home_hero", contentType = "home_hero") {
+                        HomeHeroCard(hero, onClick = {
+                            val song = hero.song
+                            if (song != null) discoveryViewModel.playHeroRelease(song) { songs, start -> playerViewModel.showAndPlaySong(start, songs, hero.title) }
+                            else openMixById(navController, hero.mixId)
+                        })
+                    }
+                }
+
+                if (rewindTiles.isNotEmpty()) {
+                    item(key = "home_rewind", contentType = "home_rewind") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader(
+                                wide = sectionTitles.recentA,
+                                accent = sectionTitles.recentB,
+                                actionLabel = if (recentlyPlayedSongs.isNotEmpty()) stringResource(R.string.home_see_all) else null,
+                                onAction = { navController.navigateSafely(Screen.RecentlyPlayed.route) },
+                            )
+                            com.theveloper.pixelplay.presentation.components.redesign.HomeRewindGrid(rewindTiles, onRewindTile)
+                        }
+                    }
+                }
+
+                trackShelves.forEachIndexed { index, section ->
+                    item(key = "home_tracks_${section.id}", contentType = "home_tracks") {
+                        // On screen for a second counts as seen (the shelf bandit, 5.10); the effect leaves with the item.
+                        if (planUi.owned) {
+                            LaunchedEffect(section.id) {
+                                delay(1_000L)
+                                discoveryViewModel.onShelfSeen(section.id)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (index == 0) {
+                                com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader(
+                                    wide = sectionTitles.freshA,
+                                    accent = sectionTitles.freshB,
+                                    subtitle = stringResource(R.string.home_fresh_subtitle),
+                                    actionLabel = if (planUi.newShelves.isNotEmpty()) stringResource(if (showNewShelves) R.string.home_show_less else R.string.home_see_all) else null,
+                                    onAction = { showNewShelves = !showNewShelves },
+                                )
+                            } else {
+                                com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader(
+                                    wide = section.title,
+                                    accent = "",
+                                    subtitle = section.subtitle,
+                                )
+                            }
+                            com.theveloper.pixelplay.presentation.components.redesign.HomeFreshRow(section.songs, onPlay = { song -> playTrackShelf(section, song) })
+                        }
+                    }
+                    if (index == 0 && showNewShelves) {
+                        planUi.newShelves.forEach { shelf ->
+                            item(key = "home_new_${shelf.id}", contentType = "home_new_shelf") {
+                                when (shelf) {
+                                    is com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Tracks ->
+                                        HomeDiscoveryShelf(section = shelf.section, currentSongId = currentSong?.id, preparingSection = null, onPlay = playTrackShelf)
+                                    is com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Mixes -> HomeMixShelf(shelf, { card ->
+                                        discoveryViewModel.onShelfActivated("made_for_you")
+                                        openMix(navController, card)
+                                    })
+                                    is com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi.Stations -> HomeStationShelf(shelf, { card ->
+                                        discoveryViewModel.onShelfActivated("stations")
+                                        playerViewModel.startGenreStation(card.kind, card.atlasId, card.name)
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+
+                stationShelves.forEach { shelf ->
+                    item(key = "home_plan_${shelf.id}", contentType = "home_plan_stations") {
+                        LaunchedEffect(shelf.id) {
+                            delay(1_000L)
+                            discoveryViewModel.onShelfSeen(shelf.id)
+                        }
+                        HomeStationShelf(shelf, { card ->
+                            discoveryViewModel.onShelfActivated("stations")
+                            playerViewModel.startGenreStation(card.kind, card.atlasId, card.name)
+                        })
+                    }
+                }
+
+                if (!planUi.owned && discovery.mixes.isNotEmpty()) {
                     item(key = "home_adaptive_mixes", contentType = "home_adaptive_mixes") {
                         HomeDiscoveryMixes(
                             mixes = discovery.mixes,
@@ -460,92 +676,8 @@ fun HomeScreen(
                     }
                 }
 
-                if (yourMixSongs.isEmpty()) {
-                    item(
-                        key = "your_mix_placeholder",
-                        contentType = "your_mix_placeholder"
-                    ) {
-                        if (shouldShowYourMixLoadingPlaceholder) {
-                            YourMixLoadingPlaceholder()
-                        } else {
-                            YourMixEmptyPlaceholder(
-                                onRefresh = {
-                                    homePlaceholderRefreshGeneration++
-                                    discoveryViewModel.refreshLibrary()
-                                    playerViewModel.forceUpdateDailyMix()
-                                }
-                            )
-                        }
-                    }
-                } else {
-                    item(
-                        key = "your_mix_shelf",
-                        contentType = "your_mix_shelf"
-                    ) {
-                        YourMixShelfSection(
-                            songs = yourMixSongs,
-                            playerViewModel = playerViewModel,
-                            isShuffleEnabled = isShuffleEnabled,
-                            onPlayShuffled = {
-                                if (usesFallbackHomeMix) {
-                                    playerViewModel.shuffleAllSongs(queueName = "Your Mix")
-                                } else {
-                                    playerViewModel.playSongsShuffled(
-                                        songsToPlay = yourMixSongs,
-                                        queueName = "Your Mix",
-                                        startAtZero = true,
-                                    )
-                                }
-                            },
-                            onSongClick = { song ->
-                                if (usesFallbackHomeMix) {
-                                    playerViewModel.showAndPlaySongFromLibrary(song, queueName = "Your Mix")
-                                } else {
-                                    playerViewModel.showAndPlaySong(song, yourMixSongs, "Your Mix")
-                                }
-                            },
-                            onCheckOutMix = { navController.navigateSafely(Screen.YourMixScreen.route) },
-                            onNavigateToAlbum = { song ->
-                                navController.navigateSafelyReplacing(
-                                    route = Screen.AlbumDetail.createRoute(song.albumId),
-                                    patternToPop = Screen.AlbumDetail.route
-                                )
-                            },
-                            onNavigateToArtist = { song ->
-                                navController.navigateSafelyReplacing(
-                                    route = Screen.ArtistDetail.createRoute(song.artistId),
-                                    patternToPop = Screen.ArtistDetail.route
-                                )
-                            },
-                            onNavigateToGenre = { song ->
-                                song.genre?.let {
-                                    navController.navigateSafely(Screen.GenreDetail.createRoute(java.net.URLEncoder.encode(it, "UTF-8")))
-                                }
-                            }
-                        )
-                    }
-                }
-
-                discovery.shelves.forEach { section ->
-                    item(key = "home_discovery_${section.id}", contentType = "home_discovery_shelf") {
-                        HomeDiscoveryShelf(
-                            section = section,
-                            currentSongId = currentSong?.id,
-                            preparingSection = discovery.preparingSection,
-                            onPlay = { selectedSection, song ->
-                                discoveryViewModel.play(selectedSection, song) { songs, start ->
-                                    playerViewModel.showAndPlaySong(start, songs, selectedSection.title)
-                                }
-                            }
-                        )
-                    }
-                }
-
                 if (homeMixPreviewSongs.isNotEmpty()) {
-                    item(
-                        key = "recently_added_section",
-                        contentType = "recently_added_section"
-                    ) {
+                    item(key = "recently_added_section", contentType = "recently_added_section") {
                         RecentlyAddedSection(
                             songs = homeMixPreviewSongs,
                             onSongClick = { song ->
@@ -555,44 +687,37 @@ fun HomeScreen(
                     }
                 }
 
-                if (recentlyPlayedSongs.size >= RecentlyPlayedSectionMinSongsToShow) {
-                    item(
-                        key = "recently_played_section",
-                        contentType = "recently_played_section"
-                    ) {
-                        RecentlyPlayedSection(
-                            songs = recentlyPlayedSongs,
-                            onSongClick = { song ->
-                                if (recentlyPlayedQueue.isNotEmpty()) {
-                                    playerViewModel.playSongs(
-                                        songsToPlay = recentlyPlayedQueue,
-                                        startSong = song,
-                                        queueName = "Recently Played"
-                                    )
-                                }
-                            },
-                            onOpenAllClick = {
-                                navController.navigateSafely(Screen.RecentlyPlayed.route)
-                            },
-                            themeStateHolder = playerViewModel.themeStateHolder,
-                            currentSongId = currentSong?.id,
-                            contentPadding = PaddingValues(start = 8.dp, end = 24.dp)
-                        )
-                    }
+                item(key = "home_ask_taizo_card", contentType = "home_ask_taizo_card") {
+                    com.theveloper.pixelplay.presentation.components.redesign.HomeAskTaizoCard(
+                        exampleSong = topSong?.title ?: currentSong?.title,
+                        onClick = { showAskTaizo = true },
+                    )
                 }
 
                 if (homeStatsOverview != null) {
-                    item(
-                        key = "listening_stats_preview",
-                        contentType = "listening_stats_preview"
-                    ) {
+                    item(key = "listening_stats_preview", contentType = "listening_stats_preview") {
                         StatsOverviewCard(
                             summary = homeStatsOverview,
                             onClick = { navController.navigateSafely(Screen.Stats.route) }
                         )
                     }
                 }
+
+                item(key = "home_footer_links", contentType = "home_footer_links") {
+                    com.theveloper.pixelplay.presentation.components.redesign.HomeFooterLinks(footerLinks)
+                }
             }
+        }
+        if (collapsedAlpha > 0.01f) {
+            com.theveloper.pixelplay.presentation.components.redesign.HomeCollapsedHeader(
+                words = greetingWords,
+                alpha = { collapsedAlpha },
+                onAskTaizo = { showAskTaizo = true },
+                onSettings = openSettings,
+                jobCount = activeJobs.size,
+                onJobs = { showJobsBottomSheet = true },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
         Box(
             modifier = Modifier
@@ -609,9 +734,7 @@ fun HomeScreen(
                         )
                     )
                 )
-        ) {
-
-        }
+        )
     }
     if (showChangelogBottomSheet) {
         AdaptiveModalBottomSheet(
@@ -868,3 +991,43 @@ fun SongListItemFavsWrapper(
 
 /** A little longer than the 350 ms shared-axis pop into Home. */
 private const val HomeDiscoveryStartRefreshDelayMs = 450L
+
+/** A card of "Made for you" was tapped (8.2): Daily Mix 1 and Your Mix have their own screens, the others open the list. */
+private fun openMix(navController: NavController, card: com.theveloper.pixelplay.presentation.viewmodel.MixCardUi) {
+    when {
+        card.mixId == "your" -> navController.navigateSafely(Screen.YourMixScreen.route)
+        card.mixId == "daily" -> navController.navigateSafely(Screen.DailyMixScreen.route)
+        else -> navController.navigateSafely(Screen.MixDetail.createRoute(card.mixId))
+    }
+}
+
+private fun openMixById(navController: NavController, mixId: String) {
+    when {
+        mixId.isEmpty() -> Unit
+        mixId == "your" -> navController.navigateSafely(Screen.YourMixScreen.route)
+        mixId == "daily" -> navController.navigateSafely(Screen.DailyMixScreen.route)
+        else -> navController.navigateSafely(Screen.MixDetail.createRoute(mixId))
+    }
+}
+
+/** "Pick three artists you love" (8.10): offered to a thin library. */
+@androidx.compose.runtime.Composable
+private fun HomeArtistPickerCard(onPick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Card(
+        onClick = onPick,
+        modifier = modifier,
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.material3.Text(
+                androidx.compose.ui.res.stringResource(com.theveloper.pixelplay.R.string.pick_artists_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            androidx.compose.material3.Text(
+                androidx.compose.ui.res.stringResource(com.theveloper.pixelplay.R.string.home_artist_picker_card),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}

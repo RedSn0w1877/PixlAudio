@@ -73,7 +73,9 @@ class SpotifyRepository @Inject constructor(
     private val spotifyDao: SpotifyDao,
     private val musicDao: MusicDao,
     private val playlistPreferencesRepository: PlaylistPreferencesRepository,
-    private val importStore: SpotifyImportStore
+    private val importStore: SpotifyImportStore,
+    /** What the sync returns beyond the library row (artist ids, release date, explicit): kept for the music brain. */
+    private val factsSink: com.theveloper.pixelplay.data.brain.BrainFactsSink = com.theveloper.pixelplay.data.brain.BrainFactsSink.None
 ) {
 
     // Vive todo el proceso, igual que SpotifyMatchStateCache: rellena el indicador por
@@ -864,10 +866,18 @@ class SpotifyRepository @Inject constructor(
     @Volatile
     private var batchArtistLookupUnavailable = false
 
-    suspend fun getArtistTopTracks(artistId: String): List<SpotifyTrack> = withContext(Dispatchers.IO) {
-        apiCall { auth -> api.getArtistTopTracks(auth, artistId) }
-            ?.tracks.orEmpty()
-            .filter { !it.id.isNullOrBlank() }
+    /**
+     * An artist's best-known tracks for the browse screen. Spotify removed `/artists/{id}/top-tracks`
+     * for new apps, so it is not called any more: the closest thing the API still serves is a catalogue
+     * search for the artist, in Spotify's own relevance order, keeping the tracks the artist is credited on.
+     */
+    suspend fun getArtistTopTracks(artistId: String, artistName: String? = null): List<SpotifyTrack> = withContext(Dispatchers.IO) {
+        val name = artistName?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        val found = searchCatalog("artist:\"$name\"")
+        found.tracks
+            .filter { track -> !track.id.isNullOrBlank() && track.artists.orEmpty().any { it.id == artistId } }
+            .distinctBy { it.id }
+            .take(ARTIST_TRACKS_SHOWN)
     }
 
     suspend fun getArtistAlbums(artistId: String): List<SpotifyAlbumFull> = withContext(Dispatchers.IO) {
@@ -1017,8 +1027,11 @@ class SpotifyRepository @Inject constructor(
             )
         )
 
-        syncUnifiedLibrarySongsFromSpotify()
-        mirrorPlaylistsIntoApp()
+        // Only the rows this call touched (docs/brain-spec.md, 7.2 point 7): a full rewrite of the
+        // unified library and of every mirrored playlist for one saved song was the heaviest write
+        // in the app, and Like / Save on a track from outside the library lands here.
+        syncUnifiedLibrarySongsFromSpotify(onlySpotifyIds = entities.mapTo(HashSet()) { it.spotifyId })
+        mirrorPlaylistsIntoApp(onlyPlaylistId = SpotifyPlaylistEntity.BROWSE_ID)
 
         entities.count { it.spotifyId !in alreadyKnown }
     }
@@ -1035,11 +1048,7 @@ class SpotifyRepository @Inject constructor(
      * por videoId — el resto del pipeline (unifiedSongId, spotifyDao.getMatchedVideoId) no
      * necesita poder deshacer este hash, solo usarlo como clave consistente.
      */
-    fun youTubeMusicSyntheticId(videoId: String): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(videoId.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }.take(22)
-    }
+    fun youTubeMusicSyntheticId(videoId: String): String = syntheticIdForVideo(videoId)
 
     private fun toYouTubeMusicSongEntity(
         result: com.theveloper.pixelplay.data.youtube.YouTubeSearchResult
@@ -1279,6 +1288,7 @@ class SpotifyRepository @Inject constructor(
         val id = track?.id ?: return null
         if (track.isLocal == true) return null // Ficheros locales del usuario: no hay nada que emparejar.
         if (track.type != null && track.type != "track") return null // Episodios de podcast.
+        factsSink.record(track)
 
         val artistNames = track.artists.orEmpty().mapNotNull { it.name?.ifBlank { null } }
         // First artist with a known genre wins — usually the primary artist, but a featured
@@ -1307,6 +1317,9 @@ class SpotifyRepository @Inject constructor(
     }
 
     companion object {
+        /** How many of an artist's tracks the browse screen lists. */
+        const val ARTIST_TRACKS_SHOWN = 10
+
         const val SPOTIFY_PLAYLIST_SOURCE = "SPOTIFY"
 
         // Bandas de ids negativas reservadas a Spotify. Cada una es disjunta de las
@@ -1364,6 +1377,28 @@ class SpotifyRepository @Inject constructor(
         }
 
         fun unifiedSongId(spotifyId: String): Long = unifiedId(SONG_ID_OFFSET, spotifyId)
+
+        /**
+         * [youTubeMusicSyntheticId] without an instance: the first 22 hex characters of the SHA-256 of
+         * the video id. One definition, because the music brain plays a track under this id before it
+         * is imported, and the importer must then produce the same one.
+         */
+        fun syntheticIdForVideo(videoId: String): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(videoId.toByteArray(Charsets.UTF_8))
+            return digest.joinToString("") { "%02x".format(it) }.take(22)
+        }
+
+        /**
+         * The unified-library id of an artist by name: what [syncUnifiedLibrarySongsFromSpotify] gives
+         * that artist. The music brain uses it for tracks that have no library row, so a blocked or
+         * followed library artist is the same artist on a track played from outside the library.
+         */
+        fun unifiedArtistId(name: String): Long = unifiedId(ARTIST_ID_OFFSET, name.lowercase())
+
+        /** The unified-library id of an album with no Spotify album id, as the YouTube Music import keys it. */
+        fun unifiedAlbumIdByName(album: String, artistDisplay: String): Long =
+            unifiedId(ALBUM_ID_OFFSET, "$album|$artistDisplay")
     }
 }
 

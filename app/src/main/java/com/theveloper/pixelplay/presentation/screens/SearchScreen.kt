@@ -1,5 +1,18 @@
 package com.theveloper.pixelplay.presentation.screens
 
+import com.theveloper.pixelplay.presentation.screens.search.components.DefaultSearchCategories
+import com.theveloper.pixelplay.presentation.screens.search.components.SearchHistoryPanel
+import com.theveloper.pixelplay.presentation.screens.search.components.SearchHistoryPrivateHint
+import com.theveloper.pixelplay.presentation.screens.search.components.SearchHistorySuggestions
+import com.theveloper.pixelplay.presentation.screens.search.components.SearchRecentStrip
+import com.theveloper.pixelplay.data.searchhistory.SearchHistoryKind
+import com.theveloper.pixelplay.data.searchhistory.SearchHistoryRules
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.platform.LocalFocusManager
 import com.theveloper.pixelplay.presentation.components.AdaptiveClickableSurface
 import com.theveloper.pixelplay.presentation.components.AdaptiveClickableCard
 
@@ -29,6 +42,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.zIndex
@@ -43,6 +57,8 @@ import com.theveloper.pixelplay.presentation.components.subcomps.SelectionAction
 import com.theveloper.pixelplay.presentation.components.subcomps.SelectionCountPill
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.toShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +125,11 @@ import com.theveloper.pixelplay.data.model.Genre
 import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.SearchFilterType
+import com.theveloper.pixelplay.presentation.components.redesign.GroupPosition
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignGroupButton
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignHeaderButton
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignScreenTitle
 import com.theveloper.pixelplay.data.model.SearchHistoryItem
 import com.theveloper.pixelplay.data.model.SearchResultItem
 import com.theveloper.pixelplay.data.model.Song
@@ -126,6 +147,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.theveloper.pixelplay.presentation.components.NavPillHeight
+import com.theveloper.pixelplay.ui.theme.FlexPresets
+import com.theveloper.pixelplay.ui.theme.flexStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -166,13 +195,16 @@ import androidx.compose.ui.res.stringResource
 
 private const val MAX_ALBUM_MULTI_SELECTION = 6
 
+/** What the area under the title shows: the genre grid, the recent searches (the empty field has focus), or results. */
+private enum class SearchPane { Browse, History, Results }
+
 private data class SearchUiSlice(
     val selectedSearchFilter: SearchFilterType = SearchFilterType.ALL,
     val searchResults: ImmutableList<SearchResultItem> = persistentListOf()
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     paddingValues: PaddingValues,
@@ -181,16 +213,18 @@ fun SearchScreen(
     navController: NavHostController,
     onSearchBarActiveChange: (Boolean) -> Unit = {}
 ) {
-    val searchQueryState = rememberSaveable { mutableStateOf(playerViewModel.searchQuery) }
-    var searchQuery by searchQueryState
+    // The query is typed in the nav bar's search pill (SplitPillNavigationBar), which writes the
+    // view model's searchQuery; this screen only reads it. One source of truth for both.
+    val searchQuery = playerViewModel.searchQuery
     // The result list only needs the query when a row is tapped, so it gets a stable reader instead
     // of the String: typing no longer changes anything the list (and its rows) are passed.
-    val searchQueryProvider: () -> String = remember(searchQueryState) { { searchQueryState.value } }
-    val onSearchResultSelected: () -> Unit = remember(playerViewModel, searchQueryState) {
-        {
-            val query = searchQueryState.value
+    val searchQueryProvider: () -> String = remember(playerViewModel) { { playerViewModel.searchQuery } }
+    // A result was tapped: remember the typed query together with what it opened (nothing is written in a private session).
+    val onSearchResultSelected: (SearchHistoryKind?, String?, String?, String?) -> Unit = remember(playerViewModel) {
+        { kind, targetId, targetTitle, imageUrl ->
+            val query = playerViewModel.searchQuery
             if (query.isNotBlank()) {
-                playerViewModel.onSearchQuerySubmitted(query)
+                playerViewModel.onSearchResultOpened(query, kind, targetId, targetTitle, imageUrl)
             }
         }
     }
@@ -263,28 +297,28 @@ fun SearchScreen(
     }.collectAsStateWithLifecycle(initialValue = SearchUiSlice())
     val currentFilter = searchUiState.selectedSearchFilter
     val genres by playerViewModel.genres.collectAsStateWithLifecycle()
+    // The Browse tiles the atlas knows (8.10): a genre it lacks has no tile. Null (every tile, as before) with the legacy engine or no atlas.
+    val brainTiles by androidx.compose.runtime.produceState<Set<String>?>(null, playerViewModel) {
+        value = playerViewModel.knownGenreTiles(DefaultSearchCategories.map { it.name })
+    }
+    val tileCategories = remember(brainTiles) {
+        brainTiles?.let { known -> DefaultSearchCategories.filter { it.name in known } } ?: DefaultSearchCategories
+    }
     val playbackRowState = rememberPlaybackRowState(playerViewModel.stablePlayerState)
     val favoriteSongIds by playerViewModel.favoriteSongIds.collectAsStateWithLifecycle()
     val selectedSongForInfo by playerViewModel.selectedSongForInfo.collectAsStateWithLifecycle()
     var showSongInfoBottomSheet by remember { mutableStateOf(false) }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val searchInputFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         onSearchBarActiveChange(false)
     }
-
-    LaunchedEffect(playerViewModel, keyboardController) {
-        playerViewModel.searchNavDoubleTapEvents.collect {
-            delay(40L)
-            searchInputFocusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
+    // Double-tapping Search now focuses the field in the nav pill itself (SplitPillNavigationBar).
 
     // Search debouncing is centralized in SearchStateHolder.
-    LaunchedEffect(searchQuery, currentFilter) {
-        playerViewModel.performSearch(searchQuery)
+    // A query that was only copied in from a Recent row's arrow waits for the user (typing or the search key).
+    val queryFilledOnly = playerViewModel.searchQueryFilledOnly
+    LaunchedEffect(searchQuery, currentFilter, queryFilledOnly) {
+        if (!queryFilledOnly) playerViewModel.performSearch(searchQuery)
     }
     val libraryResults = searchUiState.searchResults
     val catalogResults by playerViewModel.catalogSearchResults.collectAsStateWithLifecycle()
@@ -307,6 +341,123 @@ fun SearchScreen(
         playerViewModel.selectSongForInfo(song)
         showSongInfoBottomSheet = true
     }
+
+    // --- Search history (one behaviour on both apps) ---------------------------------------------------------------
+    // Loaded once when the screen appears and again after every write, never while typing; filtering is in memory.
+    LaunchedEffect(playerViewModel) { playerViewModel.loadSearchHistory() }
+    val history by playerViewModel.searchHistory.collectAsStateWithLifecycle()
+    val privateOn by playerViewModel.brainSession.privateSessionActive.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val historySnackbar = remember { SnackbarHostState() }
+    val removedMessage = stringResource(R.string.search_history_removed)
+    val clearedMessage = stringResource(R.string.search_history_cleared)
+    val undoLabel = stringResource(R.string.common_undo)
+    val motionScheme = remember { MotionScheme.expressive() }
+
+    // Which pane shows. Read through a derived state, so only a flip recomposes the swap, not each keystroke.
+    val pane by remember(playerViewModel) {
+        derivedStateOf {
+            when {
+                playerViewModel.searchQuery.isNotBlank() && !playerViewModel.searchQueryFilledOnly -> SearchPane.Results
+                playerViewModel.searchFieldFocused && !privateOn && history.isNotEmpty() -> SearchPane.History
+                else -> SearchPane.Browse
+            }
+        }
+    }
+    // Up to 5 remembered searches that start with what is typed, above the live results.
+    val historySuggestions by remember(playerViewModel) {
+        derivedStateOf {
+            if (privateOn) emptyList() else SearchHistoryRules.suggest(history, playerViewModel.searchQuery)
+        }
+    }
+    // One row per thing opened: the same artist reached from two typed queries is one tile, not two.
+    val shownHistory = remember(history) { SearchHistoryRules.collapseByTarget(history) { it.targetKey } }
+    val recentStripItems = remember(shownHistory) { shownHistory.take(SearchHistoryRules.RECENT_STRIP_LIMIT) }
+    // The genre grid's scroll survives the swap to the Recent list and back.
+    val genreGridState = rememberLazyGridState()
+
+    val runHistoryQuery: (String) -> Unit = { query ->
+        playerViewModel.updateSearchQuery(query)
+        playerViewModel.onSearchQuerySubmitted(query)
+        keyboardController?.hide()
+    }
+    val removeHistoryItem: (com.theveloper.pixelplay.data.model.SearchHistoryItem) -> Unit = { item ->
+        playerViewModel.deleteSearchHistoryItem(item.key)
+        scope.launch {
+            historySnackbar.currentSnackbarData?.dismiss()
+            val result = historySnackbar.showSnackbar(
+                message = removedMessage,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) playerViewModel.undoSearchHistoryRemoval()
+        }
+    }
+    val clearHistory: () -> Unit = {
+        playerViewModel.clearSearchHistory()
+        scope.launch {
+            historySnackbar.currentSnackbarData?.dismiss()
+            val result = historySnackbar.showSnackbar(
+                message = clearedMessage,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) playerViewModel.undoSearchHistoryRemoval()
+        }
+    }
+    val openHistoryItem: (com.theveloper.pixelplay.data.model.SearchHistoryItem) -> Unit = { item ->
+        val kind = item.openKind
+        val targetId = item.targetId
+        if (kind == null || targetId == null) {
+            runHistoryQuery(item.query)
+        } else {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            // Using it again moves it back to the top of the history.
+            playerViewModel.onSearchResultOpened(item.query, kind, targetId, item.targetTitle, item.imageUrl)
+            when (kind) {
+                SearchHistoryKind.ALBUM -> targetId.toLongOrNull()?.let {
+                    navController.navigateSafelyReplacing(
+                        route = Screen.AlbumDetail.createRoute(it),
+                        patternToPop = Screen.AlbumDetail.route
+                    )
+                } ?: runHistoryQuery(item.query)
+                SearchHistoryKind.ARTIST -> targetId.toLongOrNull()?.let {
+                    navController.navigateSafelyReplacing(
+                        route = Screen.ArtistDetail.createRoute(it),
+                        patternToPop = Screen.ArtistDetail.route
+                    )
+                } ?: runHistoryQuery(item.query)
+                SearchHistoryKind.PLAYLIST -> navController.navigateSafely(Screen.PlaylistDetail.createRoute(targetId))
+                SearchHistoryKind.SONG -> scope.launch {
+                    val song = playerViewModel.getSongs(listOf(targetId)).firstOrNull()
+                    if (song != null) {
+                        playerViewModel.showAndPlaySong(song, listOf(song), "Search: ${item.query}")
+                    } else {
+                        runHistoryQuery(item.query)
+                    }
+                }
+                SearchHistoryKind.QUERY -> runHistoryQuery(item.query)
+            }
+        }
+    }
+    val imeTargetBottom = with(LocalDensity.current) { WindowInsets.imeAnimationTarget.getBottom(this).toDp() }
+    // Back (or a swipe) that hides the keyboard leaves the field focused; let go of the focus so the Recent list gives
+    // the genre grid back. Only a keyboard that was shown and then hidden counts, so a hardware keyboard never triggers it.
+    var imeWasShown by remember { mutableStateOf(false) }
+    val imeUp = imeTargetBottom > 8.dp
+    LaunchedEffect(imeUp) {
+        if (imeUp) {
+            imeWasShown = true
+        } else if (imeWasShown) {
+            imeWasShown = false
+            if (playerViewModel.searchFieldFocused) focusManager.clearFocus()
+        }
+    }
+    val hasMiniPlayer by remember(playerViewModel) {
+        playerViewModel.stablePlayerState.map { it.currentSong != null }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
 
     val searchbarCornerRadius = 28.dp
 
@@ -342,6 +493,7 @@ fun SearchScreen(
     DisposableEffect(Unit) {
         onDispose {
             onSearchBarActiveChange(false)
+            playerViewModel.updateSearchFieldFocused(false)
         }
     }
 
@@ -354,130 +506,81 @@ fun SearchScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Redesign 2: "Search" 36/44 sp bold on the Browse page (AndroidSearch mockup), 28/36 sp
+            // once results show (AndroidSearchResults); Settings as a 48 dp neutral square button.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, top = statusBarTopInset + 12.dp, end = 24.dp),
+                    .padding(start = 16.dp, top = statusBarTopInset + 12.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val searchBarInputFieldColors = SearchBarDefaults.inputFieldColors(
-                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    cursorColor = MaterialTheme.colorScheme.primary
+                RedesignScreenTitle(
+                    text = stringResource(R.string.nav_bar_search),
+                    style = if (pane == SearchPane.Results) {
+                        RedesignType.CompactTitle.copy(lineHeight = 36.sp)
+                    } else {
+                        RedesignType.ScreenTitle
+                    },
+                    modifier = Modifier.weight(1f)
                 )
-
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .background(color = Color.Transparent)
-                ) {
-                    DockedSearchBar(
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                modifier = Modifier.focusRequester(searchInputFocusRequester),
-                                query = searchQuery,
-                                onQueryChange = {
-                                    searchQuery = it
-                                    playerViewModel.updateSearchQuery(it)
-                                },
-                                onSearch = { query ->
-                                    if (query.isNotBlank()) {
-                                        playerViewModel.onSearchQuerySubmitted(query)
-                                    }
-                                    keyboardController?.hide()
-                                },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.search_placeholder),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = stringResource(R.string.search_cd_search_icon),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotBlank()) {
-                                        IconButton(
-                                            onClick = {
-                                                searchQuery = ""
-                                                playerViewModel.updateSearchQuery("")
-                                            },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
-                                                )
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = stringResource(R.string.search_cd_clear_search_query),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = searchBarInputFieldColors
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(searchbarCornerRadius)),
-                        colors = SearchBarDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                            dividerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                            inputFieldColors = searchBarInputFieldColors
-                        ),
-                        content = {}
-                    )
-                }
-
-                FilledIconButton(
-                    modifier = Modifier.padding(bottom = 2.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    onClick = { navController.navigateSafely(Screen.Settings.route) }
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.rounded_settings_24),
-                        contentDescription = stringResource(R.string.library_cd_open_settings)
-                    )
-                }
+                RedesignHeaderButton(
+                    icon = painterResource(R.drawable.rounded_settings_24),
+                    contentDescription = stringResource(R.string.library_cd_open_settings),
+                    onClick = { navController.navigateSafely(Screen.Settings.route) },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
             }
 
-            val showGenreBrowse by remember(searchQuery) { derivedStateOf { searchQuery.isBlank() } }
             AnimatedContent(
-                targetState = showGenreBrowse,
+                targetState = pane,
                 transitionSpec = {
-                    val switchingToGenre = targetState
-                    val enter = fadeIn(animationSpec = tween(durationMillis = 320, delayMillis = 70)) +
-                        slideInVertically(animationSpec = tween(durationMillis = 320)) { fullHeight ->
-                            if (switchingToGenre) -fullHeight / 10 else fullHeight / 10
-                        }
-                    val exit = fadeOut(animationSpec = tween(durationMillis = 220)) +
-                        slideOutVertically(animationSpec = tween(durationMillis = 220)) { fullHeight ->
-                            if (switchingToGenre) fullHeight / 12 else -fullHeight / 12
-                        }
-                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                    if (targetState != SearchPane.Results && initialState != SearchPane.Results) {
+                        // Genre grid <-> recent searches (the field gained or lost focus): a spring cross-fade.
+                        fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) togetherWith
+                            fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+                    } else {
+                        val switchingToGenre = targetState != SearchPane.Results
+                        val enter = fadeIn(animationSpec = tween(durationMillis = 320, delayMillis = 70)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 320)) { fullHeight ->
+                                if (switchingToGenre) -fullHeight / 10 else fullHeight / 10
+                            }
+                        val exit = fadeOut(animationSpec = tween(durationMillis = 220)) +
+                            slideOutVertically(animationSpec = tween(durationMillis = 220)) { fullHeight ->
+                                if (switchingToGenre) fullHeight / 12 else -fullHeight / 12
+                            }
+                        (enter togetherWith exit).using(SizeTransform(clip = false))
+                    }
                 },
                 label = "search_mode_transition"
-            ) { isGenreMode ->
-                if (isGenreMode) {
+            ) { currentPane ->
+                if (currentPane == SearchPane.History) {
+                    SearchHistoryPanel(
+                        items = shownHistory,
+                        onOpen = openHistoryItem,
+                        onFill = { item -> playerViewModel.fillSearchQuery(item.query) },
+                        onRemove = removeHistoryItem,
+                        onClearAll = clearHistory,
+                        bottomPadding = if (imeTargetBottom > 8.dp) {
+                            imeTargetBottom + NavPillHeight + 24.dp
+                        } else {
+                            bottomBarHeightDp + 16.dp
+                        },
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                } else if (currentPane == SearchPane.Browse) {
                     Column(modifier = Modifier.fillMaxSize()) {
+                        if (privateOn) {
+                            SearchHistoryPrivateHint()
+                        } else {
+                            SearchRecentStrip(
+                                items = recentStripItems,
+                                onOpen = openHistoryItem,
+                                onRemove = removeHistoryItem,
+                                modifier = Modifier.padding(top = 20.dp)
+                            )
+                        }
                         if (isGenreSelectionMode) {
                             SelectionActionRow(
                                 selectedCount = selectedGenres.size,
@@ -493,6 +596,7 @@ fun SearchScreen(
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                             GenreCategoriesGrid(
+                                gridState = genreGridState,
                                 genres = genres,
                                 onGenreClick = { genre ->
                                     Timber.tag("SearchScreen")
@@ -505,12 +609,16 @@ fun SearchScreen(
                                 // sale es una selección viva y no las mismas canciones ya
                                 // importadas.
                                 onCategoryClick = { category ->
-                                    navController.navigateSafely(
-                                        Screen.SpotifyBrowse.createRoute(category.query)
-                                    )
+                                    val browse: () -> Unit = {
+                                        navController.navigateSafely(Screen.SpotifyBrowse.createRoute(category.query))
+                                    }
+                                    // With the brain engine on a tile is a station when the atlas knows the genre and the
+                                    // listener has songs under it (8.3); otherwise it is the live search it always was.
+                                    if (brainTiles != null) playerViewModel.startGenreStationByName(category.name, browse) else browse()
                                 },
+                                categories = tileCategories,
                                 playerViewModel = playerViewModel,
-                                modifier = Modifier.padding(top = 12.dp),
+                                modifier = Modifier.padding(top = 20.dp),
                                 isSelectionMode = isGenreSelectionMode,
                                 selectedGenreIds = selectedGenreIds,
                                 onGenreLongPress = { genre ->
@@ -602,19 +710,20 @@ fun SearchScreen(
                                     .padding(vertical = 8.dp, horizontal = 8.dp)
                             )
                         } else {
-                            FlowRow(
+                            // The filter: the Library's segmented track + springy pill (48 dp, primary pill).
+                            SearchFilterGroup(
+                                current = currentFilter,
+                                onSelect = { playerViewModel.updateSearchFilter(it) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp, horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(0.dp)
-                            ) {
-                                SearchFilterChip(SearchFilterType.ALL, currentFilter, playerViewModel)
-                                SearchFilterChip(SearchFilterType.SONGS, currentFilter, playerViewModel)
-                                SearchFilterChip(SearchFilterType.ALBUMS, currentFilter, playerViewModel)
-                                SearchFilterChip(SearchFilterType.ARTISTS, currentFilter, playerViewModel)
-                                SearchFilterChip(SearchFilterType.PLAYLISTS, currentFilter, playerViewModel)
-                            }
+                                    .padding(top = 14.dp, bottom = 14.dp)
+                            )
+                        }
+                        if (!anySelectionMode) {
+                            SearchHistorySuggestions(
+                                items = historySuggestions,
+                                onPick = { item -> runHistoryQuery(item.query) },
+                            )
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                             Crossfade(
@@ -676,6 +785,7 @@ fun SearchScreen(
                                                 selectedAlbums = selectedAlbums + album
                                             }
                                         },
+                                        showTopResult = currentFilter == SearchFilterType.ALL && !anySelectionMode,
                                         getAlbumSelectionIndex = { albumId ->
                                             val idx = selectedAlbums.indexOfFirst { it.id == albumId }
                                             if (idx >= 0) idx + 1 else null
@@ -721,6 +831,18 @@ fun SearchScreen(
                 .background(brush = bottomGradientBrush)
         )
 
+        SnackbarHost(
+            hostState = historySnackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = if (imeTargetBottom > 8.dp) {
+                        imeTargetBottom + NavPillHeight + 16.dp
+                    } else {
+                        bottomBarHeightDp + 16.dp + (if (hasMiniPlayer) MiniPlayerHeight else 0.dp)
+                    }
+                )
+        )
 
     }
 
@@ -733,7 +855,8 @@ fun SearchScreen(
         }.value ?: false
         val removeFromListTrigger = remember(currentSong) {
             {
-                searchQuery = "$searchQuery "
+                // Re-run the same query (each request gets a fresh id) so the removed row goes.
+                playerViewModel.performSearch(playerViewModel.searchQuery)
             }
         }
 
@@ -1141,99 +1264,17 @@ private fun SearchResultYouTubeMusicItem(
 
 @Composable
 fun SearchResultSectionHeader(title: String) {
+    // Redesign 2: 18/22 sp bold section titles ("Songs", "Artists", ...).
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        style = RedesignType.SectionTitle,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .padding(top = 8.dp, bottom = 8.dp)
+            .semantics { heading() }
     )
 }
-
-@Composable
-fun SearchHistoryList(
-    historyItems: List<SearchHistoryItem>,
-    onHistoryClick: (String) -> Unit,
-    onHistoryDelete: (String) -> Unit,
-    onClearAllHistory: () -> Unit
-) {
-    val localDensity = LocalDensity.current
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                stringResource(R.string.search_recent_searches),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            if (historyItems.isNotEmpty()) {
-                TextButton(onClick = onClearAllHistory) {
-                    Text(stringResource(R.string.search_action_clear_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(
-                top = 8.dp,
-            )
-        ) {
-            items(historyItems, key = { "history_${it.id ?: it.query}" }, contentType = { "search_history" }) { item ->
-                SearchHistoryListItem(
-                    item = item,
-                    onHistoryClick = onHistoryClick,
-                    onHistoryDelete = onHistoryDelete
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SearchHistoryListItem(
-    item: SearchHistoryItem,
-    onHistoryClick: (String) -> Unit,
-    onHistoryDelete: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) { detectTapGestures(onTap = { onHistoryClick(item.query) }) }
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Icon(
-                imageVector = Icons.Rounded.History,
-                contentDescription = stringResource(R.string.search_cd_search_history_icon),
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = item.query,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        IconButton(onClick = { onHistoryDelete(item.query) }) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteForever,
-                contentDescription = stringResource(R.string.search_cd_delete_search_history_item),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
-
 
 @Composable
 fun EmptySearchResults(searchQuery: String, colorScheme: ColorScheme) {
@@ -1293,7 +1334,7 @@ fun SearchResultsList(
     results: List<SearchResultItem>,
     searchQuery: () -> String,
     playerViewModel: PlayerViewModel,
-    onItemSelected: () -> Unit,
+    onItemSelected: (SearchHistoryKind?, String?, String?, String?) -> Unit,
     playback: State<PlaybackRowState>,
     onSongMoreOptionsClick: (Song) -> Unit,
     navController: NavHostController,
@@ -1310,7 +1351,9 @@ fun SearchResultsList(
     getAlbumSelectionIndex: (Long) -> Int? = { null },
     onPlaylistLongPress: (Playlist) -> Unit = {},
     onPlaylistSelectionToggle: (Playlist) -> Unit = {},
-    getPlaylistSelectionIndex: (String) -> Int? = { null }
+    getPlaylistSelectionIndex: (String) -> Int? = { null },
+    /** The first song as the big "Top result" card (the All filter, not while selecting). */
+    showTopResult: Boolean = false
 ) {
     val localDensity = LocalDensity.current
 
@@ -1366,11 +1409,19 @@ fun SearchResultsList(
                 ?.let { "Search: $it" }
                 ?: "Search Results"
             playerViewModel.showAndPlaySong(song, playbackQueue, searchQueueName)
-            latestOnItemSelected()
+            latestOnItemSelected(SearchHistoryKind.SONG, song.id, song.title, song.albumArtUriString)
         }
     }
 
-    val imePadding = WindowInsets.ime.getBottom(localDensity).dp
+    // The search field rides above the keyboard in the nav pill, so with the keyboard up the list
+    // has to clear both. The animation *target* changes once per show/hide, not on every frame of
+    // the keyboard sliding, so this does not recompose the list while it moves. (It used to read
+    // the live inset in px as if it were dp.)
+    @OptIn(ExperimentalLayoutApi::class)
+    val imeTargetBottom = with(localDensity) {
+        WindowInsets.imeAnimationTarget.getBottom(localDensity).toDp()
+    }
+    val imePadding = if (imeTargetBottom > 8.dp) imeTargetBottom + NavPillHeight + 24.dp else 0.dp
     val systemBarPaddingBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding() + 94.dp
 
     LazyColumn(
@@ -1388,6 +1439,18 @@ fun SearchResultsList(
             bottom = if (imePadding <= 8.dp) (MiniPlayerHeight + systemBarPaddingBottom) else imePadding
         )
     ) {
+        val topSong = if (showTopResult) {
+            (groupedResults[SearchFilterType.SONGS]?.firstOrNull() as? SearchResultItem.SongItem)?.song
+        } else null
+        if (topSong != null) {
+            item(key = "top_result", contentType = "search_top_result") {
+                SearchTopResultCard(
+                    song = topSong,
+                    onClick = { onSongResultClick(topSong) },
+                    modifier = Modifier.padding(bottom = 14.dp)
+                )
+            }
+        }
         SEARCH_SECTION_ORDER.forEach { filterType ->
             val itemsForSection = groupedResults[filterType] ?: emptyList()
 
@@ -1455,7 +1518,7 @@ fun SearchResultsList(
                                         Timber.tag("SearchScreen")
                                             .d("Album clicked: ${item.album.title}")
                                         playerViewModel.playAlbum(item.album)
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.ALBUM, item.album.id.toString(), item.album.title, item.album.albumArtUriString)
                                     }
                                 }
                                 val onOpenClick = remember(
@@ -1467,7 +1530,7 @@ fun SearchResultsList(
                                             route = Screen.AlbumDetail.createRoute(item.album.id),
                                             patternToPop = Screen.AlbumDetail.route
                                         )
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.ALBUM, item.album.id.toString(), item.album.title, item.album.albumArtUriString)
                                     }
                                 }
                                 val isSelected = selectedAlbums.any { it.id == item.album.id }
@@ -1490,7 +1553,7 @@ fun SearchResultsList(
                                         Timber.tag("SearchScreen")
                                             .d("Artist clicked: ${item.artist.name}")
                                         playerViewModel.playArtist(item.artist)
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.ARTIST, item.artist.id.toString(), item.artist.name, item.artist.effectiveImageUrl)
                                     }
                                 }
                                 val onOpenClick = remember(
@@ -1502,7 +1565,7 @@ fun SearchResultsList(
                                             route = Screen.ArtistDetail.createRoute(item.artist.id),
                                             patternToPop = Screen.ArtistDetail.route
                                         )
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.ARTIST, item.artist.id.toString(), item.artist.name, item.artist.effectiveImageUrl)
                                     }
                                 }
                                 SearchResultArtistItem(
@@ -1530,7 +1593,7 @@ fun SearchResultsList(
                                         } else {
                                             playerViewModel.sendToast("Empty playlist")
                                         }
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.PLAYLIST, item.playlist.id, item.playlist.name, item.playlist.coverImageUri)
                                     }
                                 }
                                 val onOpenClick = remember(
@@ -1539,7 +1602,7 @@ fun SearchResultsList(
                                 ) {
                                     {
                                         navController.navigateSafely(Screen.PlaylistDetail.createRoute(item.playlist.id))
-                                        onItemSelected()
+                                        onItemSelected(SearchHistoryKind.PLAYLIST, item.playlist.id, item.playlist.name, item.playlist.coverImageUri)
                                     }
                                 }
                                 val isSelected = selectedPlaylists.any { it.id == item.playlist.id }
@@ -1571,6 +1634,7 @@ fun SearchResultsList(
                                             item.track.spotifyId,
                                             item.track.title
                                         )
+                                        onItemSelected(null, null, null, null)
                                     }
                                 )
                             }
@@ -1583,6 +1647,7 @@ fun SearchResultsList(
                                             item.track.videoId,
                                             item.track.title
                                         )
+                                        onItemSelected(null, null, null, null)
                                     }
                                 )
                             }
@@ -2000,3 +2065,124 @@ fun SearchFilterChip(
     )
 }
 
+/**
+ * The results filter: the same segmented track and springy pill as the Library tabs (owner item
+ * 2), equal-width segments in the order All, Songs, Artists, Albums, Playlists. Dragging the pill
+ * changes the filter once, on release, so results never re-filter under the finger.
+ */
+@Composable
+private fun SearchFilterGroup(
+    current: SearchFilterType,
+    onSelect: (SearchFilterType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val filters = SearchFilterGroupOrder
+    val titles = filters.map { type ->
+        stringResource(
+            when (type) {
+                SearchFilterType.ALL -> R.string.common_all
+                SearchFilterType.SONGS -> R.string.library_tab_songs
+                SearchFilterType.ALBUMS -> R.string.library_tab_albums
+                SearchFilterType.ARTISTS -> R.string.library_tab_artists
+                else -> R.string.library_tab_playlists
+            }
+        )
+    }
+    val selected = filters.indexOf(current).coerceAtLeast(0)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val driver = com.theveloper.pixelplay.presentation.components.redesign.rememberSelectionPillDriver(selected) { index ->
+        filters.getOrNull(index)?.let { latestOnSelect(it) }
+    }
+    com.theveloper.pixelplay.presentation.components.redesign.SegmentedPillTabs(
+        titles = titles,
+        selectedIndex = selected,
+        driver = driver,
+        modifier = modifier.fillMaxWidth(),
+        slotPadding = 10.dp,
+    )
+}
+
+private val SearchFilterGroupOrder = listOf(
+    SearchFilterType.ALL,
+    SearchFilterType.SONGS,
+    SearchFilterType.ARTISTS,
+    SearchFilterType.ALBUMS,
+    SearchFilterType.PLAYLISTS,
+)
+
+/**
+ * "Top result" (redesign 2, AndroidSearchResults mockup): tertiaryContainer card, 28 dp corners,
+ * 14 dp padding, 88 dp art with 20 dp corners, 14 dp gap, "Top result" 12/16 sp medium, the title
+ * 26/32 sp bold, artist 14/20, "Song" 13/18; a 64 dp cookie play button on the right. The whole
+ * card plays the song (same handler as its row).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SearchTopResultCard(
+    song: Song,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(scheme.tertiaryContainer)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        SmartImage(
+            model = song.albumArtUriString,
+            contentDescription = null,
+            shape = RoundedCornerShape(20.dp),
+            targetSize = TopResultArtSize,
+            modifier = Modifier.size(88.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.search_top_result),
+                style = RedesignType.Label.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+                color = scheme.onTertiaryContainer
+            )
+            Text(
+                text = song.title,
+                style = RedesignType.ScreenTitle.copy(fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
+                color = scheme.onTertiaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.displayArtist,
+                style = RedesignType.Label.copy(fontWeight = FontWeight.Normal),
+                color = scheme.onTertiaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stringResource(R.string.search_history_kind_song),
+                style = RedesignType.RowSubtitle,
+                color = scheme.onTertiaryContainer,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape())
+                .background(scheme.onTertiaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(R.string.common_play),
+                tint = scheme.tertiaryContainer,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+    }
+}
+
+private val TopResultArtSize = coil.size.Size(264, 264)

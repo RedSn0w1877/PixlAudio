@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music brain, stage 1 (docs/brain-spec.md, section 8). English only for now; other locales fall back. -->
+<resources>
+    <!-- Stations (8.3) -->
+    <string name="brain_start_station">Start station</string>
+    <string name="brain_start_station_song_supporting">Keeps playing music like this song</string>
+    <string name="brain_start_station_artist_supporting">Keeps playing music like this artist</string>
+    <string name="brain_station_queue_name">Station · %1$s</string>
+    <string name="brain_station_title">Station · %1$s</string>
+    <string name="brain_station_subtitle_song">Music like this song, picked as you listen</string>
+    <string name="brain_station_subtitle_artist">This artist and music close to them</string>
+    <string name="brain_station_off_while_casting">Stations don\'t work while casting. Stop casting to start one.</string>
+    <string name="brain_station_nothing_to_start">Nothing to start from yet. Add a song by %1$s first.</string>
+
+    <string name="brain_start_artist_station">Start artist station</string>
+    <string name="brain_start_artist_station_supporting">Plays this artist and music close to them</string>
+    <string name="brain_start_album_station">Start station from this album</string>
+    <string name="brain_start_playlist_station">Start station from this playlist</string>
+    <string name="brain_station_subtitle_album">Music like this album, picked as you listen</string>
+    <string name="brain_station_subtitle_playlist">Music like this playlist, picked as you listen</string>
+    <string name="brain_station_nothing_found">Couldn\'t find music for %1$s right now. Try again in a moment.</string>
+
+    <!-- Familiar / Blend / Discover (8.3) -->
+    <string name="brain_novelty_familiar">Familiar</string>
+    <string name="brain_novelty_blend">Blend</string>
+    <string name="brain_novelty_discover">Discover</string>
+    <string name="brain_novelty_cd">How much new music the picks hold</string>
+
+    <!-- Why this song (8.8) -->
+    <string name="brain_why_radio_fans">Fans of %1$s also play this</string>
+    <string name="brain_why_because_liked">Because you liked %1$s</string>
+    <string name="brain_why_because_listened">Because you listened to %1$s</string>
+    <string name="brain_why_artist_more">More from %1$s</string>
+    <string name="brain_why_on_repeat">On repeat lately</string>
+    <string name="brain_why_similar_artist">Close to %1$s</string>
+    <string name="brain_why_new_release">New from %1$s</string>
+    <string name="brain_why_sheet_title">Why this song</string>
+    <string name="brain_why_sheet_basis">Picks are based on what you play.</string>
+    <string name="brain_why_cd">Why this song was picked</string>
+
+    <!-- Feedback (8.5) -->
+    <string name="brain_not_for_me">Not for me</string>
+    <string name="brain_not_for_me_supporting">Skips it and keeps it out of your mixes</string>
+    <string name="brain_not_for_me_done">Got it. You won\'t hear this in mixes again.</string>
+    <string name="brain_not_for_me_failed">Couldn\'t save that. Remove a few taste changes first.</string>
+    <string name="brain_less_from">Less from %1$s</string>
+    <string name="brain_less_from_done">You\'ll hear less from %1$s.</string>
+    <string name="brain_more_like_this">More like this</string>
+    <string name="brain_more_like_this_supporting">Leans your picks that way for two weeks</string>
+    <string name="brain_more_like_done">Got it. More like %1$s for a while.</string>
+    <string name="brain_dont_count">Don\'t count this</string>
+    <string name="brain_dont_count_supporting">Keeps this song out of what your picks are based on</string>
+    <string name="brain_dont_count_done">This won\'t shape your picks.</string>
+    <string name="brain_dont_count_hour">Don\'t count the last hour</string>
+    <string name="brain_dont_count_hour_supporting">Leaves everything you played in the last hour out of your picks</string>
+    <string name="brain_dont_count_nothing">There was nothing to leave out.</string>
+    <string name="brain_mute_artist">Mute %1$s</string>
+    <string name="brain_mute_artist_offer">You already hear less from %1$s. Mute them?</string>
+    <string name="brain_mute_artist_done">You won\'t hear %1$s in your picks.</string>
+    <string name="brain_private_session">Private session</string>
+    <string name="brain_private_session_body">Plays aren\'t counted in your picks until you switch this off. It switches off when the app restarts.</string>
+    <string name="brain_private_pill">Private</string>
+    <string name="brain_private_pill_cd">Private session is on. Tap to end it.</string>
+    <string name="brain_refresh_picks">Refresh picks</string>
+    <string name="brain_why_fact_artist_finished">You finished %1$d of your last %2$d plays by this artist</string>
+    <string name="brain_why_fact_track_finished">You\'ve finished this %1$d times</string>
+    <string name="brain_why_fact_year">Out in %1$d</string>
+    <string name="brain_recent_save">Save</string>
+    <string name="brain_undo">Undo</string>
+    <string name="brain_undone">Undone</string>
+    <string name="brain_like">Like</string>
+    <string name="brain_liked">Liked</string>
+
+    <!-- Home (8.1) -->
+    <string name="brain_home_because_listened">Because you listened to %1$s</string>
+    <string name="brain_home_because_listened_subtitle">Music you don\'t have yet</string>
+
+    <string name="brain_home_new_releases">New from artists you play</string>
+    <string name="brain_home_new_releases_subtitle">Fresh releases from music in your library</string>
+
+    <!-- Daily Mix and Your Mix (8.2) -->
+    <string name="brain_mix_save">Save</string>
+    <string name="brain_mix_saved">Saved</string>
+
+    <!-- Developer mode: the engine that ranks the mixes -->
+    <string name="brain_engine_title">Music engine</string>
+    <string name="brain_engine_subtitle">Rank Daily Mix and Your Mix with the new engine. Off uses the old one. Regenerate the daily mix to see the change.</string>
+    <string name="brain_spotify_shapes_title">Use my Spotify music to shape picks</string>
+    <string name="brain_spotify_shapes_subtitle">Your Spotify likes, top lists and listening history count towards your picks. Off takes them out at the next rebuild.</string>
+    <string name="brain_export_title">Export play events</string>
+    <string name="brain_export_subtitle">Writes your play log to a file on this phone, for measuring the picks on a computer. Nothing is uploaded.</string>
+    <string name="brain_export_action">Export</string>
+    <string name="brain_export_done">Saved to %1$s</string>
+    <string name="brain_export_failed">Couldn\'t write the file</string>
+    <string name="brain_refresh_title">Background music search</string>
+    <string name="brain_refresh_subtitle">Looks up music like your favourites once a day on Wi-Fi, so your mixes have new songs in them</string>
+
+    <!-- How picks work (8.9) -->
+    <string name="brain_how_picks_work">How picks work</string>
+    <string name="brain_how_intro">Picks are based on what you play: what you finish, what you skip and what you save.</string>
+    <string name="brain_promise_paid_title">Nobody can pay to be in your picks</string>
+    <string name="brain_promise_repeat_title">Less repetition</string>
+    <string name="brain_promise_repeat_body">A song is never in two mixes on the same day, and a new song you skipped three times stays away for 60 days.</string>
+    <string name="brain_promise_why_title">You can see why, and change it</string>
+    <string name="brain_promise_why_body">A pick shows why it is there when there is a reason to give. Changes apply from the next track and can be undone.</string>
+    <string name="brain_promise_playlists_title">Nothing is slipped into your playlists</string>
+    <string name="brain_promise_playlists_body">Picks are never added to your playlists or your library. Autoplay has an off switch, and a station plays until you start something else.</string>
+    <string name="brain_promise_phone_title">It stays on your phone</string>
+    <string name="brain_promise_phone_body">Looking up songs and facts contacts public music catalogues without an account; they see an IP address and the artist or song looked up. The assistant\'s cloud mode sends the conversation.</string>
+    <string name="brain_how_autoplay_title">Autoplay</string>
+    <string name="brain_how_autoplay_body">Keeps playing when your queue ends</string>
+    <string name="brain_how_taste_changes">Taste changes</string>
+    <string name="brain_how_taste_changes_body">Everything you told the picks, with undo</string>
+
+    <!-- Developer mode > Brain data (stage 2b). Developer-facing; plain words, sentence case. -->
+    <string name="brain_data_title">Brain data</string>
+    <string name="brain_data_row_title">Brain data</string>
+    <string name="brain_data_row_subtitle">The genre atlas, what is known about your tracks and what each source was asked today</string>
+    <string name="brain_data_atlas_section">Genre atlas</string>
+    <string name="brain_data_atlas_version">Version %1$d, %2$d genres in %3$d families</string>
+    <string name="brain_data_atlas_described">%1$d genres have a description of how they sound</string>
+    <string name="brain_data_atlas_missing">The atlas could not be read</string>
+    <string name="brain_data_known_section">What is known about your tracks</string>
+    <string name="brain_data_known_none">Nothing yet. The daily refresh fills this in while you are not playing music, on Wi-Fi.</string>
+    <string name="brain_data_known_tracks">%1$d tracks have facts stored</string>
+    <string name="brain_data_known_genre">%1$d with a genre (%2$d%%)</string>
+    <string name="brain_data_known_year">%1$d with a year (%2$d%%)</string>
+    <string name="brain_data_known_popularity">%1$d with a popularity (%2$d%%)</string>
+    <string name="brain_data_known_energy">%1$d with an energy and a mood (%2$d%%)</string>
+    <string name="brain_data_known_tempo">%1$d with a tempo (%2$d%%)</string>
+    <string name="brain_data_known_artists">%1$d artists known, %2$d with a genre</string>
+    <string name="brain_data_known_misses">%1$d lookups are waiting out a quiet period after finding nothing</string>
+    <string name="brain_data_sources_section">Sources</string>
+    <string name="brain_data_source_today">%1$d of %2$d requests today</string>
+    <string name="brain_data_source_answered">%1$d tracks answered</string>
+    <string name="brain_data_source_last">Last asked %1$s</string>
+    <string name="brain_data_source_never">Not asked yet</string>
+    <string name="brain_data_source_remote_off">Switched off for every phone</string>
+    <string name="brain_data_spotify_section">Spotify</string>
+    <string name="brain_data_spotify_genres">%1$d of %2$d top and followed artists came with genres</string>
+    <string name="brain_data_spotify_genres_none">None of %1$d top and followed artists came with genres. Spotify may no longer send them to this app.</string>
+    <string name="brain_data_spotify_off">Off: Spotify facts and genres are not used</string>
+    <string name="brain_data_spotify_empty">No top or followed artists synced yet</string>
+    <string name="brain_data_youtube_today">YouTube Music: %1$d of %2$d requests today</string>
+    <string name="brain_data_last_run">Last refresh %1$s: %2$d radios, %3$d artists, %4$d releases, %5$d tracks filled in. Ended: %6$s</string>
+    <string name="brain_data_stop_done">finished</string>
+    <string name="brain_data_stop_off">a switch was off</string>
+    <string name="brain_data_stop_playing">music was playing</string>
+    <string name="brain_data_stop_budget">every YouTube request for the day was used</string>
+    <string name="brain_data_stop_time">it ran out of time</string>
+    <string name="brain_data_last_run_none">The daily refresh has not run yet</string>
+    <string name="brain_data_ago_minutes">%1$d minutes ago</string>
+    <string name="brain_data_ago_hours">%1$d hours ago</string>
+    <string name="brain_data_ago_days">%1$d days ago</string>
+    <string name="brain_data_ago_now">just now</string>
+    <string name="brain_station_subtitle_genre">Music like your songs in this genre, picked as you listen</string>
+    <string name="brain_station_genre_nothing">No songs in your library under %1$s yet. Add one and a station can start from it.</string>
+    <!-- Stage 2b, milestone 2: the new Home, the made-for-you lists, the picker and the setup page (docs/brain-spec.md, 8.1, 8.2, 8.10) -->
+    <string name="brain_home_made_for_you">Made for you</string>
+    <string name="brain_home_new_from_loved">New from artists you love</string>
+    <string name="brain_home_on_repeat_subtitle">What you have played most in the last month</string>
+    <string name="brain_home_rediscover_subtitle">Songs you loved and have not played in a while</string>
+    <string name="brain_home_stations">Stations for you</string>
+    <string name="brain_home_stations_subtitle">Start one from a genre or a mood in your library</string>
+    <string name="brain_home_step_sideways">A step sideways</string>
+    <string name="brain_home_step_sideways_subtitle">%1$s sits next to what you play, and you have not played any of it yet</string>
+    <string name="brain_home_more_like_album">More like %1$s</string>
+    <string name="brain_home_more_like_album_subtitle">Music close to an album you just finished</string>
+    <string name="brain_home_could_not_play">Could not play that right now. Try again in a moment.</string>
+    <string name="brain_mix_daily">Daily Mix</string>
+    <string name="brain_mix_daily_n">Daily Mix %1$d</string>
+    <string name="brain_mix_your">Your Mix</string>
+    <string name="brain_mix_your_subtitle">Everything you play, in one list</string>
+    <string name="brain_mix_first_listen">First Listen</string>
+    <string name="brain_mix_first_listen_week">Week of %1$s</string>
+    <string name="brain_mix_just_dropped">Just Dropped</string>
+    <string name="brain_mix_just_dropped_subtitle">New releases from artists you play</string>
+    <string name="brain_mix_on_repeat">On Repeat</string>
+    <string name="brain_mix_rediscover">Rediscover</string>
+    <string name="brain_mix_nothing_yet">There is nothing in this list yet. It fills in as the app finds music close to what you play.</string>
+    <string name="brain_why_adjacent_genre">A genre next to what you play</string>
+    <string name="home_daypart_morning">morning</string>
+    <string name="home_daypart_afternoon">afternoon</string>
+    <string name="home_daypart_evening">evening</string>
+    <string name="home_daypart_night">night</string>
+    <string name="home_chip_for_you">For you</string>
+    <string name="home_chip_mixes">Mixes</string>
+    <string name="home_chip_spatial">Spatial</string>
+    <string name="home_chip_new">New</string>
+    <string name="home_jump_back_in">Jump back in</string>
+    <string name="home_songs_count">%1$d songs</string>
+    <string name="home_getting_to_know">Getting to know your music · %1$d of %2$d</string>
+    <string name="home_artist_picker_card">Tell us three artists and Home has something to start from.</string>
+    <string name="pick_artists_title">Pick three artists you love</string>
+    <string name="pick_artists_subtitle">Search for an artist, pick up to three, and your mixes start from them.</string>
+    <string name="pick_artists_search">Search for an artist</string>
+    <string name="pick_artists_start">Start with %1$d</string>
+    <string name="pick_artists_starting">Starting</string>
+    <string name="pick_artists_failed">Could not reach those artists right now. Check your connection and try again.</string>
+    <string name="setup_taste_title">How much new music?</string>
+    <string name="setup_taste_subtitle">Pick how much of what you hear should be new to you. You can change it later from the queue.</string>
+    <string name="setup_taste_familiar_hint">Mostly songs you already know</string>
+    <string name="setup_taste_blend_hint">A mix of your music and new music</string>
+    <string name="setup_taste_discover_hint">As much new music as it can find</string>
+    <string name="setup_taste_import_history">Import your listening history</string>
+    <string name="setup_taste_footer">There are no questions to answer. Picks follow what you play from here.</string>
+
+    <!-- Your sound (docs/brain-spec.md, 8.6). The word "learn" appears only in the two strings the copy test names; every line follows the model's real state. -->
+    <string name="brain_sound_title">Your sound</string>
+    <string name="brain_sound_row_subtitle">What you play, worked out on your phone</string>
+    <string name="brain_sound_empty">Play some music and this page fills in.</string>
+    <string name="brain_sound_now">Right now</string>
+    <string name="brain_sound_now_hint">The last 28 days</string>
+    <string name="brain_sound_island_unnamed">Another side of your taste</string>
+    <string name="brain_sound_share">%1$d%%</string>
+    <string name="brain_sound_genres">Genres</string>
+    <string name="brain_sound_eras">Eras</string>
+    <string name="brain_sound_decade">%1$ds</string>
+    <string name="brain_sound_day">Through the day</string>
+    <string name="brain_sound_daypart_morning">Mornings</string>
+    <string name="brain_sound_daypart_afternoon">Afternoons</string>
+    <string name="brain_sound_daypart_evening">Evenings</string>
+    <string name="brain_sound_daypart_night">Nights</string>
+    <string name="brain_sound_daypart_line">%1$s: most often %2$s</string>
+    <string name="brain_sound_months">Over months</string>
+    <plurals name="brain_sound_month_line">
+        <item quantity="one">%1$s · %2$d play</item>
+        <item quantity="other">%1$s · %2$d plays</item>
+    </plurals>
+    <string name="brain_sound_newfam">New and familiar</string>
+    <string name="brain_sound_novelty">Last week %1$d%% of what you played was new to you.</string>
+    <string name="brain_sound_model">How well I know you</string>
+    <string name="brain_sound_model_getting">Still getting to know you</string>
+    <string name="brain_sound_model_getting_count">%1$d of %2$d plays so far</string>
+    <string name="brain_sound_model_standard">Your picks use the standard recipe for now.</string>
+    <string name="brain_sound_model_standard_acc">On plays I could check, the standard recipe gets %1$d%% of your finishes and skips right.</string>
+    <plurals name="brain_sound_model_learning">
+        <item quantity="one">Learning from %1$d play.</item>
+        <item quantity="other">Learning from %1$d plays.</item>
+    </plurals>
+    <string name="brain_sound_model_acc">On plays I could check, I get %1$d%% of your finishes and skips right.</string>
+    <string name="brain_sound_model_acc_before">A month ago it was %1$d%%.</string>
+    <string name="brain_sound_model_acc_prior">The standard recipe gets %1$d%% of the same plays.</string>
+    <string name="brain_sound_control">One session in ten uses the standard recipe as a check. Over the same weeks, %1$d%% of its picks were finished, against %2$d%% of the picks made with the weights in use.</string>
+    <string name="brain_sound_control_waiting">One session in ten uses the standard recipe as a check. The two rates show once each side has %1$d plays over the same weeks.</string>
+    <string name="brain_sound_controls">Controls</string>
+    <string name="brain_sound_reset">Reset what I\'ve learned</string>
+    <string name="brain_sound_reset_subtitle">Your plays, blocked artists and taste changes stay. The weights go back to the standard recipe, and what you played still counts.</string>
+    <string name="brain_sound_reset_title">Reset what I\'ve learned?</string>
+    <string name="brain_sound_reset_body">The weights go back to the standard recipe and start again from now. What you played still counts, and nothing is deleted.</string>
+    <string name="brain_sound_reset_confirm">Reset</string>
+    <string name="brain_sound_reset_done">Back to the standard recipe.</string>
+    <string name="brain_sound_footer">All of this is worked out on your phone.</string>
+
+    <!-- Genre pages (8.7): atlas facts only. -->
+    <string name="brain_genre_comes_from">Comes from</string>
+    <string name="brain_genre_branches">Branches</string>
+    <string name="brain_genre_close_to">Close to</string>
+    <string name="brain_genre_shaped_by">Shaped by</string>
+    <string name="brain_genre_play_station">Play station</string>
+    <string name="brain_genre_nothing">Nothing of yours is under this genre yet.</string>
+
+    <!-- Stage 3 completion: the daypart mix shelf (8.1) -->
+    <string name="brain_home_daypart_weekday_morning">Your weekday mornings</string>
+    <string name="brain_home_daypart_weekday_day">Your weekday afternoons</string>
+    <string name="brain_home_daypart_weekday_evening">Your weekday evenings</string>
+    <string name="brain_home_daypart_weekday_night">Your weeknights</string>
+    <string name="brain_home_daypart_weekend_morning">Your weekend mornings</string>
+    <string name="brain_home_daypart_weekend_day">Your weekend afternoons</string>
+    <string name="brain_home_daypart_weekend_evening">Your weekend evenings</string>
+    <string name="brain_home_daypart_weekend_night">Your weekend nights</string>
+    <string name="brain_home_daypart_subtitle">Music from the side of your taste you play at this time of the week</string>
+
+    <!-- Stage 3 completion: Lately, island and genre tap-throughs, the genre page's own sections (8.6, 8.7) -->
+    <string name="brain_sound_lately">Lately</string>
+    <string name="brain_sound_lately_up">Up: %1$s</string>
+    <string name="brain_sound_lately_down">Down: %1$s</string>
+    <string name="brain_sound_island_artists">Top artists</string>
+    <string name="brain_sound_island_songs">Top songs</string>
+    <string name="brain_sound_island_play_station">Play station</string>
+    <string name="brain_sound_island_more">More of this</string>
+    <string name="brain_sound_island_less">Less of this</string>
+    <string name="brain_sound_island_close">Close</string>
+    <string name="brain_sound_family_open">Show the genres inside</string>
+    <string name="brain_genre_key_artists">Key artists</string>
+    <string name="brain_genre_from_library">From your library</string>
+    <string name="brain_genre_you">You and this genre</string>
+    <string name="brain_genre_you_first">First played %1$s</string>
+    <plurals name="brain_genre_you_share">
+        <item quantity="one">%1$d%% of your listening, %2$d play</item>
+        <item quantity="other">%1$d%% of your listening, %2$d plays</item>
+    </plurals>
+    <string name="brain_genre_unavailable">Nothing to show for this genre.</string>
+    <string name="brain_genre_you_top">Played most</string>
+    <string name="brain_genre_more">More of this</string>
+    <string name="brain_genre_less">Less of this</string>
+    <string name="brain_genre_more_done">Got it. You will hear more %1$s.</string>
+    <string name="brain_genre_less_done">Got it. You will hear less %1$s.</string>
+    <string name="brain_genre_adjust_failed">That change could not be saved.</string>
+    <!-- Ask Taizo's cards, the factors of a pick, set notes and the weekly note (stage 4, docs/brain-spec.md 9.3) -->
+    <plurals name="brain_taizo_mix_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="brain_taizo_mix_play">Play</string>
+    <string name="brain_taizo_mix_new_label">New playlist</string>
+    <string name="brain_taizo_mix_save">Save</string>
+    <string name="brain_taizo_mix_saved">Saved</string>
+    <string name="brain_taizo_mix_updating">Updating</string>
+    <string name="brain_taizo_mix_failed">That did not work. Try again.</string>
+    <string name="brain_taizo_mix_seed_not_used">I could not load songs like what you started from just now, so this mix may not follow it.</string>
+    <string name="brain_taizo_mix_not_applied">Some of what you asked for could not be applied, because PixlAudio has no data on it yet.</string>
+    <string name="brain_taizo_less_done">Done. You will get less %1$s.</string>
+    <string name="brain_taizo_less_undo">Undo</string>
+    <string name="brain_taizo_less_failed">Could not change that.</string>
+    <string name="brain_why_factors_up">What helped: %1$s</string>
+    <string name="brain_why_factors_down">What held it back: %1$s</string>
+    <string name="brain_weekly_note_title">This week</string>
+    <string name="brain_assist_title">Let Taizo help the engine</string>
+    <string name="brain_assist_body">Taizo can name your taste islands, suggest artists you may not know once a week, and add genres to songs that no source knows, a batch at a time. It sends genre names, artist names and song titles to the cloud assistant, never play counts or dates, and it counts against your monthly allowance. Off unless you turn it on.</string>
+    <string name="brain_taizo_station_started">Started a station from %1$s.</string>
+    <string name="brain_taizo_station_not_found">I could not find %1$s in your library, your genres or your playlists, so I did not start a station.</string>
+
+    <!-- Developer mode > Maintenance (stage 5): what the phone measured from the song that is playing. Developer-facing; plain words. -->
+    <string name="brain_measure_title">Tempo and loudness</string>
+    <string name="brain_measure_none">Play a song to see what the phone measures from it</string>
+    <string name="brain_measure_waiting">Waiting a few seconds into the song</string>
+    <string name="brain_measure_measuring">Listening to 40 seconds of it now</string>
+    <string name="brain_measure_measuring_file">Listening to 40 seconds of the downloaded file now</string>
+    <string name="brain_measure_wifi">Waits for Wi-Fi (only downloaded songs are measured on mobile data)</string>
+    <string name="brain_measure_off">Off while the new picks engine is off</string>
+    <string name="brain_measure_unknown">This song could not be matched to a recording</string>
+    <string name="brain_measure_failed">Could not decode this song; tries again tomorrow</string>
+    <string name="brain_measure_gave_up">Gave up on this song after three tries</string>
+    <string name="brain_measure_tempo">%1$s bpm, %2$d%% sure</string>
+    <string name="brain_measure_tempo_none">No steady beat</string>
+    <string name="brain_measure_loudness">%1$s LUFS</string>
+    <string name="brain_measure_loudness_none">loudness unknown</string>
+    <string name="brain_measure_used">used for flow</string>
+    <string name="brain_measure_not_used">kept only when no other tempo is known</string>
+    <string name="brain_measure_took">%1$s s</string>
+</resources>

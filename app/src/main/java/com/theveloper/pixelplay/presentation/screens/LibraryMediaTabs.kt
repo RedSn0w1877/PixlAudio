@@ -12,6 +12,8 @@ import com.theveloper.pixelplay.presentation.components.rememberAppGridState
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.theveloper.pixelplay.presentation.components.motion.rememberFirstAppearanceStagger
+import com.theveloper.pixelplay.presentation.components.motion.staggerIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -217,7 +219,7 @@ fun LibraryAlbumsTab(
             } else {
                 LazyVerticalGrid(
                     modifier = Modifier
-                        .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
                         .clip(
                             RoundedCornerShape(
                                 topStart = 16.dp,
@@ -229,8 +231,8 @@ fun LibraryAlbumsTab(
                         .fillMaxSize(),
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(bottom = bottomBarHeight + MiniPlayerHeight + ListExtraBottomGap + 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(8, key = { "skeleton_album_grid_$it" }) {
                         AlbumGridItemRedesigned(
@@ -254,6 +256,7 @@ fun LibraryAlbumsTab(
 
         else -> {
             Box(modifier = Modifier.fillMaxSize()) {
+                val stagger = rememberFirstAppearanceStagger(hasContent = true)
                 val albumsPullToRefreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -291,6 +294,7 @@ fun LibraryAlbumsTab(
                                     key = { index -> albums.peek(index)?.id ?: "album_placeholder_$index" },
                                     contentType = { "album_list_item" }
                                 ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                     val album = albums[index]
                                     if (album != null) {
                                         // Remembered: getAlbumColorSchemeFlow returns a new read-only
@@ -329,6 +333,7 @@ fun LibraryAlbumsTab(
                                         )
                                     }
                                 }
+}
                             }
                             val bottomPadding = if (hasCurrentSong)
                                 bottomBarHeight + MiniPlayerHeight + 16.dp
@@ -346,7 +351,7 @@ fun LibraryAlbumsTab(
                             val activeGridState = if (albums.itemCount > 0) gridState else dummyGridState
                             LazyVerticalGrid(
                                 modifier = Modifier
-                                    .padding(start = 14.dp, end = if (LocalShowScrollbar.current && (activeGridState.canScrollForward || activeGridState.canScrollBackward)) 24.dp else 14.dp, bottom = 6.dp)
+                                    .padding(start = 16.dp, end = if (LocalShowScrollbar.current && (activeGridState.canScrollForward || activeGridState.canScrollBackward)) 24.dp else 16.dp, bottom = 6.dp)
                                     .clip(
                                         RoundedCornerShape(
                                             topStart = 16.dp,
@@ -358,14 +363,15 @@ fun LibraryAlbumsTab(
                                 state = activeGridState,
                                 columns = GridCells.Fixed(2),
                                 contentPadding = PaddingValues(bottom = bottomBarHeight + MiniPlayerHeight + ListExtraBottomGap + 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 items(
                                     count = albums.itemCount,
                                     key = { index -> albums.peek(index)?.id ?: "album_grid_placeholder_$index" },
                                     contentType = { "album_grid_item" }
                                 ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                     val album = albums[index]
                                     if (album != null) {
                                         // Remembered: getAlbumColorSchemeFlow returns a new read-only
@@ -404,6 +410,7 @@ fun LibraryAlbumsTab(
                                         )
                                     }
                                 }
+}
                             }
 
                             val bottomPadding = if (hasCurrentSong)
@@ -548,6 +555,7 @@ fun LibraryArtistsTab(
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
+                val stagger = rememberFirstAppearanceStagger(hasContent = true)
                 val genresPullToRefreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -584,6 +592,7 @@ fun LibraryArtistsTab(
                                 key = { index -> artists.peek(index)?.id ?: "artist_placeholder_$index" },
                                 contentType = { "artist" }
                             ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                 val artist = artists[index]
                                 if (artist != null) {
                                     val rememberedOnClick = remember(artist.id, onArtistClick) {
@@ -598,6 +607,7 @@ fun LibraryArtistsTab(
                                     )
                                 }
                             }
+}
                         }
 
                         val bottomPadding = if (hasCurrentSong)

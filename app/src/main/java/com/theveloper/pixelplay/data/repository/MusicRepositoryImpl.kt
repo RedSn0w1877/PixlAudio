@@ -23,12 +23,9 @@ import javax.inject.Singleton
 import androidx.core.net.toUri
 import com.theveloper.pixelplay.data.database.FavoritesDao
 import com.theveloper.pixelplay.data.database.MusicDao
-import com.theveloper.pixelplay.data.database.SearchHistoryDao
-import com.theveloper.pixelplay.data.database.SearchHistoryEntity
 import com.theveloper.pixelplay.data.database.SongEntity
 import com.theveloper.pixelplay.data.database.toAlbum
 import com.theveloper.pixelplay.data.database.toArtist
-import com.theveloper.pixelplay.data.database.toSearchHistoryItem
 import com.theveloper.pixelplay.data.database.toSong
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Artist
@@ -38,7 +35,6 @@ import com.theveloper.pixelplay.data.model.LyricsSourcePreference
 import com.theveloper.pixelplay.data.model.MusicFolder
 import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.SearchFilterType
-import com.theveloper.pixelplay.data.model.SearchHistoryItem
 import com.theveloper.pixelplay.data.model.SearchResultItem
 import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.data.model.FolderSource
@@ -83,14 +79,16 @@ class MusicRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val playlistPreferencesRepository: PlaylistPreferencesRepository,
-    private val searchHistoryDao: SearchHistoryDao,
     private val musicDao: MusicDao,
     private val lyricsRepository: LyricsRepository,
     private val songRepository: SongRepository,
     private val favoritesDao: FavoritesDao,
     private val artistImageRepository: ArtistImageRepository,
     private val folderTreeBuilder: FolderTreeBuilder,
-    private val spotifyDao: com.theveloper.pixelplay.data.database.SpotifyDao
+    private val spotifyDao: com.theveloper.pixelplay.data.database.SpotifyDao,
+    // Like on a track from outside the library imports it first (docs/brain-spec.md, 7.2 point 7).
+    // A Provider: the saver sits on top of the Spotify importer and is only needed on that one path.
+    private val engineTrackSaver: javax.inject.Provider<com.theveloper.pixelplay.data.brain.EngineTrackSaver>? = null
 ) : MusicRepository {
 
     companion object {
@@ -603,31 +601,6 @@ class MusicRepositoryImpl @Inject constructor(
         }.flowOn(Dispatchers.Default)
     }
 
-    override suspend fun addSearchHistoryItem(query: String) {
-        withContext(Dispatchers.IO) {
-            searchHistoryDao.deleteByQuery(query)
-            searchHistoryDao.insert(SearchHistoryEntity(query = query, timestamp = System.currentTimeMillis()))
-        }
-    }
-
-    override suspend fun getRecentSearchHistory(limit: Int): List<SearchHistoryItem> {
-        return withContext(Dispatchers.IO) {
-            searchHistoryDao.getRecentSearches(limit).map { it.toSearchHistoryItem() }
-        }
-    }
-
-    override suspend fun deleteSearchHistoryItemByQuery(query: String) {
-        withContext(Dispatchers.IO) {
-            searchHistoryDao.deleteByQuery(query)
-        }
-    }
-
-    override suspend fun clearSearchHistory() {
-        withContext(Dispatchers.IO) {
-            searchHistoryDao.clearAll()
-        }
-    }
-
     override fun getMusicByGenre(genreId: String): Flow<List<Song>> {
         return combine(
             userPreferencesRepository.mockGenresEnabledFlow,
@@ -810,6 +783,13 @@ class MusicRepositoryImpl @Inject constructor(
     override suspend fun setFavoriteStatus(songId: String, isFavorite: Boolean) = withContext(Dispatchers.IO) {
         val id = songId.toLongOrNull() ?: return@withContext
         if (isFavorite) {
+            // Every Like goes through here (player, notification, widget, watch, multi-select): a
+            // track the engine played becomes a library track before it becomes a favourite, or the
+            // favourite would point at nothing.
+            engineTrackSaver?.get()?.let { saver ->
+                saver.onLiked(songId)
+                saver.saveIfEngineTrack(songId)
+            }
             favoritesDao.setFavorite(
                 com.theveloper.pixelplay.data.database.FavoritesEntity(
                     songId = id,

@@ -93,6 +93,16 @@ fun AppNavigation(
         }
     }
 
+    // A song's options raised "Song Drop": open the picker (Song Tap, as a sender) from wherever the sheet was.
+    val songDrop: com.theveloper.pixelplay.presentation.viewmodel.SongDropViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    LaunchedEffect(songDrop, navController) {
+        songDrop.requests.collect {
+            // The full player sits over every screen: put it away so the picker can be seen.
+            playerViewModel.collapsePlayerSheet()
+            navController.navigateSafely(Screen.SongTap.route)
+        }
+    }
+
     startDestination?.let { initialRoute ->
       // Lets empty states ("Connect Spotify") open the Spotify dashboard without threading a callback.
       CompositionLocalProvider(
@@ -553,6 +563,50 @@ fun AppNavigation(
                 }
             }
             composable(
+                Screen.MixDetail.route,
+                arguments = listOf(androidx.navigation.navArgument("mixId") { type = androidx.navigation.NavType.StringType }),
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.MixDetailScreen(playerViewModel = playerViewModel, navController = navController)
+                }
+            }
+            composable(
+                Screen.ArtistPicker.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.ArtistPickerScreen(navController = navController)
+                }
+            }
+            composable(
+                Screen.YourSound.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.YourSoundScreen(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            composable(
+                Screen.EndlessIntro.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.EndlessIntroScreen(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            composable(
+                Screen.GenrePage.route,
+                arguments = listOf(androidx.navigation.navArgument("atlasId") { type = androidx.navigation.NavType.StringType }),
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.GenrePageScreen(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            composable(
+                Screen.BrainData.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.BrainDataScreen(navController = navController)
+                }
+            }
+            composable(
                 Screen.ListeningHistory.route,
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
@@ -588,6 +642,27 @@ fun AppNavigation(
                         navController = navController,
                         playerViewModel = playerViewModel
                     )
+                }
+            }
+            composable(
+                Screen.SongTap.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.songtap.SongTapScreen(navController = navController)
+                }
+            }
+            composable(
+                Screen.SongTapDiagnostics.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.songtap.SongTapDiagnosticsScreen(navController = navController)
+                }
+            }
+            composable(
+                Screen.RingCodeDiagnostics.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.songtap.RingCodeDiagnosticsScreen(navController = navController)
                 }
             }
             composable(

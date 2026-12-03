@@ -3,6 +3,7 @@ package com.theveloper.pixelplay.presentation.model
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.theveloper.pixelplay.R
 
@@ -60,6 +62,18 @@ enum class SettingsCategory(
         titleRes = R.string.settings_category_sing_title,
         subtitleRes = R.string.settings_category_sing_subtitle,
         icon = Icons.Rounded.Mic
+    ),
+    ENDLESS(
+        id = "endless",
+        titleRes = R.string.endless_settings_title,
+        subtitleRes = R.string.endless_settings_subtitle,
+        icon = Icons.Rounded.AllInclusive
+    ),
+    SONG_TAP(
+        id = "song_tap",
+        titleRes = R.string.settings_category_song_tap_title,
+        subtitleRes = R.string.settings_category_song_tap_subtitle,
+        icon = Icons.Rounded.PhonelinkRing
     ),
     BEHAVIOR(
         id = "behavior",

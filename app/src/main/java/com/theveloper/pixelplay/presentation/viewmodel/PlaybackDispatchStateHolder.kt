@@ -98,6 +98,8 @@ class PlaybackDispatchStateHolder @Inject constructor(
     private val connectivityStateHolder: ConnectivityStateHolder,
     private val themeStateHolder: ThemeStateHolder,
     private val blockedArtists: com.theveloper.pixelplay.data.blocking.BlockedArtistsRepository,
+    private val brainPlayTags: com.theveloper.pixelplay.data.brain.BrainPlayTags,
+    private val recentContexts: com.theveloper.pixelplay.data.brain.RecentContexts,
     @param:ApplicationContext private val context: Context,
 ) {
 
@@ -736,7 +738,9 @@ class PlaybackDispatchStateHolder @Inject constructor(
     private suspend fun preparePlaybackQueueSegments(
         songsToPlay: List<Song>,
         startSongId: String,
-        playlistId: String?
+        playlistId: String?,
+        brainTag: com.theveloper.pixelplay.data.brain.BrainItemTag? = null,
+        brainTagsBySongId: Map<String, com.theveloper.pixelplay.data.brain.BrainItemTag> = emptyMap()
     ): PreparedPlaybackQueueSegments = withContext(Dispatchers.Default) {
         val currentIndex = songsToPlay
             .indexOfFirst { it.id == startSongId }
@@ -744,11 +748,13 @@ class PlaybackDispatchStateHolder @Inject constructor(
             ?: 0
 
         val beforeCurrent = List(currentIndex) { index ->
-            buildPlaybackMediaItem(songsToPlay[index], playlistId)
+            val song = songsToPlay[index]
+            buildPlaybackMediaItem(song, playlistId, brainTagsBySongId[song.id] ?: brainTag)
         }
         val afterStartIndex = currentIndex + 1
         val afterCurrent = List((songsToPlay.size - afterStartIndex).coerceAtLeast(0)) { offset ->
-            buildPlaybackMediaItem(songsToPlay[afterStartIndex + offset], playlistId)
+            val song = songsToPlay[afterStartIndex + offset]
+            buildPlaybackMediaItem(song, playlistId, brainTagsBySongId[song.id] ?: brainTag)
         }
 
         PreparedPlaybackQueueSegments(
@@ -780,6 +786,9 @@ class PlaybackDispatchStateHolder @Inject constructor(
     }
 
     suspend fun internalPlaySongs(requestedSongs: List<Song>, requestedStart: Song, queueName: String = "None", playlistId: String? = null) {
+        // What a station start or a Home row announced for this play (its surface, each pick's reason);
+        // any other play ends the station the queue was (docs/brain-spec.md, 8.3).
+        val brainExpected = brainPlayTags.take(queueName)
         // Blocked artists never play automatically: they are dropped from the queue, unless the
         // owner just chose that very song with "Play anyway".
         val blockedIndex = blockedArtists.current
@@ -796,6 +805,8 @@ class PlaybackDispatchStateHolder @Inject constructor(
             return
         }
         val effectiveStartSong = songsToPlay.firstOrNull { it.id == startSong.id } ?: songsToPlay.first()
+        // Jump back in (8.1): the context this queue came from, noted in the background (one small file).
+        recentContexts.note(queueName, playlistId, brainExpected?.default ?: brainExpected?.bySongId?.values?.firstOrNull(), songsToPlay)
 
         // Update dynamic shortcut for last played playlist
         if (playlistId != null && queueName != "None") {
@@ -850,9 +861,29 @@ class PlaybackDispatchStateHolder @Inject constructor(
             }
             cb.showSheet()
 
-            val startMediaItem = buildResolvedPlaybackMediaItem(effectiveStartSong)
+            // Where this queue was started from travels with every item, so the event log can say
+            // "from a playlist" or "from Liked Songs" (docs/brain-spec.md, 4.2).
+            val brainTag = brainExpected?.default
+                ?: com.theveloper.pixelplay.data.brain.BrainSurfaces.forQueue(queueName, playlistId)
+            val brainTagsBySongId = brainExpected?.bySongId.orEmpty()
+            val startMediaItem = withBrainTag(
+                buildResolvedPlaybackMediaItem(effectiveStartSong),
+                playlistId,
+                brainTagsBySongId[effectiveStartSong.id] ?: brainTag
+            )
 
             val playSongsAction = {
+                // The player holds only the tapped song until the rest is attached, so a
+                // next/previous tapped in that gap would have nothing to go to. The gate holds
+                // those taps and replays them once the queue is there. It opens BEFORE the tapped
+                // song is set: setting it announces a track change at once, and Autoplay must
+                // already know that this one-item queue is not the whole queue.
+                val attachToken = if (songsToPlay.size > 1) {
+                    pendingQueueSegmentsJob?.cancel()
+                    playbackStateHolder.beginQueueAttach()
+                } else {
+                    null
+                }
                 // Use Direct Engine Access to avoid TransactionTooLargeException on Binder
                 dualPlayerEngine.cancelNext()
                 val enginePlayer = dualPlayerEngine.masterPlayer
@@ -862,19 +893,16 @@ class PlaybackDispatchStateHolder @Inject constructor(
                 enginePlayer.play()
                 cb.updateUiState { it.copy(isLoadingInitialSongs = false) }
 
-                if (songsToPlay.size > 1) {
-                    pendingQueueSegmentsJob?.cancel()
-                    // The player holds only the tapped song until the rest is attached, so a
-                    // next/previous tapped in that gap would have nothing to go to. The gate holds
-                    // those taps and replays them once the queue is there.
-                    val attachToken = playbackStateHolder.beginQueueAttach()
+                if (attachToken != null) {
                     pendingQueueSegmentsJob = cb.scope.launch {
                         var attached = false
                         try {
                             val preparedSegments = preparePlaybackQueueSegments(
                                 songsToPlay = songsToPlay,
                                 startSongId = effectiveStartSong.id,
-                                playlistId = playlistId
+                                playlistId = playlistId,
+                                brainTag = brainTag,
+                                brainTagsBySongId = brainTagsBySongId
                             )
                             attached = withContext(Dispatchers.Main.immediate) {
                                 attachPreparedQueueSegmentsIfCurrent(
@@ -978,15 +1006,34 @@ class PlaybackDispatchStateHolder @Inject constructor(
 
     fun addSongToQueue(song: Song) {
         cb.getController()?.let { controller ->
-            val mediaItem = buildPlaybackMediaItem(song)
-            controller.addMediaItem(mediaItem)
+            val mediaItem = buildPlaybackMediaItem(song, brainTag = com.theveloper.pixelplay.data.brain.BrainSurfaces.manualQueue)
+            // What the listener queues goes above the Autoplay line: the engine's picks stay last
+            // (docs/brain-spec.md, 7.1 "Ownership").
+            val firstEngineIndex = firstUpcomingEngineIndex(controller)
+            if (firstEngineIndex >= 0) {
+                controller.addMediaItem(firstEngineIndex, mediaItem)
+            } else {
+                controller.addMediaItem(mediaItem)
+            }
             // Queue UI is synced via onTimelineChanged listener
         }
     }
 
+    /** Index of the first engine-owned item after the current one, or -1. */
+    private fun firstUpcomingEngineIndex(controller: androidx.media3.common.Player): Int {
+        val count = controller.mediaItemCount
+        var i = controller.currentMediaItemIndex.coerceAtLeast(-1) + 1
+        while (i < count) {
+            val extras = controller.getMediaItemAt(i).mediaMetadata.extras
+            if (com.theveloper.pixelplay.data.brain.BrainExtras.isEngineOwned(extras)) return i
+            i++
+        }
+        return -1
+    }
+
     fun addSongNextToQueue(song: Song) {
         cb.getController()?.let { controller ->
-            val mediaItem = buildPlaybackMediaItem(song)
+            val mediaItem = buildPlaybackMediaItem(song, brainTag = com.theveloper.pixelplay.data.brain.BrainSurfaces.manualQueue)
 
             val insertionIndex = if (controller.currentMediaItemIndex != C.INDEX_UNSET) {
                 (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
@@ -999,14 +1046,25 @@ class PlaybackDispatchStateHolder @Inject constructor(
         }
     }
 
-    private fun buildPlaybackMediaItem(song: Song, playlistId: String? = null): MediaItem {
-        val baseItem = MediaItemBuilder.build(song)
-        if (playlistId == null) {
+    private fun buildPlaybackMediaItem(
+        song: Song,
+        playlistId: String? = null,
+        brainTag: com.theveloper.pixelplay.data.brain.BrainItemTag? = null
+    ): MediaItem = withBrainTag(MediaItemBuilder.build(song), playlistId, brainTag)
+
+    /** [baseItem] with the playlist it was started from and the brain's surface tag in its extras. */
+    private fun withBrainTag(
+        baseItem: MediaItem,
+        playlistId: String?,
+        brainTag: com.theveloper.pixelplay.data.brain.BrainItemTag?
+    ): MediaItem {
+        if (playlistId == null && brainTag == null) {
             return baseItem
         }
 
         val mergedExtras = Bundle(baseItem.mediaMetadata.extras ?: Bundle()).apply {
-            putString("playlistId", playlistId)
+            if (playlistId != null) putString("playlistId", playlistId)
+            com.theveloper.pixelplay.data.brain.BrainExtras.write(this, brainTag)
         }
 
         return baseItem.buildUpon()

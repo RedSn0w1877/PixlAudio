@@ -203,7 +203,8 @@ internal fun UnifiedPlayerSongInfoLayer(
     onDismissSongInfo: () -> Unit,
     onNavigateToAlbum: (Song) -> Unit,
     onNavigateToArtist: (Song) -> Unit,
-    onNavigateToGenre: (Song) -> Unit
+    onNavigateToGenre: (Song) -> Unit,
+    onOpenSongTap: () -> Unit = {}
 ) {
     selectedSongForInfo?.let { staticSong ->
         val context = LocalContext.current
@@ -217,6 +218,43 @@ internal fun UnifiedPlayerSongInfoLayer(
         }.collectAsStateWithLifecycle(initialValue = staticSong)
 
         val liveSong = liveSongState
+        // The player's own rows (Spatial audio, Sing) only for the song that is playing: they act
+        // on the player, so the full player opens what they ask for (PlayerGestureHost).
+        val gestureHost = com.theveloper.pixelplay.presentation.utils.LocalPlayerGestureHost.current
+        val isPlayingSong = remember(liveSong.id) {
+            playerViewModel.stablePlayerState.value.currentSong?.id == liveSong.id
+        }
+        // Endless Listening plays in this player: while it is the queue's station, "Ask the host" is one more row of the group.
+        val endlessActive = rememberEndlessActive(playerViewModel)
+        val playerExtras: (@Composable () -> Unit)? = if (isPlayingSong && gestureHost != null) {
+            {
+                com.theveloper.pixelplay.presentation.components.player.PlayerMenuListenRows(
+                    singUiFlow = playerViewModel.singUi,
+                    onSpatialClick = {
+                        onDismissSongInfo()
+                        gestureHost.requestPlayerMenuAction(
+                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.SPATIAL_AUDIO
+                        )
+                    },
+                    onSingClick = {
+                        onDismissSongInfo()
+                        gestureHost.requestPlayerMenuAction(
+                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.SING
+                        )
+                    },
+                    onSongTapClick = {
+                        onDismissSongInfo()
+                        onOpenSongTap()
+                    },
+                    onAskHostClick = if (endlessActive) {
+                        {
+                            onDismissSongInfo()
+                            playerViewModel.brainSession.endless.openHostSheet()
+                        }
+                    } else null
+                )
+            }
+        } else null
 
         PlayerSchemeMaterialTheme(scheme = colorScheme) {
             SongInfoBottomSheet(
@@ -273,7 +311,8 @@ internal fun UnifiedPlayerSongInfoLayer(
                 removeFromListTrigger = {
                     playerViewModel.removeSongFromQueue(liveSong.id)
                     onDismissSongInfo()
-                }
+                },
+                playerExtras = playerExtras
             )
 
             if (showPlaylistBottomSheet) {
@@ -319,7 +358,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
     queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>,
-    queuePredictiveBackSwipeEdge: State<Int?>
+    queuePredictiveBackSwipeEdge: State<Int?>,
+    onOpenSongTap: () -> Unit = {}
 ) {
     if (!shouldRenderHost) return
 
@@ -479,7 +519,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onDismissSongInfo = { onSelectedSongForInfoChange(null) },
                 onNavigateToAlbum = onNavigateToAlbum,
                 onNavigateToArtist = onNavigateToArtist,
-                onNavigateToGenre = onNavigateToGenre
+                onNavigateToGenre = onNavigateToGenre,
+                onOpenSongTap = onOpenSongTap
             )
         }
     }

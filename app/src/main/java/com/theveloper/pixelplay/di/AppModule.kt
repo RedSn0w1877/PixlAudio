@@ -163,7 +163,8 @@ object AppModule {
                 PixelPlayDatabase.MIGRATION_1_2,
                 PixelPlayDatabase.MIGRATION_2_3,
                 PixelPlayDatabase.MIGRATION_3_4,
-                PixelPlayDatabase.MIGRATION_4_5
+                PixelPlayDatabase.MIGRATION_4_5,
+                PixelPlayDatabase.MIGRATION_5_6
             )
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
 
@@ -317,27 +318,27 @@ object AppModule {
         @ApplicationContext context: Context,
         userPreferencesRepository: UserPreferencesRepository,
         playlistPreferencesRepository: PlaylistPreferencesRepository,
-        searchHistoryDao: SearchHistoryDao,
         musicDao: MusicDao,
         lyricsRepository: LyricsRepository,
         songRepository: SongRepository,
         favoritesDao: FavoritesDao,
         artistImageRepository: ArtistImageRepository,
         folderTreeBuilder: FolderTreeBuilder,
-        spotifyDao: com.theveloper.pixelplay.data.database.SpotifyDao
+        spotifyDao: com.theveloper.pixelplay.data.database.SpotifyDao,
+        engineTrackSaver: javax.inject.Provider<com.theveloper.pixelplay.data.brain.EngineTrackSaver>
     ): MusicRepository {
         return MusicRepositoryImpl(
             context = context,
             userPreferencesRepository = userPreferencesRepository,
             playlistPreferencesRepository = playlistPreferencesRepository,
-            searchHistoryDao = searchHistoryDao,
             musicDao = musicDao,
             lyricsRepository = lyricsRepository,
             songRepository = songRepository,
             favoritesDao = favoritesDao,
             artistImageRepository = artistImageRepository,
             folderTreeBuilder = folderTreeBuilder,
-            spotifyDao = spotifyDao
+            spotifyDao = spotifyDao,
+            engineTrackSaver = engineTrackSaver
         )
 
     }
@@ -546,6 +547,28 @@ object AppModule {
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            .addInterceptor(com.theveloper.pixelplay.data.diagnostics.DiagnosticsHttpInterceptor)
+            .build()
+    }
+
+    /**
+     * The client of the brain's knowledge sources (docs/brain-spec.md, 3.7): no cookies, no account, a User-Agent that identifies
+     * the app (`PixlAudio/<version> ( <project url> )`) and never the listener, short timeouts, and no retry of its own: the brain's
+     * request budget counts every request, so a silent retry would spend it unseen.
+     */
+    @Provides
+    @Singleton
+    @com.theveloper.pixelplay.di.KnowledgeOkHttpClient
+    fun provideKnowledgeOkHttpClient(): OkHttpClient {
+        val userAgent = "PixlAudio/${com.theveloper.pixelplay.BuildConfig.VERSION_NAME} ( ${com.theveloper.pixelplay.data.brain.source.KnowledgeUserAgent.PROJECT_URL} )"
+        return OkHttpClient.Builder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
+            }
             .addInterceptor(com.theveloper.pixelplay.data.diagnostics.DiagnosticsHttpInterceptor)
             .build()
     }

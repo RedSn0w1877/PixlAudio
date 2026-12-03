@@ -54,12 +54,36 @@ sealed class Screen(val route: String) {
 
     object ArtistSettings : Screen("artist_settings")
     object BlockedArtists : Screen("blocked_artists")
+    /** Your sound (stage 3, docs/brain-spec.md 8.6). */
+    object YourSound : Screen("your_sound")
+    object EndlessIntro : Screen("endless_intro")
+
+    /** A genre page built from the atlas alone (stage 3, 8.7). */
+    object GenrePage : Screen("genre_page/{atlasId}") {
+        fun createRoute(atlasId: Int) = "genre_page/$atlasId"
+    }
+
+    /** Settings > Developer mode > Brain data (stage 2b). */
+    object BrainData : Screen("brain_data")
+
+    /** One made-for-you list (Daily Mix 2..K, First Listen, Just Dropped) opened from Home (docs/brain-spec.md, 8.2). */
+    object MixDetail : Screen("made_for_you/{mixId}") {
+        fun createRoute(mixId: String) = "made_for_you/${java.net.URLEncoder.encode(mixId, "UTF-8")}"
+    }
+
+    /** "Pick three artists you love" (docs/brain-spec.md, 8.10). */
+    object ArtistPicker : Screen("artist_picker")
     object ListeningHistory : Screen("listening_history")
     object TasteChanges : Screen("taste_changes")
     object DelimiterConfig : Screen("delimiter_config")
     object WordDelimiterConfig : Screen("word_delimiter_config")
     object Equalizer : Screen("equalizer")
     object DeviceCapabilities : Screen("device_capabilities")
+    /** Song Tap: send the playing song to a phone nearby, or take one (handoff/2026-11-20-song-tap.md). */
+    object SongTap : Screen("song_tap")
+    object SongTapDiagnostics : Screen("song_tap_diagnostics")
+    /** Developer mode: the camera, the plate the scanner found and the last results for the Pixl ring code. */
+    object RingCodeDiagnostics : Screen("ring_code_diagnostics")
     object SpotifyDashboard : Screen("spotify_dashboard")
     object SpotifyBrowse : Screen("spotify_browse?q={query}") {
         /**

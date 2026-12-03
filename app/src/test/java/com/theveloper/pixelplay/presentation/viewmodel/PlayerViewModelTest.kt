@@ -279,6 +279,12 @@ class PlayerViewModelTest {
                 io.mockk.every { it.current } returns com.theveloper.pixelplay.data.blocking.BlockedArtistIndex.EMPTY
                 io.mockk.every { it.allowedMediaId } returns null
             },
+            // Nothing announces a station or a Home row in these tests: every play takes nothing.
+            com.theveloper.pixelplay.data.brain.BrainPlayTags(
+                io.mockk.mockk(relaxed = true),
+                com.theveloper.pixelplay.data.brain.BrainClock { 0L }
+            ),
+            io.mockk.mockk<com.theveloper.pixelplay.data.brain.RecentContexts>(relaxed = true),
             mockContext
         )
         // Real controller-sync holder wired to the same mocks, so existing tests
@@ -296,6 +302,7 @@ class PlayerViewModelTest {
             mockLyricsStateHolder,
             mockSleepTimerStateHolder,
             playbackDispatchStateHolder,
+            mockk(relaxed = true),
             mockContext
         )
         playerViewModel = PlayerViewModel(
@@ -347,6 +354,7 @@ class PlayerViewModelTest {
             lyricsSing = mockLyricsSing,
             sessionToken = sessionToken,
             mediaControllerFactory = mockMediaControllerFactory,
+            brainSession = mockk(relaxed = true),
         )
     }
 

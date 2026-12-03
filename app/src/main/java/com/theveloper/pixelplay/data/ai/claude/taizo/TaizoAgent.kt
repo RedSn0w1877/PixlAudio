@@ -31,6 +31,9 @@ interface TaizoToolRunner {
      */
     fun noteUntrustedContent() {}
 
+    /** The text of a web search or fetch result, so numbers and names the model read there are not mistaken for ones it invented. */
+    fun noteServerResult(text: String) {}
+
     /** The question to ask before running this call (a big playlist, replacing the queue), or null to run it now. */
     suspend fun confirmationFor(name: String, input: JsonObject): String?
 
@@ -52,6 +55,9 @@ interface TaizoAgentListener {
 
     /** Asks the user to tap to confirm; false = declined. */
     suspend fun confirm(question: String): Boolean
+
+    /** A client tool finished and returned [result] (JSON text): the chat may show a card for it (a mix), never the model's words. */
+    fun onToolResult(name: String, result: String) {}
 }
 
 /** A web page Claude cited. */
@@ -127,7 +133,10 @@ class TaizoAgent(
                             tools.noteUntrustedContent()
                             listener.onActivity(block.str("name").orEmpty(), isServerTool = true)
                         }
-                        "web_search_tool_result", "web_fetch_tool_result" -> tools.noteUntrustedContent()
+                        "web_search_tool_result", "web_fetch_tool_result" -> {
+                            tools.noteUntrustedContent()
+                            tools.noteServerResult(block.toString())
+                        }
                         "tool_use" -> listener.onActivity(block.str("name").orEmpty(), isServerTool = false)
                     }
                 },
@@ -206,7 +215,9 @@ class TaizoAgent(
                 if (question != null && !listener.confirm(question)) {
                     return@map toolResult(id, """{"declined":true,"message":"The user chose not to do this."}""", isError = false)
                 }
-                toolResult(id, tools.run(name, input), isError = false)
+                val result = tools.run(name, input)
+                listener.onToolResult(name, result)
+                toolResult(id, result, isError = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

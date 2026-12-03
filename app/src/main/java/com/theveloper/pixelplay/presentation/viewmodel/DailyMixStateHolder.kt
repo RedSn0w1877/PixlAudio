@@ -1,6 +1,13 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
+import com.theveloper.pixelplay.brain.MixPlanner
 import com.theveloper.pixelplay.data.DailyMixManager
+import com.theveloper.pixelplay.data.brain.BrainEngineChoice
+import com.theveloper.pixelplay.data.brain.BrainMixes
+import com.theveloper.pixelplay.data.brain.BrainPlayTags
+import com.theveloper.pixelplay.data.brain.BrainSwitch
+import com.theveloper.pixelplay.data.brain.MixReason
+import com.theveloper.pixelplay.data.brain.MixView
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.data.repository.MusicRepository
@@ -17,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +44,9 @@ class DailyMixStateHolder @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val musicRepository: MusicRepository,
     private val aiWorkerManager: AiWorkerManager,
-    private val musicDiscoveryRepository: com.theveloper.pixelplay.data.recommendation.MusicDiscoveryRepository
+    private val brainMixes: BrainMixes,
+    private val brainPlayTags: BrainPlayTags,
+    private val brainSwitch: BrainSwitch,
 ) {
     private val persistenceScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private var scope: CoroutineScope? = null
@@ -47,6 +57,143 @@ class DailyMixStateHolder @Inject constructor(
 
     private val _yourMixSongs = MutableStateFlow<ImmutableList<Song>>(persistentListOf())
     val yourMixSongs: StateFlow<ImmutableList<Song>> = _yourMixSongs.asStateFlow()
+
+    // What the brain's mixes say about their rows (docs/brain-spec.md, 8.2): the reason under a row and
+    // which rows are music the listener does not have yet. Empty for the legacy mixes.
+    private val _mixReasons = MutableStateFlow<Map<String, MixReason>>(emptyMap())
+    val mixReasons: StateFlow<Map<String, MixReason>> = _mixReasons.asStateFlow()
+
+    private val _novelSongIds = MutableStateFlow<Set<String>>(emptySet())
+    val novelSongIds: StateFlow<Set<String>> = _novelSongIds.asStateFlow()
+
+    // The two brain mixes as they were built, by kind: what a play of one carries into the queue.
+    @Volatile private var brainDaily: MixView? = null
+    @Volatile private var brainYour: MixView? = null
+
+    /**
+     * Waits out the first seconds of the process before the brain is touched on a NEW day (the first launch of
+     * a day has a mix to build; stage 1's "nothing at app start": `brain.db` stays closed while the app
+     * starts). A launch on a day that already has a saved mix never touches the brain: the screens show the
+     * saved ids from the preferences, and the brain's own read happens when a mix screen opens
+     * ([onMixSurfaceOpened]). A var so a test does not wait.
+     */
+    internal var startupQuiet: suspend () -> Unit = {
+        val sinceStart = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        val wait = STARTUP_QUIET_MS - sinceStart
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+    }
+
+    /** The brain's mixes were published in this process. */
+    @Volatile private var brainPublished = false
+    private val brainReadLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Publishes the brain's mixes (stage 2a) when the brain owns them: the engine switch is on and the
+     * brain has played tracks to rank by. Today's saved mixes are read back first and need no brain
+     * state, so a restart shows them at once. False means the legacy mixes build as they always did.
+     *
+     * Never throws: a `brain.db` that cannot be read (a failed migration, a full disk) is the legacy
+     * mixes, with a log line and no crash.
+     */
+    private suspend fun publishBrainMixes(regenerate: Boolean): Boolean {
+        try {
+            if (brainSwitch.engine() != BrainEngineChoice.BRAIN) return false
+            var daily = if (regenerate) null else brainMixes.saved(MixPlanner.KIND_DAILY)
+            var your = if (regenerate) null else brainMixes.saved(MixPlanner.KIND_YOUR)
+            if (daily == null || your == null) {
+                if (!brainMixes.hasState()) return false
+                // Daily Mix first: Your Mix may not hold a track the Daily Mix of the same day holds.
+                if (daily == null) daily = brainMixes.today(MixPlanner.KIND_DAILY, regenerate)
+                if (your == null) your = brainMixes.today(MixPlanner.KIND_YOUR, regenerate)
+            }
+            if (daily == null || your == null) return false
+            publish(daily, your)
+            brainPublished = true
+            return true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            timber.log.Timber.w(e, "brain: the mixes could not be read, the legacy mixes serve")
+            return false
+        }
+    }
+
+    /**
+     * A surface that shows a mix opened. [full] is a mix screen (Daily Mix, Your Mix): the brain's mix is
+     * read now, once per process, with its reasons and its rows from outside the library, and built when
+     * there is none for today. Without it (Home's mix card) the first seconds of the process are waited out
+     * and only today's saved mix is read back: one small read of the served log, no state load. Until
+     * either, the screens hold the saved ids of the day.
+     */
+    fun onMixSurfaceOpened(full: Boolean = true): Job? {
+        if (brainPublished) return null
+        return scope?.launch(Dispatchers.IO) {
+            if (!full) startupQuiet()
+            brainReadLock.withLock {
+                if (brainPublished) return@withLock
+                if (full) publishBrainMixes(regenerate = false) else publishSavedBrainMixes()
+            }
+        }
+    }
+
+    /** Only today's saved brain mixes, when there are both; nothing is built and no state is loaded. */
+    private suspend fun publishSavedBrainMixes() {
+        try {
+            if (!brainWillOwn(force = false)) return
+            val daily = brainMixes.saved(MixPlanner.KIND_DAILY) ?: return
+            val your = brainMixes.saved(MixPlanner.KIND_YOUR) ?: return
+            publish(daily, your)
+            brainPublished = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            timber.log.Timber.w(e, "brain: the saved mixes could not be read")
+        }
+    }
+
+    private suspend fun publish(daily: MixView?, your: MixView?) {
+        if (daily != null) {
+            brainDaily = daily
+            _dailyMixSongs.value = daily.songs.toImmutableList()
+            userPreferencesRepository.saveDailyMixSongIds(daily.songs.filter { it.id !in daily.novelIds }.map { it.id })
+            userPreferencesRepository.saveLastDailyMixUpdateTimestamp(System.currentTimeMillis())
+        }
+        if (your != null) {
+            brainYour = your
+            _yourMixSongs.value = your.songs.toImmutableList()
+            userPreferencesRepository.saveYourMixSongIds(your.songs.filter { it.id !in your.novelIds }.map { it.id })
+        }
+        val reasons = HashMap<String, MixReason>()
+        val novel = HashSet<String>()
+        brainDaily?.let { reasons.putAll(it.reasons); novel.addAll(it.novelIds) }
+        brainYour?.let { reasons.putAll(it.reasons); novel.addAll(it.novelIds) }
+        _mixReasons.value = reasons
+        _novelSongIds.value = novel
+    }
+
+    /**
+     * The brain may own the mixes: the engine switch is on and (unless the listener asked for a new list) the
+     * brain has had state before. A switch and a preference read: nothing of `brain.db` is touched.
+     */
+    private suspend fun brainWillOwn(force: Boolean): Boolean = try {
+        brainSwitch.engine() == BrainEngineChoice.BRAIN && (force || brainSwitch.brainStateSeen())
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+    /** True when the brain scorer builds the mixes (the engine switch is on and the brain has state). */
+    suspend fun brainOwnsMixes(): Boolean = brainMixes.ownsMixes()
+
+    /**
+     * The listener is about to play a mix: its rows carry the mix, the pick's arm and its reason into the
+     * queue and the event log. [queueName] is the name the screen plays the queue under.
+     */
+    fun expectMixPlay(queueName: String, isYourMix: Boolean) {
+        val view = (if (isYourMix) brainYour else brainDaily) ?: return
+        brainPlayTags.expect(queueName = queueName, bySongId = view.tags)
+    }
 
     /**
      * Initialize with coroutine scope from ViewModel.
@@ -63,7 +210,20 @@ class DailyMixStateHolder @Inject constructor(
         _dailyMixSongs.update { currentList ->
             currentList.filterNot { it.id == songId }.toImmutableList()
         }
-        persistenceScope.launch { userPreferencesRepository.saveDailyMixSongIds(_dailyMixSongs.value.map { it.id }) }
+        persistenceScope.launch {
+            val novel = _novelSongIds.value
+            userPreferencesRepository.saveDailyMixSongIds(_dailyMixSongs.value.filter { it.id !in novel }.map { it.id })
+            // A brain mix is read back from the served log: the removal has to be written there too.
+            if (brainDaily != null) {
+                try {
+                    brainMixes.removeItem(MixPlanner.KIND_DAILY, songId)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    timber.log.Timber.w(e, "brain: the removal could not be saved")
+                }
+            }
+        }
     }
 
     /**
@@ -73,6 +233,24 @@ class DailyMixStateHolder @Inject constructor(
     fun updateDailyMix(favoriteSongIdsFlow: kotlinx.coroutines.flow.Flow<Set<String>>, force: Boolean = false): Job? {
         updateJob?.cancel()
         updateJob = scope?.launch(Dispatchers.IO) {
+            // The brain's mixes (stage 2a) when it owns them; otherwise the legacy mixes below, unchanged.
+            if (brainWillOwn(force)) {
+                if (force) {
+                    if (publishBrainMixes(regenerate = true)) return@launch
+                } else {
+                    val lastSaved = userPreferencesRepository.lastDailyMixUpdateFlow.first()
+                    val zone = java.time.ZoneId.systemDefault()
+                    val savedToday = lastSaved > 0 && java.time.Instant.ofEpochMilli(lastSaved).atZone(zone).toLocalDate() == java.time.LocalDate.now(zone)
+                    if (savedToday) {
+                        // No brain work at app start: today's saved ids paint the screens; the brain is read when a mix screen opens.
+                        restoreSavedMixes()
+                        if (_dailyMixSongs.value.isNotEmpty()) return@launch
+                    }
+                    // A new day: the mix is built once the first seconds of the process have passed.
+                    startupQuiet()
+                    brainReadLock.withLock { if (publishBrainMixes(regenerate = false)) return@launch }
+                }
+            }
             // Startup and library sync both call here. Keep today's saved discoveries and
             // explicit edits instead of regenerating from the local library on every launch.
             val lastUpdate = userPreferencesRepository.lastDailyMixUpdateFlow.first()
@@ -140,13 +318,22 @@ class DailyMixStateHolder @Inject constructor(
         regenerateJob = scope?.launch(Dispatchers.IO) {
             _isRegeneratingYourMix.value = true
             try {
+                // The brain draws another list, and the served log counts the one it replaces (8.2).
+                val your = runCatching {
+                    if (brainSwitch.engine() == BrainEngineChoice.BRAIN && brainMixes.hasState()) brainMixes.today(MixPlanner.KIND_YOUR, regenerate = true) else null
+                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+                if (your != null) {
+                    publish(null, your)
+                    return@launch
+                }
                 val allSongs = musicRepository.getAllSongsOnce()
                 if (allSongs.isNotEmpty()) {
                     val favoriteIds = favoriteSongIdsFlow.first()
                     val yourMix = dailyMixManager.regenerateYourMix(allSongs, favoriteIds)
-                    val yourMixWithOnline = augmentWithOnlineDiscovery(yourMix)
-                    _yourMixSongs.value = yourMixWithOnline.toImmutableList()
-                    userPreferencesRepository.saveYourMixSongIds(yourMixWithOnline.map { it.id })
+                    // The eager catalog import (`MusicDiscoveryRepository`) is deleted (docs/brain-spec.md, 13 "Retire", stage 2): new
+                    // music comes through autoplay, stations and the brain's lists, none of which adds a library row unasked.
+                    _yourMixSongs.value = yourMix.toImmutableList()
+                    userPreferencesRepository.saveYourMixSongIds(yourMix.map { it.id })
                 }
             } finally {
                 _isRegeneratingYourMix.value = false
@@ -154,15 +341,6 @@ class DailyMixStateHolder @Inject constructor(
         }
     }
 
-    /** Add catalog discoveries with a bounded request; offline keeps the local result. */
-    private suspend fun augmentWithOnlineDiscovery(
-        baseMix: List<Song>,
-        maxOnlineSongs: Int = 6
-    ): List<Song> {
-        val adjustments = runCatching { dailyMixManager.tasteAdjustmentSnapshot() }
-            .getOrDefault(com.theveloper.pixelplay.data.recommendation.TasteAdjustments.NONE)
-        return musicDiscoveryRepository.augment(baseMix, musicRepository.getAllSongsOnce(), maxOnlineSongs, adjustments)
-    }
 
     /**
      * Force update the daily mix regardless of day.
@@ -223,5 +401,10 @@ class DailyMixStateHolder @Inject constructor(
         updateJob?.cancel()
         regenerateJob?.cancel()
         scope = null
+    }
+
+    private companion object {
+        /** The first moments of the process, in which `brain.db` stays closed (as in `BrainSessionStateHolder`). */
+        const val STARTUP_QUIET_MS = 4_000L
     }
 }
