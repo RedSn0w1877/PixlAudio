@@ -1,6 +1,12 @@
 package com.theveloper.pixelplay.presentation.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,7 +47,9 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.redesign.GroupPosition
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
-import com.theveloper.pixelplay.presentation.components.redesign.RedesignFilterChip
+import com.theveloper.pixelplay.presentation.components.redesign.SegmentedPillTabs
+import com.theveloper.pixelplay.presentation.components.redesign.rememberPagerPillDriver
+import com.theveloper.pixelplay.presentation.components.motion.springyPress
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignGroupButton
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignHeaderButton
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignScreenTitle
@@ -54,8 +62,8 @@ import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
  *           (8 dp apart): the tab's main action in primaryContainer (New playlist "+", or Shuffle),
  *           Import (playlists only) and Settings in surfaceContainerHigh.
  *   16 dp
- *   chips   36 dp filter chips, 10 dp corners, 8 dp apart, one per library tab in the user's
- *           order, then an outlined Edit chip (reorder tabs). Selected = secondaryContainer + check.
+ *   tabs    one 48 dp segmented track with the springy pill (SegmentedPillTabs), the user's tab
+ *           order, then a 48 dp round Edit button (reorder tabs).
  *   16 dp
  *   tools   40 dp: sort as a text button on the left ("Date added", 20 dp sort icon, 6 dp gap,
  *           14/20 sp medium); on the right a connected group (2 dp gaps, 44 x 40, 20/6 corners):
@@ -114,46 +122,54 @@ internal fun LibraryRedesignHeader(
     }
 }
 
-/** One chip per library tab (user order), plus the Edit chip that opens the reorder sheet. */
+/**
+ * The library tabs as one segmented track with the springy selection pill (owner item 2, see
+ * SegmentedPillTabs), sharing its state with [pagerState]; then a 48 dp round Edit button
+ * (surfaceContainerHigh, 22 dp icon, 8 dp gap) that opens the reorder sheet.
+ */
 @Composable
-internal fun LibraryTabChips(
+internal fun LibraryTabPill(
     titles: List<String>,
     selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+    pagerState: PagerState,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex in titles.indices) {
-            val visible = listState.layoutInfo.visibleItemsInfo
-            val shown = visible.any { it.index == selectedIndex && it.offset >= 0 &&
-                it.offset + it.size <= listState.layoutInfo.viewportEndOffset }
-            if (!shown) listState.animateScrollToItem(selectedIndex)
-        }
-    }
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = Redesign.Gutter),
+    val scheme = MaterialTheme.colorScheme
+    val driver = rememberPagerPillDriver(pagerState, titles.size)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Redesign.Gutter),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        itemsIndexed(titles, key = { index, title -> "$index:$title" }) { index, title ->
-            RedesignFilterChip(
-                label = title,
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-                modifier = Modifier.semantics { selected = index == selectedIndex },
-            )
-        }
-        item(key = "edit") {
-            val cd = stringResource(R.string.library_cd_reorder_tabs)
-            RedesignFilterChip(
-                label = "",
-                selected = false,
-                onClick = onEdit,
-                leadingIcon = Icons.Rounded.Edit,
-                contentDescription = cd,
+        SegmentedPillTabs(
+            titles = titles,
+            selectedIndex = selectedIndex,
+            driver = driver,
+            modifier = Modifier.weight(1f),
+        )
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .springyPress(interaction)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(scheme.surfaceContainerHigh)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = ripple(),
+                    role = Role.Button,
+                    onClick = onEdit,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Edit,
+                contentDescription = stringResource(R.string.library_cd_reorder_tabs),
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
             )
         }
     }

@@ -46,6 +46,10 @@ object PerformanceMetrics {
         const val STREAM_UPSTREAM_TTFB = "stream_upstream_ttfb"
         const val STREAM_PLAYER_FIRST_BYTE = "stream_player_first_byte"
         const val STREAM_PROXY_FLUSH_GAP = "stream_proxy_flush_gap"
+
+        // UI motion (Library pill, motion blur samplers): one sample per frame that missed a
+        // vsync (interval > 1.5 refresh periods), so count = dropped frames, max = the worst.
+        const val MOTION_LONG_FRAME = "motion_long_frame"
     }
 
     object Counters {
@@ -58,6 +62,8 @@ object PerformanceMetrics {
         const val ARTWORK_LARGE = "artwork_large" // embedded artwork over LARGE_ARTWORK_BYTES
         const val OFFLOAD_FALLBACKS = "offload_fallbacks"
         const val MULTICHANNEL_PLAYBACKS = "multichannel_playbacks"
+        /** Frames drawn by the UI motion loops (pill, blur samplers); added once per run. */
+        const val MOTION_FRAMES = "motion_frames"
     }
 
     object Maxes {

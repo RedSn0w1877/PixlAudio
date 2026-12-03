@@ -621,6 +621,22 @@ fun UnifiedPlayerSheetV2(
     // Mini player press source.
     val miniPressSource = remember { MutableInteractionSource() }
 
+    // Sideways lean of the mini player's cover during a swipe-to-skip (read in its layer only).
+    val miniArtDrag = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val miniArtSettle = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val settleMiniArt: () -> Unit = remember(scope) {
+        {
+            miniArtSettle[0]?.cancel()
+            miniArtSettle[0] = scope.launch {
+                androidx.compose.animation.core.animate(
+                    initialValue = miniArtDrag.floatValue,
+                    targetValue = 0f,
+                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f),
+                ) { value, _ -> miniArtDrag.floatValue = value }
+            }
+        }
+    }
+
     val sheetInteractionState = rememberSheetInteractionState(
         scope = scope,
         velocityTracker = velocityTracker,
@@ -664,6 +680,16 @@ fun UnifiedPlayerSheetV2(
             (currentSong?.title ?: "")
     }
 
+    // Vertical motion blur while the sheet is flung open / closed (Android 13+): only past
+    // 1800 dp/s, at most 6 dp, zero once it slows; a slow drag never blurs.
+    val sheetBlur = com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur(
+        horizontal = false,
+        positionPx = visualSheetTranslationYProvider,
+        minSpeedDpPerS = com.theveloper.pixelplay.presentation.components.motion.MotionBlurMath.SHEET_MIN_SPEED_DP_PER_S,
+        fullSpeedDpPerS = com.theveloper.pixelplay.presentation.components.motion.MotionBlurMath.SHEET_FULL_SPEED_DP_PER_S,
+        maxBucket = com.theveloper.pixelplay.presentation.components.motion.MotionBlurMath.SHEET_MAX_BUCKET,
+    )
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -706,6 +732,7 @@ fun UnifiedPlayerSheetV2(
                                 scaleY = visualOvershootScaleY.value * miniAppearScale
                                 alpha = appear
                                 transformOrigin = TransformOrigin(0.5f, 1f)
+                                renderEffect = sheetBlur.effect()
                             }
                             // outerLayout:
                             // Measures downstream chain with innerWidth and targetHeightPx.
@@ -774,10 +801,18 @@ fun UnifiedPlayerSheetV2(
                             .horizontalIntentSwipe(
                                 enabled = currentSheetContentState == PlayerSheetState.COLLAPSED && miniGestures.miniSwipeSkip && gestureHost != null,
                                 threshold = 56.dp,
+                                // The cover leans with the finger (rubber-banded, blurred when
+                                // fast) and springs back as the next song's cover arrives.
+                                onDrag = { dx ->
+                                    miniArtSettle[0]?.cancel()
+                                    miniArtDrag.floatValue = dx
+                                },
+                                onCancel = { settleMiniArt() },
                                 onCommit = { direction ->
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                     // Swipe left = next, right = previous; both go through PlayerTransport.
                                     if (direction < 0) playerViewModel.nextSong() else playerViewModel.previousSong()
+                                    settleMiniArt()
                                 }
                             )
                             .miniPlayerDismissHorizontalGesture(
@@ -815,6 +850,7 @@ fun UnifiedPlayerSheetV2(
                                 }
                             }
                     val cardContent: @Composable BoxScope.() -> Unit = {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalMiniArtDrag provides miniArtDrag) {
                         UnifiedPlayerMiniAndFullLayers(
                             fieldStates = playerFieldStates,
                             albumSchemeState = albumSchemeState,
@@ -842,6 +878,7 @@ fun UnifiedPlayerSheetV2(
                             onQueueRelease = sheetActionHandlers.endQueueDrag,
                             onShowCastClicked = castSheetState.openCastSheet,
                         )
+                        }
                     }
                         Box(
                             modifier = cardOuterModifier

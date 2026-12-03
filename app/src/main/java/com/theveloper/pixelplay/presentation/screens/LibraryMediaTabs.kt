@@ -12,6 +12,8 @@ import com.theveloper.pixelplay.presentation.components.rememberAppGridState
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.theveloper.pixelplay.presentation.components.motion.rememberFirstAppearanceStagger
+import com.theveloper.pixelplay.presentation.components.motion.staggerIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -254,6 +256,7 @@ fun LibraryAlbumsTab(
 
         else -> {
             Box(modifier = Modifier.fillMaxSize()) {
+                val stagger = rememberFirstAppearanceStagger(hasContent = true)
                 val albumsPullToRefreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -291,6 +294,7 @@ fun LibraryAlbumsTab(
                                     key = { index -> albums.peek(index)?.id ?: "album_placeholder_$index" },
                                     contentType = { "album_list_item" }
                                 ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                     val album = albums[index]
                                     if (album != null) {
                                         // Remembered: getAlbumColorSchemeFlow returns a new read-only
@@ -329,6 +333,7 @@ fun LibraryAlbumsTab(
                                         )
                                     }
                                 }
+}
                             }
                             val bottomPadding = if (hasCurrentSong)
                                 bottomBarHeight + MiniPlayerHeight + 16.dp
@@ -366,6 +371,7 @@ fun LibraryAlbumsTab(
                                     key = { index -> albums.peek(index)?.id ?: "album_grid_placeholder_$index" },
                                     contentType = { "album_grid_item" }
                                 ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                     val album = albums[index]
                                     if (album != null) {
                                         // Remembered: getAlbumColorSchemeFlow returns a new read-only
@@ -404,6 +410,7 @@ fun LibraryAlbumsTab(
                                         )
                                     }
                                 }
+}
                             }
 
                             val bottomPadding = if (hasCurrentSong)
@@ -548,6 +555,7 @@ fun LibraryArtistsTab(
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
+                val stagger = rememberFirstAppearanceStagger(hasContent = true)
                 val genresPullToRefreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -584,6 +592,7 @@ fun LibraryArtistsTab(
                                 key = { index -> artists.peek(index)?.id ?: "artist_placeholder_$index" },
                                 contentType = { "artist" }
                             ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                 val artist = artists[index]
                                 if (artist != null) {
                                     val rememberedOnClick = remember(artist.id, onArtistClick) {
@@ -598,6 +607,7 @@ fun LibraryArtistsTab(
                                     )
                                 }
                             }
+}
                         }
 
                         val bottomPadding = if (hasCurrentSong)

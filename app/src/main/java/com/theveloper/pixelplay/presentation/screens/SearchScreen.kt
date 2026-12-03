@@ -710,9 +710,7 @@ fun SearchScreen(
                                     .padding(vertical = 8.dp, horizontal = 8.dp)
                             )
                         } else {
-// Redesign 2: one connected button group (AndroidSearchResults mockup): 44 dp, 2 dp
-                            // gaps, each segment as wide as its share, outer corners 22, inner 8; the selected
-                            // one goes primary and fully round.
+                            // The filter: the Library's segmented track + springy pill (48 dp, primary pill).
                             SearchFilterGroup(
                                 current = currentFilter,
                                 onSelect = { playerViewModel.updateSearchFilter(it) },
@@ -2067,7 +2065,11 @@ fun SearchFilterChip(
     )
 }
 
-/** The results filter as one connected group (redesign 2): All, Songs, Artists, Albums, Playlists. */
+/**
+ * The results filter: the same segmented track and springy pill as the Library tabs (owner item
+ * 2), equal-width segments in the order All, Songs, Artists, Albums, Playlists. Dragging the pill
+ * changes the filter once, on release, so results never re-filter under the finger.
+ */
 @Composable
 private fun SearchFilterGroup(
     current: SearchFilterType,
@@ -2075,40 +2077,29 @@ private fun SearchFilterGroup(
     modifier: Modifier = Modifier,
 ) {
     val filters = SearchFilterGroupOrder
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        filters.forEachIndexed { index, type ->
-            val labelRes = when (type) {
+    val titles = filters.map { type ->
+        stringResource(
+            when (type) {
                 SearchFilterType.ALL -> R.string.common_all
                 SearchFilterType.SONGS -> R.string.library_tab_songs
                 SearchFilterType.ALBUMS -> R.string.library_tab_albums
                 SearchFilterType.ARTISTS -> R.string.library_tab_artists
                 else -> R.string.library_tab_playlists
             }
-            RedesignGroupButton(
-                position = when (index) {
-                    0 -> GroupPosition.First
-                    filters.lastIndex -> GroupPosition.Last
-                    else -> GroupPosition.Middle
-                },
-                selected = type == current,
-                onClick = { onSelect(type) },
-                height = 44.dp,
-                inner = 8.dp,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                role = androidx.compose.ui.semantics.Role.Tab,
-                modifier = Modifier.weight(1f)
-            ) { tint ->
-                Text(
-                    text = stringResource(labelRes),
-                    style = RedesignType.Label,
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        )
     }
+    val selected = filters.indexOf(current).coerceAtLeast(0)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val driver = com.theveloper.pixelplay.presentation.components.redesign.rememberSelectionPillDriver(selected) { index ->
+        filters.getOrNull(index)?.let { latestOnSelect(it) }
+    }
+    com.theveloper.pixelplay.presentation.components.redesign.SegmentedPillTabs(
+        titles = titles,
+        selectedIndex = selected,
+        driver = driver,
+        modifier = modifier.fillMaxWidth(),
+        slotPadding = 10.dp,
+    )
 }
 
 private val SearchFilterGroupOrder = listOf(
