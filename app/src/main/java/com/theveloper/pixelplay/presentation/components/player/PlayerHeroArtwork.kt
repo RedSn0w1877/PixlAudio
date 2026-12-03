@@ -73,6 +73,11 @@ internal fun PlayerHeroArtwork(
 
     // Cross-fade between the old and the new blurred cover (the sharp cover fades in Coil).
     val fade = rememberHeroBlurCrossfade(blur)
+    // Sideways motion blur while the cover is swiped / springs back (Android 13+, zero at rest).
+    val swipeBlur = com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur(
+        horizontal = true,
+        positionPx = dragOffsetPx,
+    )
 
     Box(
         modifier = modifier
@@ -81,6 +86,7 @@ internal fun PlayerHeroArtwork(
                 val d = PlayerHeroMath.dragOffset(dragOffsetPx(), w)
                 translationX = d
                 alpha = if (w > 0f) 1f - (abs(d) / w) * 0.6f else 1f
+                renderEffect = swipeBlur.effect()
                 // Offscreen so the fade-out below (DST_IN) cuts the whole hero, not the window.
                 compositingStrategy = CompositingStrategy.Offscreen
             }

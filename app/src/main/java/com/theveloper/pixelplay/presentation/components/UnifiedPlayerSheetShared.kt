@@ -102,6 +102,19 @@ fun getNavigationBarHeight(): Dp {
  * is allocated while drawing. The play/pause corner morph is read in the layer, through a
  * quantized shape cache.
  */
+/** The swipe-to-skip drag of the mini player (px), for its cover's lean; null = no lean. */
+internal val LocalMiniArtDrag = staticCompositionLocalOf<androidx.compose.runtime.MutableFloatState?> { null }
+
+/** Furthest the mini cover leans during a swipe. */
+private val MiniArtLeanMax = 28.dp
+
+/** Rubber-banded lean of the mini cover for a drag of [dx] px: 35 % of the drag, easing to [max]. */
+internal fun miniArtLean(dx: Float, max: Float): Float {
+    if (max <= 0f) return 0f
+    val raw = dx * 0.35f
+    return max * kotlin.math.tanh(raw / max)
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MiniPlayerContentInternal(
@@ -156,7 +169,20 @@ internal fun MiniPlayerContentInternal(
     ) {
         val albumArtModel = song.albumArtUriString?.takeIf { it.isNotBlank() }
         val artShape = MaterialShapes.Cookie9Sided.toShape()
-        Box(contentAlignment = Alignment.Center) {
+        val artDrag = LocalMiniArtDrag.current
+        val artBlur = com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur(
+            horizontal = true,
+            positionPx = { artDrag?.floatValue ?: 0f },
+            enabled = artDrag != null,
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.graphicsLayer {
+                val d = artDrag?.floatValue ?: 0f
+                translationX = miniArtLean(d, MiniArtLeanMax.toPx())
+                renderEffect = artBlur.effect()
+            }
+        ) {
             key(song.id) {
                 SmartImage(
                     model = albumArtModel,
