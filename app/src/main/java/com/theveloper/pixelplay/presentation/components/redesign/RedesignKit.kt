@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,9 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
+import com.theveloper.pixelplay.presentation.components.motion.springyPress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -170,12 +174,20 @@ fun RedesignHeaderButton(
     iconSize: Dp = 24.dp,
     enabled: Boolean = true,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .springyPress(interaction)
             .size(Redesign.HeaderButtonSize)
             .clip(HeaderButtonShape)
             .background(containerColor)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painter = icon, contentDescription = contentDescription, tint = contentColor, modifier = Modifier.size(iconSize))

@@ -59,6 +59,10 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.runtime.CompositionLocalProvider
+import com.theveloper.pixelplay.presentation.components.motion.LocalStaggerVisible
+import com.theveloper.pixelplay.presentation.components.motion.motionBlur
+import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -927,21 +931,10 @@ fun LibraryScreen(
                     val chipTitles = tabTitles.map { rawId ->
                         stringResource((rawId.toLibraryTabIdOrNull() ?: LibraryTabId.SONGS).titleRes)
                     }
-                    LibraryTabChips(
+                    LibraryTabPill(
                         titles = chipTitles,
                         selectedIndex = currentTabIndex,
-                        onSelect = { index ->
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    targetPageForTabIndex(
-                                        currentPage = pagerState.currentPage,
-                                        targetTabIndex = index,
-                                        tabCount = tabTitles.size,
-                                        compactMode = isCompactNavigation
-                                    )
-                                )
-                            }
-                        },
+                        pagerState = pagerState,
                         onEdit = { showReorderTabsSheet = true }
                     )
                 } else {
@@ -1316,11 +1309,21 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
 
                         // Box wrapper to allow floating SelectionCountPill overlay
                         Box(modifier = Modifier.fillMaxSize()) {
+                            // Sideways motion blur while the pages are flung (Android 13+), zero
+                            // at rest; vertical list scrolling never drives it.
+                            val pagerBlur = rememberMotionBlur(
+                                horizontal = true,
+                                positionPx = {
+                                    (pagerState.currentPage + pagerState.currentPageOffsetFraction) *
+                                        pagerState.layoutInfo.pageSize
+                                }
+                            )
                             HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(top = 8.dp),
+                                    .padding(top = 8.dp)
+                                    .motionBlur(pagerBlur),
                                 pageSpacing = 0.dp,
                                 beyondViewportPageCount = 1, // Pre-load adjacent tabs to reduce lag when switching
                                 key = { it }
@@ -1330,6 +1333,11 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
                                     tabCount = tabTitles.size,
                                     compactMode = isCompactNavigation
                                 )
+                                // Tabs stagger their first rows in only once their page is on screen.
+                                val pageVisible = remember(pagerState, page) {
+                                    { kotlin.math.abs(pagerState.currentPage + pagerState.currentPageOffsetFraction - page) < 1f }
+                                }
+                                CompositionLocalProvider(LocalStaggerVisible provides pageVisible) {
                                 when (tabTitles.getOrNull(tabIndex)?.toLibraryTabIdOrNull()) {
                                     LibraryTabId.SONGS -> {
                                         val allSongsLazyPagingItems = libraryViewModel.songsPagingFlow.collectAsLazyPagingItems()
@@ -1505,6 +1513,7 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
                                     }
 
                                     null -> Unit
+                                }
                                 }
                             }
 

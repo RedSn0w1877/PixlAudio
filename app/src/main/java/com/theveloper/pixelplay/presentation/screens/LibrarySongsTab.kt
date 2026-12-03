@@ -4,6 +4,8 @@ import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import com.theveloper.pixelplay.presentation.components.rememberPlaybackRowState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.theveloper.pixelplay.presentation.components.motion.rememberFirstAppearanceStagger
+import com.theveloper.pixelplay.presentation.components.motion.staggerIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -289,6 +291,7 @@ fun LibrarySongsTab(
         else -> {
             // Songs loaded
             Box(modifier = Modifier.fillMaxSize()) {
+                val stagger = rememberFirstAppearanceStagger(hasContent = true)
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
@@ -326,6 +329,7 @@ fun LibrarySongsTab(
                                 key = { index -> songs.peek(index)?.id ?: index },
                                 contentType = { "song" }
                             ) { index ->
+ Box(Modifier.staggerIn(stagger, index)) {
                                 val song = songs[index]
                                 
                                 if (song != null) {
@@ -371,6 +375,7 @@ fun LibrarySongsTab(
                                      )
                                 }
                             }
+}
                         }
                         
                         // ScrollBar Overlay
