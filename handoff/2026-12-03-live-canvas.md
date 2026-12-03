@@ -64,7 +64,9 @@ Origin: https://music.apple.com          (required with the web token: 401 witho
 ### Cache
 
 - Answers: Room table `animated_cover_cache` (DB version 6 → 7, `MIGRATION_6_7`, schema `app/schemas/.../7.json`,
-  device test `AnimatedCoverMigrationTest`). One row per ISRC: found / miss, video URL, shape, preview frame,
+  device test `AnimatedCoverMigrationTest`; the CREATE statement is the constant
+  `PixelPlayDatabase.ANIMATED_COVER_CREATE_SQL`, held against 7.json by the JVM test `AnimatedCoverSchemaTest`, which
+  also checks no other table changed between 6 and 7). One row per ISRC: found / miss, video URL, shape, preview frame,
   background, `resolved_at`, `expires_at`, `cached_variant_url`.
 - TTL: hits **30 days**, misses **7 days**. Failures are never stored; the ISRC rests **2 minutes** in memory.
   A row stamped more than a day in the future (clock moved back) counts as stale. Expired rows are pruned once per
@@ -100,8 +102,8 @@ Battery saver and the system "remove animations" setting stop playback (and vide
 `@Singleton`, app-scoped, injected into `PlayerViewModel` as `animatedCover` (initialised next to the Endless
 voice). On every song change: ISRC (`SongIsrcResolver`: Spotify `external_ids.isrc` or the file's ISRC tag) →
 cached answer or a lookup (if the gate allows) → variant → `playable` for the UI. Then, while that song plays, the
-next song in the queue is looked up and, on an unmetered network, its whole variant is downloaded. A skip cancels
-it. Songs without an ISRC get no lookup (no title/artist search fallback yet).
+next song in the queue is looked up and, on an unmetered network with battery saver off, its whole variant is
+downloaded. A skip cancels it. A failing prefetch is logged only; it never changes the current song's status. Songs without an ISRC get no lookup (no title/artist search fallback yet).
 
 ## 2. Player (portrait)
 
@@ -143,7 +145,7 @@ Fixtures: `songs_isrc_found.json` (the cure, USUG12601729, real reply), `songs_i
 USRC12601916), `songs_isrc_miss.json`, `hls_tall_master.m3u8` (real), `web_player_page.html` (trimmed real tags),
 `web_player_bundle.js` (stand-in: same shape, fake signatures).
 
-## Live check, 2026-12-03
+## Live check, 2026-12-03 (run twice, same result)
 
 The 20 songs of the US top-songs chart (Christmas-heavy that day): **13 of 20 had motion art, all 13 with tall and
 square**. None: Jingle Bell Rock, Janice STFU, Rockin' Around the Christmas Tree, Been By Now, BbY WOW, Freestyle,

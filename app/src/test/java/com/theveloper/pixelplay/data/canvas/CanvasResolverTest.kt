@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test
 /** The resolver chain and the cache's time-to-live rules. */
 class CanvasResolverTest {
 
-    private val cover = AnimatedCover("fake", "https://mvod.itunes.apple.com/a.m3u8", CanvasShape.TALL)
+    /** A source stamps its own id on what it finds: this is what source "a" returns. */
+    private val cover = AnimatedCover("a", "https://mvod.itunes.apple.com/a.m3u8", CanvasShape.TALL)
 
     private class ScriptedSource(override val id: String, var answer: CanvasLookup) : CanvasSource {
         var calls = 0
