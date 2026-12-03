@@ -705,10 +705,9 @@ fun FullPlayerContent(
         }
     }
 
-    // The hero's blurred cover (baked once per cover, off the main thread). The title reads its
-    // luminance for the GRAD bump, the hero draws it.
-    val heroBlur = rememberPlayerHeroBlur(song.albumArtUriString)
-    val heroBackground = LocalMaterialTheme.current.primaryContainer
+    // Owner 2026-12-03: the cover is a rounded card lower down (PlayerCoverLayout) and the
+    // colourful blurred band under the title is gone, so the title sits on the plain player
+    // background and needs no blurred-cover luminance.
 
     val portraitSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
@@ -730,9 +729,7 @@ fun FullPlayerContent(
             chipContentColor = playerAccentColor,
             onQueueClick = onSongMetadataQueueClick,
             onArtistClick = onSongMetadataArtistClick,
-            isPlayingProvider = isPlayingProvider,
-            heroBlur = heroBlur,
-            heroBackground = heroBackground
+            isPlayingProvider = isPlayingProvider
         )
     }
 
@@ -907,7 +904,12 @@ fun FullPlayerContent(
                 .graphicsLayer { alpha = contentAlpha }
         ) {
             val ambientStyle by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
-            if (ambientStyle != com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF) {
+            // Portrait no longer draws the blended (blurred) cover behind the player: the owner
+            // asked for the colourful blur near the bottom to go (2026-12-03). The other ambient
+            // styles are explicit picks and stay; landscape keeps the blended cover too.
+            val drawAmbient = ambientStyle != com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF &&
+                !(ambientStyle == com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.BLENDED_COVER && !isLandscape)
+            if (drawAmbient) {
                 val ambientAudioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
                 PlayerAmbientBackground(
                     style = ambientStyle,
@@ -927,9 +929,10 @@ fun FullPlayerContent(
                     controlsSection = controlsSection
                 )
             } else {
-                // New UI (stage 3): the cover fills the top edge to edge and melts into the
-                // player; the swipe / tap / double-tap / long-press of the old carousel live on
-                // the cover's free area above the title.
+                // The cover is a rounded card centred in the space above the title
+                // (PlayerCoverLayout); the swipe / tap / double-tap / long-press of the old
+                // carousel live on the card. Its animated cover plays only while expanded and
+                // not covered by the lyrics page or the sync editor.
                 PrefetchHeroNeighbors(
                     queue = currentPlaybackQueue,
                     currentIndex = currentQueueIndex,
@@ -939,11 +942,11 @@ fun FullPlayerContent(
                 FullPlayerHeroPortraitContent(
                     paddingValues = paddingValues,
                     hero = {
-                        PlayerHeroArtwork(
+                        PlayerCoverCard(
                             song = song,
                             albumArtQuality = albumArtQuality,
-                            blur = heroBlur,
-                            backgroundColor = heroBackground,
+                            animatedCover = playerViewModel.animatedCover,
+                            videoActive = currentSheetState == PlayerSheetState.EXPANDED && !playerCovered,
                             dragOffsetPx = { heroDrag.floatValue }
                         )
                     },
@@ -1502,11 +1505,11 @@ private fun FullPlayerSongMetadataSection(
 }
 
 /**
- * Portrait (new UI, stage 3). The song block (title, progress, controls, bottom pills) is measured
- * first and sits at the bottom; everything above it belongs to the cover. The hero runs from the
- * top of the screen to a little past the title ([PlayerHeroMath.heroHeight]) and the gesture area
- * covers exactly the free cover above the title, so the layout alone decides where the blur ramps
- * in: no positions are reported back through state, nothing re-lays out per frame.
+ * Portrait. The song block (title, progress, controls, bottom pills) is measured first and sits at
+ * the bottom; the cover card ([PlayerCoverLayout]) is a square centred (by
+ * [PlayerCoverLayout.VERTICAL_BIAS]) in the free space between the top bar and the title, and the
+ * gesture area covers exactly the card. Everything is decided in this one measure pass: no
+ * positions go back through state, nothing re-lays out per frame.
  */
 @Composable
 private fun FullPlayerHeroPortraitContent(
@@ -1519,6 +1522,7 @@ private fun FullPlayerHeroPortraitContent(
     bottomPillsSection: @Composable () -> Unit
 ) {
     val bottomInset = paddingValues.calculateBottomPadding()
+    val topInset = paddingValues.calculateTopPadding()
     Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
@@ -1546,13 +1550,18 @@ private fun FullPlayerHeroPortraitContent(
             Constraints(minWidth = width, maxWidth = width, minHeight = 0, maxHeight = height.coerceAtLeast(0))
         )
         val contentTop = (height - block.height).coerceAtLeast(0)
-        val heroPlaceable = measurables[0].measure(
-            Constraints.fixed(width, PlayerHeroMath.heroHeight(width, contentTop))
+        val card = PlayerCoverLayout.place(
+            width = width,
+            top = topInset.roundToPx(),
+            bottom = contentTop,
+            gutterPx = PlayerCoverLayout.SIDE_GUTTER_DP.dp.roundToPx(),
+            minGapPx = PlayerCoverLayout.MIN_VERTICAL_GAP_DP.dp.roundToPx()
         )
-        val gesturePlaceable = measurables[1].measure(Constraints.fixed(width, contentTop))
+        val heroPlaceable = measurables[0].measure(Constraints.fixed(card.size, card.size))
+        val gesturePlaceable = measurables[1].measure(Constraints.fixed(card.size, card.size))
         layout(width, height) {
-            heroPlaceable.place(0, 0)
-            gesturePlaceable.place(0, 0)
+            heroPlaceable.place(card.x, card.y)
+            gesturePlaceable.place(card.x, card.y)
             block.place(0, contentTop)
         }
     }

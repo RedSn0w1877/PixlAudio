@@ -26,9 +26,10 @@ import com.theveloper.pixelplay.data.searchhistory.SearchHistoryRules
         SpotifyPlaylistEntity::class,
         AiCacheEntity::class,
         AiUsageEntity::class,
-        SongCacheEntity::class
+        SongCacheEntity::class,
+        AnimatedCoverEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class PixelPlayDatabase : RoomDatabase() {
@@ -44,6 +45,7 @@ abstract class PixelPlayDatabase : RoomDatabase() {
     abstract fun aiCacheDao(): AiCacheDao
     abstract fun aiUsageDao(): AiUsageDao
     abstract fun songCacheDao(): SongCacheDao
+    abstract fun animatedCoverDao(): AnimatedCoverDao
 
     companion object {
         /** Primera migración real del proyecto — solo añade la tabla de caché/descargas local. */
@@ -132,6 +134,29 @@ abstract class PixelPlayDatabase : RoomDatabase() {
          * beyond the cap of 50 go, then the unique index on the key is created. The index comes last: the
          * collapse has to happen before two rows may no longer share a key.
          */
+        /** Animated covers (data/canvas): one cached answer per ISRC. New table only. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                        CREATE TABLE IF NOT EXISTS `animated_cover_cache` (
+                            `isrc` TEXT NOT NULL,
+                            `source_id` TEXT NOT NULL,
+                            `found` INTEGER NOT NULL,
+                            `video_url` TEXT,
+                            `shape` TEXT,
+                            `preview_frame_url` TEXT,
+                            `background_hex` TEXT,
+                            `resolved_at` INTEGER NOT NULL,
+                            `expires_at` INTEGER NOT NULL,
+                            `cached_variant_url` TEXT,
+                            PRIMARY KEY(`isrc`)
+                        )
+                    """.trimIndent()
+                )
+            }
+        }
+
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 SEARCH_HISTORY_ADD_COLUMNS.forEach { db.execSQL(it) }

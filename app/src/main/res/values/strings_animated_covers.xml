@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Animated covers (data/canvas). Never name where the videos come from. -->
+    <string name="settings_animated_covers_title">Animated covers</string>
+    <string name="settings_animated_covers_subtitle">Some albums have a short looping video for a cover. It plays in the full player.</string>
+    <string name="settings_animated_covers_always">Always</string>
+    <string name="settings_animated_covers_wifi_only">Wi-Fi only</string>
+    <string name="settings_animated_covers_off">Off</string>
+
+    <!-- Developer mode row -->
+    <string name="dev_animated_cover_title">Animated cover</string>
+    <string name="dev_animated_cover_idle">Nothing playing</string>
+    <string name="dev_animated_cover_off">Turned off in settings</string>
+    <string name="dev_animated_cover_no_isrc">No ISRC for this song, so no lookup</string>
+    <string name="dev_animated_cover_looking">Looking it up…</string>
+    <string name="dev_animated_cover_waiting">Waiting for Wi-Fi</string>
+    <string name="dev_animated_cover_found">Found</string>
+    <string name="dev_animated_cover_playing">Found, playing</string>
+    <string name="dev_animated_cover_none">None</string>
+    <string name="dev_animated_cover_error">Error</string>
+    <string name="dev_animated_cover_cache_hit">cache hit</string>
+    <string name="dev_animated_cover_cache_miss">looked up now</string>
+    <string name="dev_animated_cover_video_cached">video on disk</string>
+</resources>
