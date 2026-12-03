@@ -67,7 +67,7 @@ object Compose {
         affinity: Affinity.State, session: SessionState, t: Long, p0: Double, bias: Double,
         model: RankerModel, choiceModel: RankerModel, m0: DoubleArray, e: PlayEvent, out: Stats,
     ) {
-        val q0 = Ranker.priorPrecision()
+        val q0 = cfg.exp.q0
         val y = DoubleArray(Ranker.D)
         val rows = ArrayList<Row>()
         // The shipped choice scorer: the finish weights plus Ranker.choiceShift, for the prior and for the learned mean.
@@ -84,6 +84,7 @@ object Compose {
                 val tv = if (cfg.useTags) l.tags[rid] else null
                 Features.compute(Candidate(rid = rid, aid = aid, inLibrary = !cold, tags = tv), Arm.NONE, 0.0, 0, affinity, session, Graph.EMPTY, t, p0, false, y)
                 Replayer.extra(cfg, affinity, aid, t, y)
+                Replayer.applyExp(cfg, session, t, y)
                 val zPrior = Ranker.zBiased(m0, bias, y)
                 val zLearned = Ranker.zBiased(model.m, bias, y)
                 val zChoice = Ranker.zBiased(mcPrior, bias, y)
@@ -91,7 +92,7 @@ object Compose {
                 val zCl = Ranker.zBiased(choiceModel.m, bias, y)
                 val z = doubleArrayOf(zPrior, zLearned, BrainMath.logit(BrainMath.clip(ar, 1e-4, 1 - 1e-4)), zChoice, zOff, zCl)
                 val p = doubleArrayOf(
-                    Ranker.p(zPrior, y, q0), Ranker.p(zLearned, y, model.q), ar, Ranker.p(zChoice, y, q0), Ranker.p(zOff, y, qOffset),
+                    Ranker.p(zPrior / cfg.exp.tPrior, y, q0), if (cfg.exp === Exp.NONE) Ranker.p(zLearned, y, model.q) else Replayer.learnedP(cfg, model, bias, y), ar, Ranker.p(zChoice, y, q0), Ranker.p(zOff, y, qOffset),
                     Ranker.p(zCl, y, choiceModel.q),
                 )
                 rows.add(Row(rid, aid, cold, last, if (tv != null && !tv.isEmpty) tv.top else -1, z, p))

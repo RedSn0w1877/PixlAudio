@@ -214,3 +214,53 @@ the novelty share by construction in every list (0.25, same as the shipped lists
 bit-identical. Every list, the shipped one included, is well below the plain artist-rate ranking (0.284 / 0.750): a list may not
 repeat a track played in the last 4 hours and gives a quarter of its slots to discovery, and the plain ranking does neither. So the
 bar was read against the baseline built the same way; nothing reaches the plain number while those rules hold.
+
+## Finish scorer (2026-12-03, `eval finish`): nothing shipped
+
+Goal: lift the finish scorer (skip prediction, logged p, reward, discovery lane), learned AUC 0.5925 on the report listeners, learned
+log-loss worse than the prior's. Bar: learned AUC +0.01 or more with CI above 0, learned log-loss not worse, next-artist / genre hit@20
+not worse beyond noise, cold share unchanged. Picked on the 49 tuning listeners, checked once on the 21 report listeners. Paired mean
+after minus shipped [95% CI over listeners]. Tokens: `fN` computes feature N (30 weekend, 42 passive_ctx, 43 position; eval-only probes 31
+minutes since session start, 32/33 hour sin/cos, 34 daypart finish rate, 40 duration_dev, 41 signed log duration ratio, 44 session finish
+share), `sdN:v` prior SD, `TL`/`TP` temperature of the learned / prior logit, `LQ0` learned p shrunk with prior precisions, `LR` label by
+`r >= 0.8` (measurement only). "SD1" = SD0 1.0 for features 1-4, 12-18, 22-26.
+
+Tuning listeners, single changes (learned AUC paired):
+
+| change | learned AUC | learned LL | prior LL |
+|---|---|---|---|
+| f43 position | -0.0010 [-0.0023, 0.0002] | +0.0004 | -0.0012 |
+| f42 passive_ctx | -0.0052 [-0.0095, -0.0012] | -0.0002 | +0.0001 |
+| f30 weekend | +0.0010 [-0.0001, 0.0023] | -0.0003 | -0.0003 |
+| f31 minutes in session | -0.0005 [-0.0018, 0.0004] | +0.0002 | -0.0013 |
+| f44 session finish share | +0.0006 [-0.0005, 0.0020] | -0.0006 | -0.0005 |
+| f34 daypart finish rate | +0.0018 [-0.0003, 0.0044] | -0.0007 | -0.0001 |
+| f32, f33 hour of day | +0.0038 [0.0010, 0.0079] | -0.0007 | -0.0012 |
+| f40 duration_dev | +0.0045 [-0.0002, 0.0111] | -0.0010 | -0.0039 |
+| f41 signed duration (proxy artefact, see below) | +0.0642 [0.0472, 0.0821] | -0.0197 | -0.0003 |
+| SD1 (wider prior, faster learner) | +0.0045 [0.0004, 0.0096] | -0.0008 | -0.0430 |
+| step clip 1.0, h floor 0.05 | -0.0019 [-0.0034, 0.0000] | +0.0046 | 0 |
+| TL 1.3 (learned temperature) | 0 | -0.0695 [-0.0927, -0.0465] | 0 |
+| LQ0 | -0.0018 | -0.0480 | 0 |
+
+Report listeners (21), the candidates:
+
+| candidate | learned AUC | learned LL | next-artist hit@20 prior / learned | next-genre prior / learned | cold share prior / learned |
+|---|---|---|---|---|---|
+| TL 1.3 | 0 | -0.0824 [-0.1107, -0.0535] | 0 / 0 | 0 / 0 | 0 / 0 |
+| SD1, f30 | -0.0007 [-0.0122, 0.0074] | -0.0000 | -0.029 [-0.056, -0.013] / +0.015 | -0.008 / +0.008 | +0.007 / -0.023 [-0.039, -0.008] |
+| SD1, f30, f32, f33 | +0.0098 [0.0010, 0.0190] | -0.0026 | -0.029 [-0.055, -0.013] / +0.016 | -0.008 / +0.009 | +0.007 / -0.023 [-0.039, -0.008] |
+| SD1, f30, f40, f32, f33 | +0.0114 [0.0015, 0.0209] | -0.0031 | -0.031 [-0.064, -0.012] / +0.017 | -0.006 / +0.007 | +0.005 / -0.025 [-0.041, -0.011] |
+
+Why learned log-loss is worse than the prior's: the label, not the learner. The learner fits the engine's `r`, and a proxy "skip" is mostly
+a track left at 50-90%, which `r` grades 0.74-1.0. Calibration in the large (mean p minus finish share, report): prior +0.126, learned
++0.164. Measured against the engine's own completion rule (`LR`, same plays), the learned model is calibrated (+0.019) and beats the prior:
+learned minus prior log-loss -0.051 [-0.093, -0.019] (report), -0.025 [-0.034, -0.016] (tuning); learned AUC 0.678 vs prior 0.621 (means).
+A temperature (TL 1.3) wins 8% proxy log-loss only by pulling every p toward the proxy's base rate, i.e. it fits the proxy (under `LR` it
+makes learned log-loss worse: -0.0245 -> -0.0103 vs prior, 4 of 49 listeners >1% worse). Not shipped.
+
+Why nothing else ships: the spec's session/context features (42, 43, 30) are flat or negative; wider prior SDs move learned AUC +0.005 on
+tuning and nothing on report, and cost the prior's next-artist hit@20 (-0.029, CI below 0) and the learned top 20's cold share (-0.023,
+CI below 0). Only adding hour-of-day (not a spec feature, needs D 51 -> 52+) and duration reaches ~0.01, with the same hit and cold-share
+losses. Duration is a proxy artefact: the label itself is `gap < length - 30 s`, so a recording whose MusicBrainz length is longer than the
+version played reads as a skip; the signed version "predicts" +0.064 AUC. No candidate meets the bar; `:brain` is unchanged.

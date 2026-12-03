@@ -72,3 +72,18 @@ keep the same defaults.
   the same way on next-artist and next-genre hit@20 (report split: +0.035 [0.019, 0.054] / +0.021 [0.003, 0.037]); cold share stays the
   novelty share (0.25); finish log-loss / AUC identical. All lists are below the plain artist-rate ranking (0.284) because of the 4 h rule
   and the discovery slots; read RESULTS.md before quoting.
+
+## 2026-12-03: finish scorer (skip prediction), nothing shipped
+
+- **`:brain` unchanged**, no golden moved, `LearnReplay.VERSION` unchanged; iOS has nothing to port.
+- Tool only: `eval finish --split=... --set="...;..." [--hits=true]` (Main.kt `Report.finish`), `Exp` in Replayer.kt: spec features the
+  engine does not compute yet (30 weekend, 42 passive_ctx, 43 position), eval-only probes (session minutes, hour of day, daypart finish
+  rate, duration, session finish share), prior SD overrides, learned / prior temperatures, and `LR` (label by the engine's `r >= 0.8`,
+  measurement only). Shipped config is bit-identical to before (`Exp.NONE` takes the old code paths).
+- Findings (numbers in tools/eval/RESULTS.md, "Finish scorer"): the learned model's worse proxy log-loss is the proxy label, not the
+  learner: under the engine's own completion rule it is calibrated and beats the prior (-0.051 log-loss on report). A temperature fixes the
+  proxy log-loss but is fitting the proxy, AUC 0. Spec features 30/42/43 do nothing; wider prior SDs, hour-of-day and duration together
+  reach +0.010-0.011 learned AUC on report but cost prior next-artist hit@20 and the learned cold share (both CIs below 0), and duration is
+  a proxy artefact. No candidate met the bar.
+- Next real step: the same `finish` command on data with real `ms_played` (owner export / Spotify extended history), where duration and
+  context can be measured without the proxy.

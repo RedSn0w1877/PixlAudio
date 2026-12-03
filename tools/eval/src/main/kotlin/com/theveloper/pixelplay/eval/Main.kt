@@ -32,6 +32,7 @@ fun main(args: Array<String>) {
     if (cmd == "hitcheck") println(Report.hitCheck(Tune.split(users).second))
     if (cmd == "pair") println(Report.pair(users, opts["split"] ?: "test", opts["set"] ?: ""))
     if (cmd == "compose") println(Report.compose(users, opts["split"] ?: "test", opts["set"] ?: CHOICE_SET))
+    if (cmd == "finish") Report.finish(users, opts["split"] ?: "tune", opts["set"] ?: "", opts["hits"] == "true")
     if (cmd == "ablate")Report.ablate(users, opts["split"] ?: "tune", opts["set"] ?: "")
     if (cmd == "tune" || cmd == "all") {
         val text = Tune.run(users)
@@ -151,12 +152,53 @@ object Report {
 
     fun parseSet(x: String): Config {
         var cfg = Config.DEFAULT
-        for (kv in x.split(',').filter { it.isNotBlank() }) {
-            if (kv.trim().startsWith("x")) { cfg = cfg.withExtra(kv.trim().drop(1).toInt()); continue }
+        val exp = ArrayList<String>()
+        for (raw in x.split(',').filter { it.isNotBlank() }) {
+            val kv = raw.trim()
+            if (kv.startsWith("x")) { cfg = cfg.withExtra(kv.drop(1).toInt()); continue }
+            if (kv.startsWith("clip:")) { cfg = cfg.withLearner(kv.drop(5).toDouble(), cfg.hFloor); continue }
+            if (kv.startsWith("floor:")) { cfg = cfg.withLearner(cfg.stepClip, kv.drop(6).toDouble()); continue }
+            if (kv[0].isLetter()) { exp.add(kv); continue }
             val (i, v) = kv.split(':')
             cfg = cfg.withM0(i.trim().toInt(), v.trim().toDouble())
         }
-        return cfg
+        return if (exp.isEmpty()) cfg else cfg.withExp(Exp.parse(exp))
+    }
+
+    /**
+     * `finish --split=tune|test|all --set="f43;f42,f43;TL:1.2" [--hits=true]`: finish-scorer experiments. The shipped engine first, then
+     * each `;`-separated experiment ([parseSet] tokens: M0 `i:v`, [Exp] tokens, `clip:` / `floor:`): medians of log-loss and AUC, the
+     * calibration in the large (mean p minus finish share), learned weights of the touched slots, and every metric paired against shipped.
+     */
+    fun finish(users: List<Listener>, split: String, set: String, hits: Boolean) {
+        val (tune, test) = Tune.split(users)
+        val us = when (split) { "test" -> test; "all" -> users; else -> tune }
+        val exps = listOf("") + set.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        var base: List<UserScore>? = null
+        for (x in exps) {
+            val cfg = parseSet(x)
+            val runs = us.parallelStream().map { it.id to Replayer.run(it, cfg, hits) }.toList().sortedBy { it.first }
+            val s = runs.map { Metrics.score(it.first, it.second) }
+            fun m(sel: (UserScore) -> Double) = f(Metrics.median(s.map(sel).toDoubleArray()), 4)
+            fun mn(sel: (UserScore) -> Double) = f(Metrics.mean(s.map(sel).toDoubleArray()), 4)
+            val calP = runs.map { (_, r) -> if (r.prior.isEmpty()) 0.0 else r.prior.average() - r.finished.count { it }.toDouble() / r.finished.size }
+            val calL = runs.map { (_, r) -> if (r.learned.isEmpty()) 0.0 else r.learned.average() - r.finished.count { it }.toDouble() / r.finished.size }
+            println("[${if (x.isEmpty()) "shipped" else x}] LL med ${m { it.ll[0] }}/${m { it.ll[1] }} mean ${mn { it.ll[0] }}/${mn { it.ll[1] }}  AUC med ${m { it.auc[0] }}/${m { it.auc[1] }} mean ${mn { it.auc[0] }}/${mn { it.auc[1] }}  calib mean p-y ${f(calP.average())}/${f(calL.average())}" +
+                (if (hits) "  artist ${m { it.artistHit[0] }}/${m { it.artistHit[1] }} genre ${m { it.genreHit[0] }}/${m { it.genreHit[1] }} rare ${m { it.rare[0] }}/${m { it.rare[1] }}" else ""))
+            val idxs = intArrayOf(0, 1, 2, 3, 4, 12, 13, 22, 23, 24, 25, 26, 30, 31, 32, 33, 42, 43)
+            println("  learned m (median): " + idxs.joinToString(" ") { i -> "$i=" + f(Metrics.median(runs.map { it.second.model.m[i] }.toDoubleArray()), 2) })
+            val a = base
+            if (a == null) { base = s; continue }
+            fun d(name: String, sel: (UserScore) -> Double) = "$name ${Metrics.bootstrap(DoubleArray(a.size) { sel(s[it]) - sel(a[it]) }, Metrics::mean)}"
+            println("  paired vs shipped: " + listOf(
+                d("LLp") { it.ll[0] }, d("LLl") { it.ll[1] }, d("AUCp") { it.auc[0] }, d("AUCl") { it.auc[1] },
+            ).joinToString("  ") + "  AUCl median diff ${Metrics.bootstrap(DoubleArray(a.size) { s[it].auc[1] - a[it].auc[1] })}")
+            if (hits) println("  paired hits: " + listOf(
+                d("artP") { it.artistHit[0] }, d("artL") { it.artistHit[1] }, d("genP") { it.genreHit[0] }, d("genL") { it.genreHit[1] },
+                d("rareP") { it.rare[0] }, d("rareL") { it.rare[1] },
+            ).joinToString("  "))
+            println("  learned LL minus prior LL (mean over listeners): ${Metrics.bootstrap(DoubleArray(s.size) { s[it].ll[1] - s[it].ll[0] }, Metrics::mean)}; listeners worse by >1% learned LL vs shipped: ${a.indices.count { (s[it].ll[1] - a[it].ll[1]) / a[it].ll[1] > 0.01 }} / ${a.size}")
+        }
     }
 
     /** `pair --split=test --set=...`: shipped prior against a candidate prior on one split, every metric paired per listener. */

@@ -27,12 +27,64 @@ class Config(
     val useTags: Boolean = true,
     /** Experiments only: an extra feature written into [EXTRA_SLOT] after [Features.compute] (0 none). */
     val extra: Int = 0,
+    /** Finish-scorer experiments (`eval finish`): extra features, prior widths, prediction temperatures. */
+    val exp: Exp = Exp.NONE,
 ) {
-    fun withM0(i: Int, v: Double): Config = Config(m0.copyOf().also { it[i] = v }, trust, stepClip, hFloor, useTags, extra)
-    fun withExtra(x: Int): Config = Config(m0, trust, stepClip, hFloor, useTags, x)
+    fun withM0(i: Int, v: Double): Config = Config(m0.copyOf().also { it[i] = v }, trust, stepClip, hFloor, useTags, extra, exp)
+    fun withExtra(x: Int): Config = Config(m0, trust, stepClip, hFloor, useTags, x, exp)
+    fun withExp(e: Exp): Config = Config(m0, trust, stepClip, hFloor, useTags, extra, e)
+    fun withLearner(clip: Double, floor: Double): Config = Config(m0, trust, clip, floor, useTags, extra, exp)
 
     companion object {
         val DEFAULT = Config()
+    }
+}
+
+/**
+ * Finish-scorer experiments, all off in [NONE] (the shipped engine):
+ * - [feats]: spec features the engine does not compute yet, written after [Features.compute]: 30 weekend (UTC day), 42 passive_ctx
+ *   (`passiveRun >= 6`), 43 position (`ln(1 + posInSession) / 4`); and eval-only probes in unused slots: 31 minutes since the session
+ *   started (`ln(1 + min) / 5`), 32 / 33 hour of day (sin / cos, UTC).
+ * - [sd]: prior standard deviations by index (the precision the prior shrinks with and the learner starts from).
+ * - [tLearned] / [tPrior]: a temperature on the logit of the learned / prior prediction (`p = sigmoid(z / (T sqrt(1 + 0.3927 s)))`).
+ * - [learnedPriorQ]: the learned prediction shrinks with the prior precisions instead of the model's.
+ */
+class Exp(
+    val feats: Set<Int> = emptySet(),
+    val sd: Map<Int, Double> = emptyMap(),
+    val tLearned: Double = 1.0,
+    val tPrior: Double = 1.0,
+    val learnedPriorQ: Boolean = false,
+    /**
+     * Eval only, the measurement and not the engine: label a proxy-labelled play by the engine's own completion rule (`r >= 0.8`) instead
+     * of the proxy's finished / skipped, i.e. a proxy "skip" left at 80% or later counts as finished, one left at 50-80% as skipped.
+     */
+    val labelByR: Boolean = false,
+) {
+    val q0: DoubleArray = Ranker.priorPrecision().also { q -> for ((i, v) in sd) q[i] = 1.0 / (v * v) }
+
+    companion object {
+        val NONE = Exp()
+
+        /** `f43,f42,sd43:0.5,TL:1.2,TP:1.0,LQ0`: comma-separated tokens; anything else is an error. */
+        fun parse(tokens: List<String>): Exp {
+            val feats = HashSet<Int>()
+            val sd = HashMap<Int, Double>()
+            var tl = 1.0
+            var tp = 1.0
+            var lq = false
+            var lr = false
+            for (t in tokens) when {
+                t == "LR" -> lr = true
+                t.startsWith("f") -> feats.add(t.drop(1).toInt())
+                t.startsWith("sd") -> t.drop(2).split(':').let { sd[it[0].toInt()] = it[1].toDouble() }
+                t.startsWith("TL:") -> tl = t.drop(3).toDouble()
+                t.startsWith("TP:") -> tp = t.drop(3).toDouble()
+                t == "LQ0" -> lq = true
+                else -> error("unknown token $t")
+            }
+            return Exp(feats, sd, tl, tp, lq, lr)
+        }
     }
 }
 
@@ -88,6 +140,89 @@ object Replayer {
         }
     }
 
+    /**
+     * What the eval-only probes of [Exp.feats] remember across one listener's replay: durations (40, 41), the session's finish share
+     * (44) and the finish rate per daypart x weekend bucket (34).
+     */
+    class ExpState {
+        val dur = HashMap<Long, Int>()
+        private val sorted = ArrayList<Int>()
+        var sessionId = 0L
+        var sessPlays = 0
+        var sessDone = 0
+        val bucketPos = DoubleArray(8)
+        val bucketN = DoubleArray(8)
+        var allPos = 0.0
+        var allN = 0.0
+
+        fun median(): Int = if (sorted.isEmpty()) 0 else sorted[sorted.size / 2]
+
+        fun after(e: com.theveloper.pixelplay.brain.PlayEvent, g: Reward.Graded) {
+            if (e.durationMs > 0) {
+                dur[e.rid] = e.durationMs
+                val k = sorted.binarySearch(e.durationMs).let { if (it < 0) -it - 1 else it }
+                sorted.add(k, e.durationMs)
+            }
+            if (e.sessionId != sessionId) { sessionId = e.sessionId; sessPlays = 0; sessDone = 0 }
+            if (g.c > 0.0) {
+                sessPlays++
+                if (g.isCompletion) sessDone++
+                val b = bucket(e.startedAtMs)
+                bucketN[b] += 1.0; allN += 1.0
+                if (g.isCompletion) { bucketPos[b] += 1.0; allPos += 1.0 }
+            }
+        }
+
+        companion object {
+            fun bucket(t: Long): Int {
+                val h = ((t % 86_400_000L) / 3_600_000L).toInt()
+                val part = if (h in 5..10) 0 else if (h in 11..16) 1 else if (h in 17..21) 2 else 3
+                return part + if (com.theveloper.pixelplay.brain.BrainMath.isWeekend(t, 0)) 4 else 0
+            }
+        }
+    }
+
+    /** The [Exp.feats] of [cfg] for a play starting at [t] in [session] (after [com.theveloper.pixelplay.brain.Session.begin]). */
+    fun applyExp(cfg: Config, session: SessionState, t: Long, x: DoubleArray, st: ExpState? = null, rid: Long = 0L, curSession: Long = 0L) {
+        val f = cfg.exp.feats
+        if (f.isEmpty()) return
+        if (st != null) {
+            val d = st.dur[rid] ?: 0
+            val med = st.median()
+            if (d > 0 && med > 0) {
+                val lr = Math.log(d.toDouble() / med)
+                if (40 in f) x[40] = minOf(1.0, Math.abs(lr))
+                if (41 in f) x[41] = lr.coerceIn(-1.0, 1.0)
+            }
+            if (44 in f && st.sessionId == curSession && st.sessPlays > 0) x[44] = st.sessDone.toDouble() / st.sessPlays - 0.5
+            if (34 in f && st.allN >= 20) {
+                val b = ExpState.bucket(t)
+                val pb = (st.bucketPos[b] + 2.0 * st.allPos / st.allN) / (st.bucketN[b] + 2.0)
+                val pa = st.allPos / st.allN
+                x[34] = (com.theveloper.pixelplay.brain.BrainMath.logit(pb.coerceIn(0.02, 0.98)) - com.theveloper.pixelplay.brain.BrainMath.logit(pa.coerceIn(0.02, 0.98))).coerceIn(-1.0, 1.0)
+            }
+        }
+        if (30 in f && com.theveloper.pixelplay.brain.BrainMath.isWeekend(t, 0)) x[30] = 1.0
+        if (42 in f && session.passiveRun >= 6) x[42] = 1.0
+        if (43 in f) x[43] = com.theveloper.pixelplay.brain.BrainMath.ln(1.0 + maxOf(0, session.plays - 1)) / 4.0
+        if (31 in f) {
+            val min = maxOf(0L, t - session.sessionId) / 60_000.0
+            x[31] = com.theveloper.pixelplay.brain.BrainMath.ln(1.0 + min) / 5.0
+        }
+        if (32 in f || 33 in f) {
+            val a = 2.0 * Math.PI * ((t % 86_400_000L) / 86_400_000.0)
+            if (32 in f) x[32] = Math.sin(a)
+            if (33 in f) x[33] = Math.cos(a)
+        }
+    }
+
+    /** The learned prediction under [cfg]: [Ranker.predict] unless a temperature or the prior precision is asked for. */
+    fun learnedP(cfg: Config, model: RankerModel, bias: Double, x: DoubleArray): Double {
+        val e = cfg.exp
+        val q = if (e.learnedPriorQ) e.q0 else model.q
+        return com.theveloper.pixelplay.brain.BrainMath.sigmoid(Ranker.zBiased(model.m, bias, x) / (e.tLearned * Math.sqrt(1.0 + 0.3927 * Ranker.s(q, x))))
+    }
+
     fun cutOf(n: Int): Int = n - (n * HOLD_OUT).toInt()
 
     /**
@@ -103,7 +238,7 @@ object Replayer {
         val tracker = GradeTracker(affinity.completions, cfg.trust)
         var session = SessionState()
         val m0 = cfg.m0.copyOf().also { it[0] = 0.0 }
-        val q0 = Ranker.priorPrecision()
+        val q0 = cfg.exp.q0
         val model = RankerModel(m0.copyOf(), q0.copyOf(), m0, LearnReplay.dayOf(events[0], events[0].startedAtMs))
         // [Compose]: a second learner started from the choice prior, on the same events.
         val mc = choice?.copyOf()?.also { it[0] = 0.0 }
@@ -126,6 +261,7 @@ object Replayer {
         val rare = DoubleArray(3)
         val y = DoubleArray(Ranker.D)
         var prevAid = 0L
+        val st = ExpState()
         for ((i, e) in events.withIndex()) {
             val t = e.startedAtMs
             val day = LearnReplay.dayOf(e, t)
@@ -136,6 +272,8 @@ object Replayer {
             val tags = if (cfg.useTags) l.tags[e.rid] else null
             Features.compute(Candidate(rid = e.rid, aid = e.primaryAid, inLibrary = true, tags = tags), Arm.NONE, 0.0, 0, affinity, session, Graph.EMPTY, t, p0, false, x)
             extra(cfg, affinity, e.primaryAid, t, x)
+            if (e.durationMs > 0 && e.rid !in st.dur) st.dur[e.rid] = e.durationMs
+            applyExp(cfg, session, t, x, st, e.rid, e.sessionId)
             val bias = Ranker.biasOf(p0)
             Ranker.forget(model, day)
             if (choiceModel != null) Ranker.forget(choiceModel, day)
@@ -144,14 +282,14 @@ object Replayer {
                     artistPoints++
                     val hasTop = tags != null && !tags.isEmpty
                     if (hasTop) genrePoints++
-                    rank(l, cfg, pool, poolN, affinity, session, t, p0, bias, model, m0, y, e, tags, artistHits, genreHits, plays, rare)
+                    rank(l, cfg, pool, poolN, affinity, session, t, p0, bias, model, m0, y, e, tags, artistHits, genreHits, plays, rare, st)
                     if (composed != null) Compose.measure(l, cfg, mc!!, pool, poolN, plays, affinity, session, t, p0, bias, model, choiceModel!!, m0, e, composed)
                 }
                 if (l.label[i] != Listener.UNKNOWN && g.c > 0.0) {
                     sess.add(e.sessionId)
-                    fin.add(l.label[i] == Listener.FINISHED)
-                    pl.add(Ranker.predict(model, x, bias))
-                    pp.add(priorP(m0, bias, x, q0))
+                    fin.add(if (cfg.exp.labelByR) g.r >= Reward.COMPLETION_R else l.label[i] == Listener.FINISHED)
+                    pl.add(if (cfg.exp === Exp.NONE) Ranker.predict(model, x, bias) else learnedP(cfg, model, bias, x))
+                    pp.add(priorP(m0, bias, x, q0, cfg.exp.tPrior))
                     pa.add(Eval.ARTIST_RATE.score(e, affinity, t))
                 }
             }
@@ -162,6 +300,7 @@ object Replayer {
             if (tags != null) Affinity.applyTags(affinity, e, g, tags, t)
             Session.apply(session, e, g, novel)
             if (tags != null) Session.applyTags(session, tags, g.h, g.isCompletion)
+            st.after(e, g)
             if (ranking) {
                 addToPool(pool, poolN, e.primaryAid, e.rid)
                 if (e.primaryAid != 0L) plays[e.primaryAid] = (plays[e.primaryAid] ?: 0) + 1
@@ -175,7 +314,8 @@ object Replayer {
     }
 
     /** The frozen prior's `p`: weights [m0] with the live intercept, the prior precisions. */
-    fun priorP(m0: DoubleArray, bias: Double, x: DoubleArray, q0: DoubleArray): Double = Ranker.p(Ranker.zBiased(m0, bias, x), x, q0)
+    fun priorP(m0: DoubleArray, bias: Double, x: DoubleArray, q0: DoubleArray, temp: Double = 1.0): Double =
+        if (temp == 1.0) Ranker.p(Ranker.zBiased(m0, bias, x), x, q0) else Ranker.p(Ranker.zBiased(m0, bias, x) / temp, x, q0)
 
     private fun addToPool(pool: LinkedHashMap<Long, LongArray>, poolN: HashMap<Long, Int>, aid: Long, rid: Long) {
         if (aid == 0L) return
@@ -190,9 +330,9 @@ object Replayer {
     private fun rank(
         l: Listener, cfg: Config, pool: Map<Long, LongArray>, poolN: Map<Long, Int>, affinity: Affinity.State, session: SessionState,
         t: Long, p0: Double, bias: Double, model: RankerModel, m0: DoubleArray, y: DoubleArray, e: com.theveloper.pixelplay.brain.PlayEvent,
-        tags: Tags.Vector?, artistHits: IntArray, genreHits: IntArray, plays: Map<Long, Int>, rare: DoubleArray,
+        tags: Tags.Vector?, artistHits: IntArray, genreHits: IntArray, plays: Map<Long, Int>, rare: DoubleArray, st: ExpState,
     ) {
-        val q0 = Ranker.priorPrecision()
+        val q0 = cfg.exp.q0
         val nA = pool.size
         val aids = LongArray(nA)
         val best = Array(3) { DoubleArray(nA) { -1.0 } }
@@ -206,7 +346,8 @@ object Replayer {
                 val tv = if (cfg.useTags) l.tags[rid] else null
                 Features.compute(Candidate(rid = rid, aid = aid, inLibrary = true, tags = tv), Arm.NONE, 0.0, 0, affinity, session, Graph.EMPTY, t, p0, false, y)
                 extra(cfg, affinity, aid, t, y)
-                val s = doubleArrayOf(priorP(m0, bias, y, q0), Ranker.predict(model, y, bias), ar)
+                applyExp(cfg, session, t, y, st, rid, e.sessionId)
+                val s = doubleArrayOf(priorP(m0, bias, y, q0, cfg.exp.tPrior), if (cfg.exp === Exp.NONE) Ranker.predict(model, y, bias) else learnedP(cfg, model, bias, y), ar)
                 for (m in 0 until 3) {
                     if (s[m] > best[m][k]) best[m][k] = s[m]
                     if (tv != null && !tv.isEmpty) {
