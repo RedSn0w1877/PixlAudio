@@ -5,19 +5,21 @@ import android.os.PowerManager
 import androidx.compose.runtime.Immutable
 import com.theveloper.pixelplay.data.canvas.AnimatedCoversMode
 import com.theveloper.pixelplay.data.canvas.CanvasGate
+import com.theveloper.pixelplay.data.canvas.CanvasIsrcFinder
 import com.theveloper.pixelplay.data.canvas.CanvasLookup
 import com.theveloper.pixelplay.data.canvas.CanvasResolution
 import com.theveloper.pixelplay.data.canvas.CanvasResolver
 import com.theveloper.pixelplay.data.canvas.CanvasShape
 import com.theveloper.pixelplay.data.canvas.CanvasVideoCache
+import com.theveloper.pixelplay.data.canvas.CatalogCanvasSource
+import com.theveloper.pixelplay.data.diagnostics.DiagnosticsLog
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.network.lyrics.BiniLyricsSource
-import com.theveloper.pixelplay.data.network.lyrics.SongIsrcResolver
 import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.data.stream.StreamNetworkConditions
 import com.theveloper.pixelplay.data.stream.StreamPrefetchPolicy
 import com.theveloper.pixelplay.di.AppScope
-import com.theveloper.pixelplay.presentation.components.player.PlayerCoverLayout
+import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,18 +41,21 @@ import timber.log.Timber
 
 /**
  * Animated covers for the full player (data/canvas): finds the playing song's motion cover, picks
- * the video rendition the cover card needs, prefetches the next song's cover while this one plays,
+ * the video rendition the full-bleed cover needs, prefetches the next song's cover while this one plays,
  * and reports what happened for Developer mode. Process-scoped, so it keeps working while the
  * player is collapsed and survives the ViewModel; the UI only reads [playable] and plays it.
  *
  * Nothing here blocks the still cover: until a [Playable] for the current song exists (and after
- * any error) the card simply shows the still.
+ * any error) the player simply shows the still.
+ *
+ * Every way it can end without a moving cover is named in [Diagnostics] by its [Step] and a short
+ * detail, for Developer mode › "Animated cover" (and, without titles or ISRCs, the diagnostics log).
  */
 @Singleton
 class AnimatedCoverStateHolder @Inject constructor(
     @ApplicationContext private val context: Context,
     private val resolver: CanvasResolver,
-    private val isrcResolver: SongIsrcResolver,
+    private val isrcFinder: CanvasIsrcFinder,
     val videoCache: CanvasVideoCache,
     private val preferences: UserPreferencesRepository,
     private val network: StreamNetworkConditions,
@@ -73,6 +78,12 @@ class AnimatedCoverStateHolder @Inject constructor(
 
     enum class Status { IDLE, OFF, NO_ISRC, LOOKING, WAITING_FOR_WIFI, FOUND, PLAYING, NONE, ERROR }
 
+    /** The pipeline step a song stopped at, in order. */
+    enum class Step { ISRC, TOKEN, LOOKUP, NETWORK, RENDITION, DEVICE, PLAYER }
+
+    /** Device settings that keep a found cover still (checked live by the player). */
+    enum class DeviceBlock { BATTERY_SAVER, REMOVE_ANIMATIONS }
+
     /** What the Developer mode row shows for the current song. */
     @Immutable
     data class Diagnostics(
@@ -84,6 +95,10 @@ class AnimatedCoverStateHolder @Inject constructor(
         val variant: String? = null,
         val videoCached: Boolean = false,
         val detail: String? = null,
+        /** Where it stopped; null while it is on track (found, playing, looking). */
+        val step: Step? = null,
+        /** Where the ISRC came from ("library" / "search"), once known. */
+        val isrcOrigin: CanvasIsrcFinder.Origin? = null,
     )
 
     private val _playable = MutableStateFlow<Playable?>(null)
@@ -115,7 +130,27 @@ class AnimatedCoverStateHolder @Inject constructor(
 
     /** The cover player showed its first frame for [songId]. */
     fun onFirstFrame(songId: String) {
-        _diagnostics.update(songId) { it.copy(status = Status.PLAYING) }
+        _diagnostics.update(songId) { it.copy(status = Status.PLAYING, step = null, detail = null) }
+    }
+
+    /** The cover player was asked to play [songId] but drew nothing for a while ([state]: its state). */
+    fun onNoFirstFrame(songId: String, state: String) {
+        _diagnostics.update(songId) {
+            if (it.status == Status.PLAYING) it else it.copy(step = Step.PLAYER, detail = "no first frame yet ($state)")
+        }
+        log("player: no first frame ($state)")
+    }
+
+    /** A found cover for [songId] stays still because of a device setting ([block]); null when none. */
+    fun onDeviceBlock(songId: String, block: DeviceBlock?) {
+        _diagnostics.update(songId) {
+            when {
+                block != null -> it.copy(step = Step.DEVICE, detail = deviceDetail(block))
+                it.step == Step.DEVICE -> it.copy(step = null, detail = null)
+                else -> it
+            }
+        }
+        if (block != null) log("device: ${deviceDetail(block)}")
     }
 
     /** The cover video for [songId] played through once: all its segments are now cached. */
@@ -127,10 +162,11 @@ class AnimatedCoverStateHolder @Inject constructor(
     }
 
     /** The cover video for [songId] failed. [sourceGone]: the server no longer has it (re-ask next time). */
-    fun onPlaybackError(songId: String, sourceGone: Boolean) {
+    fun onPlaybackError(songId: String, sourceGone: Boolean, detail: String) {
         val p = _playable.value?.takeIf { it.songId == songId } ?: return
         _playable.value = null
-        _diagnostics.update(songId) { it.copy(status = Status.ERROR, detail = "playback") }
+        _diagnostics.update(songId) { it.copy(status = Status.ERROR, step = Step.PLAYER, detail = detail) }
+        log("player: $detail")
         appScope.launch(Dispatchers.IO) {
             if (sourceGone) resolver.forget(p.isrc) else resolver.markVideoCached(p.isrc, null)
         }
@@ -153,7 +189,7 @@ class AnimatedCoverStateHolder @Inject constructor(
             throw e
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "Animated cover failed")
-            _diagnostics.value = Diagnostics(songId, Status.ERROR, detail = t.javaClass.simpleName)
+            stop(Diagnostics(songId, Status.ERROR, step = Step.LOOKUP, detail = "unexpected " + t.javaClass.simpleName))
         }
         // The next song's prefetch failing says nothing about this song's cover: keep its status.
         try {
@@ -167,26 +203,53 @@ class AnimatedCoverStateHolder @Inject constructor(
 
     private suspend fun showCurrent(song: Song, mode: AnimatedCoversMode) {
         val songId = song.id
-        val isrc = isrcOf(song)
-        if (isrc == null) {
-            _diagnostics.value = Diagnostics(songId, Status.NO_ISRC)
-            return
-        }
         val conditions = conditions()
-        val resolution = resolver.cached(isrc) ?: run {
-            if (!CanvasGate.mayLookUp(mode, conditions)) {
-                _diagnostics.value = Diagnostics(songId, Status.WAITING_FOR_WIFI)
+        val mayLookUp = CanvasGate.mayLookUp(mode, conditions)
+        val origin: CanvasIsrcFinder.Origin
+        val isrc = when (val answer = isrcFinder.find(song, mayUseNetwork = mayLookUp)) {
+            is CanvasIsrcFinder.Answer.Found -> {
+                origin = answer.origin
+                BiniLyricsSource.normalizeIsrc(answer.isrc)
+            }
+            is CanvasIsrcFinder.Answer.Missing -> {
+                val waiting = answer.waitingForNetwork
+                stop(
+                    Diagnostics(
+                        songId, if (waiting) Status.WAITING_FOR_WIFI else Status.NO_ISRC,
+                        step = if (waiting) Step.NETWORK else Step.ISRC,
+                        detail = if (waiting) "${answer.why}: ${gateReason(mode, conditions)}" else answer.why,
+                    )
+                )
                 return
             }
-            _diagnostics.value = Diagnostics(songId, Status.LOOKING)
+            is CanvasIsrcFinder.Answer.Failed -> {
+                stop(Diagnostics(songId, Status.ERROR, step = stepOf(answer.why), detail = answer.why))
+                return
+            }
+        }
+        if (isrc == null) {
+            stop(Diagnostics(songId, Status.NO_ISRC, step = Step.ISRC, detail = "malformed ISRC"))
+            return
+        }
+        val resolution = resolver.cached(isrc) ?: run {
+            if (!mayLookUp) {
+                stop(
+                    Diagnostics(
+                        songId, Status.WAITING_FOR_WIFI, step = Step.NETWORK, isrcOrigin = origin,
+                        detail = gateReason(mode, conditions),
+                    )
+                )
+                return
+            }
+            _diagnostics.value = Diagnostics(songId, Status.LOOKING, isrcOrigin = origin)
             resolver.resolve(isrc)
         }
         val cover = resolution.cover
         if (cover == null) {
-            _diagnostics.value = describeMiss(songId, resolution)
+            stop(describeMiss(songId, resolution).copy(isrcOrigin = origin))
             return
         }
-        // Network rules only: battery saver / remove animations are checked live by the card.
+        // Network rules only: battery saver / remove animations are checked live by the player.
         val networkAllowed = CanvasGate.mayPlay(mode, conditions.copy(batterySaver = false), videoCached = false)
         // A variant already on disk plays without touching the network (Wi-Fi only included).
         val cachedVariant = resolution.cachedVariantUrl
@@ -197,15 +260,21 @@ class AnimatedCoverStateHolder @Inject constructor(
             variantLabel = "cached"
         } else {
             if (!networkAllowed) {
-                _diagnostics.value = Diagnostics(
-                    songId, Status.WAITING_FOR_WIFI, cover.sourceId, resolution.cacheHit, cover.shape,
+                stop(
+                    Diagnostics(
+                        songId, Status.WAITING_FOR_WIFI, cover.sourceId, resolution.cacheHit, cover.shape,
+                        step = Step.NETWORK, isrcOrigin = origin, detail = gateReason(mode, conditions),
+                    )
                 )
                 return
             }
-            val variant = videoCache.variantFor(cover, targetShortSidePx())
+            val variant = videoCache.variantFor(cover, targetShortSidePx(cover.shape))
             if (variant == null) {
-                _diagnostics.value = Diagnostics(
-                    songId, Status.ERROR, cover.sourceId, resolution.cacheHit, cover.shape, detail = "no rendition",
+                stop(
+                    Diagnostics(
+                        songId, Status.ERROR, cover.sourceId, resolution.cacheHit, cover.shape,
+                        step = Step.RENDITION, isrcOrigin = origin, detail = "no rendition in the playlist",
+                    )
                 )
                 return
             }
@@ -228,38 +297,68 @@ class AnimatedCoverStateHolder @Inject constructor(
             shape = cover.shape,
             variant = variantLabel,
             videoCached = cachedVariant != null,
+            isrcOrigin = origin,
         )
+    }
+
+    /** Shows [d] and, for a real failure, logs its step (no title, no ISRC). */
+    private fun stop(d: Diagnostics) {
+        _diagnostics.value = d
+        val step = d.step ?: return
+        if (d.status == Status.NONE) return
+        log("${step.name.lowercase()}: ${d.detail.orEmpty()}")
+    }
+
+    /** Why the network rule holds a lookup or a video back right now. */
+    private fun gateReason(mode: AnimatedCoversMode, c: CanvasGate.Conditions): String = when {
+        !c.online -> "offline"
+        mode == AnimatedCoversMode.WIFI_ONLY && !c.unmetered -> "Wi-Fi only, and this network is metered"
+        c.dataSaver && !c.unmetered -> "Data Saver on a metered network"
+        else -> "network rule"
+    }
+
+    private fun stepOf(message: String): Step =
+        if (message.startsWith(CatalogCanvasSource.TOKEN_PREFIX)) Step.TOKEN else Step.LOOKUP
+
+    private fun deviceDetail(block: DeviceBlock): String = when (block) {
+        DeviceBlock.BATTERY_SAVER -> "battery saver is on"
+        DeviceBlock.REMOVE_ANIMATIONS -> "remove animations is on"
+    }
+
+    private fun log(message: String) {
+        Timber.tag(TAG).i(message)
+        DiagnosticsLog.event(TAG, message)
     }
 
     /** Looks the next song up and, on an unmetered network, downloads its video, while this one plays. */
     private suspend fun prefetchNext(current: Song, mode: AnimatedCoversMode, queue: List<Song>) {
         val index = queue.indexOfFirst { it.id == current.id }
         val next = queue.getOrNull(index + 1)?.takeIf { index >= 0 } ?: return
-        val isrc = isrcOf(next) ?: return
         val conditions = conditions()
+        val answer = isrcFinder.find(next, mayUseNetwork = CanvasGate.mayPrefetchLookup(mode, conditions))
+        val isrc = (answer as? CanvasIsrcFinder.Answer.Found)?.isrc?.let(BiniLyricsSource::normalizeIsrc) ?: return
         val resolution: CanvasResolution = resolver.cached(isrc)
             ?: if (CanvasGate.mayPrefetchLookup(mode, conditions)) resolver.resolve(isrc) else return
         val cover = resolution.cover ?: return
         val cached = resolution.cachedVariantUrl != null
         if (!CanvasGate.mayPrefetchVideo(mode, conditions, cached)) return
-        val variant = videoCache.variantFor(cover, targetShortSidePx()) ?: return
+        val variant = videoCache.variantFor(cover, targetShortSidePx(cover.shape)) ?: return
         if (videoCache.prefetch(variant.url)) resolver.markVideoCached(isrc, variant.url)
     }
 
     private fun describeMiss(songId: String, resolution: CanvasResolution): Diagnostics {
         val lookup = resolution.lookup
         return when (lookup) {
-            is CanvasLookup.Failed -> Diagnostics(songId, Status.ERROR, cacheHit = resolution.cacheHit, detail = lookup.message)
+            is CanvasLookup.Failed -> Diagnostics(
+                songId, Status.ERROR, cacheHit = resolution.cacheHit, detail = lookup.message, step = stepOf(lookup.message),
+            )
             is CanvasLookup.NotFound -> Diagnostics(
-                songId, Status.NONE, cacheHit = resolution.cacheHit,
+                songId, Status.NONE, cacheHit = resolution.cacheHit, step = Step.LOOKUP,
                 detail = if (lookup.reason == CanvasLookup.Reason.NO_MATCH) "song not in catalog" else "no motion art",
             )
             is CanvasLookup.Found -> Diagnostics(songId, Status.FOUND, cacheHit = resolution.cacheHit)
         }
     }
-
-    private suspend fun isrcOf(song: Song): String? =
-        BiniLyricsSource.normalizeIsrc(isrcResolver.isrcFor(song))
 
     private suspend fun conditions(): CanvasGate.Conditions = withContext(Dispatchers.IO) {
         val c = network.current()
@@ -272,11 +371,15 @@ class AnimatedCoverStateHolder @Inject constructor(
         )
     }
 
-    /** The cover card's width in pixels on this screen (the variant must be at least this sharp). */
-    private fun targetShortSidePx(): Int {
+    /**
+     * The shorter side, in pixels, the video is drawn at when it fills the portrait player
+     * (aspect-fill on the whole screen); the rendition must be at least this sharp, or the sharpest.
+     */
+    private fun targetShortSidePx(shape: CanvasShape): Int {
         val metrics = context.resources.displayMetrics
-        val gutter = PlayerCoverLayout.SIDE_GUTTER_DP * metrics.density
-        return (minOf(metrics.widthPixels, metrics.heightPixels) - 2f * gutter).toInt().coerceAtLeast(1)
+        val w = minOf(metrics.widthPixels, metrics.heightPixels)
+        val h = maxOf(metrics.widthPixels, metrics.heightPixels)
+        return PlayerFullBleed.videoShortSidePx(w, h, shape.aspect)
     }
 
     private inline fun MutableStateFlow<Diagnostics>.update(songId: String, change: (Diagnostics) -> Diagnostics) {

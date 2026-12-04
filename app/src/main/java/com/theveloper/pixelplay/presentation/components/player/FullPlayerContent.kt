@@ -371,7 +371,18 @@ fun FullPlayerContent(
         com.theveloper.pixelplay.presentation.lyrics.LongSource { playerViewModel.currentPositionForLyrics() }
     }
 
-    val playerOnBaseColor = LocalMaterialTheme.current.onPrimaryContainer
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Portrait: the cover fills the player (PlayerFullBleed) and the song block sits on a neutral
+    // dark scrim over it, so its text is the album's light tone in both themes: dark themes'
+    // onPrimaryContainer and light themes' primaryContainer are the same tone (90) of the album
+    // palette. Landscape keeps the plain background and its usual colour.
+    val playerScheme = LocalMaterialTheme.current
+    val playerDarkTheme = playerScheme.surface.luminance() < 0.5f
+    val playerOnBaseColor = when {
+        isLandscape || playerDarkTheme -> playerScheme.onPrimaryContainer
+        else -> playerScheme.primaryContainer
+    }
     val playerAccentColor = LocalMaterialTheme.current.primary
     val playerOnAccentColor = LocalMaterialTheme.current.onPrimary
     val transportPlayPauseColors = expressivePlayPauseButtonColors(LocalMaterialTheme.current)
@@ -384,9 +395,6 @@ fun FullPlayerContent(
 
     val placeholderColor = playerOnBaseColor.copy(alpha = 0.1f)
     val placeholderOnColor = playerOnBaseColor.copy(alpha = 0.2f)
-
-    val isLandscape =
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 
     // Lógica para el botón de Lyrics en el reproductor expandido
@@ -700,9 +708,8 @@ fun FullPlayerContent(
         }
     }
 
-    // Owner 2026-12-03: the cover is a rounded card lower down (PlayerCoverLayout) and the
-    // colourful blurred band under the title is gone, so the title sits on the plain player
-    // background and needs no blurred-cover luminance.
+    // Owner 2026-12-04: the cover fills the whole portrait player (PlayerFullBleed) and the title
+    // sits on the real cover behind a neutral dark scrim: no card, no blurred colour band.
 
     val portraitSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
@@ -898,22 +905,22 @@ fun FullPlayerContent(
                 .fillMaxSize()
                 .graphicsLayer { alpha = contentAlpha }
         ) {
-            val ambientStyle by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
-            // Portrait no longer draws the blended (blurred) cover behind the player: the owner
-            // asked for the colourful blur near the bottom to go (2026-12-03). The other ambient
-            // styles are explicit picks and stay; landscape keeps the blended cover too.
-            val drawAmbient = ambientStyle != com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF &&
-                !(ambientStyle == com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.BLENDED_COVER && !isLandscape)
-            if (drawAmbient) {
-                val ambientAudioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
-                PlayerAmbientBackground(
-                    style = ambientStyle,
-                    albumArtUri = song.albumArtUriString,
-                    colorScheme = LocalMaterialTheme.current,
-                    audioSessionIdProvider = { ambientAudioSessionId },
-                    isPlayingProvider = isPlayingProvider,
-                    modifier = Modifier.fillMaxSize()
-                )
+            // Portrait draws no ambient background: the full-bleed cover covers the whole player
+            // (owner 2026-12-04). Landscape keeps the picked ambient style.
+            if (isLandscape) {
+                val ambientStyle by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
+                val drawAmbient = ambientStyle != com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF
+                if (drawAmbient) {
+                    val ambientAudioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
+                    PlayerAmbientBackground(
+                        style = ambientStyle,
+                        albumArtUri = song.albumArtUriString,
+                        colorScheme = LocalMaterialTheme.current,
+                        audioSessionIdProvider = { ambientAudioSessionId },
+                        isPlayingProvider = isPlayingProvider,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
             if (isLandscape) {
                 FullPlayerLandscapeContent(
@@ -924,10 +931,10 @@ fun FullPlayerContent(
                     controlsSection = controlsSection
                 )
             } else {
-                // The cover is a rounded card centred in the space above the title
-                // (PlayerCoverLayout); the swipe / tap / double-tap / long-press of the old
-                // carousel live on the card. Its animated cover plays only while expanded and
-                // not covered by the lyrics page or the sync editor.
+                // The cover fills the whole player (PlayerFullBleed); the swipe / tap / double-tap /
+                // long-press of the old carousel live on the picture between the top bar and the
+                // title. Its animated cover plays only while expanded and not covered by the
+                // lyrics page or the sync editor.
                 PrefetchHeroNeighbors(
                     queue = currentPlaybackQueue,
                     currentIndex = currentQueueIndex,
@@ -936,8 +943,9 @@ fun FullPlayerContent(
                 val heroDrag = remember { mutableFloatStateOf(0f) }
                 FullPlayerHeroPortraitContent(
                     paddingValues = paddingValues,
+                    darkTheme = playerDarkTheme,
                     hero = {
-                        PlayerCoverCard(
+                        PlayerFullBleedCover(
                             song = song,
                             albumArtQuality = albumArtQuality,
                             animatedCover = playerViewModel.animatedCover,
@@ -1496,14 +1504,15 @@ private fun FullPlayerSongMetadataSection(
 
 /**
  * Portrait. The song block (title, progress, controls, bottom pills) is measured first and sits at
- * the bottom; the cover card ([PlayerCoverLayout]) is a square centred (by
- * [PlayerCoverLayout.VERTICAL_BIAS]) in the free space between the top bar and the title, and the
- * gesture area covers exactly the card. Everything is decided in this one measure pass: no
- * positions go back through state, nothing re-lays out per frame.
+ * the bottom. The cover ([PlayerFullBleed]) fills the whole player behind everything, the top bar
+ * included; a short scrim sits under the top bar and a taller one rises behind the song block; the
+ * gesture area is the picture between the top bar and the title. Everything is decided in this one
+ * measure pass: no positions go back through state, nothing re-lays out per frame.
  */
 @Composable
 private fun FullPlayerHeroPortraitContent(
     paddingValues: PaddingValues,
+    darkTheme: Boolean,
     hero: @Composable () -> Unit,
     heroGestureArea: @Composable () -> Unit,
     songMetadataSection: @Composable () -> Unit,
@@ -1517,6 +1526,8 @@ private fun FullPlayerHeroPortraitContent(
         modifier = Modifier.fillMaxSize(),
         content = {
             hero()
+            PlayerFullBleedScrim(top = true, darkTheme = darkTheme)
+            PlayerFullBleedScrim(top = false, darkTheme = darkTheme)
             heroGestureArea()
             Column(
                 modifier = Modifier
@@ -1536,22 +1547,23 @@ private fun FullPlayerHeroPortraitContent(
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
-        val block = measurables[2].measure(
+        val block = measurables[4].measure(
             Constraints(minWidth = width, maxWidth = width, minHeight = 0, maxHeight = height.coerceAtLeast(0))
         )
         val contentTop = (height - block.height).coerceAtLeast(0)
-        val card = PlayerCoverLayout.place(
-            width = width,
-            top = topInset.roundToPx(),
-            bottom = contentTop,
-            gutterPx = PlayerCoverLayout.SIDE_GUTTER_DP.dp.roundToPx(),
-            minGapPx = PlayerCoverLayout.MIN_VERTICAL_GAP_DP.dp.roundToPx()
-        )
-        val heroPlaceable = measurables[0].measure(Constraints.fixed(card.size, card.size))
-        val gesturePlaceable = measurables[1].measure(Constraints.fixed(card.size, card.size))
+        val topPx = topInset.roundToPx()
+        val heroPlaceable = measurables[0].measure(Constraints.fixed(width, height.coerceAtLeast(0)))
+        val topScrimHeight = (topPx + PlayerFullBleed.TOP_SCRIM_EXTRA_DP.dp.roundToPx()).coerceIn(0, height.coerceAtLeast(0))
+        val topScrim = measurables[1].measure(Constraints.fixed(width, topScrimHeight))
+        val bottomScrimTop = (contentTop - PlayerFullBleed.BOTTOM_SCRIM_LEAD_DP.dp.roundToPx()).coerceAtLeast(0)
+        val bottomScrim = measurables[2].measure(Constraints.fixed(width, (height - bottomScrimTop).coerceAtLeast(0)))
+        val band = PlayerFullBleed.gestureBand(topPx, contentTop)
+        val gesturePlaceable = measurables[3].measure(Constraints.fixed(width, band.last - band.first + 1))
         layout(width, height) {
-            heroPlaceable.place(card.x, card.y)
-            gesturePlaceable.place(card.x, card.y)
+            heroPlaceable.place(0, 0)
+            topScrim.place(0, 0)
+            bottomScrim.place(0, bottomScrimTop)
+            gesturePlaceable.place(0, band.first)
             block.place(0, contentTop)
         }
     }

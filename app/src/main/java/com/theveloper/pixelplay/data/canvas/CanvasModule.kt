@@ -3,6 +3,8 @@ package com.theveloper.pixelplay.data.canvas
 import android.content.Context
 import com.theveloper.pixelplay.BuildConfig
 import com.theveloper.pixelplay.data.database.PixelPlayDatabase
+import com.theveloper.pixelplay.data.database.SpotifyDao
+import com.theveloper.pixelplay.data.network.lyrics.SongIsrcResolver
 import com.theveloper.pixelplay.di.YouTubeOkHttpClient
 import dagger.Module
 import dagger.Provides
@@ -54,4 +56,20 @@ object CanvasModule {
         @ApplicationContext context: Context,
         http: CanvasHttp,
     ): CanvasVideoCache = CanvasVideoCache(context, http)
+
+    @Provides
+    @Singleton
+    fun provideIsrcFinder(
+        http: CanvasHttp,
+        tokens: CatalogTokenProvider,
+        isrcResolver: SongIsrcResolver,
+        spotifyDao: SpotifyDao,
+    ): CanvasIsrcFinder = CanvasIsrcFinder(
+        fromLibrary = { song -> isrcResolver.isrcFor(song) },
+        search = CatalogIsrcSearch(http, tokens),
+        remember = { song, isrc ->
+            // Songs with a Spotify row (real or synthetic YouTube Music id) get it stored; files keep the in-memory answer.
+            song.spotifyId?.takeIf { it.isNotBlank() }?.let { spotifyDao.setIsrcWhereMissing(it, isrc) }
+        },
+    )
 }

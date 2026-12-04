@@ -38,19 +38,19 @@ class CatalogCanvasSource(
     override val id: String = ID
 
     override suspend fun lookup(isrc: String): CanvasLookup {
-        val first = tokens.token() ?: return CanvasLookup.Failed("no catalog token")
+        val first = tokens.token() ?: return noToken()
         val firstResult = lookupWith(isrc, first)
         // The official host may leave motion art out; ask the web host before calling it "none".
         if (first.kind == CatalogToken.Kind.CONFIGURED &&
             (firstResult == UNAUTHORIZED || firstResult == NOT_FOUND_NO_MOTION)
         ) {
             if (firstResult == UNAUTHORIZED) tokens.invalidate(first)
-            val web = tokens.token(preferWeb = true) ?: return CanvasLookup.Failed("no catalog token")
+            val web = tokens.token(preferWeb = true) ?: return noToken()
             return retryOnce(isrc, web)
         }
         if (firstResult == UNAUTHORIZED) {
             tokens.invalidate(first)
-            val fresh = tokens.token(preferWeb = true) ?: return CanvasLookup.Failed("token refused")
+            val fresh = tokens.token(preferWeb = true) ?: return noToken()
             return retryOnce(isrc, fresh)
         }
         return firstResult
@@ -60,10 +60,12 @@ class CatalogCanvasSource(
         val result = lookupWith(isrc, token)
         if (result == UNAUTHORIZED) {
             tokens.invalidate(token)
-            return CanvasLookup.Failed("token refused")
+            return CanvasLookup.Failed(TOKEN_PREFIX + "refused twice")
         }
         return result
     }
+
+    private fun noToken() = CanvasLookup.Failed(TOKEN_PREFIX + (tokens.lastFailure ?: "none"))
 
     private suspend fun lookupWith(isrc: String, token: CatalogToken): CanvasLookup {
         val url = songsByIsrcUrl(token.kind, storefront, isrc)
@@ -90,8 +92,11 @@ class CatalogCanvasSource(
     companion object {
         const val ID = "catalog"
         const val DEFAULT_STOREFRONT = "us"
-        private const val WEB_HOST = "https://amp-api.music.apple.com"
-        private const val OFFICIAL_HOST = "https://api.music.apple.com"
+
+        /** Failures about the token start with this, so Developer mode can name the step. */
+        const val TOKEN_PREFIX = "token: "
+        internal const val WEB_HOST = "https://amp-api.music.apple.com"
+        internal const val OFFICIAL_HOST = "https://api.music.apple.com"
 
         /** Sentinels compared by identity in [lookup]. */
         private val UNAUTHORIZED = CanvasLookup.Failed("unauthorized")

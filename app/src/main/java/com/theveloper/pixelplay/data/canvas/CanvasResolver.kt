@@ -77,6 +77,9 @@ class CanvasResolver(
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<CanvasResolution>>()
     private val failedAt = ConcurrentHashMap<String, Long>()
 
+    /** The message of each resting ISRC's last failure, so the rest still says what went wrong. */
+    private val failedWhy = ConcurrentHashMap<String, String>()
+
     /** The cached answer for [isrc] if it is still fresh, without touching the network. */
     suspend fun cached(isrc: String): CanvasResolution? {
         val entry = runCatching { cache.get(isrc) }.getOrNull() ?: return null
@@ -92,7 +95,8 @@ class CanvasResolver(
         cached(isrc)?.let { return it }
         failedAt[isrc]?.let { at ->
             if (nowMs() - at < CanvasCachePolicy.FAILURE_BACKOFF_MS) {
-                return CanvasResolution(isrc, CanvasLookup.Failed("resting after a failure"), cacheHit = false)
+                val why = failedWhy[isrc] ?: "a failure"
+                return CanvasResolution(isrc, CanvasLookup.Failed("$why (resting $RETRY_LABEL)"), cacheHit = false)
             }
         }
         val mine = CompletableDeferred<CanvasResolution>()
@@ -154,12 +158,17 @@ class CanvasResolver(
         }
         failure?.let {
             failedAt[isrc] = nowMs()
+            failedWhy[isrc] = it.message
             return CanvasResolution(isrc, it, cacheHit = false)
         }
         val miss = notFound ?: CanvasLookup.NotFound(CanvasLookup.Reason.NO_MATCH)
         store(isrc, lastSourceId, miss)
         failedAt.remove(isrc)
         return CanvasResolution(isrc, miss, cacheHit = false)
+    }
+
+    private companion object {
+        const val RETRY_LABEL = "2 min"
     }
 
     private suspend fun store(isrc: String, sourceId: String, lookup: CanvasLookup) {

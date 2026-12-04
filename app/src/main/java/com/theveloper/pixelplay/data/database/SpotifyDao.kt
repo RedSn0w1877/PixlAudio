@@ -220,6 +220,13 @@ interface SpotifyDao {
     @Query("SELECT DISTINCT spotify_id AS spotifyId, isrc FROM spotify_songs WHERE spotify_id IN (:spotifyIds) AND isrc IS NOT NULL AND isrc != ''")
     suspend fun getIsrcs(spotifyIds: List<String>): List<SpotifyIsrcRow>
 
+    /**
+     * Fills in a track's ISRC where its rows have none (a strict catalog match, see
+     * data/canvas/CanvasIsrcFinder). Rows that already carry one are never touched.
+     */
+    @Query("UPDATE spotify_songs SET isrc = :isrc WHERE spotify_id = :spotifyId AND (isrc IS NULL OR isrc = '')")
+    suspend fun setIsrcWhereMissing(spotifyId: String, isrc: String)
+
     @Query("SELECT matched_video_id FROM spotify_songs WHERE spotify_id = :spotifyId AND matched_video_id IS NOT NULL LIMIT 1")
     suspend fun getMatchedVideoId(spotifyId: String): String?
 
