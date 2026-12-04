@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +76,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -138,7 +139,6 @@ import com.theveloper.pixelplay.presentation.components.motion.motionBlur
 import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import com.theveloper.pixelplay.presentation.components.motion.springyPress
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
-import com.theveloper.pixelplay.presentation.components.redesign.RedesignFilterChip
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
 import com.theveloper.pixelplay.presentation.viewmodel.CoverFlowBack
 import com.theveloper.pixelplay.presentation.viewmodel.CoverFlowItem
@@ -159,44 +159,93 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /*
- * Cover Flow (owner item 5): the iPod classic's carousel, made Material 3 Expressive. Every number lives in
- * CoverFlowMath (geometry, springs, timings) or below (layout dp); handoff/2026-12-03-cover-flow.md lists them all.
+ * Cover Flow (owner item 5): the iPod classic's carousel, made Material 3 Expressive. Since 2026-12-04 it is a view
+ * mode of Library > Albums (owner: "the cover flow needs to be integrated in the albums section"): next to List and
+ * Grid in the Albums tools row, drawn inline under the Library header and the tab pill ([CoverFlowAlbumsPage]).
+ * Turning a phone to landscape on the Albums tab expands it full screen ([CoverFlowScreen]). Albums only. Every
+ * number lives in CoverFlowMath (geometry, springs, timings) or below (layout dp);
+ * handoff/2026-12-04-coverflow-albums.md lists them all.
  *
- *  portrait   status bar + 8 dp; 48 dp row (16 dp gutter): Back (48 dp circle, surfaceContainerHigh), 12 dp, "Cover Flow"
- *             28/34 bold, play/pause (48 dp circle) while something is loaded. 12 dp; chips Albums / Playlists / Artists
- *             (36 dp, 8 dp apart). The carousel fills the rest: cover S = min(0.66 W, 0.62 H), its centre at 46 % of the area.
- *             Under it: title (Google Sans Flex 26/32 w700, fit wide-to-narrow on one line), subtitle 16/22, the brain's
- *             note 13/18 primary; 8 dp; the scrubber (44 dp touch, 4 dp track); 12 dp; Shuffle (64 dp pill, primary,
- *             26 dp icon, 18/24 w600, min 200 dp); navigation bar + 16 dp.
- *  landscape  one 48 dp top row (back, title, chips, play/pause); S = min(0.30 W, 0.66 H); title 22/28; the scrubber and a
- *             48 dp Shuffle pill share the bottom row.
+ *  inline     the carousel fills the page: cover S = min(0.50 W, 0.60 H), its centre at 46 % of the area. Under it:
+ *             title (Google Sans Flex 22/28 w700, fit wide-to-narrow on one line), subtitle 14/20, the brain's note
+ *             13/18 primary; 4 dp; one row (16 dp gutter): the scrubber (weight 1), 12 dp, a 48 dp Shuffle pill;
+ *             then the nav bar and mini player's room.
+ *  full       landscape: cutout and status bar + 8 dp; one 48 dp top row (back, "Cover Flow", play/pause);
+ *             S = min(0.30 W, 0.66 H); title 22/28; the scrubber and the 48 dp Shuffle pill share the bottom row.
  */
 
-private val TitleStyle = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-private val TitleStyleLandscape = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp)
+private val TitleStyle = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp)
 private val TitleSpec = FlexSpec(weight = 700f, width = 100f)
 private val TitlePolicy = FlexFitPolicy(minWidth = 60f, maxWidth = 125f, multiLineMaxWidth = 100f, maxLines = 1)
-private val SubtitleStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp)
+private val SubtitleStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp)
 private val NoteStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
-private val ShuffleLabelStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp)
+private val ShuffleLabelStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp)
 private val LetterStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp)
 private val TrackNumberStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
 private val TrackTitleStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp)
 private val TrackTimeStyle = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
 
-private val ShufflePillShape = RoundedCornerShape(32.dp)
-private val ShuffleCompactShape = RoundedCornerShape(24.dp)
-private val BackButtonShape = RoundedCornerShape(20.dp)
+private val ShuffleShape = RoundedCornerShape(24.dp)
 
 /** Where the shuffle landed and why (shown while that cover is in the middle). */
 private class LandingNote(val index: Int, val reason: CoverFlowPick.Reason)
 
+/**
+ * The album in the middle when Cover Flow was last on screen, so the inline page and the full-screen view pick
+ * up where the other left off (process-wide; a restart starts at the playing album again).
+ */
+private object CoverFlowMemory {
+    @Volatile var centreKey: String? = null
+}
+
+/** Library > Albums in Cover Flow mode: the carousel inline in the page, above the nav bar and mini player. */
+@Composable
+fun CoverFlowAlbumsPage(
+    playerViewModel: PlayerViewModel,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
+    viewModel: CoverFlowViewModel = hiltViewModel(),
+) {
+    CoverFlowAlbums(
+        playerViewModel = playerViewModel,
+        viewModel = viewModel,
+        fullScreen = false,
+        onExit = null,
+        bottomPadding = bottomPadding,
+        modifier = modifier,
+    )
+}
+
+/** Full screen, opened by turning the phone to landscape on Library > Albums; turning it back closes it. */
 @Composable
 fun CoverFlowScreen(
     navController: NavController,
     playerViewModel: PlayerViewModel,
     openedByRotation: Boolean,
     viewModel: CoverFlowViewModel = hiltViewModel(),
+) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    if (openedByRotation) {
+        LaunchedEffect(landscape) { if (!landscape) navController.popBackStack() }
+    }
+    CoverFlowAlbums(
+        playerViewModel = playerViewModel,
+        viewModel = viewModel,
+        fullScreen = true,
+        onExit = { navController.popBackStack() },
+        bottomPadding = 0.dp,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun CoverFlowAlbums(
+    playerViewModel: PlayerViewModel,
+    viewModel: CoverFlowViewModel,
+    fullScreen: Boolean,
+    onExit: (() -> Unit)?,
+    bottomPadding: Dp,
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -222,11 +271,6 @@ fun CoverFlowScreen(
     val isPlaying by remember(playerViewModel) {
         playerViewModel.stablePlayerState.map { it.isPlaying }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
-
-    // Opened by turning the phone: turning it back closes it, like the iPod.
-    if (openedByRotation) {
-        LaunchedEffect(landscape) { if (!landscape) navController.popBackStack() }
-    }
 
     // ── Flip (the centre cover turns round to show its tracks) ──
     val flip = remember { Animatable(0f) }
@@ -255,35 +299,27 @@ fun CoverFlowScreen(
     }
     BackHandler(enabled = flipIndex >= 0) { closeFlip() }
 
-    // ── The kind and where it starts: the playing album / artist when there is one, else the first ──
-    var positionedKind by remember { mutableStateOf<CoverFlowKind?>(null) }
+    // ── Where it starts: the album last in the middle, else the playing album, else the first ──
+    var positioned by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<LandingNote?>(null) }
-    LaunchedEffect(state.kind, items) {
+    LaunchedEffect(items) {
         if (items.isEmpty()) return@LaunchedEffect
-        if (positionedKind != state.kind) {
-            positionedKind = state.kind
-            val song = currentSong
-            val start = when {
-                song == null -> 0
-                state.kind == CoverFlowKind.ALBUMS -> items.indexOfFirst { it.id == song.albumId.toString() }
-                state.kind == CoverFlowKind.ARTISTS -> items.indexOfFirst { it.id == song.artistId.toString() }
-                else -> 0
-            }.coerceAtLeast(0)
-            controller.snapTo(start)
+        if (!positioned) {
+            positioned = true
+            val remembered = CoverFlowMemory.centreKey?.let { key -> items.indexOfFirst { it.key == key } } ?: -1
+            val playing = currentSong?.let { song -> items.indexOfFirst { it.id == song.albumId.toString() } } ?: -1
+            controller.snapTo(if (remembered >= 0) remembered else playing.coerceAtLeast(0))
         } else if (controller.position > items.size - 1) {
             controller.snapTo(items.size - 1)
         }
     }
-    fun selectKind(kind: CoverFlowKind) {
-        if (kind == state.kind) return
-        flipIndex = -1
-        scope.launch { flip.snapTo(0f) }
-        note = null
-        controller.stop()
-        viewModel.select(kind)
-    }
 
     val centre by remember(controller) { derivedStateOf { CoverFlowMath.centreIndex(controller.position, controller.count) } }
+
+    // Remember the album in the middle (for the other view, inline or full screen).
+    LaunchedEffect(centre, positioned) {
+        if (positioned) items.getOrNull(centre)?.let { CoverFlowMemory.centreKey = it.key }
+    }
 
     // A tick per cover passed, at most one per 28 ms.
     LaunchedEffect(controller, haptics) {
@@ -328,44 +364,39 @@ fun CoverFlowScreen(
     val dim by remember { derivedStateOf { 1f - (1f - CoverFlowMath.FLIPPED_DIM_ALPHA) * (flip.value / 180f).coerceIn(0f, 1f) } }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(scheme.surface)
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+        modifier = modifier
+            .then(
+                if (fullScreen) {
+                    Modifier
+                        .background(scheme.surface)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                } else Modifier
+            ),
     ) {
-        Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(8.dp))
-        TopRow(
-            landscape = landscape,
-            kind = state.kind,
-            onKind = ::selectKind,
-            onBack = { if (flipped) closeFlip() else navController.popBackStack() },
-            showPlayPause = currentSong != null,
-            isPlaying = isPlaying,
-            onPlayPause = { playerViewModel.playPause() },
-        )
-        if (!landscape) {
-            Spacer(Modifier.height(12.dp))
-            KindChips(kind = state.kind, onKind = ::selectKind, modifier = Modifier.padding(horizontal = Redesign.Gutter))
+        if (fullScreen) {
+            Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(8.dp))
+            TopRow(
+                onBack = { if (flipped) closeFlip() else onExit?.invoke() },
+                showPlayPause = currentSong != null,
+                isPlaying = isPlaying,
+                onPlayPause = { playerViewModel.playPause() },
+            )
         }
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                // Inline, the pager's neighbouring pages must not show the stacks running off this one.
+                .clipToBounds(),
         ) {
             val density = LocalDensity.current
             val areaW = maxWidth
             val areaH = maxHeight
-            val coverDp: Dp = if (landscape) minOf(areaW * 0.30f, areaH * 0.66f) else minOf(areaW * 0.66f, areaH * 0.62f)
+            val coverDp: Dp = if (landscape) minOf(areaW * 0.30f, areaH * 0.66f) else minOf(areaW * 0.50f, areaH * 0.60f)
             if (items.isEmpty()) {
                 if (!state.loading) {
                     Text(
-                        text = stringResource(
-                            when (state.kind) {
-                                CoverFlowKind.ALBUMS -> R.string.cover_flow_empty_albums
-                                CoverFlowKind.PLAYLISTS -> R.string.cover_flow_empty_playlists
-                                CoverFlowKind.ARTISTS -> R.string.cover_flow_empty_artists
-                            }
-                        ),
+                        text = stringResource(R.string.cover_flow_empty_albums),
                         style = SubtitleStyle,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center),
@@ -388,7 +419,6 @@ fun CoverFlowScreen(
                     onOpenFlip = ::openFlip,
                     onCloseFlip = ::closeFlip,
                     onPlay = { item, songs, start, shuffled -> play(item, songs, start, shuffled) },
-                    densityScale = density.density,
                 )
             }
         }
@@ -403,7 +433,7 @@ fun CoverFlowScreen(
             if (item != null) {
                 FlexFitText(
                     text = item.title,
-                    style = if (landscape) TitleStyleLandscape else TitleStyle,
+                    style = TitleStyle,
                     color = flexColor(scheme.onSurface),
                     spec = TitleSpec,
                     policy = TitlePolicy,
@@ -432,29 +462,21 @@ fun CoverFlowScreen(
                 }
             }
         }
-        Spacer(Modifier.height(if (landscape) 4.dp else 8.dp))
-        if (landscape) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Redesign.Gutter),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Scrubber(controller, items, enabled = !flipped, modifier = Modifier.weight(1f))
-                ShuffleButton(compact = true, enabled = !flipped && items.isNotEmpty(), onClick = ::shuffle)
-            }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Redesign.Gutter),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Scrubber(controller, items, enabled = !flipped, modifier = Modifier.weight(1f))
+            ShuffleButton(enabled = !flipped && items.isNotEmpty(), onClick = ::shuffle)
+        }
+        if (fullScreen) {
             Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).height(8.dp))
         } else {
-            Scrubber(controller, items, enabled = !flipped, modifier = Modifier.padding(horizontal = Redesign.Gutter))
-            Spacer(Modifier.height(12.dp))
-            ShuffleButton(
-                compact = false,
-                enabled = !flipped && items.isNotEmpty(),
-                onClick = ::shuffle,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).height(16.dp))
+            Spacer(Modifier.height(bottomPadding))
         }
     }
 }
@@ -469,13 +491,10 @@ private fun noteText(reason: CoverFlowPick.Reason): Int = when (reason) {
 private fun isLowRam(context: Context): Boolean =
     (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
 
-// ── Top row and chips ──
+// ── Top row (full screen only) ──
 
 @Composable
 private fun TopRow(
-    landscape: Boolean,
-    kind: CoverFlowKind,
-    onKind: (CoverFlowKind) -> Unit,
     onBack: () -> Unit,
     showPlayPause: Boolean,
     isPlaying: Boolean,
@@ -498,12 +517,7 @@ private fun TopRow(
             maxLines = 1,
             modifier = Modifier.semantics { heading() },
         )
-        if (landscape) {
-            Spacer(Modifier.width(16.dp))
-            KindChips(kind = kind, onKind = onKind, modifier = Modifier.weight(1f))
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
+        Spacer(Modifier.weight(1f))
         if (showPlayPause) {
             Spacer(Modifier.width(8.dp))
             RoundButton(
@@ -533,24 +547,6 @@ private fun RoundButton(icon: ImageVector, contentDescription: String, onClick: 
     }
 }
 
-@Composable
-private fun KindChips(kind: CoverFlowKind, onKind: (CoverFlowKind) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf(
-        CoverFlowKind.ALBUMS to stringResource(R.string.cover_flow_albums),
-        CoverFlowKind.PLAYLISTS to stringResource(R.string.cover_flow_playlists),
-        CoverFlowKind.ARTISTS to stringResource(R.string.cover_flow_artists),
-    )
-    LazyRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(0.dp),
-    ) {
-        itemsIndexed(labels, key = { _, it -> it.first.name }) { _, (k, label) ->
-            RedesignFilterChip(label = label, selected = k == kind, onClick = { onKind(k) })
-        }
-    }
-}
-
 // ── The carousel ──
 
 @Composable
@@ -570,7 +566,6 @@ private fun Carousel(
     onOpenFlip: (Int) -> Unit,
     onCloseFlip: () -> Unit,
     onPlay: (CoverFlowItem, List<Song>, Song?, Boolean) -> Unit,
-    densityScale: Float,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -704,32 +699,30 @@ private fun Carousel(
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                // Draw order from the centre outwards; read at placement, so moving costs no recomposition.
-                                val c = CoverFlowMath.centreIndex(controller.position, controller.count)
-                                placeable.place(0, 0, zIndex = if (isFlipCard) 1f else CoverFlowMath.zIndex(i, c))
+                                // Draw order: the centre on top, each stack's inner covers in front. Read at
+                                // placement, so moving costs no recomposition.
+                                placeable.place(0, 0, zIndex = if (isFlipCard) 1f else CoverFlowMath.zIndex(i - controller.position))
                             }
                         }
                         .graphicsLayer {
                             val d = i - controller.position
-                            val angle = if (isFlipCard) flip.value else 0f
-                            val progress = angle / 180f
-                            translationX = CoverFlowMath.offsetX(d, flat) * sizePx
+                            coverFlowTransform(d, sizePx, flat)
                             translationY = shiftPx
-                            var s = CoverFlowMath.scale(d, flat)
-                            if (isFlipCard) s *= 1f + (flipScale - 1f) * progress
-                            scaleX = s
-                            scaleY = s
-                            var a = CoverFlowMath.alpha(d)
-                            if (flat) {
-                                rotationY = 0f
-                                if (isFlipCard) a *= abs(1f - angle / 90f)
-                            } else {
-                                // Two halves: the front turns 0..90, then the back comes round from -90 to 0.
-                                rotationY = CoverFlowMath.rotationY(d, false) + if (angle < 90f) angle else angle - 180f
-                            }
-                            alpha = if (isFlipCard) a else a * dim()
-                            cameraDistance = CoverFlowMath.CAMERA_DISTANCE * densityScale
                             transformOrigin = origin
+                            if (isFlipCard) {
+                                val angle = flip.value
+                                val s = scaleX * (1f + (flipScale - 1f) * angle / 180f)
+                                scaleX = s
+                                scaleY = s
+                                if (flat) {
+                                    alpha *= abs(1f - angle / 90f)
+                                } else {
+                                    // Two halves: the front turns 0..90, then the back comes round from -90 to 0.
+                                    rotationY += if (angle < 90f) angle else angle - 180f
+                                }
+                            } else {
+                                alpha *= dim()
+                            }
                         }
                         .semantics {
                             traversalIndex = i.toFloat()
@@ -770,6 +763,20 @@ private fun Carousel(
             }
         }
     }
+}
+
+/**
+ * A cover [d] covers from the middle (d > 0 right of it), for a cover [sizePx] square: its offset, scale, turn
+ * (face towards the middle), fade and camera. Shared with CoverFlowRenderShotsTest, which renders it.
+ */
+internal fun GraphicsLayerScope.coverFlowTransform(d: Float, sizePx: Float, flat: Boolean) {
+    translationX = CoverFlowMath.offsetX(d, flat) * sizePx
+    val s = CoverFlowMath.scale(d, flat)
+    scaleX = s
+    scaleY = s
+    rotationY = CoverFlowMath.rotationY(d, flat)
+    alpha = CoverFlowMath.alpha(d)
+    cameraDistance = CoverFlowMath.cameraDistance(sizePx)
 }
 
 private fun kindIcon(kind: CoverFlowKind): ImageVector = when (kind) {
@@ -1094,25 +1101,24 @@ private fun Scrubber(controller: CoverFlowController, items: List<CoverFlowItem>
 // ── Shuffle ──
 
 @Composable
-private fun ShuffleButton(compact: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ShuffleButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val cd = stringResource(R.string.cover_flow_shuffle_cd)
     Row(
         modifier = modifier
             .springyPress(interaction)
-            .height(if (compact) 48.dp else 64.dp)
-            .then(if (compact) Modifier else Modifier.widthIn(min = 200.dp))
-            .clip(if (compact) ShuffleCompactShape else ShufflePillShape)
+            .height(48.dp)
+            .clip(ShuffleShape)
             .background(if (enabled) scheme.primary else scheme.primary.copy(alpha = 0.5f))
             .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cd }
-            .padding(horizontal = if (compact) 18.dp else 28.dp),
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(if (compact) 22.dp else 26.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.cover_flow_shuffle), style = ShuffleLabelStyle, color = scheme.onPrimary, maxLines = 1)
     }
 }

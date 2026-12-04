@@ -52,7 +52,7 @@ sealed class Screen(val route: String) {
     object Diagnostics : Screen("diagnostics")
     object EasterEgg : Screen("easter_egg")
 
-    /** Cover Flow, the iPod-style carousel (owner item 5). [rotated]: opened by turning the phone on Library. */
+    /** Cover Flow full screen (owner item 5): opened by turning the phone on Library > Albums ([rotated]); inline it is an Albums view mode. */
     object CoverFlow : Screen("cover_flow?rotated={rotated}") {
         fun createRoute(rotated: Boolean = false) = "cover_flow?rotated=$rotated"
     }

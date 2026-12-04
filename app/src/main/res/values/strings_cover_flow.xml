@@ -1,19 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Cover Flow (owner item 5): the iPod-style carousel and shuffle. Copy is casual, sentence case. -->
+    <!-- Cover Flow (owner item 5): the iPod-style carousel and shuffle, a view mode of Library > Albums. Copy is casual, sentence case. -->
     <string name="cover_flow_title">Cover Flow</string>
-    <string name="cover_flow_open">Open Cover Flow</string>
+    <!-- Library > Albums view mode, next to List and Grid. -->
+    <string name="library_view_mode_cover_flow">Cover Flow</string>
     <string name="cover_flow_back">Back</string>
-    <string name="cover_flow_albums">Albums</string>
-    <string name="cover_flow_playlists">Playlists</string>
-    <string name="cover_flow_artists">Artists</string>
     <string name="cover_flow_shuffle">Shuffle</string>
     <string name="cover_flow_shuffle_cd">Shuffle: spin to something and play it</string>
     <string name="cover_flow_play">Play</string>
     <string name="cover_flow_play_pause">Play or pause</string>
     <string name="cover_flow_empty_albums">No albums yet</string>
-    <string name="cover_flow_empty_playlists">No playlists yet</string>
-    <string name="cover_flow_empty_artists">No artists yet</string>
     <string name="cover_flow_loading">Loading…</string>
     <string name="cover_flow_no_songs">Nothing to play here</string>
     <string name="cover_flow_flip_back">Flip back</string>

@@ -368,6 +368,8 @@ class UserPreferencesRepository @Inject constructor(
         // View preferences
         val IS_GENRE_GRID_VIEW = booleanPreferencesKey("is_genre_grid_view")
         val IS_ALBUMS_LIST_VIEW = booleanPreferencesKey("is_albums_list_view")
+        // Albums in Cover Flow (wins over list / grid while on; list / grid is kept for when it is off).
+        val IS_ALBUMS_COVER_FLOW = booleanPreferencesKey("is_albums_cover_flow")
 
         // Collage
         val COLLAGE_PATTERN = stringPreferencesKey("collage_pattern")
@@ -1202,6 +1204,18 @@ suspend fun markDirectoryRulesVersionApplied(version: Int) {
     suspend fun setAlbumsListView(isList: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.IS_ALBUMS_LIST_VIEW] = isList
+            preferences[PreferencesKeys.IS_ALBUMS_COVER_FLOW] = false
+        }
+    }
+
+    val isAlbumsCoverFlowFlow: Flow<Boolean> =
+        dataStore.prefFlow { preferences ->
+            preferences[PreferencesKeys.IS_ALBUMS_COVER_FLOW] ?: false
+        }
+
+    suspend fun setAlbumsCoverFlow(on: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.IS_ALBUMS_COVER_FLOW] = on
         }
     }
 

@@ -418,6 +418,7 @@ private data class LibraryScreenPlayerProjection(
     val currentFavoriteSortOption: SortOption = SortOption.LikedSongDateLiked,
     val currentFolderSortOption: SortOption = SortOption.FolderNameAZ,
     val isAlbumsListView: Boolean = false,
+    val isAlbumsCoverFlow: Boolean = false,
     val isSdCardAvailable: Boolean = false,
     val musicFolders: ImmutableList<MusicFolder> = persistentListOf(),
     val isLoadingLibraryCategories: Boolean = true,
@@ -439,6 +440,7 @@ private fun PlayerUiState.toLibraryScreenProjection(): LibraryScreenPlayerProjec
         currentFavoriteSortOption = currentFavoriteSortOption,
         currentFolderSortOption = currentFolderSortOption,
         isAlbumsListView = isAlbumsListView,
+        isAlbumsCoverFlow = isAlbumsCoverFlow,
         isSdCardAvailable = isSdCardAvailable,
         musicFolders = musicFolders,
         isLoadingLibraryCategories = isLoadingLibraryCategories,
@@ -465,8 +467,9 @@ fun LibraryScreen(
     val favoriteIds by playerViewModel.favoriteSongIds.collectAsStateWithLifecycle() // Reintroducir favoriteIds aquí
     val scope = rememberCoroutineScope() // Mantener si se usa para acciones de UI
 
-    // Cover Flow (owner item 5): turning a phone to landscape on Library opens it, like the iPod. Only on the
-    // turn itself (not when Library is shown already in landscape), only on phones, and not under the open player.
+    // Cover Flow (owner item 5): turning a phone to landscape on Library > Albums expands it full screen, like the
+    // iPod. Only on the turn itself (not when Library is shown already in landscape), only on phones, only on the
+    // Albums tab (in any of its views), and not under the open player.
     val libraryConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
     val libraryLandscape = libraryConfiguration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val libraryOnPhone = libraryConfiguration.smallestScreenWidthDp < 600
@@ -476,6 +479,7 @@ fun LibraryScreen(
         lastLibraryLandscape = libraryLandscape
         if (turned && libraryOnPhone &&
             navController.currentDestination?.route == Screen.Library.route &&
+            playerViewModel.currentLibraryTabId.value == LibraryTabId.ALBUMS &&
             playerViewModel.sheetState.value == com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState.COLLAPSED
         ) {
             navController.navigateSafely(Screen.CoverFlow.createRoute(rotated = true))
@@ -907,9 +911,6 @@ fun LibraryScreen(
                     showImport = isPlaylistsTabSelected,
                     onImport = { m3uImportLauncher.launch("audio/x-mpegurl") },
                     onSettings = { navController.navigateSafely(Screen.Settings.route) },
-                    onCoverFlow = if (isPlaylistsTabSelected) null else {
-                        { navController.navigateSafely(Screen.CoverFlow.createRoute()) }
-                    },
                     leadingExtra = {
                         if (isSendingToWatch) {
                             val watchTransferProgress = activeWatchTransfer?.progress ?: 0f
@@ -1164,8 +1165,10 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
                                     (!playerUiState.isFoldersPlaylistView || playerUiState.currentFolder != null)
                                 val sortOptionForLabel = currentSelectedSortOption
                                     ?: sanitizedSortOptions.firstOrNull()
+                                val albumsCoverFlow = currentTabId == LibraryTabId.ALBUMS && playerUiState.isAlbumsCoverFlow
                                 LibraryToolsRow(
-                                    sortLabel = if (sanitizedSortOptions.isNotEmpty()) {
+                                    // Cover Flow is always A to Z (its scrubber's letters), so no sort there.
+                                    sortLabel = if (sanitizedSortOptions.isNotEmpty() && !albumsCoverFlow) {
                                         sortOptionForLabel?.let { stringResource(it.displayNameRes) }
                                     } else null,
                                     onSortClick = { playerViewModel.showSortingSheet() },
@@ -1176,6 +1179,8 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
                                     onInstrumentalFilter = { playerViewModel.toggleInstrumentalizedOnly() },
                                     isListView = if (currentTabId == LibraryTabId.ALBUMS) playerUiState.isAlbumsListView else null,
                                     onListView = { playerViewModel.setAlbumsListView(it) },
+                                    isCoverFlow = albumsCoverFlow,
+                                    onCoverFlow = { playerViewModel.setAlbumsCoverFlow() },
                                     leftContent = if (isFolderBrowser) {
                                         {
                                             Breadcrumbs(
@@ -1396,23 +1401,32 @@ val isFolderBrowser = currentTabId == LibraryTabId.FOLDERS &&
                                                 )
                                             }
                                         }
-                                        LibraryAlbumsTab(
-                                            albums = albumsLazyPagingItems,
-                                            isLoading = isLoading,
-                                            playerViewModel = playerViewModel,
-                                            bottomBarHeight = bottomBarHeightDp,
-                                            isListView = playerUiState.isAlbumsListView,
-                                            currentAlbumSortOption = playerUiState.currentAlbumSortOption,
-                                            onAlbumClick = stableOnAlbumClick,
-                                            isRefreshing = isRefreshing,
-                                            onRefresh = onRefresh,
-                                            isSelectionMode = isAlbumSelectionMode,
-                                            selectedAlbumIds = selectedAlbumIds,
-                                            onAlbumLongPress = onAlbumLongPress,
-                                            onAlbumSelectionToggle = onAlbumSelectionToggle,
-                                            getSelectionIndex = getAlbumSelectionIndex,
-                                            storageFilter = playerUiState.currentStorageFilter
-                                        )
+                                        if (playerUiState.isAlbumsCoverFlow) {
+                                            // Cover Flow inline (owner, 2026-12-04): under the header and the tab pill.
+                                            com.theveloper.pixelplay.presentation.screens.coverflow.CoverFlowAlbumsPage(
+                                                playerViewModel = playerViewModel,
+                                                bottomPadding = bottomBarHeightDp + (if (hasCurrentSong) MiniPlayerHeight else 0.dp) + 12.dp,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            LibraryAlbumsTab(
+                                                albums = albumsLazyPagingItems,
+                                                isLoading = isLoading,
+                                                playerViewModel = playerViewModel,
+                                                bottomBarHeight = bottomBarHeightDp,
+                                                isListView = playerUiState.isAlbumsListView,
+                                                currentAlbumSortOption = playerUiState.currentAlbumSortOption,
+                                                onAlbumClick = stableOnAlbumClick,
+                                                isRefreshing = isRefreshing,
+                                                onRefresh = onRefresh,
+                                                isSelectionMode = isAlbumSelectionMode,
+                                                selectedAlbumIds = selectedAlbumIds,
+                                                onAlbumLongPress = onAlbumLongPress,
+                                                onAlbumSelectionToggle = onAlbumSelectionToggle,
+                                                getSelectionIndex = getAlbumSelectionIndex,
+                                                storageFilter = playerUiState.currentStorageFilter
+                                            )
+                                        }
                                     }
 
                                     LibraryTabId.ARTISTS -> {

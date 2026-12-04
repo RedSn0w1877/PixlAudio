@@ -48,6 +48,8 @@ data class PlayerUiState(
     val preparingSongId: String? = null,
     val isLoadingLibraryCategories: Boolean = true,
     val isAlbumsListView: Boolean = false,
+    /** Library > Albums shows Cover Flow (wins over [isAlbumsListView]). */
+    val isAlbumsCoverFlow: Boolean = false,
     val currentFavoriteSortOption: SortOption = SortOption.LikedSongDateLiked,
     val currentAlbumSortOption: SortOption = SortOption.AlbumDateAdded,
     val currentArtistSortOption: SortOption = SortOption.ArtistDateAdded,
