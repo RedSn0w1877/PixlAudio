@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_animated_covers_title">Portadas animadas</string>
+    <string name="settings_animated_covers_subtitle">Algunos álbumes tienen un vídeo corto en bucle como portada. Se ve en el reproductor completo.</string>
+    <string name="settings_animated_covers_always">Siempre</string>
+    <string name="settings_animated_covers_wifi_only">Solo con Wi-Fi</string>
+    <string name="settings_animated_covers_off">Desactivadas</string>
+</resources>

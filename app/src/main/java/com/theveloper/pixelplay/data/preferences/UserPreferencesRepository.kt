@@ -341,6 +341,8 @@ class UserPreferencesRepository @Inject constructor(
         // Playback
         val AUDIO_QUALITY = stringPreferencesKey("audio_quality")
         val PLAYER_AMBIENT_STYLE = stringPreferencesKey("player_ambient_style")
+        // Animated covers in the full player: always / wifi_only (default) / off (data/canvas).
+        val ANIMATED_COVERS_MODE = stringPreferencesKey("animated_covers_mode")
 
         // Home greeting (AI-generated, cached for the day it was produced)
         val HOME_GREETING_TEXT = stringPreferencesKey("home_greeting_text")
@@ -479,6 +481,15 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setPlayerAmbientStyle(style: PlayerAmbientStyle) {
         dataStore.edit { it[PreferencesKeys.PLAYER_AMBIENT_STYLE] = style.name }
+    }
+
+    val animatedCoversModeFlow: Flow<com.theveloper.pixelplay.data.canvas.AnimatedCoversMode> =
+        pref { preferences ->
+            com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.fromStorageKey(preferences[PreferencesKeys.ANIMATED_COVERS_MODE])
+        }
+
+    suspend fun setAnimatedCoversMode(mode: com.theveloper.pixelplay.data.canvas.AnimatedCoversMode) {
+        dataStore.edit { it[PreferencesKeys.ANIMATED_COVERS_MODE] = mode.storageKey }
     }
 
     val homeGreetingTextFlow: Flow<String> =

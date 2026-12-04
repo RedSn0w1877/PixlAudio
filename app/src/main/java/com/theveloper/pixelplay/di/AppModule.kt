@@ -164,7 +164,8 @@ object AppModule {
                 PixelPlayDatabase.MIGRATION_2_3,
                 PixelPlayDatabase.MIGRATION_3_4,
                 PixelPlayDatabase.MIGRATION_4_5,
-                PixelPlayDatabase.MIGRATION_5_6
+                PixelPlayDatabase.MIGRATION_5_6,
+                PixelPlayDatabase.MIGRATION_6_7
             )
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
 

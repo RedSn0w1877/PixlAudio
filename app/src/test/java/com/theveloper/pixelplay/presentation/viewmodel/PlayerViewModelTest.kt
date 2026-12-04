@@ -355,6 +355,7 @@ class PlayerViewModelTest {
             sessionToken = sessionToken,
             mediaControllerFactory = mockMediaControllerFactory,
             brainSession = mockk(relaxed = true),
+            animatedCover = mockk(relaxed = true),
         )
     }
 

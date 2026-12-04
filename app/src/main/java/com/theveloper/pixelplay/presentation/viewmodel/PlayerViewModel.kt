@@ -242,7 +242,9 @@ class PlayerViewModel @Inject constructor(
     private val sessionToken: SessionToken,
     private val mediaControllerFactory: com.theveloper.pixelplay.data.media.MediaControllerFactory,
     /** The music brain's UI state: the Autoplay line, engine-owned queue items, non-library songs. */
-    val brainSession: BrainSessionStateHolder
+    val brainSession: BrainSessionStateHolder,
+    /** Animated covers in the full player (data/canvas): the playing song's motion cover and its prefetch. */
+    val animatedCover: AnimatedCoverStateHolder
 ) : ViewModel() {
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
@@ -824,6 +826,10 @@ class PlayerViewModel @Inject constructor(
         themeStateHolder.initialize(viewModelScope)
         // The spoken host of Endless Listening watches nothing and starts no voice until it is switched on and Endless Listening is the queue.
         brainSession.endless.voice.attach(queue = { queueFlow.value }, why = { brainSession.queueWhy.value })
+        animatedCover.initialize(
+            currentSong = playbackStateHolder.stablePlayerState.map { it.currentSong },
+            queue = queueFlow
+        )
         playbackDispatchStateHolder.initialize(playbackDispatchCallbacks())
         mediaControllerSyncStateHolder.initialize(controllerSyncCallbacks())
 
