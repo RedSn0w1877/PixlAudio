@@ -44,6 +44,7 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.OptimizedAlbumArt
+import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import com.theveloper.pixelplay.presentation.viewmodel.AnimatedCoverStateHolder
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
 import com.theveloper.pixelplay.ui.theme.rememberPowerSaveMode
@@ -65,6 +66,12 @@ private const val RELEASE_AFTER_MS = 15_000L
  * The portrait player's cover: a large rounded card ([PlayerCoverLayout]) showing the still cover
  * and, on top of it, the song's animated cover when there is one and it may play. A sideways drag
  * in progress ([dragOffsetPx]) moves the card in its layer only.
+ *
+ * Swipe motion blur (handoff/2026-12-03-library-motion.md, "Full player cover swipe"): sideways,
+ * 0 below 900 dp/s, buckets up to 8 dp from 5000 dp/s, Android 13+ only, zero at rest, off with
+ * Remove animations. It is set on the card's own layer, so the still and the video blur together
+ * as one picture: the video is a TextureView, which Compose draws into this layer's display list
+ * (unlike a SurfaceView), so the layer's RenderEffect covers it without touching any video frame.
  */
 @Composable
 internal fun PlayerCoverCard(
@@ -76,6 +83,8 @@ internal fun PlayerCoverCard(
     modifier: Modifier = Modifier,
 ) {
     val targetSize = remember(albumArtQuality) { heroArtTargetSize(albumArtQuality) }
+    // Reads the raw drag offset (its spring back included); the defaults are the cover's thresholds.
+    val swipeBlur = rememberMotionBlur(horizontal = true, positionPx = dragOffsetPx)
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -83,6 +92,7 @@ internal fun PlayerCoverCard(
                 val d = PlayerHeroMath.dragOffset(dragOffsetPx(), w)
                 translationX = d
                 alpha = if (w > 0f) 1f - (abs(d) / w) * 0.6f else 1f
+                renderEffect = swipeBlur.effect()
                 shape = CoverCardShape
                 clip = true
             }

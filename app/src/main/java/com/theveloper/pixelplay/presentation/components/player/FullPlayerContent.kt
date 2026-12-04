@@ -1,5 +1,4 @@
 package com.theveloper.pixelplay.presentation.components.player
-import com.theveloper.pixelplay.presentation.components.hero.HeroBlur
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.annotation.SuppressLint
 import android.content.Context
@@ -169,10 +168,6 @@ import androidx.compose.ui.unit.Constraints
 import com.theveloper.pixelplay.presentation.utils.LocalPlayerGestureHost
 import com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest
 import com.theveloper.pixelplay.presentation.utils.horizontalIntentSwipe
-import com.theveloper.pixelplay.ui.theme.FlexFitText
-import com.theveloper.pixelplay.ui.theme.FlexMath
-import com.theveloper.pixelplay.ui.theme.FlexPresets
-import com.theveloper.pixelplay.ui.theme.flexColor
 import kotlinx.coroutines.Job
 
 private const val PREVIOUS_TRACK_RESTART_THRESHOLD_MS = 10_000L
@@ -1447,10 +1442,7 @@ private fun FullPlayerSongMetadataSection(
     chipContentColor: Color,
     onQueueClick: () -> Unit,
     onArtistClick: () -> Unit,
-    isPlayingProvider: () -> Boolean = { true },
-    /** Portrait (the hero): the title fits by width over the blurred cover, GRAD-bumped for it. */
-    heroBlur: State<HeroBlur?>? = null,
-    heroBackground: Color = Color.Unspecified
+    isPlayingProvider: () -> Boolean = { true }
 ) {
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delaySongMetadata
 
@@ -1497,9 +1489,7 @@ private fun FullPlayerSongMetadataSection(
             showQueueButton = isLandscape,
             onClickQueue = onQueueClick,
             onClickArtist = onArtistClick,
-            isPlayingProvider = isPlayingProvider,
-            heroBlur = heroBlur,
-            heroBackground = heroBackground
+            isPlayingProvider = isPlayingProvider
         )
     }
 }
@@ -1735,9 +1725,7 @@ private fun SongMetadataDisplaySection(
     onClickQueue: () -> Unit,
     onClickArtist: () -> Unit,
     modifier: Modifier = Modifier,
-    isPlayingProvider: () -> Boolean = { true },
-    heroBlur: State<HeroBlur?>? = null,
-    heroBackground: Color = Color.Unspecified
+    isPlayingProvider: () -> Boolean = { true }
 ) {
     Row(
         modifier
@@ -1761,9 +1749,7 @@ private fun SongMetadataDisplaySection(
                 modifier = Modifier
                     .weight(1f)
                     .align(Alignment.CenterVertically),
-                isPlayingProvider = isPlayingProvider,
-                heroBlur = heroBlur,
-                heroBackground = heroBackground
+                isPlayingProvider = isPlayingProvider
             )
         }
         
@@ -2553,9 +2539,7 @@ private fun PlayerSongInfo(
     playerViewModel: PlayerViewModel,
     onClickArtist: () -> Unit,
     modifier: Modifier = Modifier,
-    isPlayingProvider: () -> Boolean = { true },
-    heroBlur: State<HeroBlur?>? = null,
-    heroBackground: Color = Color.Unspecified
+    isPlayingProvider: () -> Boolean = { true }
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isNavigatingToArtist by remember { mutableStateOf(false) }
@@ -2590,42 +2574,14 @@ private fun PlayerSongInfo(
         // Let's check AutoScrollingTextOnDemand. Assuming it uses it for scrolling trigger.
         // If we want to avoid recomposition, we might need to pass the provider or just 1f if scrolling logic handles itself.
         // For now, let's pass the current value from provider for logic correctness, but ideally this component should be optimized too.
-        if (heroBlur != null) {
-            // Hero title (new UI, stage 3): Google Sans Flex keeps its size and changes width to
-            // fit — short titles widen to fill the line, long ones condense to stay on one, the
-            // longest wrap to two. Over the blurred cover the strokes get a GRAD bump that grows
-            // with how bright the cover is under the title (GRAD never changes the width).
-            val coverLuma = heroBlur.value?.coverLuma
-            val lightText = textColor.luminance() > 0.5f
-            val backgroundLuma = if (heroBackground == Color.Unspecified) 0f else heroBackground.luminance()
-            val titleSpec = remember(coverLuma, lightText, backgroundLuma) {
-                val grade = coverLuma?.let {
-                    FlexMath.gradeForBackdrop(PlayerHeroMath.titleBackdropLuma(it, backgroundLuma), lightText)
-                } ?: 0f
-                FlexPresets.HeroDisplay.copy(grade = grade)
-            }
-            val titleColor = remember(textColor) { flexColor(textColor) }
-            FlexFitText(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 30.sp,
-                    lineHeight = 36.sp,
-                    letterSpacing = (-0.3).sp
-                ),
-                color = titleColor,
-                spec = titleSpec,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            AutoScrollingTextOnDemand(
-                text = title,
-                style = titleStyle,
-                gradientEdgeColor = gradientEdgeColor,
-                expansionFractionProvider = expansionFractionProvider,
-                modifier = Modifier.fillMaxWidth(),
-                canScroll = isPlayingProvider()
-            )
-        }
+        AutoScrollingTextOnDemand(
+            text = title,
+            style = titleStyle,
+            gradientEdgeColor = gradientEdgeColor,
+            expansionFractionProvider = expansionFractionProvider,
+            modifier = Modifier.fillMaxWidth(),
+            canScroll = isPlayingProvider()
+        )
         Spacer(modifier = Modifier.height(2.dp))
 
 
