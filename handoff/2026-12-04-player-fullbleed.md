@@ -89,11 +89,32 @@ real classes against the live services, off unless `PIXL_LIVE_CANVAS=1`.
 
 ## Live check
 
-LIVE_CHECK_PLACEHOLDER
+`PIXL_LIVE_CANVAS=1 ./gradlew :app:testDebugUnitTest --tests "*CanvasLiveCheck"`, from this PC on
+2026-12-04 (real `OkHttpCanvasHttp`, token scrape, resolver, picker; full-bleed target 1800 px):
+
+| ISRC | how | result |
+|---|---|---|
+| USUG12601729 | fixture | tall, master 200, picked 1078×1438 @ 4.0 Mbps, first segment 206 |
+| USRC12601916 | fixture | no motion art |
+| USUG11904206 | Blinding Lights | tall, 1080×1440 @ 14.2 Mbps before the picker fix, first segment 206 |
+| USUM72403305 | search "Espresso" → ISRC | no motion art |
+| USUM72401994 | search "BIRDS OF A FEATHER" → ISRC | no motion art |
+| USUG12205736 | search "Anti-Hero" → ISRC | tall, 1080×1440, first segment 206 |
+
+The token scrape, search, lookup, playlists and segments all work with the shipped code. The run
+showed one more problem: when nothing reaches the 1800 px target, "largest" picked a 1080×1440 at
+14 Mbps over a 1078×1438 at 4 Mbps. `HlsVariantPicker` now treats short sides within 2 % as the same
+size and takes the cheapest of those (test added).
 
 ## R8
 
-R8_PLACEHOLDER
+`:app:minifyReleaseWithR8` passes. `build/outputs/mapping/release/usage.txt` lists no canvas class the
+pipeline needs as removed: the only whole classes gone are ones R8 inlined or merged (`CanvasGate`,
+`CanvasCachePolicy`, the Hilt module and factories, `WhenMappings`, interfaces with one
+implementation); everything else lost only unused members (`copy`, `componentN`, `$stable`). The
+pipeline has nothing R8 can break: JSON is read as a `JsonElement` tree (no serializers, no
+reflection), Media3 HLS classes are referenced directly, Room and Hilt code is generated. So R8 was
+not the cause, and no keep rule was added.
 
 ## iOS port checklist
 
