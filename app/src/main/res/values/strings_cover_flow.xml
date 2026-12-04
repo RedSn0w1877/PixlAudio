@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cover Flow (owner item 5): the iPod-style carousel and shuffle. Copy is casual, sentence case. -->
+    <string name="cover_flow_title">Cover Flow</string>
+    <string name="cover_flow_open">Open Cover Flow</string>
+    <string name="cover_flow_back">Back</string>
+    <string name="cover_flow_albums">Albums</string>
+    <string name="cover_flow_playlists">Playlists</string>
+    <string name="cover_flow_artists">Artists</string>
+    <string name="cover_flow_shuffle">Shuffle</string>
+    <string name="cover_flow_shuffle_cd">Shuffle: spin to something and play it</string>
+    <string name="cover_flow_play">Play</string>
+    <string name="cover_flow_play_pause">Play or pause</string>
+    <string name="cover_flow_empty_albums">No albums yet</string>
+    <string name="cover_flow_empty_playlists">No playlists yet</string>
+    <string name="cover_flow_empty_artists">No artists yet</string>
+    <string name="cover_flow_loading">Loading…</string>
+    <string name="cover_flow_no_songs">Nothing to play here</string>
+    <string name="cover_flow_flip_back">Flip back</string>
+    <string name="cover_flow_show_tracks">Show tracks</string>
+    <string name="cover_flow_move_here">Move here</string>
+    <string name="cover_flow_next">Next cover</string>
+    <string name="cover_flow_previous">Previous cover</string>
+    <string name="cover_flow_position">%1$d of %2$d</string>
+    <string name="cover_flow_scrubber">Scrub through covers</string>
+    <string name="cover_flow_cover_cd">%1$s, %2$s</string>
+    <plurals name="cover_flow_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <!-- Why the shuffle landed where it did (the brain's lanes). -->
+    <string name="cover_flow_note_favourite_away">One you love that hasn\'t come up in a while</string>
+    <string name="cover_flow_note_favourite">One you keep coming back to</string>
+    <string name="cover_flow_note_new_from_artist">New to you, from an artist you play a lot</string>
+    <string name="cover_flow_note_new">Something you haven\'t played yet</string>
+</resources>

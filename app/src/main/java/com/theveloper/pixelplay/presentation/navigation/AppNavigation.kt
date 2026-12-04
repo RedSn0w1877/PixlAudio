@@ -539,6 +539,19 @@ fun AppNavigation(
                 }
             }
             composable(
+                route = Screen.CoverFlow.route,
+                arguments = listOf(navArgument("rotated") { type = NavType.BoolType; defaultValue = false }),
+            ) { backStackEntry ->
+                val rotated = backStackEntry.arguments?.getBoolean("rotated") ?: false
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.screens.coverflow.CoverFlowScreen(
+                        navController = navController,
+                        playerViewModel = playerViewModel,
+                        openedByRotation = rotated,
+                    )
+                }
+            }
+            composable(
                 Screen.EasterEgg.route,
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {

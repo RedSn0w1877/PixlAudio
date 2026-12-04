@@ -52,6 +52,11 @@ sealed class Screen(val route: String) {
     object Diagnostics : Screen("diagnostics")
     object EasterEgg : Screen("easter_egg")
 
+    /** Cover Flow, the iPod-style carousel (owner item 5). [rotated]: opened by turning the phone on Library. */
+    object CoverFlow : Screen("cover_flow?rotated={rotated}") {
+        fun createRoute(rotated: Boolean = false) = "cover_flow?rotated=$rotated"
+    }
+
     object ArtistSettings : Screen("artist_settings")
     object BlockedArtists : Screen("blocked_artists")
     /** Your sound (stage 3, docs/brain-spec.md 8.6). */
