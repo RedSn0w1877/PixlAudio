@@ -56,7 +56,7 @@ class CanvasLiveCheck {
             val media = pick?.let { http.get(it.url) }
             val firstSegment = media?.body?.lineSequence()?.firstOrNull { it.isNotBlank() && !it.startsWith("#") }
                 ?: media?.body?.let { Regex("""#EXT-X-MAP:URI="([^"]+)"""").find(it)?.groupValues?.get(1) }
-            val segmentUrl = firstSegment?.let { HlsVariantPicker.resolve(pick.url, it) }
+            val segmentUrl = firstSegment?.let { seg -> pick?.let { HlsVariantPicker.resolve(it.url, seg) } }
             val segmentCode = segmentUrl?.let { url ->
                 client.newCall(Request.Builder().url(url).header("Range", "bytes=0-1023").build()).execute().use { it.code }
             }

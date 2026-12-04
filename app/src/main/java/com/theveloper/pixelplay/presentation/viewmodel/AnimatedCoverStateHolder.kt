@@ -281,14 +281,7 @@ class AnimatedCoverStateHolder @Inject constructor(
             variantUrl = variant.url
             variantLabel = "${variant.width}x${variant.height}"
         }
-        _playable.value = Playable(
-            songId = songId,
-            isrc = isrc,
-            variantUrl = variantUrl,
-            shape = cover.shape,
-            videoCached = cachedVariant != null,
-            networkAllowed = networkAllowed,
-        )
+        // Diagnostics first: the player reacts to [playable] and may add a device-setting note.
         _diagnostics.value = Diagnostics(
             songId = songId,
             status = Status.FOUND,
@@ -298,6 +291,14 @@ class AnimatedCoverStateHolder @Inject constructor(
             variant = variantLabel,
             videoCached = cachedVariant != null,
             isrcOrigin = origin,
+        )
+        _playable.value = Playable(
+            songId = songId,
+            isrc = isrc,
+            variantUrl = variantUrl,
+            shape = cover.shape,
+            videoCached = cachedVariant != null,
+            networkAllowed = networkAllowed,
         )
     }
 
