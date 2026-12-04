@@ -99,7 +99,9 @@ internal class LyricsRenderStyle(
     fun endPadding(line: PreparedLine, widthPx: Int): Float =
         LyricLineAlignment.endPadding(hasDuet, alignment, line.duetEnd, widthPx, padStartPx, padEndPx)
 
-    fun textAlign(line: PreparedLine): TextAlign = LyricLineAlignment.textAlign(hasDuet, alignment, line.duetEnd)
+    /** The side of [line] and of its translation / romanization rows (physical, see [LyricLineAlignment.textAlign]). */
+    fun textAlign(line: PreparedLine): TextAlign =
+        LyricLineAlignment.textAlign(hasDuet, alignment, line.duetEnd, isRtlText(line.text))
 
     /** Scale pivot X (0 = left edge, 1 = right edge): the edge the line is aligned to. */
     fun pivotX(line: PreparedLine): Float =

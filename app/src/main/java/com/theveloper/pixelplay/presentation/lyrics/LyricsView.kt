@@ -645,7 +645,7 @@ private class RowsHolder(
                 }
                 is Row.Interlude -> {
                     collapsible[r] = true
-                    pivots[r] = if (row.alignEnd) 1f else 0f
+                    pivots[r] = LyricLineAlignment.interludePivotX(style.hasDuet, style.alignment, row.alignEnd)
                 }
             }
         }

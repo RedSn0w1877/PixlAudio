@@ -52,11 +52,35 @@ internal object LyricLineAlignment {
         else -> padEndPx
     }
 
-    fun textAlign(hasDuet: Boolean, alignment: KaraokeAlignment, duetEnd: Boolean): TextAlign = when {
+    /**
+     * Always a physical side (left / right / centre), decided by the main line: [rtl] is the main
+     * line's direction. The translation and romanization rows take the same value, so they stay
+     * on their line's side even when they are written in the other direction (an Arabic line with
+     * an English translation, an English line translated to Arabic). With `Start` / `End` each
+     * block resolved its own direction, and the English translation of a right-aligned Arabic
+     * line sat on the left.
+     */
+    fun textAlign(hasDuet: Boolean, alignment: KaraokeAlignment, duetEnd: Boolean, rtl: Boolean = false): TextAlign = when {
         hasDuet -> if (duetEnd) TextAlign.Right else TextAlign.Left
         alignment == KaraokeAlignment.CENTER -> TextAlign.Center
-        alignment == KaraokeAlignment.END -> TextAlign.End
-        else -> TextAlign.Start
+        alignment == KaraokeAlignment.END -> if (rtl) TextAlign.Left else TextAlign.Right
+        else -> if (rtl) TextAlign.Right else TextAlign.Left
+    }
+
+    /**
+     * Where the interlude dots sit, as a pivot X: 0 left, 0.5 centred, 1 right. Duet songs put
+     * them on the side of the line they lead into ([rowAlignEnd]) and ignore the preference, like
+     * their lines; other songs follow the preference. The dots and the row's scale pivot both use
+     * it (the pivot used to stay on the left for centred / right-aligned dots, so they slid
+     * sideways as the row scaled, and in a duet the "right" preference pushed every dot group to
+     * the right, even before singer one's lines).
+     */
+    fun interludePivotX(hasDuet: Boolean, alignment: KaraokeAlignment, rowAlignEnd: Boolean): Float = when {
+        rowAlignEnd -> 1f
+        hasDuet -> 0f
+        alignment == KaraokeAlignment.END -> 1f
+        alignment == KaraokeAlignment.CENTER -> 0.5f
+        else -> 0f
     }
 
     /** Scale pivot X (0 = left edge, 1 = right edge): the edge the line is aligned to. */

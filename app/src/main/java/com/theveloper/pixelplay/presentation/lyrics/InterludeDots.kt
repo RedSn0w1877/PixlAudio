@@ -82,23 +82,17 @@ internal class InterludeDotsNode(
         val dot = em * InterludeTimeline.DOT_SIZE_EM
         val gap = em * InterludeTimeline.DOT_GAP_EM
         val groupWidth = dot * InterludeTimeline.DOT_COUNT + gap * (InterludeTimeline.DOT_COUNT - 1)
-        val alignEnd = row.alignEnd || s.alignment == KaraokeAlignment.END
-        val left = when {
-            alignEnd -> size.width - s.padStartPx - groupWidth
-            s.alignment == KaraokeAlignment.CENTER && !s.hasDuet -> (size.width - groupWidth) / 2f
+        // 0 left, 0.5 centred, 1 right (duets: the side of the line the dots lead into).
+        val side = LyricLineAlignment.interludePivotX(s.hasDuet, s.alignment, row.alignEnd)
+        val left = when (side) {
+            1f -> size.width - s.padStartPx - groupWidth
+            0.5f -> (size.width - groupWidth) / 2f
             else -> s.padStartPx
         }
         // Centre the dots in the row's *current* (expanding) height so they never overlap the
         // line below while it slides down.
         val cy = size.height * presence / 2f
-        val pivot = Offset(
-            when {
-                alignEnd -> left + groupWidth
-                s.alignment == KaraokeAlignment.CENTER && !s.hasDuet -> left + groupWidth / 2f
-                else -> left
-            },
-            cy,
-        )
+        val pivot = Offset(left + groupWidth * side, cy)
         val groupScale = InterludeTimeline.scale(t, g0, g1)
         val groupAlpha = InterludeTimeline.alpha(t, g0, g1)
         val r = dot / 2f
