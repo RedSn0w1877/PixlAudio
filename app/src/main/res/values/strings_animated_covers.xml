@@ -11,7 +11,7 @@
     <string name="dev_animated_cover_title">Animated cover</string>
     <string name="dev_animated_cover_idle">Nothing playing</string>
     <string name="dev_animated_cover_off">Turned off in settings</string>
-    <string name="dev_animated_cover_no_isrc">No ISRC for this song, so no lookup</string>
+    <string name="dev_animated_cover_no_isrc">No ISRC for this song</string>
     <string name="dev_animated_cover_looking">Looking it up…</string>
     <string name="dev_animated_cover_waiting">Waiting for Wi-Fi</string>
     <string name="dev_animated_cover_found">Found</string>
@@ -21,4 +21,15 @@
     <string name="dev_animated_cover_cache_hit">cache hit</string>
     <string name="dev_animated_cover_cache_miss">looked up now</string>
     <string name="dev_animated_cover_video_cached">video on disk</string>
+    <!-- "Stopped at: <step>", the pipeline step a song's cover stopped at. -->
+    <string name="dev_animated_cover_stopped_at">stopped at %1$s</string>
+    <string name="dev_animated_cover_step_isrc">1 ISRC</string>
+    <string name="dev_animated_cover_step_token">2 token</string>
+    <string name="dev_animated_cover_step_lookup">3 lookup</string>
+    <string name="dev_animated_cover_step_network">4 network rule</string>
+    <string name="dev_animated_cover_step_rendition">5 rendition</string>
+    <string name="dev_animated_cover_step_device">6 device setting</string>
+    <string name="dev_animated_cover_step_player">7 video player</string>
+    <string name="dev_animated_cover_isrc_library">ISRC from library</string>
+    <string name="dev_animated_cover_isrc_search">ISRC from search</string>
 </resources>

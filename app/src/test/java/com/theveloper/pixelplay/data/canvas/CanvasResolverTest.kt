@@ -70,8 +70,10 @@ class CanvasResolverTest {
         assertTrue(r.resolve(ISRC).lookup is CanvasLookup.Failed)
         assertTrue(store.rows.isEmpty())
 
-        r.resolve(ISRC)
+        val resting = r.resolve(ISRC).lookup as CanvasLookup.Failed
         assertEquals(1, source.calls) // resting
+        // The rest still says what went wrong (Developer mode shows it).
+        assertTrue(resting.message.startsWith("HTTP 503"), resting.message)
 
         now += CanvasCachePolicy.FAILURE_BACKOFF_MS
         source.answer = CanvasLookup.Found(cover)

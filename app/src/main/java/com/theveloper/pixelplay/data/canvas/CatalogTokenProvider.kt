@@ -53,6 +53,14 @@ class CatalogTokenProvider(
     @Volatile
     private var loadedFromStore = false
 
+    /**
+     * Why the last web-token fetch gave nothing ("page HTTP 403", "no web token in bundle", an
+     * exception class...), for Developer mode; null after a fetch that worked.
+     */
+    @Volatile
+    var lastFailure: String? = null
+        private set
+
     /** Whether a configured developer token is still in use. */
     val hasConfiguredToken: Boolean get() = configuredToken.isNotBlank() && !configuredRejected
 
@@ -88,13 +96,32 @@ class CatalogTokenProvider(
         }
     }
 
+    /** Never throws (other than cancellation): a failure is null plus [lastFailure]. */
     private suspend fun scrape(): CanvasTokenStore.Stored? {
+        val result = try {
+            scrapeOrReason()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            t.javaClass.simpleName
+        }
+        return when (result) {
+            is CanvasTokenStore.Stored -> result.also { lastFailure = null }
+            else -> {
+                lastFailure = result as String
+                null
+            }
+        }
+    }
+
+    /** The token, or a short reason (a String) saying which step failed. */
+    private suspend fun scrapeOrReason(): Any {
         val page = http.get(WEB_PLAYER_PAGE, BROWSER_HEADERS)
-        if (page.code !in 200..299) return null
-        val bundlePath = findBundlePath(page.body) ?: return null
+        if (page.code !in 200..299) return "page HTTP ${page.code}"
+        val bundlePath = findBundlePath(page.body) ?: return "no script bundle in page"
         val bundle = http.get(WEB_PLAYER_ORIGIN + bundlePath, BROWSER_HEADERS)
-        if (bundle.code !in 200..299) return null
-        return pickWebToken(bundle.body, nowSec())
+        if (bundle.code !in 200..299) return "bundle HTTP ${bundle.code}"
+        return pickWebToken(bundle.body, nowSec()) ?: "no web token in bundle"
     }
 
     companion object {
