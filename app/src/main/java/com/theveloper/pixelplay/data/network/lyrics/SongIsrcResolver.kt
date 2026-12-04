@@ -29,7 +29,10 @@ class SongIsrcResolver @Inject constructor(
     suspend fun isrcFor(song: Song): String? = withContext(Dispatchers.IO) {
         try {
             song.spotifyId?.takeIf { it.isNotBlank() }?.let { id ->
-                BiniLyricsSource.normalizeIsrc(spotifyDao.getSongBySpotifyId(id)?.isrc)?.let { return@withContext it }
+                // Any of the track's rows: the same track can sit in several playlists, and a row
+                // imported from an album page has no ISRC while its Liked Songs twin does.
+                spotifyDao.getIsrcs(listOf(id)).firstNotNullOfOrNull { BiniLyricsSource.normalizeIsrc(it.isrc) }
+                    ?.let { return@withContext it }
             }
             readTagIsrc(song.path)
         } catch (e: CancellationException) {

@@ -5,8 +5,8 @@ package com.theveloper.pixelplay.data.canvas
  * (fast start, no bitrate switching, and the same variant the prefetch cached).
  *
  * Rule: among H.264 (`avc1`, decodes everywhere) renditions, the cheapest one whose shorter side
- * covers [targetShortSidePx] (the card's width in pixels): sharp, and no bigger than needed. When
- * none is that large, the largest there is. HEVC is used only when a playlist has no H.264 at all.
+ * covers [targetShortSidePx] (the drawn short side in pixels): sharp, and no bigger than needed. When
+ * none is that large, the cheapest of the largest (sizes within [SAME_SIZE_TOLERANCE] count as equal). HEVC is used only when a playlist has no H.264 at all.
  */
 object HlsVariantPicker {
 
@@ -20,6 +20,9 @@ object HlsVariantPicker {
         val shortSide: Int get() = minOf(width, height)
         val isAvc: Boolean get() = codecs.contains("avc1", ignoreCase = true)
     }
+
+    /** Short sides this close (fraction) count as the same size when nothing is sharp enough. */
+    const val SAME_SIZE_TOLERANCE = 0.02f
 
     private val ATTRIBUTE = Regex("""([A-Z0-9-]+)=("[^"]*"|[^,]*)""")
 
@@ -65,7 +68,12 @@ object HlsVariantPicker {
         return if (sharp.isNotEmpty()) {
             sharp.minWith(compareBy<Variant> { it.shortSide }.thenBy { it.bandwidth })
         } else {
-            pool.maxWith(compareBy<Variant> { it.shortSide }.thenBy { -it.bandwidth })
+            // None is sharp enough (the full-bleed player wants ~1800 px): the cheapest of the
+            // largest. "Largest" allows [SAME_SIZE_TOLERANCE], so a 1080x1440 at 14 Mbps never wins
+            // over a 1078x1438 at 4 Mbps (seen live on 2026-12-04).
+            val largest = pool.maxOf { it.shortSide }
+            pool.filter { it.shortSide >= largest * (1f - SAME_SIZE_TOLERANCE) }
+                .minWith(compareBy<Variant> { it.bandwidth }.thenBy { -it.shortSide })
         }
     }
 

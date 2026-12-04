@@ -41,6 +41,23 @@ class HlsVariantPickerTest {
     }
 
     @Test
+    fun `full-bleed size - a 2 px larger rendition at 3x the bitrate doesn't win`() {
+        // Seen live on 2026-12-04: 1078x1438 at 4 Mbps and 1080x1440 at 14 Mbps, nothing near 1800 px.
+        val master = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=14244543,CODECS="avc1.640028",RESOLUTION=1080x1440
+            big.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=4016538,CODECS="avc1.640028",RESOLUTION=1078x1438
+            same.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2812386,CODECS="avc1.640028",RESOLUTION=830x1106
+            small.m3u8
+        """.trimIndent()
+        val parsed = HlsVariantPicker.parse(master, "https://mvod.itunes.apple.com/a/master.m3u8")
+        val pick = HlsVariantPicker.pick(parsed, targetShortSidePx = 1800)!!
+        assertEquals(1078 to 4016538L, pick.width to pick.bandwidth)
+    }
+
+    @Test
     fun `hevc only when there is no h264, and relative uris resolve against the master`() {
         val master = """
             #EXTM3U

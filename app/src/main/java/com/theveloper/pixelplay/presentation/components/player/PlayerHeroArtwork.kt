@@ -16,9 +16,9 @@ import com.theveloper.pixelplay.utils.LocalArtworkUri
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * Art size the player's cover card requests, the same as the old carousel's so both share Coil's
+ * Art size the player's cover requests, the same as the old carousel's so both share Coil's
  * cache. (The full-bleed blurred hero that used to live in this file was replaced by
- * [PlayerCoverCard] on 2026-12-03; [PlayerHeroMath] keeps the pieces still in use.)
+ * a cover card on 2026-12-03, then by the full-bleed cover [PlayerFullBleedCover] on 2026-12-04.)
  */
 internal fun heroArtTargetSize(quality: AlbumArtQuality): Size =
     if (quality.maxSize == 0) SafeOriginalAlbumArtSize else Size(quality.maxSize, quality.maxSize)

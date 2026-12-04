@@ -2,7 +2,7 @@ package com.theveloper.pixelplay.presentation.components.player
 
 /**
  * What is left of the now-playing hero's math (new UI, stage 3). The full-bleed blurred hero was
- * replaced by [PlayerCoverCard] on 2026-12-03; its layout, scrim and blur constants went with it.
+ * replaced on 2026-12-03 (a card) and again on 2026-12-04 ([PlayerFullBleed]); only the drag rubber band is left.
  * Pure Kotlin, no Android: unit-tested.
  */
 internal object PlayerHeroMath {
