@@ -24,7 +24,6 @@ internal fun heroArtTargetSize(quality: AlbumArtQuality): Size =
     if (quality.maxSize == 0) SafeOriginalAlbumArtSize else Size(quality.maxSize, quality.maxSize)
 
 /**
-/**
  * Warms the next and previous songs' covers (Coil, at the card's size), so a skip or a swipe shows
  * the new cover at once instead of a placeholder.
  */
