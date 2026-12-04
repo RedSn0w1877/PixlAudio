@@ -68,7 +68,7 @@ import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
  *   16 dp
  *   tools   40 dp: sort as a text button on the left ("Date added", 20 dp sort icon, 6 dp gap,
  *           14/20 sp medium); on the right a connected group (2 dp gaps, 44 x 40, 20/6 corners):
- *           Locate / Instrumental filter where the tab has them, then List | Grid on Albums.
+ *           Locate / Instrumental filter where the tab has them, then List | Grid | Cover Flow on Albums.
  *   grid    2 columns, 12 dp across, 16 dp down; square art with 28 dp corners, 8 dp, title
  *           16/22 medium, subtitle 13/18 onSurfaceVariant.
  */
@@ -83,7 +83,6 @@ internal fun LibraryRedesignHeader(
     onImport: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onCoverFlow: (() -> Unit)? = null,
     leadingExtra: @Composable () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -114,16 +113,6 @@ internal fun LibraryRedesignHeader(
             contentDescription = mainActionLabel,
             onClick = onMainAction,
         )
-        if (onCoverFlow != null) {
-            // Cover Flow (owner item 5): the iPod-style carousel. Not on Playlists, where Import takes the room.
-            RedesignHeaderButton(
-                icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.ViewCarousel),
-                contentDescription = stringResource(R.string.cover_flow_open),
-                onClick = onCoverFlow,
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface,
-            )
-        }
         RedesignHeaderButton(
             icon = painterResource(R.drawable.rounded_settings_24),
             contentDescription = stringResource(R.string.library_cd_open_settings),
@@ -203,6 +192,9 @@ internal fun LibraryToolsRow(
     /** null when the tab has no list/grid choice. */
     isListView: Boolean?,
     onListView: (Boolean) -> Unit,
+    /** Albums only: Cover Flow is the third view (it wins over [isListView] while on). */
+    isCoverFlow: Boolean = false,
+    onCoverFlow: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     leftContent: (@Composable () -> Unit)? = null,
 ) {
@@ -240,11 +232,12 @@ internal fun LibraryToolsRow(
                 }
             }
         }
-        // The connected group: [Locate] [Instrumental] [List | Grid].
+        // The connected group: [Locate] [Instrumental] [List | Grid | Cover Flow].
         val buttons = buildList {
             if (showLocate) add(0)
             if (showInstrumentalFilter) add(1)
             if (isListView != null) { add(2); add(3) }
+            if (isListView != null && onCoverFlow != null) add(4)
         }
         if (buttons.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
@@ -258,8 +251,9 @@ internal fun LibraryToolsRow(
                     }
                     val selected = when (kind) {
                         1 -> instrumentalOnly
-                        2 -> isListView == true
-                        3 -> isListView == false
+                        2 -> isListView == true && !isCoverFlow
+                        3 -> isListView == false && !isCoverFlow
+                        4 -> isCoverFlow
                         else -> false
                     }
                     RedesignGroupButton(
@@ -271,6 +265,7 @@ internal fun LibraryToolsRow(
                                 1 -> onInstrumentalFilter()
                                 2 -> onListView(true)
                                 3 -> onListView(false)
+                                4 -> onCoverFlow?.invoke()
                             }
                         },
                         modifier = Modifier.width(44.dp),
@@ -289,6 +284,7 @@ internal fun LibraryToolsRow(
                                 modifier = Modifier.size(20.dp),
                             )
                             2 -> Icon(Icons.AutoMirrored.Rounded.ViewList, stringResource(R.string.library_view_mode_list), tint = tint, modifier = Modifier.size(20.dp))
+                            4 -> Icon(Icons.Rounded.ViewCarousel, stringResource(R.string.library_view_mode_cover_flow), tint = tint, modifier = Modifier.size(20.dp))
                             else -> Icon(Icons.Rounded.GridView, stringResource(R.string.library_view_mode_grid), tint = tint, modifier = Modifier.size(20.dp))
                         }
                     }

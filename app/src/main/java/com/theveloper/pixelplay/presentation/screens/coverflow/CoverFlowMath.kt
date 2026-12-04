@@ -18,34 +18,46 @@ import kotlin.math.sign
  * and no recomposition per frame (the layers read it). Sizes are fractions of the cover size S, so the same
  * numbers serve portrait, landscape and the iOS port. No Android here; tested by CoverFlowMathTest.
  *
- * Sign convention: d > 0 is right of centre. Compose's rotationY > 0 brings a layer's right edge towards the
- * viewer, so a right-hand cover turned by +angle faces the centre (its inner edge recedes), as on the iPod.
+ * The iPod motion (owner, 2026-12-04: "when it comes it should turn towards the middle, then move itself, hide
+ * itself, making a stack to the left"): covers waiting on the right sit in a tight stack, each turned so its face
+ * points at the middle; a cover only turns flat (and comes forward) within the last slot of travel before the
+ * centre, then turns the other way and tucks into a tight left stack, mostly hidden behind its neighbours. The
+ * centre gap is wide, the stacks are tight, the covers nearer the centre are drawn in front.
+ *
+ * Sign convention: d > 0 is right of centre. In Compose (Android's RenderNode) rotationY > 0 pushes a layer's
+ * RIGHT edge away from the viewer and brings its left edge forward; checked on rendered frames
+ * (CoverFlowRenderShotsTest measures the edge heights). A right-hand cover faces the middle when its inner (left)
+ * edge recedes, so it needs rotationY < 0: [rotationY] returns -sign(d) x angle. iOS: rotation3DEffect's sign
+ * differs; match the look (inner edges recede, outer edges nearer), not the number.
  */
 object CoverFlowMath {
 
     // ── Geometry (fractions of the cover size S) ──
 
-    /** Side covers turn this far about Y (degrees). */
-    const val SIDE_ANGLE = 65f
+    /** Side covers turn this far about Y (degrees), their faces towards the middle. */
+    const val SIDE_ANGLE = 70f
 
-    /** The first neighbour's centre sits this far from the middle (x S). */
-    const val FIRST_OFFSET = 0.70f
+    /** The first neighbour's centre sits this far from the middle (x S): the wide centre gap. */
+    const val FIRST_OFFSET = 0.80f
 
-    /** Every further cover in a stack sits this much further out (x S). */
-    const val STACK_STEP = 0.24f
+    /** Every further cover in a stack sits this much further out (x S): the tight stack (22-30 % of a cover). */
+    const val STACK_STEP = 0.26f
 
-    /** Neighbours recede to this scale ... */
+    /** Side covers sit back at this scale (all of a stack at the same depth, like the iPod). */
     const val SIDE_SCALE = 0.84f
 
-    /** ... and each further one a little more. */
-    const val STACK_SCALE_STEP = 0.015f
+    /**
+     * Camera distance of the 3D layers in cover sizes (x S): close enough that a turned cover reads as a
+     * trapezoid (its near edge taller), far enough that the near edge of a stack does not loom.
+     */
+    const val CAMERA_COVERS = 2.6f
 
     /** Covers fade out between these distances from the centre. */
-    const val FADE_START = 3.5f
-    const val FADE_END = 4.5f
+    const val FADE_START = 4.5f
+    const val FADE_END = 5.5f
 
-    /** Covers composed each side of the centre (2 x 4 + 1 = 9 at once). */
-    const val WINDOW = 4
+    /** Covers composed each side of the centre (2 x 5 + 1 = 11 at once). */
+    const val WINDOW = 5
 
     /** Reflection under a cover: its height (x S), its gap (x S) and its top alpha. */
     const val REFLECTION_HEIGHT = 0.30f
@@ -54,9 +66,6 @@ object CoverFlowMath {
 
     /** Cover corner radius (x S). */
     const val CORNER = 0.07f
-
-    /** Camera distance of the 3D layers, in dp-scaled units (x density). */
-    const val CAMERA_DISTANCE = 14f
 
     /** Reduce motion: flat covers side by side, one every [FLAT_STEP] x S, neighbours at [FLAT_SIDE_SCALE]. */
     const val FLAT_STEP = 0.92f
@@ -127,38 +136,50 @@ object CoverFlowMath {
 
     private fun clamp01(x: Float) = x.coerceIn(0f, 1f)
 
-    /** Ease-out on the first step, so a cover turns quickly as it leaves the centre. */
-    private fun turn(t: Float): Float {
-        val c = clamp01(t)
-        return c * (2f - c)
+    /**
+     * How far a cover [a] = |d| covers from the middle has turned and sat back (0 flat, 1 a stack cover):
+     * smoothstep over the last slot, so it turns only on its final approach and eases in and out of both ends.
+     */
+    fun turn(a: Float): Float {
+        val c = clamp01(a)
+        return c * c * (3f - 2f * c)
     }
 
-    /** Rotation about Y (degrees) of a cover [d] covers from the centre. */
+    /** Rotation about Y (degrees, Compose sign) of a cover [d] covers from the centre: its face towards the middle. */
     fun rotationY(d: Float, flat: Boolean = false): Float {
         if (flat) return 0f
-        return SIDE_ANGLE * turn(abs(d)) * sign(d)
+        return -SIDE_ANGLE * turn(abs(d)) * sign(d)
     }
 
-    /** Horizontal offset of a cover's centre from the middle, in units of S. */
+    /**
+     * Horizontal offset of a cover's centre from the middle, in units of S: linear across the wide centre gap
+     * (so a cover glides through it at an even pace), then [STACK_STEP] per cover in the stacks.
+     */
     fun offsetX(d: Float, flat: Boolean = false): Float {
         if (flat) return d * FLAT_STEP
         val a = abs(d)
-        val out = if (a <= 1f) FIRST_OFFSET * turn(a) else FIRST_OFFSET + STACK_STEP * (a - 1f)
+        val out = if (a <= 1f) FIRST_OFFSET * a else FIRST_OFFSET + STACK_STEP * (a - 1f)
         return out * sign(d)
     }
 
-    /** Scale of a cover [d] covers from the centre. */
+    /** Scale of a cover [d] covers from the centre (it comes forward as it turns flat). */
     fun scale(d: Float, flat: Boolean = false): Float {
         val a = abs(d)
         if (flat) return 1f - (1f - FLAT_SIDE_SCALE) * clamp01(a)
-        return (1f - (1f - SIDE_SCALE) * turn(a) - STACK_SCALE_STEP * max(a - 1f, 0f)).coerceAtLeast(0.6f)
+        return 1f - (1f - SIDE_SCALE) * turn(a)
     }
 
     /** Opacity: 1 inside the window, fading to 0 at its edge. */
     fun alpha(d: Float): Float = clamp01(1f - (abs(d) - FADE_START) / (FADE_END - FADE_START))
 
-    /** Draw order: the centre on top, then outwards. */
-    fun zIndex(index: Int, centre: Int): Float = -abs(index - centre).toFloat()
+    /**
+     * Draw order from d: the centre on top, and in each stack the covers nearer the centre in front (so every
+     * stack cover hides most of the one behind it). Continuous, so a cover passing the middle swaps over smoothly.
+     */
+    fun zIndex(d: Float): Float = -abs(d)
+
+    /** The layer camera distance for a cover of [sizePx] (Compose's cameraDistance is in 72-per-inch units). */
+    fun cameraDistance(sizePx: Float): Float = CAMERA_COVERS * sizePx / 72f
 
     /** The cover nearest the centre at [position]. */
     fun centreIndex(position: Float, count: Int): Int =

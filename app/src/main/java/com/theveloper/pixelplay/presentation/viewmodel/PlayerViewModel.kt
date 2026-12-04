@@ -1778,13 +1778,15 @@ class PlayerViewModel @Inject constructor(
             combine(
                 userPreferencesRepository.folderBackGestureNavigationFlow,
                 userPreferencesRepository.isAlbumsListViewFlow,
-            ) { gestureNav, albumsList ->
-                Pair(gestureNav, albumsList)
-            }.collect { (gestureNav, albumsList) ->
+                userPreferencesRepository.isAlbumsCoverFlowFlow,
+            ) { gestureNav, albumsList, albumsCoverFlow ->
+                Triple(gestureNav, albumsList, albumsCoverFlow)
+            }.collect { (gestureNav, albumsList, albumsCoverFlow) ->
                 _playerUiState.update {
                     it.copy(
                         folderBackGestureNavigationEnabled = gestureNav,
                         isAlbumsListView = albumsList,
+                        isAlbumsCoverFlow = albumsCoverFlow,
                     )
                 }
             }
@@ -2920,9 +2922,17 @@ class PlayerViewModel @Inject constructor(
         )
     }
 
+    /** List or grid (turns Cover Flow off). */
     fun setAlbumsListView(isList: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setAlbumsListView(isList)
+        }
+    }
+
+    /** Library > Albums as Cover Flow. */
+    fun setAlbumsCoverFlow() {
+        viewModelScope.launch {
+            userPreferencesRepository.setAlbumsCoverFlow(true)
         }
     }
 

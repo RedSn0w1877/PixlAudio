@@ -13,24 +13,59 @@ class CoverFlowMathTest {
         assertEquals(0f, CoverFlowMath.offsetX(0f), 1e-5f)
         assertEquals(1f, CoverFlowMath.scale(0f), 1e-5f)
         assertEquals(1f, CoverFlowMath.alpha(0f), 1e-5f)
-        assertEquals(0f, CoverFlowMath.zIndex(5, 5), 0f)
-        assertTrue(CoverFlowMath.zIndex(6, 5) < CoverFlowMath.zIndex(5, 5))
+        assertEquals(0f, CoverFlowMath.zIndex(0f), 0f)
+        assertTrue(CoverFlowMath.zIndex(1f) < CoverFlowMath.zIndex(0f))
+        assertTrue(CoverFlowMath.zIndex(-1f) < CoverFlowMath.zIndex(0f))
     }
 
     @Test
-    fun `neighbours turn towards the centre, recede and stack`() {
-        assertEquals(CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(1f), 1e-4f)
-        assertEquals(-CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(-1f), 1e-4f)
-        assertEquals(CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(3f), 1e-4f)
+    fun `stack covers face the middle - the right stack turns negative, the left positive (Compose sign)`() {
+        // Compose rotationY > 0 pushes a layer's right edge away; a right-hand cover faces the middle when its
+        // left edge recedes, so it turns negative. CoverFlowFacingTest checks this on rendered pixels.
+        assertEquals(-CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(1f), 1e-4f)
+        assertEquals(CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(-1f), 1e-4f)
+        assertEquals(-CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(3f), 1e-4f)
+        assertEquals(CoverFlowMath.SIDE_ANGLE, CoverFlowMath.rotationY(-4.2f), 1e-4f)
+    }
+
+    @Test
+    fun `a cover only turns within the last slot before the middle, easing in and out`() {
+        assertEquals(0f, CoverFlowMath.turn(0f), 0f)
+        assertEquals(0.5f, CoverFlowMath.turn(0.5f), 1e-5f)
+        assertEquals(1f, CoverFlowMath.turn(1f), 0f)
+        assertEquals(1f, CoverFlowMath.turn(2.5f), 0f)
+        // Smoothstep: flat-ish at both ends of the slot.
+        assertTrue(CoverFlowMath.turn(0.1f) < 0.05f)
+        assertTrue(CoverFlowMath.turn(0.9f) > 0.95f)
+        var last = -1f
+        var a = 0f
+        while (a <= 1.5f) {
+            val t = CoverFlowMath.turn(a)
+            assertTrue(t >= last)
+            last = t
+            a += 0.02f
+        }
+        // Beyond one slot every stack cover holds the same angle and depth.
+        assertEquals(CoverFlowMath.rotationY(1f), CoverFlowMath.rotationY(2.6f), 1e-5f)
+        assertEquals(CoverFlowMath.SIDE_SCALE, CoverFlowMath.scale(1f), 1e-4f)
+        assertEquals(CoverFlowMath.SIDE_SCALE, CoverFlowMath.scale(3.7f), 1e-4f)
+    }
+
+    @Test
+    fun `a wide centre gap, then tight stacks`() {
         assertEquals(CoverFlowMath.FIRST_OFFSET, CoverFlowMath.offsetX(1f), 1e-4f)
         assertEquals(CoverFlowMath.FIRST_OFFSET + 2 * CoverFlowMath.STACK_STEP, CoverFlowMath.offsetX(3f), 1e-4f)
         assertEquals(-CoverFlowMath.offsetX(2f), CoverFlowMath.offsetX(-2f), 1e-5f)
-        assertEquals(CoverFlowMath.SIDE_SCALE, CoverFlowMath.scale(1f), 1e-4f)
-        assertTrue(CoverFlowMath.scale(3f) < CoverFlowMath.scale(1f))
-        // Monotonic while leaving the centre.
+        // Side spacing 22-30 % of a cover; the centre gap at least twice that.
+        assertTrue(CoverFlowMath.STACK_STEP in 0.22f..0.30f)
+        assertTrue(CoverFlowMath.FIRST_OFFSET >= 2f * CoverFlowMath.STACK_STEP)
+        // The first neighbour clears the middle cover (its half, plus a little).
+        assertTrue(CoverFlowMath.FIRST_OFFSET > 0.5f + 0.1f)
+        // Linear (an even glide) across the gap, monotonic everywhere.
+        assertEquals(CoverFlowMath.FIRST_OFFSET * 0.5f, CoverFlowMath.offsetX(0.5f), 1e-5f)
         var last = -1f
         var d = 0f
-        while (d <= 4f) {
+        while (d <= 5f) {
             val x = CoverFlowMath.offsetX(d)
             assertTrue(x >= last)
             last = x
@@ -39,10 +74,26 @@ class CoverFlowMathTest {
     }
 
     @Test
+    fun `nearer the middle draws in front, in both stacks`() {
+        assertTrue(CoverFlowMath.zIndex(1f) > CoverFlowMath.zIndex(2f))
+        assertTrue(CoverFlowMath.zIndex(-1f) > CoverFlowMath.zIndex(-2f))
+        assertTrue(CoverFlowMath.zIndex(-2.25f) > CoverFlowMath.zIndex(-3.25f))
+        // A cover passing the middle: the one arriving goes on top at the halfway point.
+        assertTrue(CoverFlowMath.zIndex(0.4f) > CoverFlowMath.zIndex(-0.6f))
+        assertTrue(CoverFlowMath.zIndex(0.6f) < CoverFlowMath.zIndex(-0.4f))
+    }
+
+    @Test
+    fun `the camera scales with the cover`() {
+        assertEquals(2f * CoverFlowMath.cameraDistance(300f), CoverFlowMath.cameraDistance(600f), 1e-4f)
+        assertEquals(CoverFlowMath.CAMERA_COVERS * 720f / 72f, CoverFlowMath.cameraDistance(720f), 1e-4f)
+    }
+
+    @Test
     fun `covers fade out at the window edge`() {
-        assertEquals(1f, CoverFlowMath.alpha(3f), 0f)
-        assertEquals(0.5f, CoverFlowMath.alpha(4f), 1e-5f)
-        assertEquals(0f, CoverFlowMath.alpha(4.5f), 0f)
+        assertEquals(1f, CoverFlowMath.alpha(4f), 0f)
+        assertEquals(0.5f, CoverFlowMath.alpha(5f), 1e-5f)
+        assertEquals(0f, CoverFlowMath.alpha(5.5f), 0f)
     }
 
     @Test
@@ -59,10 +110,10 @@ class CoverFlowMathTest {
         assertEquals(0, CoverFlowMath.centreIndex(-0.4f, 10))
         assertEquals(9, CoverFlowMath.centreIndex(9.4f, 10))
         assertEquals(0, CoverFlowMath.windowStart(2))
-        assertEquals(6, CoverFlowMath.windowEnd(2, 100))
+        assertEquals(7, CoverFlowMath.windowEnd(2, 100))
         assertEquals(9, CoverFlowMath.windowEnd(8, 10))
-        // At most 9 composed.
-        assertEquals(9, CoverFlowMath.windowEnd(50, 100) - CoverFlowMath.windowStart(50) + 1)
+        // At most 11 composed.
+        assertEquals(11, CoverFlowMath.windowEnd(50, 100) - CoverFlowMath.windowStart(50) + 1)
     }
 
     @Test
