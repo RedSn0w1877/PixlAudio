@@ -26,9 +26,10 @@ import com.theveloper.pixelplay.data.searchhistory.SearchHistoryRules
         SpotifyPlaylistEntity::class,
         AiCacheEntity::class,
         AiUsageEntity::class,
-        SongCacheEntity::class
+        SongCacheEntity::class,
+        AnimatedCoverEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class PixelPlayDatabase : RoomDatabase() {
@@ -44,6 +45,7 @@ abstract class PixelPlayDatabase : RoomDatabase() {
     abstract fun aiCacheDao(): AiCacheDao
     abstract fun aiUsageDao(): AiUsageDao
     abstract fun songCacheDao(): SongCacheDao
+    abstract fun animatedCoverDao(): AnimatedCoverDao
 
     companion object {
         /** Primera migración real del proyecto — solo añade la tabla de caché/descargas local. */
@@ -159,6 +161,21 @@ abstract class PixelPlayDatabase : RoomDatabase() {
                 db.execSQL(SEARCH_HISTORY_KEY_INDEX)
             }
         }
+
+        /** `animated_cover_cache` as the exported schema 7 declares it (held against 7.json by AnimatedCoverSchemaTest). */
+        const val ANIMATED_COVER_CREATE_SQL =
+            "CREATE TABLE IF NOT EXISTS `animated_cover_cache` (`isrc` TEXT NOT NULL, `source_id` TEXT NOT NULL, " +
+                "`found` INTEGER NOT NULL, `video_url` TEXT, `shape` TEXT, `preview_frame_url` TEXT, " +
+                "`background_hex` TEXT, `resolved_at` INTEGER NOT NULL, `expires_at` INTEGER NOT NULL, " +
+                "`cached_variant_url` TEXT, PRIMARY KEY(`isrc`))"
+
+        /** Animated covers (data/canvas): one cached answer per ISRC. New table only. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(ANIMATED_COVER_CREATE_SQL)
+            }
+        }
+
         /**
          * Triggers y tablas virtuales que Room no genera solo.
          *

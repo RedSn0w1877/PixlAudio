@@ -778,6 +778,7 @@ class MainActivity : ComponentActivity() {
                 Screen.SongTapDiagnostics.route,
                 Screen.RingCodeDiagnostics.route,
                 Screen.EasterEgg.route,
+                Screen.CoverFlow.route,
                 Screen.WordDelimiterConfig.route,
                 Screen.SpotifyDashboard.route,
                 Screen.SpotifyBrowse.route
@@ -1019,7 +1020,7 @@ class MainActivity : ComponentActivity() {
                                 .map { it.currentSong?.id != null }
                                 .distinctUntilChanged()
                         }.collectAsStateWithLifecycle(initialValue = false)
-                        val routesWithHiddenMiniPlayer = remember { setOf(Screen.NavBarCrRad.route, Screen.EndlessIntro.route) }
+                        val routesWithHiddenMiniPlayer = remember { setOf(Screen.NavBarCrRad.route, Screen.EndlessIntro.route, Screen.CoverFlow.route) }
                         val shouldHideMiniPlayer by remember(currentRouteProvider) {
                             derivedStateOf { currentRouteProvider() in routesWithHiddenMiniPlayer }
                         }

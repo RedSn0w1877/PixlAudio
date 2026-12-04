@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -82,6 +83,7 @@ internal fun LibraryRedesignHeader(
     onImport: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onCoverFlow: (() -> Unit)? = null,
     leadingExtra: @Composable () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -112,6 +114,16 @@ internal fun LibraryRedesignHeader(
             contentDescription = mainActionLabel,
             onClick = onMainAction,
         )
+        if (onCoverFlow != null) {
+            // Cover Flow (owner item 5): the iPod-style carousel. Not on Playlists, where Import takes the room.
+            RedesignHeaderButton(
+                icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.ViewCarousel),
+                contentDescription = stringResource(R.string.cover_flow_open),
+                onClick = onCoverFlow,
+                containerColor = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface,
+            )
+        }
         RedesignHeaderButton(
             icon = painterResource(R.drawable.rounded_settings_24),
             contentDescription = stringResource(R.string.library_cd_open_settings),
