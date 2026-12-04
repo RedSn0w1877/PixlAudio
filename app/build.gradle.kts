@@ -245,6 +245,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric render tests (LyricsRenderShotsTest) load the real resources: the lyrics font, strings.
+        unitTests.isIncludeAndroidResources = true
         unitTests.all { it.useJUnitPlatform() }
     }
 
@@ -510,6 +512,12 @@ dependencies {
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.room.testing)
     testImplementation(kotlin("test"))
+    // JVM render tests: Compose drawn by Robolectric's native graphics, saved as PNGs by Roborazzi.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 
     // Testing (Instrumentation)
     androidTestImplementation(libs.androidx.junit)
@@ -546,4 +554,8 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Roborazzi without its Gradle plugin: always write the PNGs (build/outputs/roborazzi); they are looked at,
+    // not compared. Robolectric draws through its hardware renderer so layers, blend modes and blurs render.
+    systemProperty("roborazzi.test.record", "true")
+    systemProperty("robolectric.pixelCopyRenderMode", "hardware")
 }

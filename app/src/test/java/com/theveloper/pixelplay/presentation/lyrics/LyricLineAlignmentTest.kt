@@ -19,7 +19,7 @@ class LyricLineAlignmentTest {
     private fun place(hasDuet: Boolean, alignment: KaraokeAlignment, duetEnd: Boolean, rtl: Boolean = false) = Placement(
         LyricLineAlignment.startPadding(hasDuet, alignment, duetEnd, w, ps, pe),
         LyricLineAlignment.endPadding(hasDuet, alignment, duetEnd, w, ps, pe),
-        LyricLineAlignment.textAlign(hasDuet, alignment, duetEnd),
+        LyricLineAlignment.textAlign(hasDuet, alignment, duetEnd, rtl),
         LyricLineAlignment.pivotX(hasDuet, alignment, duetEnd, rtl),
     )
 
@@ -58,11 +58,33 @@ class LyricLineAlignmentTest {
 
     @Test
     fun noDuet_followsThePreference() {
-        assertThat(place(false, KaraokeAlignment.START, false)).isEqualTo(Placement(24f, 44f, TextAlign.Start, 0f))
+        assertThat(place(false, KaraokeAlignment.START, false)).isEqualTo(Placement(24f, 44f, TextAlign.Left, 0f))
         assertThat(place(false, KaraokeAlignment.CENTER, false)).isEqualTo(Placement(34f, 34f, TextAlign.Center, 0.5f))
-        assertThat(place(false, KaraokeAlignment.END, false)).isEqualTo(Placement(44f, 24f, TextAlign.End, 1f))
+        assertThat(place(false, KaraokeAlignment.END, false)).isEqualTo(Placement(44f, 24f, TextAlign.Right, 1f))
         assertThat(place(false, KaraokeAlignment.START, false, rtl = true).pivot).isEqualTo(1f)
         assertThat(place(false, KaraokeAlignment.END, false, rtl = true).pivot).isEqualTo(0f)
+    }
+
+    @Test
+    fun noDuet_rightToLeftLineSitsOnItsOwnStartSide_andItsRowsFollowIt() {
+        // The main line's direction decides the physical side; translation and romanization rows
+        // are laid out with the same TextAlign, whatever their own direction.
+        assertThat(place(false, KaraokeAlignment.START, false, rtl = true)).isEqualTo(Placement(24f, 44f, TextAlign.Right, 1f))
+        assertThat(place(false, KaraokeAlignment.END, false, rtl = true)).isEqualTo(Placement(44f, 24f, TextAlign.Left, 0f))
+        assertThat(place(false, KaraokeAlignment.CENTER, false, rtl = true)).isEqualTo(Placement(34f, 34f, TextAlign.Center, 0.5f))
+    }
+
+    @Test
+    fun theTextSideAndThePivotAlwaysAgree() {
+        for (duet in listOf(false, true)) for (pref in KaraokeAlignment.entries) for (end in listOf(false, true)) for (rtl in listOf(false, true)) {
+            val p = place(duet, pref, end, rtl)
+            val expected = when (p.align) {
+                TextAlign.Left -> 0f
+                TextAlign.Right -> 1f
+                else -> 0.5f
+            }
+            assertThat(p.pivot).isEqualTo(expected)
+        }
     }
 
     @Test
@@ -70,5 +92,17 @@ class LyricLineAlignmentTest {
         for (pref in KaraokeAlignment.entries) {
             assertThat(place(false, pref, duetEnd = true)).isEqualTo(place(false, pref, duetEnd = false))
         }
+    }
+
+    @Test
+    fun interludeDots_duetsFollowTheLineTheyLeadInto_otherSongsThePreference() {
+        for (pref in KaraokeAlignment.entries) {
+            // A duet ignores the preference: before singer one the dots stay left, even with "right".
+            assertThat(LyricLineAlignment.interludePivotX(true, pref, rowAlignEnd = false)).isEqualTo(0f)
+            assertThat(LyricLineAlignment.interludePivotX(true, pref, rowAlignEnd = true)).isEqualTo(1f)
+        }
+        assertThat(LyricLineAlignment.interludePivotX(false, KaraokeAlignment.START, false)).isEqualTo(0f)
+        assertThat(LyricLineAlignment.interludePivotX(false, KaraokeAlignment.CENTER, false)).isEqualTo(0.5f)
+        assertThat(LyricLineAlignment.interludePivotX(false, KaraokeAlignment.END, false)).isEqualTo(1f)
     }
 }

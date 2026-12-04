@@ -66,6 +66,16 @@ jobs:
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
         run: ./gradlew :app:testDebugUnitTest
 
+      # The lyrics render shots (LyricsRenderShotsTest: Robolectric + Roborazzi PNGs, looked at, not compared).
+      - name: Upload lyrics render shots
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: lyrics-render-shots
+          path: app/build/outputs/roborazzi/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload unit test reports
         if: failure()
         uses: actions/upload-artifact@v7.0.1
