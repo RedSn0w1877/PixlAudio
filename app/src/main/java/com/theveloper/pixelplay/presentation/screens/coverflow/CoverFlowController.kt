@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics
@@ -35,6 +36,10 @@ internal class CoverFlowController(
         private set
 
     var count by mutableIntStateOf(0)
+
+    /** True while the shuffle spin runs (a touch cancels it). */
+    var spinning by mutableStateOf(false)
+        private set
 
     /** Last known velocity (covers/s) of the running motion. */
     private var velocity = 0f
@@ -92,13 +97,22 @@ internal class CoverFlowController(
      * [onLand] runs once, the first time the carousel reaches the target (the bounce's first touch).
      */
     fun spinTo(target: Int, onLand: () -> Unit) = launchMotion {
+        spinning = true
+        try {
+            spin(target, onLand)
+        } finally {
+            spinning = false
+        }
+    }
+
+    private suspend fun spin(target: Int, onLand: () -> Unit) {
         var landed = false
         val land = { if (!landed) { landed = true; onLand() } }
         val goal = target.toFloat()
         if (reduceMotion) {
             animate(position, goal, 0f, tween(320, easing = FastOutSlowInEasing)) { v, _ -> position = v }
             land()
-            return@launchMotion
+            return
         }
         val via = CoverFlowMath.spinVia(position, target, count)
         if (abs(via - position) > 0.01f) {

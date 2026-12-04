@@ -89,8 +89,8 @@ class CoverFlowViewModel @Inject constructor(
     /** Brain stats of the items on screen, computed in the background once per list. */
     private var statsFor: List<CoverFlowItem>? = null
     private var statsJob: Job? = null
-    private var stats: List<CoverFlowPick.Stats>? = null
-    private var nu: Double = 0.25
+    @Volatile private var stats: List<CoverFlowPick.Stats>? = null
+    @Volatile private var nu: Double = 0.25
 
     init {
         select(CoverFlowKind.ALBUMS)
