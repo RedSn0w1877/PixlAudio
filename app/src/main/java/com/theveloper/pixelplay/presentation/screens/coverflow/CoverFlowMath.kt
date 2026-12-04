@@ -35,13 +35,13 @@ object CoverFlowMath {
     // ── Geometry (fractions of the cover size S) ──
 
     /** Side covers turn this far about Y (degrees), their faces towards the middle. */
-    const val SIDE_ANGLE = 70f
+    const val SIDE_ANGLE = 66f
 
     /** The first neighbour's centre sits this far from the middle (x S): the wide centre gap. */
     const val FIRST_OFFSET = 0.80f
 
     /** Every further cover in a stack sits this much further out (x S): the tight stack (22-30 % of a cover). */
-    const val STACK_STEP = 0.26f
+    const val STACK_STEP = 0.22f
 
     /** Side covers sit back at this scale (all of a stack at the same depth, like the iPod). */
     const val SIDE_SCALE = 0.84f
