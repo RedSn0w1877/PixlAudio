@@ -645,6 +645,24 @@ fun SettingsCategoryScreen(
                                     },
                                     leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
+                                // Animated covers (data/canvas): Always / Wi-Fi only (default) / Off.
+                                val animatedCoversMode by playerViewModel.animatedCover.mode.collectAsStateWithLifecycle()
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_animated_covers_title),
+                                    description = stringResource(R.string.settings_animated_covers_subtitle),
+                                    options = linkedMapOf(
+                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.ALWAYS.storageKey to stringResource(R.string.settings_animated_covers_always),
+                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.WIFI_ONLY.storageKey to stringResource(R.string.settings_animated_covers_wifi_only),
+                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.OFF.storageKey to stringResource(R.string.settings_animated_covers_off)
+                                    ),
+                                    selectedKey = animatedCoversMode.storageKey,
+                                    onSelectionChanged = { key ->
+                                        playerViewModel.animatedCover.setMode(
+                                            com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.fromStorageKey(key)
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Outlined.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
                                 SettingsItem(
                                     title = stringResource(R.string.settings_album_art_palette_title),
                                     subtitle = stringResource(R.string.settings_album_art_palette_subtitle, uiState.albumArtPaletteStyle.label),
@@ -1799,6 +1817,8 @@ fun SettingsCategoryScreen(
                                 )
                                 // Stage 5: what the phone measured from the song that is playing.
                                 BrainMeasureRow(brainSession = playerViewModel.brainSession)
+                                // Animated cover of the song that is playing: source, found / none / error, cache hit.
+                                AnimatedCoverDiagnosticsRow(holder = playerViewModel.animatedCover)
                                 val brainSpotifyShapes by settingsViewModel.brainSpotifyShapesPicks.collectAsStateWithLifecycle()
                                 SwitchSettingItem(
                                     title = stringResource(R.string.brain_spotify_shapes_title),

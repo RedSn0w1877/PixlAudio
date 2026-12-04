@@ -188,6 +188,14 @@ android {
             .trim()
             .filter { it.isLetterOrDigit() || it == '-' || it == '_' }
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+        // Optional catalog developer token for animated covers (data/canvas). Empty = the app uses the
+        // anonymous web token instead. A JWT is base64url + dots only, so anything else is stripped.
+        val catalogDeveloperToken = (providers.environmentVariable("APPLE_MUSIC_DEVELOPER_TOKEN").orNull?.takeIf { it.isNotBlank() }
+            ?: localProperties.getProperty("APPLE_MUSIC_DEVELOPER_TOKEN"))
+            .orEmpty()
+            .trim()
+            .filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
+        buildConfigField("String", "APPLE_MUSIC_DEVELOPER_TOKEN", "\"$catalogDeveloperToken\"")
         buildConfigField("String", "CLOUD_DEFAULTS_KEY", "\"$cloudDefaultsKey\"")
         buildConfigField("String", "ANTHROPIC_KEY_A", "\"${anthropicKeyShares.first}\"")
         buildConfigField("String", "ANTHROPIC_KEY_B", "\"${anthropicKeyShares.second}\"")
@@ -382,6 +390,7 @@ dependencies {
 
     // Media & Files
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.exoplayer.ffmpeg)

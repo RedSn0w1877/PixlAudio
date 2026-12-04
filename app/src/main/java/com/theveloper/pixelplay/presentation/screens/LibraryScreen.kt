@@ -464,6 +464,23 @@ fun LibraryScreen(
     val lastTabIndex by playerViewModel.lastLibraryTabIndexFlow.collectAsStateWithLifecycle()
     val favoriteIds by playerViewModel.favoriteSongIds.collectAsStateWithLifecycle() // Reintroducir favoriteIds aquí
     val scope = rememberCoroutineScope() // Mantener si se usa para acciones de UI
+
+    // Cover Flow (owner item 5): turning a phone to landscape on Library opens it, like the iPod. Only on the
+    // turn itself (not when Library is shown already in landscape), only on phones, and not under the open player.
+    val libraryConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
+    val libraryLandscape = libraryConfiguration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val libraryOnPhone = libraryConfiguration.smallestScreenWidthDp < 600
+    var lastLibraryLandscape by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(libraryLandscape) }
+    LaunchedEffect(libraryLandscape) {
+        val turned = libraryLandscape && !lastLibraryLandscape
+        lastLibraryLandscape = libraryLandscape
+        if (turned && libraryOnPhone &&
+            navController.currentDestination?.route == Screen.Library.route &&
+            playerViewModel.sheetState.value == com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState.COLLAPSED
+        ) {
+            navController.navigateSafely(Screen.CoverFlow.createRoute(rotated = true))
+        }
+    }
     val syncManager = playerViewModel.syncManager
     var isRefreshing by remember { mutableStateOf(false) }
     // The pull-to-refresh spinner is reserved for user gestures. Automatic sync
@@ -890,6 +907,9 @@ fun LibraryScreen(
                     showImport = isPlaylistsTabSelected,
                     onImport = { m3uImportLauncher.launch("audio/x-mpegurl") },
                     onSettings = { navController.navigateSafely(Screen.Settings.route) },
+                    onCoverFlow = if (isPlaylistsTabSelected) null else {
+                        { navController.navigateSafely(Screen.CoverFlow.createRoute()) }
+                    },
                     leadingExtra = {
                         if (isSendingToWatch) {
                             val watchTransferProgress = activeWatchTransfer?.progress ?: 0f
