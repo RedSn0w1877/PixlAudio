@@ -88,4 +88,18 @@ class StreamUrlCacheTest {
         cache.clear()
         assertEquals("new-two", cache.getOrResolve("two", 120_000) { "new-two" })
     }
+
+    @Test fun `the warm-up refreshes a URL about to lapse while the player still uses it`() = runTest {
+        var now = 0L
+        val cache = StreamUrlCache<String>(clockMs = { now })
+        var resolutions = 0
+        assertEquals("url-1", cache.getOrResolve("track", 600_000, refreshWithinMs = 120_000) { resolutions++; "url-1" })
+        now = 400_000 // 200 s left: fine for both
+        assertEquals("url-1", cache.getOrResolve("track", 600_000, refreshWithinMs = 120_000) { resolutions++; "url-2" })
+        now = 500_000 // 100 s left: the player may still use it, the warm-up resolves it again
+        assertEquals("url-1", cache.getOrResolve("track", 600_000) { resolutions++; "unused" })
+        assertEquals("url-2", cache.getOrResolve("track", 600_000, refreshWithinMs = 120_000) { resolutions++; "url-2" })
+        assertEquals("url-2", cache.peek("track"))
+        assertEquals(2, resolutions)
+    }
 }

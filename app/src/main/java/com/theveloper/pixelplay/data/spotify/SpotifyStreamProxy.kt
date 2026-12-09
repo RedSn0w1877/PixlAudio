@@ -18,6 +18,7 @@ import com.theveloper.pixelplay.data.spotiflac.SpotiFLACResolvedStream
 import com.theveloper.pixelplay.data.spotiflac.toSpotiFLACQuery
 import com.theveloper.pixelplay.data.stream.CloudStreamProxy
 import com.theveloper.pixelplay.data.stream.CloudStreamSecurity
+import com.theveloper.pixelplay.data.stream.PreferredSourceRace
 import com.theveloper.pixelplay.data.stream.StreamItag
 import com.theveloper.pixelplay.data.youtube.ChainedYouTubeStreamResolver
 import com.theveloper.pixelplay.data.youtube.newpipe.NewPipeStreamResolver
@@ -162,6 +163,13 @@ class SpotifyStreamProxy @Inject constructor(
         // 0.3 MB/s, about twice what FLAC plays at: 1 MB pieces, three at a time (~1 MB/s).
         const val SPOTIFLAC_CHUNK_BYTES = 1_048_576L
         const val SPOTIFLAC_PARALLEL_PIECES = 3
+
+        // How long the FLAC lookup runs alone before the YouTube chain starts beside it (it starts at
+        // once when the lookup gives up sooner). The live check (handoff/2026-12-09-fetch-speed.md):
+        // a found track answers in ~560 ms (p90 ~780), a miss takes ~2.3 s (three searches). 800 ms
+        // rarely spends a YouTube call on a track the FLAC source has, and saves a miss ~1.5 s.
+        const val YOUTUBE_HEAD_START_MS = 800L
+        const val SPARE_URL_MS = 2 * 60_000L
     }
 
     /** The audio quality setting (Pro if it can't be read). */
@@ -203,6 +211,10 @@ class SpotifyStreamProxy @Inject constructor(
         return SpotiFLACClient.TRUSTED_AUDIO_HOST_SUFFIXES.any { host == it || host.endsWith(".$it") }
     }
 
+    // The FLAC source's URLs are not tied to an IP or a client: a refusal won't heal by asking for
+    // the same file again, so the very first one moves the song to YouTube.
+    override fun refreshSameSourceFirst(id: String, url: String): Boolean = !isSpotiFLACUrl(url)
+
     override fun upstreamChunkSize(id: String, url: String): Long =
         if (isSpotiFLACUrl(url)) SPOTIFLAC_CHUNK_BYTES else super.upstreamChunkSize(id, url)
 
@@ -214,6 +226,7 @@ class SpotifyStreamProxy @Inject constructor(
         val strategy = identityByUrl[url]?.strategy ?: return
         if (strategy == SPOTIFLAC_STRATEGY) {
             spotiFLACClient.invalidate(id)
+            if (status == 401 || status == 403) spotiFLACClient.markAudioRefused()
         }
         if (failuresById.size > 128) failuresById.clear()
         failuresById.compute(id) { _, previous ->
@@ -316,13 +329,25 @@ class SpotifyStreamProxy @Inject constructor(
         val flacFirst = spotiFLACUsable &&
             audioQuality().allowsFlacFirst(spotiFLACFactsById[id]?.flacSampleRateHz)
         if (flacFirst) {
-            resolveViaSpotiFLAC(id)?.let {
+            // Both lookups run together (PreferredSourceRace): the FLAC file still wins whenever the
+            // source has it, but a song it doesn't have no longer waits for that answer before
+            // YouTube is even asked (the live check: a miss took ~2.3 s, up to the whole 6 s budget).
+            val outcome = PreferredSourceRace.run(
+                fallbackHeadStartMs = YOUTUBE_HEAD_START_MS,
+                preferred = { resolveViaSpotiFLAC(id) },
+                fallback = { resolveViaYouTube(id, excluded) }
+            )
+            if (outcome.fromPreferred) {
                 spotiFLACLastResort.remove(id)
-                return it
+                outcome.spareFallback?.let { url ->
+                    if (spareYouTubeUrls.size > 64) spareYouTubeUrls.clear()
+                    spareYouTubeUrls[id] = SpareUrl(url, System.currentTimeMillis())
+                }
             }
+            return outcome.value
         }
         val viaYouTube = resolveViaYouTube(id, excluded)
-        if (viaYouTube != null || flacFirst || !spotiFLACUsable) return viaYouTube
+        if (viaYouTube != null || !spotiFLACUsable) return viaYouTube
         return resolveViaSpotiFLAC(id)?.also {
             if (spotiFLACLastResort.size > 512) spotiFLACLastResort.clear()
             spotiFLACLastResort.add(id)
@@ -346,7 +371,12 @@ class SpotifyStreamProxy @Inject constructor(
         } catch (e: Exception) {
             Timber.w(e, "SpotiFLAC lookup failed for %s", id)
             null
-        } ?: return null
+        }
+        com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.recordTiming(
+            com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.Timings.STREAM_FLAC_LOOKUP,
+            SystemClock.elapsedRealtime() - flacResolveStartMs
+        )
+        if (flacStream == null) return null
         rememberUserAgent(
             url = flacStream.url,
             userAgent = flacStream.userAgent,
@@ -405,8 +435,24 @@ class SpotifyStreamProxy @Inject constructor(
         return spotifyDao.getMatchedVideoId(id)
     }
 
+    /**
+     * A YouTube URL the race resolved while the FLAC file won (see [PreferredSourceRace.Outcome.spareFallback]).
+     * Used once, within [SPARE_URL_MS]: by the re-resolve after the quality setting turned the FLAC file
+     * down from its first bytes, or after the FLAC URL failed. Saves that re-resolve a whole InnerTube call.
+     */
+    private data class SpareUrl(val url: String, val atMs: Long)
+    private val spareYouTubeUrls = java.util.concurrent.ConcurrentHashMap<String, SpareUrl>()
+
+    private fun takeSpareYouTubeUrl(id: String, excluded: Set<String>): String? {
+        val spare = spareYouTubeUrls.remove(id) ?: return null
+        if (System.currentTimeMillis() - spare.atMs > SPARE_URL_MS) return null
+        val strategy = identityByUrl[spare.url]?.strategy ?: return null
+        return spare.url.takeIf { strategy !in excluded }
+    }
+
     /** YouTube matching & InnerTube / Piped / NewPipe resolution. */
     private suspend fun resolveViaYouTube(id: String, excluded: Set<String>): String? {
+        takeSpareYouTubeUrl(id, excluded)?.let { return it }
         // R12: how long matching (only when it happens on the spot) and resolving took.
         var matchMs: Long? = null
 

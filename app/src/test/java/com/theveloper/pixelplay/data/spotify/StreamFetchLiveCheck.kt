@@ -145,12 +145,15 @@ class StreamFetchLiveCheck {
         }
     }
 
-    /** Upstream time to first byte of a byte range (the CDN alone, no proxy). */
+    private var lastStatus = 0
+
+    /** Upstream time to first byte of a byte range (the CDN alone, no proxy); [lastStatus] keeps the HTTP code. */
     private fun ttfb(client: OkHttpClient, url: String, headers: Map<String, String>, range: String): Long? = try {
         val builder = Request.Builder().url(url).header("Range", range)
         headers.forEach { (k, v) -> builder.header(k, v) }
         val start = System.nanoTime()
         client.newCall(builder.build()).execute().use { response ->
+            lastStatus = response.code
             if (response.code !in 200..299) null else {
                 response.body.source().require(1)
                 (System.nanoTime() - start) / 1_000_000L
@@ -276,6 +279,7 @@ class StreamFetchLiveCheck {
                 val (flac, flacMs) = timed { SpotiFLACClient(http).resolve(song.toSpotiFLACQuery()) }
                 record(if (flac != null) "step flac lookup (found)" else "step flac lookup (miss)", flacMs)
                 val flacTtfb = flac?.let { ttfb(http, it.url, mapOf("User-Agent" to it.userAgent), "bytes=0-63") }
+                val flacStatus = if (flac != null) lastStatus else null
                 record("step monochrome ttfb", flacTtfb)
 
                 // 3. A tap on the now-matched song on a capped tier (YouTube only), new URL cache.
@@ -286,7 +290,7 @@ class StreamFetchLiveCheck {
                 note(
                     "${song.title} / ${song.artist}: pro tap ${coldFirst}/${cold64} ms (${coldSource}), " +
                         "match ${matchMs}, resolve ${resolveMs} (${resolved?.strategyName}), cold-conn resolve ${coldResolveMs}, " +
-                        "googlevideo ttfb ${ytTtfb}, flac ${if (flac != null) "found" else "miss"} ${flacMs}, monochrome ttfb ${flacTtfb}, " +
+                        "googlevideo ttfb ${ytTtfb}, flac ${if (flac != null) "found" else "miss"} ${flacMs}, monochrome ttfb ${flacTtfb} (HTTP ${flacStatus}), " +
                         "high tap ${ytFirst}/${yt64}"
                 )
             }
