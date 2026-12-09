@@ -15,6 +15,7 @@ import java.io.File
  * `eval`   replay every listener under the shipped constants and print the report
  * `tune`   search the hyperparameters on 70% of the listeners, report on the other 30%, write RESULTS.md
  * `all`    the three in a row
+ * `owner`  one real phone export (`--export=<path>`, never committed): aggregates to cache/RESULTS-owner.md
  *
  * Run from tools/eval (the Gradle `run` task does): `./gradlew :eval:run --args="all"`. Flags: `--users=70`, `--offline`.
  */
@@ -25,6 +26,11 @@ fun main(args: Array<String>) {
     val repo = generateSequence(root) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
     val cache = File(root, "cache")
     val target = opts["users"]?.toInt() ?: 70
+    if (cmd == "owner") {
+        // One real listener's phone export (private): read from the given path, aggregates only, written to cache/ (git-ignored).
+        Owner.run(requireNotNull(opts["export"]) { "eval owner --export=<path to play-events.jsonl>" }, root)
+        return
+    }
     if (cmd == "fetch" || cmd == "all") fetch(Lb(cache, opts.containsKey("offline")), cache, repo, target)
     val users = Store.load(cache)
     System.err.println("listeners: ${users.size}")

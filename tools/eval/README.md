@@ -13,6 +13,7 @@ listener.
 ./gradlew :eval:run --args="pair --split=test --set=12:0,13:0"        # shipped vs one candidate, paired per listener
 ./gradlew :eval:run --args="compose --split=test"                    # two-lane lists through ListBuilder (RESULTS.md, "Two lanes")
 ./gradlew :eval:run --args="finish --split=tune --set=f43;TL:1.3;LR --hits=true"  # finish-scorer experiments (RESULTS.md, "Finish scorer")
+./gradlew :eval:run --args="owner --export=<path to play-events.jsonl>"  # one phone export, aggregates only, to cache/RESULTS-owner.md
 ```
 (Faster for many runs: `./gradlew :eval:installDist` once, then `tools/eval/build/install/eval/bin/eval ...` from tools/eval.)
 
@@ -66,3 +67,11 @@ learner's step clip and curvature floor. A default changes only if the report li
 interval not crossing 0 and nothing worse, the ranking metrics included: `eval hitcheck` compares the pre-tuning trust constants
 (`Report.TRUST_BEFORE`) with the shipped ones on the report listeners, every metric paired. Not measurable here: the engine-surface trust bases, `prev`/seek/like/explore factors,
 graph, island, popularity, context and flow weights (no engine picks, no audio features in this data).
+
+## One real phone export (`eval owner`)
+
+`eval owner --export=<path>` reads the app's own `play-events.jsonl` (schema 1) and replays it through `LearnReplay.run`'s loop (checked
+bit-equal, served vectors included) with the app's own grading. It writes only aggregates, and only to `cache/RESULTS-owner.md`
+(git-ignored): listening shape by origin / start reason / surface / arm, the finish scorer (prior, learned, artist rate) on real
+`r = 1` / `r <= 0.1` labels with session-resampled intervals, test 6, trust variants, brain picks against own picks, and the constants'
+evidence. The export is private: never commit it, copy rows from it, or put its path in the repo.
