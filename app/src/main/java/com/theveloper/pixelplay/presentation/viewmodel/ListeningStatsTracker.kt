@@ -327,6 +327,10 @@ class ListeningStatsTracker @Inject constructor(
         )
     }
 
+    /** The song whose play is open now (the one a change of song would end); null when none is. */
+    @Synchronized
+    fun openPlaySongId(): String? = brainPlay?.songId ?: currentSession?.songId
+
     @Synchronized
     fun updateDuration(durationMs: Long) {
         if (durationMs > 0 && durationMs != C.TIME_UNSET) {

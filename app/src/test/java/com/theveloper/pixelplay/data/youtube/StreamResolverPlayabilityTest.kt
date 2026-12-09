@@ -34,6 +34,77 @@ class StreamResolverPlayabilityTest {
         assertFalse(isVideoUnavailable(listOf("LOGIN_REQUIRED", "LOGIN_REQUIRED", "AGE_VERIFICATION_REQUIRED")))
     }
 
+    // --- the bot check (handoff/2026-12-09-playback-reliability.md) ---
+
+    @Test fun `every answering client saying LOGIN_REQUIRED is the bot check`() {
+        assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "LOGIN_REQUIRED")))
+        assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "UNPLAYABLE")))
+        assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "OK")))
+        // Nobody answered (offline): not the bot check, a new identity can't help.
+        assertFalse(isBotWall(emptyList()))
+    }
+
+    @Test fun `a refused identity is replaced once and the chain runs again`() = runTest {
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.reset()
+        var refreshed = false
+        var refreshes = 0
+        val client = mockk<InnerTubeClient>(relaxed = true)
+        val format = YouTubeAudioFormat(251, "audio/webm; codecs=\"opus\"", 160_000, "https://rr.googlevideo.com/b", null, null, null)
+        coEvery { client.fetchPlayer(any(), any()) } answers {
+            if (refreshed) YouTubePlayerResponse("OK", null, listOf(format))
+            else YouTubePlayerResponse("LOGIN_REQUIRED", "Sign in to confirm you're not a bot", emptyList())
+        }
+        every { client.refreshAnonymousIdentity() } answers { refreshes++; refreshed = true; true }
+        val resolver = chained(client)
+
+        val stream = resolver.resolveStream("vid", validate = false)
+
+        assertEquals("https://rr.googlevideo.com/b", stream?.url)
+        assertEquals(1, refreshes)
+        assertEquals(
+            1 to 1,
+            com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.count(
+                com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.IDENTITY_REFRESH
+            )
+        )
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.reset()
+    }
+
+    @Test fun `a video that is really gone does not cost a new identity`() = runTest {
+        val client = mockk<InnerTubeClient>(relaxed = true)
+        coEvery { client.fetchPlayer(any(), any()) } returns YouTubePlayerResponse("UNPLAYABLE", "Video unavailable", emptyList())
+        val resolver = chained(client)
+
+        assertNull(resolver.resolveStream("vid", validate = false))
+        assertTrue(resolver.lastResolveVideoUnavailable)
+        io.mockk.verify(exactly = 0) { client.refreshAnonymousIdentity() }
+    }
+
+    @Test fun `when the identity was refreshed moments ago the failure stands`() = runTest {
+        val client = mockk<InnerTubeClient>(relaxed = true)
+        coEvery { client.fetchPlayer(any(), any()) } returns YouTubePlayerResponse("LOGIN_REQUIRED", null, emptyList())
+        every { client.refreshAnonymousIdentity() } returns false
+        val resolver = chained(client)
+
+        assertNull(resolver.resolveStream("vid", validate = false))
+        assertTrue(resolver.lastResolveBotWall)
+        io.mockk.verify(exactly = 1) { client.refreshAnonymousIdentity() }
+    }
+
+    private fun chained(client: InnerTubeClient): ChainedYouTubeStreamResolver {
+        val solver = mockk<SignatureCipherSolver>(relaxed = true)
+        coEvery { solver.applyNTransform(any()) } coAnswers { firstArg() }
+        val auth = mockk<com.theveloper.pixelplay.data.youtube.auth.YouTubeAuthManager>(relaxed = true) {
+            every { isSignedIn } returns kotlinx.coroutines.flow.MutableStateFlow(false)
+            every { cookie } returns null
+        }
+        val prefs = mockk<com.theveloper.pixelplay.data.preferences.UserPreferencesRepository> {
+            every { audioQualityFlow } returns kotlinx.coroutines.flow.flowOf(com.theveloper.pixelplay.data.preferences.AudioQuality.HIGH)
+        }
+        val flags = mockk<StreamRemoteFlags> { every { current() } returns null }
+        return ChainedYouTubeStreamResolver(client, solver, mockk(relaxed = true), auth, prefs, flags)
+    }
+
     // --- the per-client status the chain reads ---
 
     @Test fun `a refused client records its playability status`() = runTest {

@@ -83,6 +83,12 @@ class InnerTubeClient @Inject constructor(
     private val poTokenProvider: com.theveloper.pixelplay.data.youtube.potoken.PixelPlayPoTokenProvider
 ) {
 
+    /**
+     * A new anonymous visitorData for the next requests, after YouTube's bot check refused the current one; false when it
+     * was refreshed too recently to try again (see [com.theveloper.pixelplay.data.youtube.potoken.PixelPlayPoTokenProvider.dropAnonymousVisitorData]).
+     */
+    fun refreshAnonymousIdentity(): Boolean = poTokenProvider.dropAnonymousVisitorData()
+
     /** Motivo del último fallo de red, para el informe de diagnóstico. */
     @Volatile
     var lastFailureReason: String? = null

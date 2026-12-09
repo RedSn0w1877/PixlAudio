@@ -32,6 +32,8 @@ data class PlaybackQueueItemSnapshot(
     val brainExplore: Boolean? = null,
     // The feature vector the pick was served with (hex, stage 4), so a restored queue still trains the learner on what the ranker saw.
     val brainServedX: String? = null,
+    // The scorer's served probability x 10,000 (`play_event.pServedQ`), for the same reason.
+    val brainPServedQ: Int? = null,
 ) {
     /** The item's brain context, or null when it has none (a track the listener chose, an old snapshot). */
     fun brainTag(): BrainItemTag? {
@@ -51,6 +53,7 @@ data class PlaybackQueueItemSnapshot(
             modelVersion = brainModel ?: -1,
             explore = brainExplore == true,
             servedX = brainServedX,
+            pServedQ = brainPServedQ ?: 0,
         )
         return tag.takeUnless { it.isEmpty }
     }
@@ -72,6 +75,7 @@ data class PlaybackQueueItemSnapshot(
             brainModel = tag.modelVersion.takeIf { it >= 0 },
             brainExplore = if (tag.explore) true else null,
             brainServedX = tag.servedX,
+            brainPServedQ = tag.pServedQ.takeIf { it > 0 },
         )
 }
 

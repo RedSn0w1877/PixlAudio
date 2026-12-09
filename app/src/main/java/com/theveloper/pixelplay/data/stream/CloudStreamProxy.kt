@@ -222,6 +222,40 @@ abstract class CloudStreamProxy<K : Any>(
         return getProxyUrl(id)
     }
 
+    /**
+     * Drops the stream URL cached for [id], so the next request for it resolves afresh. The player's retry of a song that
+     * failed at its start calls it: the cached URL may be the one that failed (lapsed while it waited for its song, bound to
+     * the network the phone just left, refused).
+     */
+    open fun forgetStream(id: K) {
+        urlCache.invalidate(id)
+    }
+
+    /**
+     * True when the server had to be started again: its port was published but nothing answered there (the server died
+     * under a live process, and every song would fail with "connection refused" until the app restarted). A server that
+     * answers is left alone; one that never started is started. Blocking (a loopback connect, at most [timeoutMs]).
+     */
+    suspend fun restartIfUnresponsive(timeoutMs: Int = 500): Boolean {
+        val port = actualPort
+        if (port == 0) {
+            startIfNeeded()
+            return false
+        }
+        val answers = withContext(Dispatchers.IO) {
+            runCatching {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), timeoutMs) }
+                true
+            }.getOrDefault(false)
+        }
+        if (answers) return false
+        Timber.w("$proxyTag did not answer on its port; starting it again")
+        stop()
+        start()
+        awaitReady()
+        return true
+    }
+
     @Synchronized
     fun start() {
         if (isReady() || startJob?.isActive == true) return
@@ -422,6 +456,8 @@ abstract class CloudStreamProxy<K : Any>(
                         var chunkSize = UpstreamPiecePolicy.pieceBytes(upstreamChunkSize(id, url), isDownload)
 
                         suspend fun fetch(start: Long, end: Long): okhttp3.Response {
+                            val refreshPath = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.URL_REFRESH
+                            var refreshedAfter: Int? = null
                             repeat(MAX_UPSTREAM_ATTEMPTS) { attempt ->
                                 val request = Request.Builder().url(url)
                                     .header("Range", "bytes=$start-$end")
@@ -430,9 +466,20 @@ abstract class CloudStreamProxy<K : Any>(
                                     .build()
                                 val response = okHttpClient.newCall(request).awaitYouTubeResponse()
                                 val retryable = response.code in setOf(401, 403, 404, 410, 429, 500, 502, 503, 504)
-                                if (!retryable || attempt == MAX_UPSTREAM_ATTEMPTS - 1) return response
+                                if (!retryable || attempt == MAX_UPSTREAM_ATTEMPTS - 1) {
+                                    refreshedAfter?.let { status ->
+                                        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(
+                                            refreshPath, saved = response.code == 200 || response.code == 206, detail = "after HTTP $status"
+                                        )
+                                    }
+                                    return response
+                                }
                                 val status = response.code
                                 response.close()
+                                if (refreshedAfter == null) {
+                                    refreshedAfter = status
+                                    com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(refreshPath, "HTTP $status")
+                                }
                                 if (tracked) StreamStartTimings.proxyRetry(idText)
                                 // A new client can use another codec. Never splice its bytes
                                 // into an existing file; only switch strategies before delivery.
@@ -444,7 +491,12 @@ abstract class CloudStreamProxy<K : Any>(
                                 invalidateCachedUrl(id)
                                 if (status == 429 || status >= 500) delay(250L * (attempt + 1))
                                 val refreshed = getOrFetchStreamUrl(id)
-                                    ?: throw IOException("Could not refresh audio after HTTP $status")
+                                    ?: run {
+                                        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(
+                                            refreshPath, saved = false, detail = "nothing resolved after HTTP $status"
+                                        )
+                                        throw IOException("Could not refresh audio after HTTP $status")
+                                    }
                                 if (!safeUrl(refreshed)) throw IOException("Rejected refreshed audio URL")
                                 if (deliveredAnyBytes && originalItag != null &&
                                     Uri.parse(refreshed).getQueryParameter("itag") != originalItag) {

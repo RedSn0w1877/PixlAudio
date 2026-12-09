@@ -858,6 +858,14 @@ private fun DiagnosticsCard(
 
             StreamStartTimingsSection(report.streamStarts)
 
+            if (report.recoveries.isNotEmpty()) {
+                PlainLinesSection(
+                    title = stringResource(R.string.playback_recoveries_title),
+                    explainer = stringResource(R.string.playback_recoveries_explainer),
+                    lines = report.recoveries
+                )
+            }
+
             OutlinedButton(onClick = onDismiss) { Text("Close") }
         }
     }
@@ -893,6 +901,30 @@ private fun StreamStartTimingsSection(lines: List<String>) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** A title, a one-line explainer and selectable plain lines (copied into bug reports): the recoveries list. */
+@Composable
+private fun PlainLinesSection(title: String, explainer: String, lines: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = explainer,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                lines.forEach { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

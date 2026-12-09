@@ -340,6 +340,7 @@ class BrainAssistantEngine @Inject constructor(
                 modelVersion = plan.modelVersion,
                 explore = p.explore,
                 servedX = p.servedX?.let(ServedVector::toHex),
+                pServedQ = p.pServedQ,
             )
             val info = infoOfSong(p.song, p.track, p.rid, tag, p.servedX, p.year) ?: continue
             val whyKey = if (p.arm == Arm.ASK) WhyLine.nameOf(WhyLine.ASKED) else if (p.whyKey != WhyLine.NONE && p.whyName.isNotEmpty()) WhyLine.nameOf(p.whyKey) else ""

@@ -250,6 +250,36 @@ class BrainEventRecorderTest {
     }
 
     @Test
+    fun `a served pick logs the scorer's probability`() = runTest {
+        // The recorder bug of 2026-12-09: pServedQ was 0 in every exported event, the scorer's probability never left the planner.
+        val served = autoplayTag.copy(pServedQ = 6_250, modelVersion = 1, control = false, explore = true)
+        recorder.record(play("engine-1", 200_000L, EndReason.TRACK_DONE, StartReason.AUTOPLAY, served))
+        val event = store.events.values.single()
+        assertEquals(6_250, event.pServedQ)
+        assertEquals(1, event.modelVersion)
+        // A track the listener chose was not served by the scorer.
+        recorder.record(play("song-b", 200_000L, EndReason.TRACK_DONE))
+        assertEquals(0, store.events.values.last().pServedQ)
+    }
+
+    @Test
+    fun `a play cut off by a process death keeps what its list was ranked with`() = runTest {
+        val served = autoplayTag.copy(pServedQ = 6_250, modelVersion = 1, control = true, explore = true)
+        val writer = BrainEventRecorder(engine, resolver, catalog, store)
+        writer.onPlayOpen(play("engine-1", 45_000L, EndReason.KILLED, StartReason.AUTOPLAY, served))
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (store.state[BrainStore.KEY_OPEN_PLAY] == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        BrainEventRecorder(engine, resolver, catalog, store).onPlayOpen(null)
+        while (store.events.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        val killed = store.events.values.single()
+        assertEquals(EndReason.KILLED, killed.endReason)
+        assertEquals(6_250, killed.pServedQ)
+        assertEquals(1, killed.modelVersion)
+        assertTrue(killed.has(com.theveloper.pixelplay.brain.EventFlags.CONTROL_SESSION))
+        assertTrue(killed.has(com.theveloper.pixelplay.brain.EventFlags.EXPLORE_SLOT))
+    }
+
+    @Test
     fun `a track nobody can name is not recorded, and only outside tracks skip the legacy counters`() = runTest {
         assertNull(recorder.record(play("unknown-id", 60_000L, EndReason.NEXT)))
         assertTrue(store.events.isEmpty())

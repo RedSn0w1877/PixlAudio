@@ -1324,6 +1324,11 @@ class DualPlayerEngine @Inject constructor(
 
             override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
                 val uri = dataSpec.uri
+                // An item resolved ahead of its player (a restored queue, the crossfade deck, the watch) carries the
+                // audio server's loopback address. The server picks a new port each time it starts, so after the
+                // service was recreated that address points at a closed port and the song fails with "connection
+                // refused" every time it is tried: such an address is resolved again for the server running now.
+                proxySpotifyIdOf(uri)?.let { loopbackId -> return reresolveStaleLoopback(dataSpec, loopbackId) }
                 if (uri.scheme !in CLOUD_PROXY_SCHEMES) return dataSpec
                 pinnedRender?.let { return dataSpec.buildUpon().setUri(it).build() }
                 val firstOpen = !decided
@@ -1598,6 +1603,23 @@ class DualPlayerEngine @Inject constructor(
     }
 
     private class ProxyRead(val uri: Uri, val spotifyId: String?)
+
+    /** [dataSpec] (the audio server's address for [spotifyId]) pointed at the server running now; unchanged when it is that one. */
+    private fun reresolveStaleLoopback(dataSpec: DataSpec, spotifyId: String): DataSpec {
+        val current = spotifyStreamProxy.getProxyUrl(spotifyId)
+        if (current.isNotEmpty() && Uri.parse(current).port == dataSpec.uri.port) return dataSpec
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(
+            com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.STALE_PROXY_ADDRESS
+        )
+        val fresh = runBlocking {
+            withTimeoutOrNull(CLOUD_RESOLVE_TIMEOUT_MS) { resolveStreamUri(Uri.parse("spotify://$spotifyId")) }
+        }
+        val saved = fresh != null && fresh.scheme != "spotify"
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(
+            com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.STALE_PROXY_ADDRESS, saved
+        )
+        return if (saved) dataSpec.buildUpon().setUri(fresh!!).build() else dataSpec
+    }
 
     /** `http://127.0.0.1:<port>/spotify/<id>` → `<id>`; null for anything else. */
     private fun proxySpotifyIdOf(uri: Uri): String? {

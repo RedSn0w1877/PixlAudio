@@ -205,7 +205,7 @@ class CipheredStreamResolver(
  */
 @Singleton
 class ChainedYouTubeStreamResolver @Inject constructor(
-    innerTubeClient: InnerTubeClient,
+    private val innerTubeClient: InnerTubeClient,
     cipherSolver: SignatureCipherSolver,
     private val validator: StreamUrlValidator,
     private val authManager: com.theveloper.pixelplay.data.youtube.auth.YouTubeAuthManager,
@@ -303,6 +303,34 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         validate: Boolean = true,
         excludedStrategies: Set<String> = emptySet()
     ): ResolvedStream? {
+        val first = resolveStreamOnce(videoId, validate, excludedStrategies)
+        if (first != null || !lastResolveBotWall) return first
+        // Every client that answered said LOGIN_REQUIRED: YouTube's bot check refused this process's identity. It used to be
+        // kept for the whole process, so every song failed until the app restarted. A new one, and the clients once more.
+        if (!innerTubeClient.refreshAnonymousIdentity()) return null
+        val path = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.IDENTITY_REFRESH
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(path, "LOGIN_REQUIRED")
+        val earlier = lastAttempts
+        val second = resolveStreamOnce(videoId, validate, excludedStrategies)
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(path, saved = second != null)
+        lastAttempts = earlier + "new visitorData, again:" + lastAttempts
+        return second
+    }
+
+    /**
+     * True when the last failed [resolveStream] was the bot check: at least one client answered, and every one that did
+     * said LOGIN_REQUIRED (see [isBotWall]).
+     */
+    @Volatile
+    var lastResolveBotWall: Boolean = false
+        private set
+
+    private suspend fun resolveStreamOnce(
+        videoId: String,
+        validate: Boolean,
+        excludedStrategies: Set<String>
+    ): ResolvedStream? {
+        lastResolveBotWall = false
         val strategies = currentStrategies().filterNot { it.strategyName in excludedStrategies }
         // Streaming speed R8, behind the remote `innertube.hedge` switch (off by default): only
         // the proxy's path, which takes the first URL without probing it. remoteFlags.current()
@@ -362,6 +390,7 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         lastAttempts = attempts
         lastSuccessfulStrategy = null
         lastResolveVideoUnavailable = isVideoUnavailable(statuses)
+        lastResolveBotWall = isBotWall(statuses)
         Timber.w("Ninguna estrategia pudo resolver el audio de $videoId: $attempts")
         return null
     }
@@ -400,6 +429,7 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         if (winner == null) {
             lastSuccessfulStrategy = null
             lastResolveVideoUnavailable = isVideoUnavailable(statuses)
+            lastResolveBotWall = isBotWall(statuses)
             Timber.w("Ninguna estrategia (overlapped) pudo resolver el audio de $videoId: $attempts")
             return null
         }
@@ -434,6 +464,13 @@ internal fun isVideoUnavailable(statuses: List<String>): Boolean {
     }
     return dead >= 2
 }
+
+/**
+ * True when YouTube's bot check refused the request rather than the video: at least one client answered and every one
+ * that did said LOGIN_REQUIRED. A new visitorData may get past it; matching another video would not.
+ */
+internal fun isBotWall(statuses: List<String>): Boolean =
+    statuses.isNotEmpty() && statuses.all { it.equals("LOGIN_REQUIRED", ignoreCase = true) }
 
 /**
  * Elige el formato de audio de más calidad disponible.
