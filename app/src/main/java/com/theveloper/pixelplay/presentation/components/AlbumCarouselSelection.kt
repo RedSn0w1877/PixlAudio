@@ -50,7 +50,7 @@ fun AlbumCarouselSection(
     modifier: Modifier = Modifier,
     carouselStyle: String = CarouselStyle.NO_PEEK,
     itemSpacing: Dp = 8.dp,
-    albumArtQuality: AlbumArtQuality = AlbumArtQuality.MEDIUM,
+    albumArtQuality: AlbumArtQuality = AlbumArtQuality.DEFAULT,
     /** Corner radius of each art item. */
     itemCornerRadius: Dp = 18.dp,
     /**
@@ -94,10 +94,11 @@ fun AlbumCarouselSection(
         )
     }
 
-    // Calculate target size based on quality
-    val targetSize = remember(albumArtQuality) {
-        if (albumArtQuality.maxSize == 0) SafeOriginalAlbumArtSize
-        else Size(albumArtQuality.maxSize, albumArtQuality.maxSize)
+    // Target size from quality, capped at the side the player's cover is drawn at (the screen's
+    // shortest side, 2048 px at most); the same key as the portrait cover, so they share Coil's cache.
+    val coverSidePx = com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverSidePx()
+    val targetSize = remember(albumArtQuality, coverSidePx) {
+        com.theveloper.pixelplay.presentation.components.player.heroArtTargetSize(albumArtQuality, coverSidePx)
     }
 
     val requestedTargetIndex = remember(requestedScrollIndex, queue) {

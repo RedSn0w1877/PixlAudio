@@ -384,11 +384,20 @@ fun HomeScreen(
     val legacyDailyArtists = remember(dailyMixSongs) {
         dailyMixSongs.asSequence().map { it.displayArtist }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", ")
     }
-    val mixTiles = remember(planMixCards, planUi.owned, dailyMixSongs.isEmpty(), legacyDailyArtists, dailyMixTitle) {
+    // The cards' album covers (MixCoverPick): the plan keeps its own, the legacy Daily Mix picks from its songs once per list.
+    val legacyDailyCovers = remember(dailyMixSongs) {
+        com.theveloper.pixelplay.presentation.components.redesign.mixCoversOf(dailyMixSongs)
+    }
+    val mixTiles = remember(planMixCards, planUi.owned, dailyMixSongs.isEmpty(), legacyDailyArtists, dailyMixTitle, legacyDailyCovers) {
         if (planUi.owned || planMixCards.isNotEmpty()) {
-            planMixCards.map { com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile(it.mixId, it.title, it.subtitle) }
+            planMixCards.map {
+                com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile(
+                    it.mixId, it.title, it.subtitle,
+                    com.theveloper.pixelplay.data.image.MixCoverPick.pickUris(it.covers).toImmutableList(),
+                )
+            }
         } else if (dailyMixSongs.isNotEmpty()) {
-            listOf(com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile("daily", dailyMixTitle, legacyDailyArtists))
+            listOf(com.theveloper.pixelplay.presentation.components.redesign.HomeMixTile("daily", dailyMixTitle, legacyDailyArtists, legacyDailyCovers))
         } else {
             emptyList()
         }

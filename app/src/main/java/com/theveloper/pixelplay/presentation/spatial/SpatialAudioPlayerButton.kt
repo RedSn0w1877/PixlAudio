@@ -183,8 +183,8 @@ internal fun SpatialAudioButtonContent(
 }
 
 /**
- * Developer mode's file-info label in the full player: what it adds while Spatial audio is audible ("Spatial Studio
- * on phone", "Spatial Studio cloud render"), or null in stereo. Call it only while the label is shown: it collects
+ * Developer mode's file-info label in the full player: what it adds while Spatial audio is audible ("Spatial Surround
+ * on phone", "Spatial Surround cloud render"), or null in stereo. Call it only while the label is shown: it collects
  * what is audible for as long as it is composed.
  */
 @Composable
@@ -198,7 +198,7 @@ fun rememberSpatialFileInfoLabel(viewModel: SpatialAudioViewModel = hiltViewMode
 }
 
 private val ButtonSize = 48.dp
-/** "Concert Hall" fits; a longer translated name ellipsizes instead of squeezing the song title. */
+/** "Surround" fits; a longer translated name ellipsizes instead of squeezing the song title. */
 private val MaxWidth = 104.dp
 private val IconSize = 20.dp
 private val LabelPadding = 6.dp
@@ -218,19 +218,13 @@ private fun SpatialAudioButtonPreview() {
         ) {
             SpatialAudioButtonContent(ui = SpatialButtonUi.OFF, containerColor = chip, contentColor = chipContent, onClick = {})
             SpatialAudioButtonContent(
-                ui = SpatialButtonUi(SpatialProfile.STUDIO, heldBack = false),
+                ui = SpatialButtonUi(SpatialProfile.SURROUND, heldBack = false),
                 containerColor = chip,
                 contentColor = chipContent,
                 onClick = {},
             )
             SpatialAudioButtonContent(
-                ui = SpatialButtonUi(SpatialProfile.HALL, heldBack = false),
-                containerColor = chip,
-                contentColor = chipContent,
-                onClick = {},
-            )
-            SpatialAudioButtonContent(
-                ui = SpatialButtonUi(SpatialProfile.NIGHT, heldBack = true),
+                ui = SpatialButtonUi(SpatialProfile.SURROUND, heldBack = true),
                 containerColor = chip,
                 contentColor = chipContent,
                 onClick = {},

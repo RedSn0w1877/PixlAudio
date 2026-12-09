@@ -13,9 +13,9 @@ import java.nio.ByteOrder
 import kotlin.random.Random
 
 /**
- * A JVM microbenchmark of the on-device stage (cloud-audio-spec §7): nanoseconds per stereo frame for the heaviest
- * preset (Concert Hall, 48 kHz), the DSP alone and through the processor with 16-bit buffers. It prints the numbers;
- * the bound below only catches a stage that became an order of magnitude slower.
+ * A JVM microbenchmark of the on-device stage (cloud-audio-spec §7): nanoseconds per stereo frame for the one preset
+ * left to pick (Surround with its fuller layer, 48 kHz; owner 2026-12-09), the DSP alone and through the processor with
+ * 16-bit buffers. It prints the numbers; the bound below only catches a stage that became an order of magnitude slower.
  *
  * The task's rule: above about 250 ns per frame on CI, switch the FIRs to partitioned FFT convolution.
  */
@@ -30,7 +30,7 @@ class SpatialStageBenchmarkTest {
         processorNsPerFrame()
         val kernelNs = kernelNsPerFrame()
         val processorNs = processorNsPerFrame()
-        val report = "spatial stage, hall 48 kHz: kernel %.1f ns/frame, processor (16-bit) %.1f ns/frame"
+        val report = "spatial stage, surround (fuller layer included) 48 kHz: kernel %.1f ns/frame, processor (16-bit) %.1f ns/frame"
             .format(kernelNs, processorNs)
         println(report)
         assertTrue(kernelNs < LIMIT_NS && processorNs < LIMIT_NS, report)
@@ -38,7 +38,7 @@ class SpatialStageBenchmarkTest {
     }
 
     private fun kernelNsPerFrame(): Double {
-        val preset = tables.preset(SpatialProfile.HALL, rate)!!
+        val preset = tables.preset(SpatialProfile.SURROUND, rate)!!
         val kernel = SpatialStageKernel()
         kernel.ensureCapacity(tables)
         kernel.setTarget(preset, wet = true)
@@ -63,7 +63,7 @@ class SpatialStageBenchmarkTest {
 
     private fun processorNsPerFrame(): Double {
         val link = object : SpatialStageLink {
-            override val state = SpatialStageState(tables, SpatialProfile.HALL, wet = true)
+            override val state = SpatialStageState(tables, SpatialProfile.SURROUND, wet = true)
             override fun renditionOf(uri: String?): SpatialRender? = null
             override fun onStreamStarted(mediaId: String?, render: SpatialRender?, formatSupported: Boolean) = Unit
         }

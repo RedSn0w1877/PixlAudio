@@ -92,7 +92,9 @@ internal fun PlayerFullBleedCover(
     dragOffsetPx: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val targetSize = remember(albumArtQuality) { heroArtTargetSize(albumArtQuality) }
+    // Drawn at the screen width (at most 2048 px): the crispest cover the player can show, never more.
+    val coverSidePx = rememberPlayerCoverSidePx()
+    val targetSize = remember(albumArtQuality, coverSidePx) { heroArtTargetSize(albumArtQuality, coverSidePx) }
     // Reads the raw drag offset (its spring back included); the defaults are the cover's thresholds.
     val swipeBlur = rememberMotionBlur(horizontal = true, positionPx = dragOffsetPx)
     val coverBlur by rememberPlayerCoverBlur(song.albumArtUriString)

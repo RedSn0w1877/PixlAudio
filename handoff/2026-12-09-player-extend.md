@@ -16,7 +16,10 @@ Files: `presentation/components/player/PlayerFullBleed.kt` (pure numbers, `Playe
 `FullPlayerContent.kt › FullPlayerHeroPortraitContent` (unchanged placement of the song block).
 
 1. **Sharp cover**: full width, natural square, at y = 0 (under the status bar and the header
-   buttons). 1080×1080 on a 1080-wide phone. Coil, `ContentScale.Crop`, same request size as before.
+   buttons). 1080×1080 on a 1080-wide phone. Coil, `ContentScale.Crop`. Requested at the side it is
+   drawn at, the screen's **shortest** side (`rememberPlayerCoverSidePx`, capped at 2048 and the
+   quality setting), not the longest side main asked for while the cover filled the whole player
+   (a 2400² decode is 23 MB, 1080² is 4.7 MB). The landscape carousel shares the same key.
 2. **Continuation**: two blurred copies of the same cover, each scaled over the W×W square so they
    line up with it texel for texel, drawn over the whole player above the sharp cover. Below the
    square each copy goes on as the picture's **reflection for 0.30 W**, then its last row (the

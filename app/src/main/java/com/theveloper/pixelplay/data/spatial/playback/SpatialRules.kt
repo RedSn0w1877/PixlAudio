@@ -50,11 +50,13 @@ object SpatialLevelRule {
 
     /**
      * The lift for what is audible: the render's `headroomDb` while a cloud render plays, the table's for the on-device
-     * stage, none for stereo.
+     * stage, none for stereo. On-device Surround makes its own level back ([SurroundFullness] matches stereo's loudness
+     * and limits its peaks, owner 2026-12-09), so it gets no lift: lifting it too would make it louder than stereo.
      */
     fun liftFor(audible: SpatialAudible, renderHeadroomDb: Float?, tableHeadroomDb: Float?): Float = when (audible.rendition) {
         SpatialRendition.STEREO -> 1f
-        SpatialRendition.ON_DEVICE -> liftFactor(tableHeadroomDb ?: 0f)
+        SpatialRendition.ON_DEVICE ->
+            if (audible.profile == SpatialProfile.SURROUND) 1f else liftFactor(tableHeadroomDb ?: 0f)
         SpatialRendition.CLOUD_RENDER -> liftFactor(renderHeadroomDb ?: tableHeadroomDb ?: 0f)
     }
 

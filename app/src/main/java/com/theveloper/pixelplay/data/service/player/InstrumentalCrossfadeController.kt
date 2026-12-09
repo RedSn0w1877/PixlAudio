@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.theveloper.pixelplay.data.tais.SingClipStore
 import com.theveloper.pixelplay.data.tais.SingClipWindow
 import com.theveloper.pixelplay.data.tais.TaisInstrumentalIndex
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,13 @@ import kotlin.math.abs
  * what it was (ReplayGain and the user's level included). The instrumental plays at that level, and
  * going back restores exactly it. Everything that writes the main player's volume meanwhile (ReplayGain,
  * a resume, a seek) is intercepted by [onMainVolumeChanged], which the service consults first; such a
- * write only updates [baseVolume].
+ * write only updates [baseVolume]. One rule holds whatever wrote the volume: while the instrumental is heard the
+ * main player is silent ([keepMainSilent], also checked at every hand-over end, player swap, play-state change and
+ * resync tick, since a write can land while the session listens to another player). No switch starts during a
+ * next-song overlap (the engine owns the outgoing player's volume then).
+ *
+ * Play state: the instrumental moves only while the song does ([followMain]); a streamed song that buffers holds it,
+ * so the two never drift apart.
  *
  * Next-song overlap transitions: the instrumental is the audible tail of the song, so it fades out with
  * the incoming player ([onMainVolumeChanged] mirrors that player's fade-in) and is released when the
@@ -70,6 +77,12 @@ class InstrumentalCrossfadeController(
     private val onClipLeft: (String) -> Unit = {},
     /** [isCrossfadedToInstrumental] changed (Spatial audio pauses while the instrumental is heard). Observation only. */
     private val onInstrumentalAudibleChanged: () -> Unit = {},
+    /** Builds a bare second player (tests hand in fakes). */
+    private val newPlayer: () -> ExoPlayer = { ExoPlayer.Builder(context).build() },
+    /** The song's full instrumental on disk, if any (called off the main thread). */
+    private val instrumentalFileFor: (String) -> java.io.File? = { TaisInstrumentalIndex.bestAvailableFile(context, it) },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private var shadowPlayer: ExoPlayer? = null
     private var mainPlayerRef: Player? = null
@@ -103,7 +116,14 @@ class InstrumentalCrossfadeController(
     /** One switch at a time: a tap while the previous one is still fading waits for it. */
     private val switchLock = Mutex()
 
-    private val clock: () -> Long = SystemClock::elapsedRealtime
+    /**
+     * The running fade writes the main player's volume itself at every step (vocals to instrumental or back). The
+     * clip-to-full swap is a fade too, but between two instrumentals: the main player stays silent through it.
+     */
+    private var fadeDrivesMain = false
+
+    /** The main player's play/pause as the service last reported it (false while a remote device plays). */
+    private var mainWantsToPlay = true
 
     init {
         active = java.lang.ref.WeakReference(this)
@@ -176,8 +196,8 @@ class InstrumentalCrossfadeController(
             teardown()
         }
         val songId = currentSongId ?: return null
-        val file = withContext(Dispatchers.IO) {
-            if (source != null) source.file.takeIf { it.isFile } else TaisInstrumentalIndex.bestAvailableFile(context, songId)
+        val file = withContext(ioDispatcher) {
+            if (source != null) source.file.takeIf { it.isFile } else instrumentalFileFor(songId)
         } ?: return null
         if (currentSongId != songId || shadowPlayer != null) return shadowPlayer
         clip = source
@@ -188,6 +208,7 @@ class InstrumentalCrossfadeController(
     }
 
     private fun buildShadow(file: java.io.File, mainPlayer: Player): ExoPlayer? {
+        mainWantsToPlay = mainPlayer.playWhenReady
         val player = createPlayer(file, mainPlayer, shadowTargetMs(mainPlayer.currentPosition))
         if (player == null) {
             shadowPlayer = null
@@ -204,8 +225,10 @@ class InstrumentalCrossfadeController(
 
     /** A silent second player on [file], at [positionMs] of it, following [mainPlayer]'s speed and play state. */
     private fun createPlayer(file: java.io.File, mainPlayer: Player, positionMs: Long): ExoPlayer? {
+        var built: ExoPlayer? = null
         return try {
-            ExoPlayer.Builder(context).build().apply {
+            newPlayer().apply {
+                built = this
                 val attrs = Media3AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA)
@@ -220,12 +243,67 @@ class InstrumentalCrossfadeController(
                 prepare()
                 playbackParameters = mainPlayer.playbackParameters
                 seekTo(positionMs)
-                playWhenReady = mainPlayer.playWhenReady
+                playWhenReady = shouldPlay(mainPlayer)
             }
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Failed to prepare shadow instrumental player for %s", file.name)
+            built?.let(::releaseQuietly)
             null
         }
+    }
+
+    /**
+     * The instrumental moves only while the song does. A streamed song stops to buffer (a seek outside the buffer, a
+     * stall, the first seconds) with play still on, and a transient focus loss holds it with play still on: a local
+     * file left running meanwhile ends up seconds ahead, and every fade between the two is then two versions of the
+     * song heard out of step.
+     */
+    private fun shouldPlay(main: Player): Boolean = mainWantsToPlay && main.isPlaying
+
+    /** Starts or holds the second players with the main player, starting again from where the song is. */
+    private fun followMain() {
+        val main = mainPlayerRef ?: return
+        val play = try {
+            shouldPlay(main)
+        } catch (e: IllegalStateException) {
+            return
+        }
+        shadowPlayer?.let { shadow ->
+            if (play && !shadow.playWhenReady) {
+                val target = shadowTargetMs(main.currentPosition)
+                if (abs(shadow.currentPosition - target) > ALIGN_TOLERANCE_MS) shadow.seekTo(target)
+            }
+            shadow.playWhenReady = play
+        }
+        incomingPlayer?.let { next ->
+            if (play && !next.playWhenReady) {
+                val target = main.currentPosition
+                if (abs(next.currentPosition - target) > ALIGN_TOLERANCE_MS) next.seekTo(target)
+            }
+            next.playWhenReady = play
+        }
+    }
+
+    /**
+     * While the instrumental is heard the main player must be silent: a level that reached it anyway (ReplayGain, a
+     * resume, a rebuilt player, a hand-over that wrote it while the session listened to another player) becomes the
+     * level the instrumental plays at, and the main player goes back to 0. Not during a vocals fade (it writes the main
+     * player itself). (In a next-song overlap the outgoing player started silent, so the engine's fade keeps it at 0.)
+     */
+    private fun keepMainSilent(main: Player) {
+        if (!isCrossfadedToInstrumental || (isRamping && fadeDrivesMain)) return
+        val shadow = shadowPlayer ?: return
+        val level = try {
+            main.volume
+        } catch (e: IllegalStateException) {
+            return
+        }
+        if (level <= VOLUME_EPSILON) return
+        baseVolume = level
+        // (The clip-to-full swap moves the two instrumentals itself and lands on baseVolume.)
+        if (!isRamping) shadow.volume = level
+        echoVolume = 0f
+        main.volume = 0f
     }
 
     private fun startResyncLoop() {
@@ -237,6 +315,9 @@ class InstrumentalCrossfadeController(
                 // Read every round: a player swap or rebuild hands the loop a new main player.
                 val main = mainPlayerRef ?: break
                 try {
+                    // A write that reached the main player unseen (its listener was on another player then) is
+                    // caught here at the latest: the vocals never stay on under the instrumental.
+                    keepMainSilent(main)
                     // Keeps running while suspended too: it only ever seeks the shadow, never the main
                     // player, and the shadow must stay aligned for when it is audible again. A seek in
                     // the middle of a fade would be heard, so a fade is left alone.
@@ -282,8 +363,19 @@ class InstrumentalCrossfadeController(
     }
 
     fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
-        shadowPlayer?.playWhenReady = playWhenReady
-        incomingPlayer?.playWhenReady = playWhenReady
+        mainWantsToPlay = playWhenReady
+        if (mainPlayerRef == null) {
+            shadowPlayer?.playWhenReady = playWhenReady
+            incomingPlayer?.playWhenReady = playWhenReady
+            return
+        }
+        followMain()
+    }
+
+    /** Call from the session player's `onIsPlayingChanged`: the instrumental holds while the song buffers. */
+    fun onMainIsPlayingChanged() {
+        followMain()
+        mainPlayerRef?.let(::keepMainSilent)
     }
 
     /**
@@ -303,6 +395,9 @@ class InstrumentalCrossfadeController(
     ): Boolean =
         switchLock.withLock {
             if (isSuspended) return@withLock false
+            // During a next-song overlap the engine writes the outgoing player's volume every few ms: a fade of ours
+            // on it would leave the vocals under the instrumental until the hand-over. The song is ending anyway.
+            if (isTransitionRunning()) return@withLock false
             syncSongWithMain(mainPlayer)
             when (SingClipTimeline.switchFor(audible, wantsClip = clipSource != null)) {
                 // Already audible: nothing to do (a second request, e.g. a resume, must not fade a silent player to itself).
@@ -317,6 +412,7 @@ class InstrumentalCrossfadeController(
             // A clip holds only part of the song: the switch is off as soon as the song is outside it.
             val valid = {
                 generation == gen && shadowPlayer === shadow && currentSongId == songId && !isSuspended &&
+                    !isTransitionRunning() &&
                     (window == null || window.covers((mainPlayerRef ?: mainPlayer).currentPosition))
             }
             if (!awaitReady(shadow, valid) || !alignShadow(mainPlayer, shadow, valid, window)) {
@@ -344,6 +440,7 @@ class InstrumentalCrossfadeController(
             baseVolume = base
             var completed = false
             isRamping = true
+            fadeDrivesMain = true
             try {
                 completed = CrossfadeRamp.ramp(
                     durationMs = CrossfadeRamp.clampFadeMs(request.fadeMs),
@@ -360,6 +457,7 @@ class InstrumentalCrossfadeController(
                 throw e
             } finally {
                 isRamping = false
+                fadeDrivesMain = false
             }
             if (!completed && generation == gen) {
                 abortFade(main(), shadow, base)
@@ -385,9 +483,11 @@ class InstrumentalCrossfadeController(
         val gen = generation
         val valid = { generation == gen && shadowPlayer === shadow }
         val main = { mainPlayerRef ?: mainPlayer }
+        if (isTransitionRunning()) return fadeOutDuringOverlap(shadow, valid, durationMs)
         val base = baseVolume
         var completed = false
         isRamping = true
+        fadeDrivesMain = true
         try {
             completed = CrossfadeRamp.ramp(
                 durationMs = CrossfadeRamp.clampFadeMs(durationMs),
@@ -407,9 +507,38 @@ class InstrumentalCrossfadeController(
             throw e
         } finally {
             isRamping = false
+            fadeDrivesMain = false
         }
         if (completed) finishReturnToOriginal()
         return completed
+    }
+
+    /**
+     * Sing turned off during a next-song overlap: the engine is fading the outgoing player (silent under the
+     * instrumental) out, so bringing its vocals up would fight it. The instrumental fades out instead and goes; the
+     * incoming song is the one heard. A cancelled overlap gives the main player its level back on its own.
+     */
+    private suspend fun fadeOutDuringOverlap(shadow: ExoPlayer, valid: () -> Boolean, durationMs: Long): Boolean {
+        isRamping = true
+        // (The incoming player's fade-in must not move the instrumental back up meanwhile.)
+        fadeDrivesMain = true
+        try {
+            val from = shadow.volume
+            CrossfadeRamp.ramp(
+                durationMs = CrossfadeRamp.clampFadeMs(durationMs),
+                outFrom = from, outTo = 0f,
+                inFrom = 0f, inTo = 0f,
+                setOut = { shadow.volume = it },
+                setIn = {},
+                stillValid = valid,
+                clock = clock,
+            )
+        } finally {
+            isRamping = false
+            fadeDrivesMain = false
+        }
+        if (valid()) teardown()
+        return true
     }
 
     // ─── Preview clips ──────────────────────────────────────────────────────────────────────
@@ -486,7 +615,7 @@ class InstrumentalCrossfadeController(
         val old = shadowPlayer ?: return false
         val oldClip = clip ?: return false
         val songId = currentSongId ?: return false
-        val file = withContext(Dispatchers.IO) { TaisInstrumentalIndex.bestAvailableFile(context, songId) } ?: return false
+        val file = withContext(ioDispatcher) { instrumentalFileFor(songId) } ?: return false
         if (currentSongId != songId || shadowPlayer !== old || clip !== oldClip) return false
         val main = mainPlayerRef ?: mainPlayer
         val next = createPlayer(file, main, main.currentPosition) ?: return false
@@ -525,6 +654,8 @@ class InstrumentalCrossfadeController(
         incomingPlayer = null
         shadowPlayer = next
         clip = null
+        // A level that reached the main player during the swap became baseVolume (the swap ramped to the old one).
+        next.volume = baseVolume
         releaseQuietly(old)
         SingClipStore.release(oldClip.file)
         SingClipStore.delete(oldClip.file)
@@ -586,7 +717,8 @@ class InstrumentalCrossfadeController(
      */
     private suspend fun alignShadow(main: Player, shadow: ExoPlayer, valid: () -> Boolean, window: SingClipWindow?): Boolean {
         val target = { songMs: Long -> window?.clipPositionMs(songMs) ?: songMs }
-        shadow.playWhenReady = main.playWhenReady
+        // (Held while the song buffers: it starts with it, from where it is — see followMain.)
+        shadow.playWhenReady = shouldPlay(main)
         if (!main.isPlaying) {
             // Nothing moves: one seek puts them on the same timestamp exactly.
             val at = target(main.currentPosition)
@@ -641,23 +773,22 @@ class InstrumentalCrossfadeController(
                 return true
             }
         }
-        if (isRamping) return true
-        if (!isCrossfadedToInstrumental) return false
+        // A vocals fade writes the main player at every step: a write in between is overwritten by the next one.
+        if (isRamping && fadeDrivesMain) return true
+        // (The only other fade, the clip-to-full swap, runs with the instrumental heard and the main player silent.)
+        if (!isCrossfadedToInstrumental) return isRamping
         val shadow = shadowPlayer ?: return false
         if (player !== mainPlayerRef) {
-            if (isTransitionRunning()) {
+            if (isTransitionRunning() && !isRamping) {
                 val target = incomingVolumeTarget().coerceAtLeast(VOLUME_EPSILON)
                 val faded = (volume / target).coerceIn(0f, 1f)
                 shadow.volume = (baseVolume * (1f - faded)).coerceIn(0f, 1f)
             }
             return true
         }
-        if (volume > VOLUME_EPSILON) {
-            baseVolume = volume
-            shadow.volume = volume
-            echoVolume = 0f
-            player.volume = 0f
-        }
+        // Anything that raised the main player (ReplayGain, a resume, a seek) is the new level; the vocals stay off,
+        // during the clip-to-full swap too (it moves only the two instrumentals, so nothing else would silence them).
+        keepMainSilent(player)
         return true
     }
 
@@ -669,12 +800,8 @@ class InstrumentalCrossfadeController(
     fun onMainPlayerSwapped(newMain: Player) {
         if (shadowPlayer == null || isTransitionRunning()) return
         mainPlayerRef = newMain
-        if (isCrossfadedToInstrumental && newMain.volume > VOLUME_EPSILON) {
-            baseVolume = newMain.volume
-            shadowPlayer?.volume = baseVolume
-            echoVolume = 0f
-            newMain.volume = 0f
-        }
+        keepMainSilent(newMain)
+        followMain()
     }
 
     /**
@@ -690,7 +817,11 @@ class InstrumentalCrossfadeController(
             teardown()
             currentSongId = songId
         } else if (isCrossfadedToInstrumental && !isRamping) {
+            // A cancelled or failed overlap writes this player's level back (1, or its own) while the session still
+            // listens to the incoming player, so no volume event reached us: silence it here, at that level.
+            keepMainSilent(mainPlayer)
             shadow.volume = baseVolume
+            followMain()
         }
     }
 
@@ -710,6 +841,7 @@ class InstrumentalCrossfadeController(
         mainPlayerRef = null
         isCrossfadedToInstrumental = false
         isRamping = false
+        fadeDrivesMain = false
         restoreInstrumentalOnResume = false
     }
 

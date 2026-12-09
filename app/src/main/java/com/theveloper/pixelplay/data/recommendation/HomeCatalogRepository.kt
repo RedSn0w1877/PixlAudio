@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.recommendation
 
+import com.theveloper.pixelplay.data.network.spotify.largestImageUrl
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -171,7 +172,7 @@ class HomeCatalogRepository @Inject constructor(
         return HomeCatalogEntry(Song.emptySong().copy(
             id = SpotifyRepository.unifiedSongId(id).toString(), title = title, artist = artist,
             album = track.album?.name.orEmpty(), duration = track.durationMs ?: 0,
-            albumArtUriString = track.album?.images?.firstOrNull()?.url,
+            albumArtUriString = track.album?.images.largestImageUrl(),
             spotifyId = id, contentUriString = "spotify://$id"
         ), spotify = track, releaseDate = date)
     }

@@ -15,14 +15,19 @@ internal class StreamUrlCache<K : Any>(
     private val entries = ConcurrentHashMap<K, Entry>()
     private val locks = mutableMapOf<K, ResolutionLock>()
 
-    suspend fun getOrResolve(id: K, maxAgeMs: Long, resolve: suspend () -> String?): String? {
-        cached(id)?.let { return it }
+    /**
+     * [refreshWithinMs]: an entry that expires within this long counts as missing and is resolved
+     * again (the next-song warm-up passes 2 minutes, so a song isn't started on a URL about to lapse
+     * and pay a fresh resolve at the transition). The player's own request passes 0.
+     */
+    suspend fun getOrResolve(id: K, maxAgeMs: Long, refreshWithinMs: Long = 0L, resolve: suspend () -> String?): String? {
+        cached(id, refreshWithinMs)?.let { return it }
         // Locks live only while a caller uses/waits for them. Unrelated tracks never
         // wait behind a speculative request just because their hash codes collide.
         val lock = synchronized(locks) { locks.getOrPut(id) { ResolutionLock() }.also { it.users++ } }
         try {
             return lock.mutex.withLock {
-                cached(id)?.let { return@withLock it }
+                cached(id, refreshWithinMs)?.let { return@withLock it }
                 val url = resolve()?.takeIf { it.isNotBlank() } ?: return@withLock null
                 val now = clockMs()
                 val expiresAt = minOf(now + maxAgeMs, signedExpiryMs(url) ?: Long.MAX_VALUE)
@@ -47,5 +52,6 @@ internal class StreamUrlCache<K : Any>(
     fun invalidate(id: K) { entries.remove(id) }
     fun clear() { entries.clear() }
 
-    private fun cached(id: K): String? = entries[id]?.takeIf { it.expiresAtMs > clockMs() }?.url
+    private fun cached(id: K, refreshWithinMs: Long = 0L): String? =
+        entries[id]?.takeIf { it.expiresAtMs - refreshWithinMs > clockMs() }?.url
 }

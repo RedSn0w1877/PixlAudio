@@ -34,8 +34,19 @@ class SpatialProfileTest {
     }
 
     @Test
-    fun `studio is the default profile`() {
-        assertEquals(SpatialProfile.STUDIO, SpatialProfile.DEFAULT)
+    fun `surround is the default and the only profile to pick`() {
+        assertEquals(SpatialProfile.SURROUND, SpatialProfile.DEFAULT)
+        assertEquals(SpatialProfile.SURROUND, SpatialProfile.SELECTABLE)
+    }
+
+    @Test
+    fun `a stored profile of any kind reads as Surround, off and junk as off`() {
+        for (profile in SpatialProfile.entries) {
+            assertEquals(SpatialProfile.SURROUND, SpatialProfile.fromStoredId(profile.id))
+        }
+        assertNull(SpatialProfile.fromStoredId(SpatialProfile.OFF_ID))
+        assertNull(SpatialProfile.fromStoredId(null))
+        assertNull(SpatialProfile.fromStoredId("cinema"))
     }
 
     @Test

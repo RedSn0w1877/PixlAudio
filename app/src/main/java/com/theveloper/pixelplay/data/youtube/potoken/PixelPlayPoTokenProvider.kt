@@ -57,8 +57,13 @@ class PixelPlayPoTokenProvider @Inject constructor(
      */
     fun anonymousVisitorData(): String? {
         cachedAnonymousVisitorData?.let { return it }
+        // A failed fetch is not retried by every request for 30 s: each search and player call asks,
+        // and each would wait out the same dead request (under this lock, one after another).
+        if (System.currentTimeMillis() - visitorDataFailedAtMs < VISITOR_DATA_RETRY_MS) return null
         return synchronized(lock) {
-            cachedAnonymousVisitorData ?: runCatching {
+            cachedAnonymousVisitorData?.let { return@synchronized it }
+            if (System.currentTimeMillis() - visitorDataFailedAtMs < VISITOR_DATA_RETRY_MS) return@synchronized null
+            runCatching {
                 ensureNewPipeInitialized()
                 val requestInfo = InnertubeClientRequestInfo.ofWebClient().apply {
                     clientInfo.clientVersion = YoutubeParsingHelper.getClientVersion()
@@ -75,7 +80,24 @@ class PixelPlayPoTokenProvider @Inject constructor(
             }.onFailure {
                 Timber.w(it, "No se pudo pedir un visitorData fresco")
             }.getOrNull()?.also { cachedAnonymousVisitorData = it }
+                ?: run { visitorDataFailedAtMs = System.currentTimeMillis(); null }
         }
+    }
+
+    @Volatile
+    private var visitorDataFailedAtMs = 0L
+
+    /**
+     * Fetches the anonymous visitorData ahead of the first song (MusicService calls it in the
+     * background when it starts), so the first tap of a fresh process doesn't wait for it: the live
+     * check measured it on that tap's path (handoff/2026-12-09-fetch-speed.md). No-op once cached.
+     */
+    fun warmUp() {
+        anonymousVisitorData()
+    }
+
+    private companion object {
+        const val VISITOR_DATA_RETRY_MS = 30_000L
     }
 
     override fun getWebClientPoToken(videoId: String): PoTokenResult? = try {

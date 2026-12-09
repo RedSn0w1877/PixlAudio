@@ -17,9 +17,12 @@ object ArtworkTransportSanitizer {
         val sourceBytesLimit: Int,
     )
 
+    // 768 px (was 512): a 2x2 widget's full-bleed cover is ~180-280 dp, i.e. 500-770 px on
+    // xxhdpi, so 512 px was upscaled and soft. The widget still decodes these bytes at its own
+    // size (inSampleSize), so a small widget holds no more than before.
     val WIDGET_CONFIG = Config(
-        maxDimensionPx = 512,
-        maxBytes = 220 * 1024,
+        maxDimensionPx = 768,
+        maxBytes = 320 * 1024,
         initialJpegQuality = 84,
         minJpegQuality = 56,
         jpegQualityStep = 7,

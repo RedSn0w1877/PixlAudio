@@ -280,6 +280,7 @@ fun DailyMixScreen(
                         title = dailyMixTitle,
                         meta = mixMetaLine(dailyMixSongs),
                         why = mixWhyLine(null, dailyMixSongs.size, dailyMixSongs.count { it.id in mixNovelSongIds }),
+                        covers = com.theveloper.pixelplay.presentation.components.redesign.rememberMixCovers(dailyMixSongs),
                         onRemix = { playerViewModel.forceUpdateDailyMix() },
                         onShuffle = {
                             if (dailyMixSongs.isNotEmpty()) {

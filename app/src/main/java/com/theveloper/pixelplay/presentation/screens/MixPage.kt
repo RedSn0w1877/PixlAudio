@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.redesign.MixCoverArt
 import com.theveloper.pixelplay.presentation.components.redesign.TwoToneTitle
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 
 /*
@@ -64,6 +69,9 @@ import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
  *   cover    400 dp edge to edge behind the top: the mix's container colour with a 320 dp Flower (accent) at right -90 / top -110,
  *            a 150 dp Cookie9 (onContainer) at left 30 / top 60 and a 220 dp circle (primaryContainer) at left -90 / top 200; a
  *            scrim surface 40 % -> 0 (18 %) -> 0 (46 %) -> 62 % (70 %) -> 100 %. No blur: the frame's blurred copy is the fade.
+ *            With album art (owner 2026-12-09): the mix's covers fill the 400 dp instead of the shapes ([MixCoverArt]: 2 x 2 with
+ *            2 dp gaps in the container colour, or one cover), washed with the container colour at 22 %, and the Flower stays
+ *            as a 40 dp badge in the accent at right 16 dp / status bar + 84 dp (under the buttons); the scrim is unchanged.
  *   buttons  status bar + 20 dp, 16 dp gutter: Back left, Save (+) and More right, 48 dp circles surfaceContainerHigh, 8 dp apart.
  *   block    starts 118 dp under the buttons (14 dp gaps): tag pill 26 dp (13 dp corners, onContainer / container, 12/26 sp w700
  *            0.3 sp), title 52/56 sp w800 -1.2 sp (first word wdth 125, the rest wdth 75 in onContainer), meta 14/20
@@ -122,9 +130,9 @@ fun mixWhyLine(note: String?, songCount: Int, novelCount: Int): String? = when {
     else -> stringResource(R.string.mix_why_familiar)
 }
 
-/** The cover drawn behind the top 400 dp (first item of the list, under the block). */
+/** The cover drawn behind the top 400 dp (first item of the list, under the block). [covers] empty = the shape art. */
 @Composable
-private fun MixCover(tone: MixPageTone, modifier: Modifier = Modifier) {
+private fun MixCover(tone: MixPageTone, covers: ImmutableList<String>, modifier: Modifier = Modifier) {
     val c = mixColors(tone)
     val surface = MaterialTheme.colorScheme.surface
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
@@ -139,10 +147,31 @@ private fun MixCover(tone: MixPageTone, modifier: Modifier = Modifier) {
             1f to surface,
         )
     }
-    Box(modifier.fillMaxWidth().height(400.dp).background(c.container)) {
-        Box(Modifier.align(Alignment.TopEnd).offset(x = 90.dp, y = (-110).dp).size(320.dp).clip(flower).background(c.accent))
-        Box(Modifier.offset(x = 30.dp, y = 60.dp).size(150.dp).clip(cookie).background(c.onContainer))
-        Box(Modifier.offset(x = (-90).dp, y = 200.dp).size(220.dp).clip(CircleShape).background(if (tone == MixPageTone.Primary) c.accent else primaryContainer))
+    Box(modifier.fillMaxWidth().height(CoverHeight).background(c.container)) {
+        if (covers.isNotEmpty()) {
+            // Edge to edge: each cell asks for its own pixels (the page's longest side, halved for the collage).
+            val configuration = LocalConfiguration.current
+            val density = LocalDensity.current
+            val viewSizePx = remember(configuration.screenWidthDp, density) {
+                with(density) { maxOf(configuration.screenWidthDp.dp, CoverHeight).roundToPx() }
+            }
+            val wash = remember(c.container) { c.container.copy(alpha = 0.22f) }
+            MixCoverArt(covers, viewSizePx, placeholderColor = c.container, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(wash))
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 84.dp, end = 16.dp)
+                    .size(40.dp)
+                    .clip(flower)
+                    .background(c.accent)
+            )
+        } else {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 90.dp, y = (-110).dp).size(320.dp).clip(flower).background(c.accent))
+            Box(Modifier.offset(x = 30.dp, y = 60.dp).size(150.dp).clip(cookie).background(c.onContainer))
+            Box(Modifier.offset(x = (-90).dp, y = 200.dp).size(220.dp).clip(CircleShape).background(if (tone == MixPageTone.Primary) c.accent else primaryContainer))
+        }
         Box(Modifier.matchParentSize().background(scrim))
     }
 }
@@ -160,12 +189,13 @@ fun MixPageHero(
     modifier: Modifier = Modifier,
     onRemix: (() -> Unit)? = null,
     remixBusy: Boolean = false,
+    covers: ImmutableList<String> = persistentListOf(),
 ) {
     val c = mixColors(tone)
     val scheme = MaterialTheme.colorScheme
     val (wide, accent) = remember(title) { splitMixTitle(title) }
     Box(modifier.fillMaxWidth()) {
-        MixCover(tone)
+        MixCover(tone, covers)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -311,6 +341,7 @@ private fun CircleButton(icon: ImageVector, cd: String, onClick: () -> Unit, con
     }
 }
 
+private val CoverHeight = 400.dp
 private val RemixShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 8.dp)
 private val ShuffleShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
 private val PlayShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
