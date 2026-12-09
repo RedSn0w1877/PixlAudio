@@ -2,8 +2,9 @@
 <!--
     Spatial audio: the full player's button and sheet, and its rows in Settings › Playback › Sound
     (handoff/2026-11-10-plans/cloud-audio-spec.md §6.5). English only, like the other new strings files.
-    The profile names, their one-liners, the status lines and the quiet line are the spec's words, the same
-    as on iOS: change them in the spec first. SpatialAudioUiTest checks them word for word.
+    The status lines are the spec's words, the same as on iOS. Since 2026-12-09 Surround is the only profile
+    and the profile line and the level line are new (handoff/2026-12-09-polish.md). SpatialAudioUiTest checks
+    them word for word.
 -->
 <resources>
     <string name="spatial_ui_audio">Spatial audio</string>
@@ -11,19 +12,9 @@
     <string name="spatial_ui_off">Off</string>
     <string name="spatial_ui_off_line">The normal stereo sound.</string>
 
-    <!-- The six profiles (§1, §6.5), in the spec's order. -->
-    <string name="spatial_ui_profile_studio">Studio</string>
-    <string name="spatial_ui_profile_studio_line">Clean and close, like good speakers in a quiet room.</string>
-    <string name="spatial_ui_profile_wide">Wide</string>
-    <string name="spatial_ui_profile_wide_line">Instruments pushed out to the sides.</string>
-    <string name="spatial_ui_profile_intimate">Intimate</string>
-    <string name="spatial_ui_profile_intimate_line">The voice right in front of you.</string>
-    <string name="spatial_ui_profile_hall">Concert Hall</string>
-    <string name="spatial_ui_profile_hall_line">A big room, a few rows back.</string>
+    <!-- The one profile left (owner 2026-12-09: the other five were removed). -->
     <string name="spatial_ui_profile_surround">Surround</string>
-    <string name="spatial_ui_profile_surround_line">Sound beside and behind you.</string>
-    <string name="spatial_ui_profile_night">Night</string>
-    <string name="spatial_ui_profile_night_line">Softer and gentler for late listening.</string>
+    <string name="spatial_ui_profile_surround_line">Full, wide sound all around you.</string>
 
     <!-- The sheet's status line for the current song: one per row of §6.5's table. -->
     <string name="spatial_ui_status_on_phone_for_now">On your phone for now. The cloud version takes about a minute.</string>
@@ -35,8 +26,8 @@
     <string name="spatial_ui_status_cloud_failed">The cloud version didn\'t work this time. Still playing on your phone.</string>
     <string name="spatial_ui_status_headphones_only">Headphones only. Plug in to hear it.</string>
     <string name="spatial_ui_status_paused_for_sing">Paused while Sing is on.</string>
-    <!-- Under the profile list, always (§6.3 "Level", §6.5). -->
-    <string name="spatial_ui_quieter_note">Spatial plays a little quieter so the peaks stay clean.</string>
+    <!-- Under the list, always: Surround is loudness-matched to stereo on the phone (owner 2026-12-09). -->
+    <string name="spatial_ui_quieter_note">Just as loud as stereo, with the peaks kept clean.</string>
 
     <!-- The full player's button (TalkBack). %1$s is "Off" or a profile's name. -->
     <string name="spatial_ui_cd_button">Spatial audio, %1$s</string>
