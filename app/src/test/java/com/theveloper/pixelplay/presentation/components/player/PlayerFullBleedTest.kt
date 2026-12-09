@@ -22,7 +22,8 @@ class PlayerFullBleedTest {
         assertEquals(1, PlayerFullBleed.reflectRows(1))
         assertEquals(1, PlayerFullBleed.reflectRows(0))
         // The deep copy is opaque before the reflection runs out, so the straight run is all deep blur.
-        assertTrue(PlayerFullBleed.STILL.deepEnd >= 1f + PlayerFullBleed.REFLECT_FRACTION)
+        assertTrue(PlayerFullBleed.STILL.deepEnd <= 1f + PlayerFullBleed.REFLECT_FRACTION)
+        assertTrue(PlayerFullBleed.VIDEO.deepEnd <= 1f + PlayerFullBleed.REFLECT_FRACTION)
     }
 
     @Test

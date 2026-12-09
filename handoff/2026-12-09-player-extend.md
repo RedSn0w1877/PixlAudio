@@ -17,21 +17,25 @@ Files: `presentation/components/player/PlayerFullBleed.kt` (pure numbers, `Playe
 
 1. **Sharp cover**: full width, natural square, at y = 0 (under the status bar and the header
    buttons). 1080×1080 on a 1080-wide phone. Coil, `ContentScale.Crop`, same request size as before.
-2. **Continuation**: two blurred copies of the same cover, each stretched over the W×W square so they
-   line up with it texel for texel, **mirrored vertically** past its bottom edge (so the picture's
-   bottom carries on downward as its own soft reflection), drawn over the whole player above the
-   sharp cover, each through a vertical alpha mask (smoothstep, 5 stops):
+2. **Continuation**: two blurred copies of the same cover, each scaled over the W×W square so they
+   line up with it texel for texel, drawn over the whole player above the sharp cover. Below the
+   square each copy goes on as the picture's **reflection for 0.30 W**, then its last row (the
+   picture's row at 0.70, blurred) **runs straight down** to the bottom edge (the copy is baked as
+   128 × (128 + 38) px: the blurred square plus its last 38 rows mirrored, drawn with CLAMP). A
+   full MIRROR tiling was tried first and rejected: on a 20:9 screen it brought the top of the
+   picture (a sea cover's sky) back near the bottom. Each copy goes through a vertical alpha mask
+   (smoothstep, 5 stops):
    - **soft** copy, Gaussian σ = **1.8 %** of the width (≈ 19 px at 1080): clear at **0.62 W**,
      opaque at **0.94 W**;
-   - **deep** copy, σ = **7.0 %** of the width (≈ 76 px): clear at **0.90 W**, opaque at **1.34 W**,
+   - **deep** copy, σ = **7.0 %** of the width (≈ 76 px): clear at **0.92 W**, opaque at **1.14 W** (a soft reflection any longer reads as a lake under the cover),
      opaque from there to the bottom edge.
    Fractions are of the top picture's height (W for the square). Real colours: **no saturation boost,
    no tint, no colour band** (the old hero's `saturate(1.2)` is not used here).
 3. **Scrims** (neutral black, fixed, one cached gradient each, unchanged shapes, milder alphas):
    top = from the top edge to 48 dp below the top bar, alpha `top` → 0; bottom = clear 140 dp above
    the title row, `title` at the title row (smoothstep), linear to `end` at the bottom edge.
-   - Dark theme `top 0.30 / title 0.36 / end 0.56` (was 0.40 / 0.56 / 0.80);
-   - Light theme `0.26 / 0.32 / 0.50` (was 0.32 / 0.50 / 0.74).
+   - Dark theme `top 0.30 / title 0.40 / end 0.58` (was 0.40 / 0.56 / 0.80);
+   - Light theme `0.26 / 0.36 / 0.52` (was 0.32 / 0.50 / 0.74).
 4. **Text and controls**: unchanged (album tone-90 text, album-coloured controls), lyrics / queue /
    other buttons as on main.
 5. **Gestures**: unchanged (`PlayerFullBleed.gestureBand`: between the top bar and the title row, full
@@ -43,7 +47,7 @@ Files: `presentation/components/player/PlayerFullBleed.kt` (pure numbers, `Playe
 - The video plays **full width at its natural aspect at the top** (tall 3:4 = W × 4W/3 = 1080×1440;
   square = W×W), no crop. TextureView in an `aspectRatio(shape.aspect)` box.
 - It has its **own continuation** over the whole player, with the video ramps (fractions of the
-  video's height H): soft **0.84 H → 0.98 H**, deep **0.95 H → 1.30 H**. Only the last ~sixth of the
+  video's height H): soft **0.84 H → 0.98 H**, deep **0.96 H → 1.14 H**. Only the last ~sixth of the
   video melts, because the blurred copy is still while the video moves.
 - The blurred copies come from **one frame of the video**: 600 ms after the first frame,
   `TextureView.getBitmap(128, 128)` once per song (squashed to a square, stretched back over W×H
@@ -63,6 +67,8 @@ Files: `presentation/components/player/PlayerFullBleed.kt` (pure numbers, `Playe
   centre-cropped at **128×128**, two box-blur approximations of a Gaussian (`SpriteBlur.bakeSprite`,
   mirrored edges, opaque), kept in an LRU of 8. The next and previous songs' copies are baked with
   the neighbour prefetch, so a skip has them ready.
+- Copies sampled bilinear (`BitmapShader.FILTER_MODE_LINEAR` on API 33+; the paint's default filter
+  flag below).
 - No RenderEffect (it would re-run on every frame the player redraws). A frame draws the sharp cover,
   two bitmap-shader rects (four during the 320 ms cross-fade on a skip) and the two scrim rects.
   Shaders are built in `drawWithCache` once per size and blur; nothing allocates per frame.
@@ -79,8 +85,8 @@ graphic sun over bands), a light-theme variant, and a tall 3:4 "video" frame. PN
 ## iOS port checklist
 
 Same numbers: full-width square at the top (no aspect-fill), soft σ 1.8 % W and deep σ 7.0 % W copies
-aligned to the square and mirrored below it, ramps 0.62→0.94 / 0.90→1.34 (video: 0.84→0.98 / 0.95→1.30
-of its height), smoothstep masks, no saturation, scrims `0.30/0.36/0.56` dark and `0.26/0.32/0.50`
+aligned to the square, reflected for 0.30 W below it and then clamped (last row runs down), ramps 0.62→0.94 / 0.92→1.14 (video: 0.84→0.98 / 0.96→1.14
+of its height), smoothstep masks, no saturation, scrims `0.30/0.40/0.58` dark and `0.26/0.36/0.52`
 light, video full width at its natural aspect with a continuation baked from one frame, rendition
 target = screen width with the 2 % tolerance. Bake once (e.g. vImage / CIGaussianBlur on a 128 px
 copy, cached), draw as two layers with gradient masks; don't run a live blur per frame. Swap the

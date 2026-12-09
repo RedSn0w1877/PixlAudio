@@ -34,10 +34,10 @@ internal object PlayerFullBleed {
      * Dark theme. Milder than the full-bleed version's 0.40 / 0.56 / 0.80: the continuation is
      * already soft, so the darkening only has to carry the light title and controls.
      */
-    val DARK = ScrimAlphas(top = 0.30f, title = 0.36f, end = 0.56f)
+    val DARK = ScrimAlphas(top = 0.30f, title = 0.40f, end = 0.58f)
 
     /** Light theme: a touch lighter, still dark enough for the light text that sits on it. */
-    val LIGHT = ScrimAlphas(top = 0.26f, title = 0.32f, end = 0.50f)
+    val LIGHT = ScrimAlphas(top = 0.26f, title = 0.36f, end = 0.52f)
 
     fun scrimAlphas(darkTheme: Boolean): ScrimAlphas = if (darkTheme) DARK else LIGHT
 
@@ -69,14 +69,17 @@ internal object PlayerFullBleed {
      */
     data class Continuation(val softStart: Float, val softEnd: Float, val deepStart: Float, val deepEnd: Float)
 
-    /** The still cover: its last ~third melts into the soft copy, the deep blur from just below it. */
-    val STILL = Continuation(softStart = 0.62f, softEnd = 0.94f, deepStart = 0.90f, deepEnd = 1.34f)
+    /**
+     * The still cover: its last ~third melts into the soft copy, the deep blur takes over just past
+     * its bottom edge (a soft reflection any longer reads as a lake under the cover).
+     */
+    val STILL = Continuation(softStart = 0.62f, softEnd = 0.94f, deepStart = 0.92f, deepEnd = 1.14f)
 
     /**
      * A video: it moves, and the blurred copy over it doesn't, so only its last ~sixth melts
      * (a frozen strip any taller reads as a smudge on the moving picture).
      */
-    val VIDEO = Continuation(softStart = 0.84f, softEnd = 0.98f, deepStart = 0.95f, deepEnd = 1.30f)
+    val VIDEO = Continuation(softStart = 0.84f, softEnd = 0.98f, deepStart = 0.96f, deepEnd = 1.14f)
 
     /**
      * Blur of the two copies, as a fraction of the picture's width (Gaussian σ). On a 1080 px wide
