@@ -197,6 +197,8 @@ class MusicService : MediaLibraryService() {
     @Inject
     lateinit var spotifyStreamProxy: com.theveloper.pixelplay.data.spotify.SpotifyStreamProxy
     @Inject
+    lateinit var poTokenProvider: dagger.Lazy<com.theveloper.pixelplay.data.youtube.potoken.PixelPlayPoTokenProvider>
+    @Inject
     lateinit var audioCacheManager: com.theveloper.pixelplay.data.cache.AudioCacheManager
     @Inject
     lateinit var streamNetworkConditions: com.theveloper.pixelplay.data.stream.StreamNetworkConditions
@@ -853,6 +855,12 @@ class MusicService : MediaLibraryService() {
         realSpatialPlayback.attach(spatialHost)
 
         controller.initialize()
+        // Fetch speed: the anonymous visitorData every InnerTube call needs is fetched now, off the
+        // start path, instead of by the first song of the process (handoff/2026-12-09-fetch-speed.md).
+        serviceScope.launch(Dispatchers.IO) {
+            delay(DEFERRED_SERVICE_STARTUP_WORK_DELAY_MS)
+            runCatching { poTokenProvider.get().warmUp() }
+        }
         serviceScope.launch {
             delay(DEFERRED_SERVICE_STARTUP_WORK_DELAY_MS)
             if (!isPlaybackUnloadInProgress && mediaSession != null) {

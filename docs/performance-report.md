@@ -70,6 +70,8 @@ collected *while existing work happens* — there are no extra probes:
 | Audio decoder init time, live format (channels / sample rate / bit depth) | `DualPlayerEngine` analytics listener |
 | Playback prepare (buffering→ready), transition/crossfade time | `DualPlayerEngine` |
 | Streamed-song starts: `stream_start_tap` / `_skip` / `_auto` (to first audio; crossfade hand-overs and starts that waited for the play button are left out), `stream_resolve`, `stream_match`, `stream_upstream_ttfb`, `stream_player_first_byte`, `stream_proxy_flush_gap` | `StreamStartTimings` (fed by `DualPlayerEngine`, `CloudStreamProxy`, `SpotifyStreamProxy`); aggregates only, no track ids |
+| `stream_flac_lookup` (the FLAC source's lookup on a start, found or not) | `SpotifyStreamProxy.resolveViaSpotiFLAC` |
+| `song_download` (ms) and `song_download_kb_per_s` (KB/s as a timing: read min/avg/max) for whole-song downloads (offline download, listening cache); a resumed download counts only the bytes it fetched | `AudioCacheManager.downloadAndCache` |
 | Audio offload fallbacks (with reason) | `DualPlayerEngine.disableAudioOffloadForSession` |
 | External controllers (Android Auto / Wear / other) | `MusicService.onConnect` |
 | Widget update time + widget-active flag | `WidgetUpdateManager.updateGlanceWidgets` |
@@ -125,6 +127,10 @@ Match the symptom to the section:
   The per-start breakdown (last 8 starts, with `n: yes/no`, the client, retries and
   whether the song was preloaded) is in the Spotify dashboard → **Test playback** card,
   and in logcat under `StreamStart`.
+- **Slow downloads** → **Timings → `song_download_kb_per_s`**: avg far below the network's speed
+  means the upstream pieces are the limit (`UpstreamPiecePolicy`: downloads take 1 MB pieces, four
+  at a time). High **`stream_flac_lookup`** with YouTube still serving the songs means the FLAC
+  source is slow or refusing (`SpotiFLACClient.markAudioRefused` skips it for 30 min after a 401/403).
 - **Audio drops out mid-track, then recovers** → **Offload events** present and
   **`offloadFallbackCount` > 0**; the reason string says why the HAL reset.
 - **Jank only with crossfade** → **`transition`** timing high while crossfade is

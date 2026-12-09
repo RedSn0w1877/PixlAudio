@@ -46,6 +46,13 @@ object PerformanceMetrics {
         const val STREAM_UPSTREAM_TTFB = "stream_upstream_ttfb"
         const val STREAM_PLAYER_FIRST_BYTE = "stream_player_first_byte"
         const val STREAM_PROXY_FLUSH_GAP = "stream_proxy_flush_gap"
+        /** The FLAC source's lookup on a start (found or not), apart from the YouTube resolve. */
+        const val STREAM_FLAC_LOOKUP = "stream_flac_lookup"
+
+        // Whole-song downloads (offline download, listening cache): time, and speed as a "timing"
+        // whose values are KB/s (min/avg/max are what matter). No track id.
+        const val SONG_DOWNLOAD = "song_download"
+        const val SONG_DOWNLOAD_KB_PER_S = "song_download_kb_per_s"
 
         // UI motion (Library pill, motion blur samplers): one sample per frame that missed a
         // vsync (interval > 1.5 refresh periods), so count = dropped frames, max = the worst.

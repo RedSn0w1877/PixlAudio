@@ -94,7 +94,12 @@ abstract class CloudStreamProxy<K : Any>(
     })
     private val urlPrefetcher = StreamUrlPrefetcher<K>(
         scope = proxyScope,
-        resolve = { id -> getOrFetchStreamUrl(id, minOf(cacheExpirationMs, SPECULATIVE_URL_TTL_MS)); Unit },
+        resolve = { id ->
+            urlCache.getOrResolve(id, minOf(cacheExpirationMs, SPECULATIVE_URL_TTL_MS), SPECULATIVE_REFRESH_WITHIN_MS) {
+                withTimeoutOrNull(25_000L) { resolveStreamUrl(id) }
+            }
+            Unit
+        },
         onFailure = { Timber.d(it, "$proxyTag next-track preparation failed") }
     )
 
@@ -104,11 +109,9 @@ abstract class CloudStreamProxy<K : Any>(
         const val UPSTREAM_CHUNK_SIZE = 512_000L
         const val MAX_UPSTREAM_ATTEMPTS = 4
 
-        // Bounds for what a subclass may ask for (upstreamChunkSize / upstreamParallelism): a parallel
-        // stream holds at most MAX_PARALLEL_PIECES × its piece size in memory.
-        const val MIN_CHUNK_SIZE = 64_000L
-        const val MAX_CHUNK_SIZE = 4_000_000L
-        const val MAX_PARALLEL_PIECES = 4
+        // The bounds for what a subclass may ask for (upstreamChunkSize / upstreamParallelism), and the
+        // download pieces, are in UpstreamPiecePolicy: a parallel stream holds at most
+        // MAX_PARALLELISM × its piece size in memory.
 
         /** What [acceptStreamHead] sees: enough for any audio container's signature and FLAC's STREAMINFO. */
         const val STREAM_HEAD_BYTES = 64L
@@ -117,6 +120,10 @@ abstract class CloudStreamProxy<K : Any>(
         // song resolved its successor about twice. The signed `expire` (minus a minute) still
         // caps it, and a 403 after a Wi-Fi/cellular switch refreshes it in one round trip.
         const val SPECULATIVE_URL_TTL_MS = 10 * 60_000L
+
+        // The warm-up re-checks the next songs every 60 s: a URL with less than two minutes left is
+        // resolved again then, so the transition never lands on one that lapsed in between.
+        const val SPECULATIVE_REFRESH_WITHIN_MS = 2 * 60_000L
     }
 
     // ─── Public API ────────────────────────────────────────────────────
@@ -351,6 +358,12 @@ abstract class CloudStreamProxy<K : Any>(
     /** Called before refreshing so a source can advance past a rejected resolver. */
     protected open fun onUpstreamFailure(id: K, url: String, status: Int) = Unit
 
+    /**
+     * Whether a refused URL is first resolved again from the same source (true: a signed URL may just
+     * have lapsed, or the phone's IP changed) before [onUpstreamFailure] lets the subclass move on.
+     */
+    protected open fun refreshSameSourceFirst(id: K, url: String): Boolean = true
+
     protected suspend fun getOrFetchStreamUrl(id: K): String? = getOrFetchStreamUrl(id, cacheExpirationMs)
 
     private suspend fun getOrFetchStreamUrl(id: K, maxAgeMs: Long): String? =
@@ -406,7 +419,7 @@ abstract class CloudStreamProxy<K : Any>(
                         var expectedTotal: Long? = null
                         var deliveredAnyBytes = false
                         var originalItag = Uri.parse(url).getQueryParameter("itag")
-                        var chunkSize = upstreamChunkSize(id, url).coerceIn(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE)
+                        var chunkSize = UpstreamPiecePolicy.pieceBytes(upstreamChunkSize(id, url), isDownload)
 
                         suspend fun fetch(start: Long, end: Long): okhttp3.Response {
                             repeat(MAX_UPSTREAM_ATTEMPTS) { attempt ->
@@ -425,7 +438,9 @@ abstract class CloudStreamProxy<K : Any>(
                                 // into an existing file; only switch strategies before delivery.
                                 // Refresh once with the same client first: the user's IP
                                 // may have changed after switching Wi-Fi/mobile data.
-                                if (!deliveredAnyBytes && attempt > 0) onUpstreamFailure(id, url, status)
+                                if (!deliveredAnyBytes && (attempt > 0 || !refreshSameSourceFirst(id, url))) {
+                                    onUpstreamFailure(id, url, status)
+                                }
                                 invalidateCachedUrl(id)
                                 if (status == 429 || status >= 500) delay(250L * (attempt + 1))
                                 val refreshed = getOrFetchStreamUrl(id)
@@ -501,7 +516,7 @@ abstract class CloudStreamProxy<K : Any>(
                                     return@get
                                 }
                                 url = refreshed
-                                chunkSize = upstreamChunkSize(id, url).coerceIn(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE)
+                                chunkSize = UpstreamPiecePolicy.pieceBytes(upstreamChunkSize(id, url), isDownload)
                                 firstEnd = minOf(start + chunkSize - 1, requestedEnd ?: Long.MAX_VALUE)
                                 first = fetch(start, firstEnd)
                                 initialResponse = first
@@ -538,8 +553,8 @@ abstract class CloudStreamProxy<K : Any>(
 
                         // The first fetch may have moved to another source (a refresh before any byte went
                         // out), so the piece policy is read again for the URL actually being served.
-                        chunkSize = upstreamChunkSize(id, url).coerceIn(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE)
-                        val parallelism = upstreamParallelism(id, url).coerceIn(1, MAX_PARALLEL_PIECES)
+                        chunkSize = UpstreamPiecePolicy.pieceBytes(upstreamChunkSize(id, url), isDownload)
+                        val parallelism = UpstreamPiecePolicy.parallelism(upstreamParallelism(id, url), isDownload)
                         val firstRangeEnd = first.header("Content-Range")
                             ?.substringAfter('-', "")?.substringBefore('/')?.trim()?.toLongOrNull()
                         val parallelEnd = end?.takeIf {
