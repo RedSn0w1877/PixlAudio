@@ -1947,6 +1947,9 @@ class MusicService : MediaLibraryService() {
             val player = mediaSession?.player ?: engine.masterPlayer
             Timber.tag(TAG).d("onIsPlayingChanged: $isPlaying. Duration: ${player.duration}, Seekable: ${player.isCurrentMediaItemSeekable}")
             if (!isPlaying) musicHaptics.stopNow()
+            // Sing's instrumental (a local file) holds while the song buffers or is held by a focus loss, so the two
+            // never drift apart.
+            instrumentalCrossfadeController.onMainIsPlayingChanged()
             // Surface playback state to background workers so they can defer
             // non-urgent work (AI generation, incremental sync) while audio
             // is producing — keeps thermal headroom and battery for playback.
