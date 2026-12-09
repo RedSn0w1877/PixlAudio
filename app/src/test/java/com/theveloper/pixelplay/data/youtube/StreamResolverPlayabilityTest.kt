@@ -40,7 +40,10 @@ class StreamResolverPlayabilityTest {
         assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "LOGIN_REQUIRED")))
         // A base.js client that said OK but gave no playable URL doesn't clear the others' refusal.
         assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "OK")))
-        assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "UNPLAYABLE")))
+        // What a refused visitorData got live: WEB_REMIX's "page needs to be reloaded" is an UNPLAYABLE too.
+        assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "OK", "LOGIN_REQUIRED", "UNPLAYABLE")))
+        // Two clients calling the video dead: it is the video.
+        assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "UNPLAYABLE", "ERROR")))
         assertFalse(isBotWall(listOf("OK", "OK")))
         // Nobody answered (offline): not the bot check, a new identity can't help.
         assertFalse(isBotWall(emptyList()))

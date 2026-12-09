@@ -467,14 +467,13 @@ internal fun isVideoUnavailable(statuses: List<String>): Boolean {
 
 /**
  * True when YouTube's bot check may be what refused the request rather than the video: a client said LOGIN_REQUIRED and
- * none said the video is dead (UNPLAYABLE/ERROR). A client that said OK but gave no playable URL (the base.js clients,
- * SABR-only answers) doesn't contradict it. A new visitorData may get past it; matching another video would not.
- * Checked live (2026-12-09): VISIONOS answers HTTP 200 + LOGIN_REQUIRED with no visitorData, a malformed one, or a
- * fresh one with its second half changed; OK with 25 formats with the fresh one.
+ * the clients don't agree the video is dead ([isVideoUnavailable]). Live, 2026-12-09, with a refused visitorData:
+ * VISIONOS and TVHTML5 "LOGIN_REQUIRED, Sign in to confirm you're not a bot", IOS "OK" with no usable format, WEB_REMIX
+ * "UNPLAYABLE, The page needs to be reloaded"; so one UNPLAYABLE or an OK without a URL doesn't clear it. VISIONOS
+ * answers OK with 25 formats once the visitorData is fresh. A new visitorData may get past it; another video would not.
  */
 internal fun isBotWall(statuses: List<String>): Boolean =
-    statuses.any { it.equals("LOGIN_REQUIRED", ignoreCase = true) } &&
-        statuses.none { it.equals("UNPLAYABLE", ignoreCase = true) || it.equals("ERROR", ignoreCase = true) }
+    statuses.any { it.equals("LOGIN_REQUIRED", ignoreCase = true) } && !isVideoUnavailable(statuses)
 
 /**
  * Elige el formato de audio de más calidad disponible.

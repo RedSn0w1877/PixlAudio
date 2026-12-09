@@ -303,6 +303,7 @@ class StreamReliabilityLiveCheck {
                 whole += played
                 val seek = if (played.bytes > 0) read64k(url, played.bytes / 2) else Outcome("no file to seek in", 0)
                 seeks += seek
+                if (played.result != "ok") note("  matched ${matched[song.spotifyId] != null}; clients: ${lastChain?.lastAttempts?.joinToString(" | ")}")
                 note("${song.title} / ${song.artist}: whole ${played.result} ${played.bytes / 1024} KiB ${played.ms} ms (${played.source}), seek ${seek.result} ${seek.ms} ms")
             }
         } finally {
