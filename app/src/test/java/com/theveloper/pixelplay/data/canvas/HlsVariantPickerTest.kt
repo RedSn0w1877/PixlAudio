@@ -55,6 +55,9 @@ class HlsVariantPickerTest {
         val parsed = HlsVariantPicker.parse(master, "https://mvod.itunes.apple.com/a/master.m3u8")
         val pick = HlsVariantPicker.pick(parsed, targetShortSidePx = 1800)!!
         assertEquals(1078 to 4016538L, pick.width to pick.bandwidth)
+        // The extended player (2026-12-09) draws it 1080 px wide: 1078 is sharp enough, and cheaper.
+        val fullWidth = HlsVariantPicker.pick(parsed, targetShortSidePx = 1080)!!
+        assertEquals(1078 to 4016538L, fullWidth.width to fullWidth.bandwidth)
     }
 
     @Test

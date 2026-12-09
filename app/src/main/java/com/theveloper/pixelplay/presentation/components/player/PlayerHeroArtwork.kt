@@ -18,30 +18,36 @@ import com.theveloper.pixelplay.utils.LocalArtworkUri
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * Art size the player's cover requests: the screen's longest side (the cover is centre-cropped
- * into the whole player), capped at 2048 px and at the quality setting's own cap
- * ([ArtworkSizing.playerRequestPx]). (The full-bleed blurred hero that used to live in this file
- * was replaced by a cover card on 2026-12-03, then by the full-bleed cover [PlayerFullBleedCover]
- * on 2026-12-04.)
+ * Art size the player's cover requests: the side it is drawn at, the screen's shortest side (the
+ * portrait cover is a full-width square; the landscape carousel is at most the screen's height),
+ * capped at 2048 px and at the quality setting's own cap ([ArtworkSizing.playerRequestPx]). (The
+ * full-bleed blurred hero that used to live in this file was replaced by a cover card on 2026-12-03,
+ * then by the full-bleed cover [PlayerFullBleedCover] on 2026-12-04, which became the extended
+ * cover, a sharp square over its blurred continuation, on 2026-12-09: drawn at the screen's width,
+ * so asking for the longest side, as the 12-04 crop needed, only cost memory.)
  */
-internal fun heroArtTargetSize(quality: AlbumArtQuality, screenLongestPx: Int): Size {
-    val px = ArtworkSizing.playerRequestPx(quality.maxSize, screenLongestPx)
+internal fun heroArtTargetSize(quality: AlbumArtQuality, coverSidePx: Int): Size {
+    val px = ArtworkSizing.playerRequestPx(quality.maxSize, coverSidePx)
     return Size(px, px)
 }
 
-/** The screen's longest side in pixels; changes only with the configuration (rotation, resize). */
+/**
+ * The side the player's cover is drawn at: the screen's shortest side in pixels. Changes only with
+ * the configuration (resize; rotation keeps it, so the cache key holds across a turn).
+ */
 @Composable
-internal fun rememberScreenLongestPx(): Int {
+internal fun rememberPlayerCoverSidePx(): Int {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current.density
     return remember(configuration.screenWidthDp, configuration.screenHeightDp, density) {
-        (maxOf(configuration.screenWidthDp, configuration.screenHeightDp) * density).toInt()
+        (minOf(configuration.screenWidthDp, configuration.screenHeightDp) * density).toInt()
     }
 }
 
 /**
- * Warms the next and previous songs' covers (Coil, at the card's size), so a skip or a swipe shows
- * the new cover at once instead of a placeholder.
+ * Warms the next and previous songs' covers (Coil, at the cover's size) and their blurred
+ * continuations ([PlayerCoverBlurBaker]), so a skip or a swipe shows the new cover at once instead
+ * of a placeholder.
  */
 @Composable
 internal fun PrefetchHeroNeighbors(
@@ -50,9 +56,9 @@ internal fun PrefetchHeroNeighbors(
     albumArtQuality: AlbumArtQuality,
 ) {
     val context = LocalContext.current.applicationContext
-    val screenLongestPx = rememberScreenLongestPx()
-    val requestSize = remember(albumArtQuality, screenLongestPx) {
-        safeAlbumArtTargetSize(heroArtTargetSize(albumArtQuality, screenLongestPx))
+    val coverSidePx = rememberPlayerCoverSidePx()
+    val requestSize = remember(albumArtQuality, coverSidePx) {
+        safeAlbumArtTargetSize(heroArtTargetSize(albumArtQuality, coverSidePx))
     }
     LaunchedEffect(queue, currentIndex, requestSize) {
         val index = currentIndex ?: return@LaunchedEffect
@@ -72,6 +78,7 @@ internal fun PrefetchHeroNeighbors(
                     .allowHardware(true)
                     .build()
             )
+            PlayerCoverBlurBaker.bake(context, uri)
         }
     }
 }

@@ -5,8 +5,8 @@ package com.theveloper.pixelplay.data.image
  *
  * Coil decodes at the requested size, so asking for less than the view shows makes a blurry
  * cover and asking for more only costs memory. The rules:
- *  - The full-screen player: the screen's longest side (a square cover centre-cropped into the
- *    whole player needs that many pixels on each side), never more than [MAX_SAFE_PX]
+ *  - The full-screen player: the side the cover is drawn at (since 2026-12-09 the screen's
+ *    shortest side: a full-width square in portrait), never more than [MAX_SAFE_PX]
  *    (2048 x 2048 ARGB is 16 MB, as a hardware bitmap), and never more than the user's Album art
  *    quality setting when they picked a cap (0 = Original = no cap of its own).
  *  - Everything else: the view's own size in pixels (a cell of a collage is half the card).
@@ -21,7 +21,8 @@ object ArtworkSizing {
 
     /**
      * Square size for the full-screen player's cover: [qualityMaxPx] is the setting's cap
-     * (0 = Original), [screenLongestPx] the screen's longest side (<= 0 = unknown).
+     * (0 = Original), [screenLongestPx] the side the cover is drawn at, the screen's shortest side
+     * since 2026-12-09 (<= 0 = unknown; the name is from when the cover filled the whole player).
      */
     fun playerRequestPx(qualityMaxPx: Int, screenLongestPx: Int): Int {
         val screen = if (screenLongestPx > 0) screenLongestPx else FALLBACK_PLAYER_PX

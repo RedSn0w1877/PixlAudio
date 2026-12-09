@@ -94,10 +94,11 @@ fun AlbumCarouselSection(
         )
     }
 
-    // Calculate target size based on quality, capped at the screen's longest side (2048 px at most)
-    val screenLongestPx = com.theveloper.pixelplay.presentation.components.player.rememberScreenLongestPx()
-    val targetSize = remember(albumArtQuality, screenLongestPx) {
-        com.theveloper.pixelplay.presentation.components.player.heroArtTargetSize(albumArtQuality, screenLongestPx)
+    // Target size from quality, capped at the side the player's cover is drawn at (the screen's
+    // shortest side, 2048 px at most); the same key as the portrait cover, so they share Coil's cache.
+    val coverSidePx = com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverSidePx()
+    val targetSize = remember(albumArtQuality, coverSidePx) {
+        com.theveloper.pixelplay.presentation.components.player.heroArtTargetSize(albumArtQuality, coverSidePx)
     }
 
     val requestedTargetIndex = remember(requestedScrollIndex, queue) {

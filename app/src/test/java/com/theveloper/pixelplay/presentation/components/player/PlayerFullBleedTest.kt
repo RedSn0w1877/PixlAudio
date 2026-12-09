@@ -7,57 +7,44 @@ import org.junit.jupiter.api.Test
 class PlayerFullBleedTest {
 
     @Test
-    fun `a tall 3 by 4 video fills a portrait phone by its height and loses a little of each side`() {
-        // 1080 x 2400 player, 3:4 video: 1800 x 2400, 360 px cut off each side.
-        val f = PlayerFullBleed.aspectFill(1080, 2400, 3f / 4f)
-        assertEquals(2400, f.height)
-        assertEquals(1800, f.width)
-        assertEquals(-360, f.x)
-        assertEquals(0, f.y)
+    fun `the cover is a full-width square and a tall video is full width at 3 by 4`() {
+        assertEquals(1080, PlayerFullBleed.topAreaHeight(1080, 1f))
+        assertEquals(1440, PlayerFullBleed.topAreaHeight(1080, 3f / 4f))
+        // A bad aspect falls back to the square; no width, no area.
+        assertEquals(1080, PlayerFullBleed.topAreaHeight(1080, 0f))
+        assertEquals(1080, PlayerFullBleed.topAreaHeight(1080, Float.NaN))
+        assertEquals(0, PlayerFullBleed.topAreaHeight(0, 1f))
     }
 
     @Test
-    fun `a square still is scaled to the height and centre cropped`() {
-        val f = PlayerFullBleed.aspectFill(1080, 2400, 1f)
-        assertEquals(2400, f.width)
-        assertEquals(2400, f.height)
-        assertEquals((1080 - 2400) / 2, f.x)
-        assertEquals(0, f.y)
+    fun `the copies reflect for 30 percent of the picture, then run straight down`() {
+        assertEquals(38, PlayerFullBleed.reflectRows(128))
+        assertEquals(1, PlayerFullBleed.reflectRows(1))
+        assertEquals(1, PlayerFullBleed.reflectRows(0))
+        // The deep copy is opaque before the reflection runs out, so the straight run is all deep blur.
+        assertTrue(PlayerFullBleed.STILL.deepEnd <= 1f + PlayerFullBleed.REFLECT_FRACTION)
+        assertTrue(PlayerFullBleed.VIDEO.deepEnd <= 1f + PlayerFullBleed.REFLECT_FRACTION)
     }
 
     @Test
-    fun `a box wider than the picture fits the width and crops top and bottom`() {
-        // Landscape-ish box, square picture.
-        val f = PlayerFullBleed.aspectFill(2400, 1080, 1f)
-        assertEquals(2400, f.width)
-        assertEquals(2400, f.height)
-        assertEquals(0, f.x)
-        assertEquals((1080 - 2400) / 2, f.y)
-    }
-
-    @Test
-    fun `the fill always covers the box`() {
-        for (w in intArrayOf(1, 7, 360, 1080, 1440)) for (h in intArrayOf(1, 9, 800, 2400, 3120)) {
-            for (a in floatArrayOf(0.5f, 0.75f, 1f, 1.7778f)) {
-                val f = PlayerFullBleed.aspectFill(w, h, a)
-                assertTrue(f.width >= w && f.height >= h, "$w x $h @ $a -> $f")
-                assertTrue(f.x <= 0 && f.y <= 0 && f.x + f.width >= w && f.y + f.height >= h, "$w x $h @ $a -> $f")
-            }
-        }
-    }
-
-    @Test
-    fun `bad input gives the box itself`() {
-        assertEquals(PlayerFullBleed.Fill(0, 0, 0, 0), PlayerFullBleed.aspectFill(0, 0, 1f))
-        assertEquals(PlayerFullBleed.Fill(0, 0, 100, 200), PlayerFullBleed.aspectFill(100, 200, 0f))
-        assertEquals(PlayerFullBleed.Fill(0, 0, 100, 200), PlayerFullBleed.aspectFill(100, 200, Float.NaN))
-    }
-
-    @Test
-    fun `the rendition only needs the drawn short side`() {
-        assertEquals(1800, PlayerFullBleed.videoShortSidePx(1080, 2400, 0.75f))
-        assertEquals(2400, PlayerFullBleed.videoShortSidePx(1080, 2400, 1f))
+    fun `the rendition only needs the drawn short side - the screen width`() {
+        assertEquals(1080, PlayerFullBleed.videoShortSidePx(1080, 2400, 0.75f))
+        assertEquals(1080, PlayerFullBleed.videoShortSidePx(1080, 2400, 1f))
         assertEquals(1, PlayerFullBleed.videoShortSidePx(0, 0, 1f))
+    }
+
+    @Test
+    fun `the continuation melts the picture's lower part, then the deep blur takes over below it`() {
+        for (c in listOf(PlayerFullBleed.STILL, PlayerFullBleed.VIDEO)) {
+            assertTrue(c.softStart < c.softEnd && c.deepStart < c.deepEnd, "$c")
+            // The soft copy starts on the picture and is opaque by its bottom edge.
+            assertTrue(c.softStart in 0.5f..1f && c.softEnd <= 1f, "$c")
+            // The deep one starts after the soft one and finishes below the picture.
+            assertTrue(c.deepStart > c.softStart && c.deepEnd > 1f, "$c")
+        }
+        // A moving video melts over less of its height than the still.
+        assertTrue(PlayerFullBleed.VIDEO.softStart > PlayerFullBleed.STILL.softStart)
+        assertTrue(PlayerFullBleed.SOFT_SIGMA_FRACTION < PlayerFullBleed.DEEP_SIGMA_FRACTION)
     }
 
     @Test
@@ -96,7 +83,8 @@ class PlayerFullBleedTest {
         val light = PlayerFullBleed.scrimAlphas(darkTheme = false)
         assertTrue(dark.title >= light.title && dark.end >= light.end && dark.top >= light.top)
         listOf(dark, light).forEach { a ->
-            assertTrue(a.top < 0.5f && a.title < 0.6f && a.end <= 0.8f, "$a")
+            // Mild: the continuation is real colours, the darkening only carries the light text.
+            assertTrue(a.top <= 0.3f && a.title <= 0.4f && a.end <= 0.6f, "$a")
         }
     }
 
