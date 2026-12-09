@@ -48,9 +48,10 @@ private val PlayerPillToggleHeight = 52.dp
 /**
  * The now-playing screen's bottom bar in the split-pill language of the new navigation bar: a big
  * pill with Shuffle, Repeat and Like (the old toggle row's three [ToggleSegmentButton]s, same
- * state, same commands, same active colours) and a small round pill that opens the lyrics.
+ * state, same commands, same active colours) and a small round pill that opens the queue (owner
+ * 2026-12-09: the queue and lyrics buttons swapped places; Lyrics is the big button of the title row).
  *
- * Only the toggles' own state recomposes them; the press "squish" of the Lyrics pill is read in
+ * Only the toggles' own state recomposes them; the press "squish" of the Queue pill is read in
  * its layer.
  */
 @Composable
@@ -62,7 +63,7 @@ internal fun PlayerBottomPills(
     onShuffleToggle: () -> Unit,
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    onLyricsClick: () -> Unit,
+    onQueueClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalMaterialTheme.current
@@ -131,19 +132,21 @@ internal fun PlayerBottomPills(
             )
         }
 
+        // The queue button had no haptic in its old place, so it keeps none here.
         PlayerSmallPill(
-            iconRes = R.drawable.rounded_lyrics_24,
-            contentDescription = stringResource(R.string.common_lyrics),
+            iconRes = R.drawable.rounded_queue_music_24,
+            contentDescription = stringResource(R.string.player_cd_open_queue),
             containerColor = scheme.primaryFixed,
             contentColor = scheme.onPrimaryFixedVariant,
-            onClick = onLyricsClick
+            onClick = onQueueClick,
+            hapticOnClick = false
         )
     }
 }
 
 /**
  * The small round pill (68 dp). Pressing squeezes it a little with the expressive fast spatial
- * spring, read in the layer only.
+ * spring, read in the layer only. [hapticOnClick] = a light tick on the press.
  */
 @Composable
 internal fun PlayerSmallPill(
@@ -153,6 +156,7 @@ internal fun PlayerSmallPill(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    hapticOnClick: Boolean = true,
 ) {
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
@@ -176,7 +180,7 @@ internal fun PlayerSmallPill(
                 interactionSource = interaction,
                 indication = ripple(),
                 onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (hapticOnClick) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
                 }
             )

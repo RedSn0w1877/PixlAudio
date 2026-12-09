@@ -679,7 +679,8 @@ fun FullPlayerContent(
         )
     }
 
-    // New UI (stage 3), portrait: the bottom split pills (Shuffle / Repeat / Like + Lyrics).
+    // New UI (stage 3), portrait: the bottom split pills (Shuffle / Repeat / Like + Queue; the owner
+    // swapped Queue and Lyrics on 2026-12-09).
     val bottomPillsSection: @Composable () -> Unit = {
         DelayedContent(
             shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls,
@@ -703,7 +704,7 @@ fun FullPlayerContent(
                 onShuffleToggle = onShuffleToggle,
                 onRepeatToggle = onRepeatToggle,
                 onFavoriteToggle = onFavoriteToggle,
-                onLyricsClick = onLyricsClick
+                onQueueClick = onSongMetadataQueueClick
             )
         }
     }
@@ -1833,12 +1834,13 @@ private fun SongMetadataDisplaySection(
                             )
                         )
                         .background(chipColor)
-                        .clickable { onClickLyrics() },
+                        .clickable { onClickQueue() },
                     contentAlignment = Alignment.Center
                 ) {
+                    // Owner 2026-12-09: Queue and Lyrics swapped places; each slot keeps its shape.
                     Icon(
-                        painter = painterResource(R.drawable.rounded_lyrics_24),
-                        contentDescription = stringResource(R.string.common_lyrics),
+                        painter = painterResource(R.drawable.rounded_queue_music_24),
+                        contentDescription = stringResource(R.string.player_cd_open_queue),
                         tint = chipContentColor
                     )
                 }
@@ -1854,12 +1856,12 @@ private fun SongMetadataDisplaySection(
                             )
                         )
                         .background(chipColor)
-                        .clickable { onClickQueue() },
+                        .clickable { onClickLyrics() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.rounded_queue_music_24),
-                        contentDescription = stringResource(R.string.player_cd_open_queue),
+                        painter = painterResource(R.drawable.rounded_lyrics_24),
+                        contentDescription = stringResource(R.string.common_lyrics),
                         tint = chipContentColor
                     )
                 }
@@ -1904,20 +1906,25 @@ private fun SongMetadataDisplaySection(
         }
 
         if (!showQueueButton) {
-            // Portrait (new UI, stage 3): the Queue button takes the place the like button had in
-            // the mockup's title row; Lyrics is the small bottom pill, Spatial audio and Sing are
-            // in the 3-dot menu.
+            // Portrait (new UI, stage 3): this button takes the place the like button had in the
+            // mockup's title row; Spatial audio and Sing are in the 3-dot menu. Owner 2026-12-09:
+            // Lyrics is here now and Queue is the small bottom pill (they swapped places); the
+            // slot keeps its size and shape, Lyrics keeps the light tick it had as the pill.
+            val haptics = LocalHapticFeedback.current
             Box(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(chipColor)
-                    .clickable(onClick = onClickQueue),
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClickLyrics()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.rounded_queue_music_24),
-                    contentDescription = stringResource(R.string.player_cd_open_queue),
+                    painter = painterResource(R.drawable.rounded_lyrics_24),
+                    contentDescription = stringResource(R.string.common_lyrics),
                     tint = chipContentColor,
                     modifier = Modifier.size(26.dp)
                 )
