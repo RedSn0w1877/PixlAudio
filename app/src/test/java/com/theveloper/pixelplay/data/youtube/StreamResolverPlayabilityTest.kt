@@ -36,10 +36,12 @@ class StreamResolverPlayabilityTest {
 
     // --- the bot check (handoff/2026-12-09-playback-reliability.md) ---
 
-    @Test fun `every answering client saying LOGIN_REQUIRED is the bot check`() {
+    @Test fun `LOGIN_REQUIRED with no client calling the video dead is the bot check`() {
         assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "LOGIN_REQUIRED")))
+        // A base.js client that said OK but gave no playable URL doesn't clear the others' refusal.
+        assertTrue(isBotWall(listOf("LOGIN_REQUIRED", "OK")))
         assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "UNPLAYABLE")))
-        assertFalse(isBotWall(listOf("LOGIN_REQUIRED", "OK")))
+        assertFalse(isBotWall(listOf("OK", "OK")))
         // Nobody answered (offline): not the bot check, a new identity can't help.
         assertFalse(isBotWall(emptyList()))
     }

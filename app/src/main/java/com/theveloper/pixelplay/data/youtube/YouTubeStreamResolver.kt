@@ -466,11 +466,15 @@ internal fun isVideoUnavailable(statuses: List<String>): Boolean {
 }
 
 /**
- * True when YouTube's bot check refused the request rather than the video: at least one client answered and every one
- * that did said LOGIN_REQUIRED. A new visitorData may get past it; matching another video would not.
+ * True when YouTube's bot check may be what refused the request rather than the video: a client said LOGIN_REQUIRED and
+ * none said the video is dead (UNPLAYABLE/ERROR). A client that said OK but gave no playable URL (the base.js clients,
+ * SABR-only answers) doesn't contradict it. A new visitorData may get past it; matching another video would not.
+ * Checked live (2026-12-09): VISIONOS answers HTTP 200 + LOGIN_REQUIRED with no visitorData, a malformed one, or a
+ * fresh one with its second half changed; OK with 25 formats with the fresh one.
  */
 internal fun isBotWall(statuses: List<String>): Boolean =
-    statuses.isNotEmpty() && statuses.all { it.equals("LOGIN_REQUIRED", ignoreCase = true) }
+    statuses.any { it.equals("LOGIN_REQUIRED", ignoreCase = true) } &&
+        statuses.none { it.equals("UNPLAYABLE", ignoreCase = true) || it.equals("ERROR", ignoreCase = true) }
 
 /**
  * Elige el formato de audio de más calidad disponible.
