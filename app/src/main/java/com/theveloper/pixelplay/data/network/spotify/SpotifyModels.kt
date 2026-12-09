@@ -117,7 +117,9 @@ data class SpotifyPlaylist(
     @SerializedName("snapshot_id") val snapshotId: String? = null,
     @SerializedName("owner") val owner: SpotifyPlaylistOwner? = null,
     @SerializedName("public") val isPublic: Boolean? = null,
-    @SerializedName("collaborative") val collaborative: Boolean? = null
+    @SerializedName("collaborative") val collaborative: Boolean? = null,
+    /** Free text; marks PixlAudio's own status playlist (Friends), which is never imported. */
+    @SerializedName("description") val description: String? = null
 )
 
 data class SpotifyPlaylistsPage(
@@ -219,4 +221,28 @@ data class SpotifyFollowedArtistsPage(
     @SerializedName("next") val next: String? = null,
     @SerializedName("cursors") val cursors: SpotifyCursors? = null,
     @SerializedName("total") val total: Int? = null
+)
+
+// ─── Status playlist (Friends) ─────────────────────────────────────────
+
+data class SpotifyCreatePlaylistRequest(
+    @SerializedName("name") val name: String,
+    @SerializedName("description") val description: String,
+    @SerializedName("public") val isPublic: Boolean = true
+)
+
+data class SpotifyPlaylistDetailsRequest(
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("public") val isPublic: Boolean? = null
+)
+
+/** `GET /playlists/{id}` reduced by `fields` to what a friend's status needs. */
+data class SpotifyPlaylistMeta(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("public") val isPublic: Boolean? = null,
+    @SerializedName("owner") val owner: SpotifyPlaylistOwner? = null,
+    @SerializedName("images") val images: List<SpotifyImage>? = null
 )

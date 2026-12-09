@@ -402,12 +402,17 @@ class SpotifyAuthManager @Inject constructor(
          *
          * `user-read-recently-played` and `user-follow-read` feed the listening-history import (recent plays
          * and followed artists); accounts linked before them reconnect once from the dashboard banner.
+         *
+         * `streaming` and `user-read-email` are what Spotify's Web Playback SDK needs for the silent
+         * "Show what I play on Spotify" player; `playlist-modify-public` lets PixlAudio keep the
+         * public status playlist friends read. Added with the Friends screen: reconnect once.
          */
         private const val SCOPES =
             "user-library-read playlist-read-private playlist-read-collaborative " +
                 "user-read-private user-top-read " +
                 "user-read-playback-state user-modify-playback-state " +
-                "user-read-recently-played user-follow-read"
+                "user-read-recently-played user-follow-read " +
+                "streaming user-read-email playlist-modify-public"
 
         /** The scopes the library import reads with; without one of them playlists/likes answer 403. */
         val IMPORT_SCOPES: Set<String> =
@@ -418,6 +423,13 @@ class SpotifyAuthManager @Inject constructor(
 
         /** The scopes the listening-history sync reads with (recent plays, top lists, followed artists). */
         val HISTORY_SCOPES: Set<String> = setOf("user-read-recently-played", "user-top-read", "user-follow-read")
+
+        /** The silent sharing player: the Web Playback SDK, plus the Player endpoints that start it. */
+        val MIRROR_SCOPES: Set<String> =
+            setOf("streaming", "user-read-email", "user-read-private", "user-read-playback-state", "user-modify-playback-state")
+
+        /** The status playlist PixlAudio friends read (create it, then rewrite its description). */
+        val STATUS_SCOPES: Set<String> = setOf("playlist-modify-public")
 
         private const val PREFS_NAME = "spotify_prefs"
         private const val PREFS_NAME_FALLBACK = "spotify_prefs_plain"

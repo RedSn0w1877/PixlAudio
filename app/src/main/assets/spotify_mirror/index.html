@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PixlAudio</title>
+<!--
+  "Show what I play on Spotify": a muted Spotify Web Playback SDK player that follows what
+  PixlAudio plays, so Spotify records a genuine play. silence.js is injected into every frame at
+  document start by the app (before this page's scripts and before the SDK's iframe loads); this
+  page only drives the SDK.
+-->
+<script>
+(function () {
+  'use strict';
+  function emit(obj) {
+    try { obj.frame = 'main'; window.PixlMirror.postMessage(JSON.stringify(obj)); } catch (e) {}
+  }
+  function silenceNow() { return window.__pxSilenceReport ? window.__pxSilenceReport() : -1; }
+
+  var tokenWaiters = {};
+  var tokenSeq = 0;
+  var player = null;
+
+  // The app answers a token request with window.__pxToken(id, token).
+  window.__pxToken = function (id, token) {
+    var cb = tokenWaiters[id];
+    delete tokenWaiters[id];
+    if (cb && token) cb(token);
+  };
+
+  if (!window.__pxGuard) emit({ type: 'error', kind: 'guard', message: 'silence guard missing' });
+
+  function drm(done) {
+    if (!navigator.requestMediaKeySystemAccess) { emit({ type: 'drm', ok: false, detail: 'no EME' }); return done(); }
+    navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+      initDataTypes: ['cenc'],
+      audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }]
+    }]).then(function () { emit({ type: 'drm', ok: true }); done(); })
+      .catch(function (e) { emit({ type: 'drm', ok: false, detail: String(e) }); done(); });
+  }
+
+  window.onSpotifyWebPlaybackSDKReady = function () {
+    emit({ type: 'sdk' });
+    drm(function () {
+      player = new Spotify.Player({
+        name: 'PixlAudio',
+        volume: 0,
+        getOAuthToken: function (cb) {
+          var id = ++tokenSeq;
+          tokenWaiters[id] = cb;
+          emit({ type: 'token', id: id });
+        }
+      });
+      player.addListener('ready', function (e) { player.setVolume(0); emit({ type: 'ready', deviceId: e.device_id }); });
+      player.addListener('not_ready', function (e) { emit({ type: 'notReady', deviceId: e.device_id }); });
+      player.addListener('player_state_changed', function (s) {
+        player.setVolume(0);
+        silenceNow();
+        if (!s) { emit({ type: 'gone' }); return; }
+        var t = s.track_window && s.track_window.current_track;
+        var uri = t ? ((t.linked_from && t.linked_from.uri) || t.uri) : null;
+        emit({ type: 'state', uri: uri, paused: !!s.paused, position: s.position || 0 });
+      });
+      ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed']
+        .forEach(function (kind) {
+          player.addListener(kind, function (e) { emit({ type: 'error', kind: kind, message: (e && e.message) || '' }); });
+        });
+      player.connect().then(function (ok) { if (!ok) emit({ type: 'error', kind: 'connect', message: 'connect refused' }); });
+    });
+  };
+
+  // Commands from the app. Each one re-asserts volume 0 first.
+  window.px = {
+    pause: function () { if (player) { player.setVolume(0); player.pause(); } },
+    resume: function () { if (player) { player.setVolume(0); silenceNow(); player.resume(); } },
+    seek: function (ms) { if (player) { player.setVolume(0); player.seek(ms); } },
+    activate: function () { if (player && player.activateElement) player.activateElement(); },
+    silence: function () { if (player) player.setVolume(0); return silenceNow(); },
+    disconnect: function () { if (player) { player.pause(); player.disconnect(); player = null; } }
+  };
+})();
+</script>
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
+</head>
+<body></body>
+</html>

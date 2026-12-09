@@ -560,6 +560,19 @@ object AppModule {
             .build()
     }
 
+    /** Friends: Spotify's web-player token and friend feed (browser User-Agent, no rewrite). */
+    @Provides
+    @Singleton
+    @SpotifyWebOkHttpClient
+    fun provideSpotifyWebOkHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
     /**
      * Retrofit para el servidor de cuentas de Spotify (solo OAuth).
      */
