@@ -164,6 +164,9 @@ class SpotifyRepository @Inject constructor(
     @Volatile
     private var currentUserId: String? = null
 
+    /** The signed-in user's Spotify id (Friends: leaving the listener's own rows out); one profile call at most. */
+    suspend fun myUserId(): String? = currentUserId ?: run { refreshProfile(); currentUserId }
+
     suspend fun refreshProfile(): Boolean = withContext(Dispatchers.IO) {
         when (val result = executor.execute("profile") { auth -> api.getProfile(auth) }) {
             is SpotifyResult.Ok -> {
@@ -372,7 +375,8 @@ class SpotifyRepository @Inject constructor(
             }
             val page = result.bodyOrThrow("Spotify playlists")
             val items = page.items ?: throw IOException("Spotify playlists returned an incomplete page")
-            remote += items.filter { !it.id.isNullOrBlank() }
+            // PixlAudio's status playlist (Friends) is plumbing, not music: never imported.
+            remote += items.filter { !it.id.isNullOrBlank() && !com.theveloper.pixelplay.data.social.StatusCodec.isStatusPlaylist(it.name, it.description) }
             offset = nextSnapshotOffset(currentOffset, page.offset, page.limit, items.size, page.next, page.total)
                 ?: break
         }
@@ -926,6 +930,27 @@ class SpotifyRepository @Inject constructor(
     // ─── Listening history (data.history) ──────────────────────────────
     // These return the full SpotifyResult so the history sync can tell a missing scope (403) from
     // a network failure; all of them go through the shared executor and its rate limiter.
+
+    // ─── Status playlist (Friends) ──────────────────────────────────────
+
+    suspend fun createStatusPlaylist(name: String, description: String): SpotifyResult<com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylist> =
+        withContext(Dispatchers.IO) {
+            executor.execute("status-create") { auth ->
+                api.createPlaylist(auth, com.theveloper.pixelplay.data.network.spotify.SpotifyCreatePlaylistRequest(name, description, isPublic = true))
+            }
+        }
+
+    suspend fun updatePlaylistDescription(playlistId: String, description: String): SpotifyResult<okhttp3.ResponseBody> =
+        withContext(Dispatchers.IO) {
+            executor.execute("status-update") { auth ->
+                api.changePlaylistDetails(auth, playlistId, com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistDetailsRequest(description = description))
+            }
+        }
+
+    suspend fun fetchPlaylistMeta(playlistId: String): SpotifyResult<com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistMeta> =
+        withContext(Dispatchers.IO) {
+            executor.execute("status-read") { auth -> api.getPlaylistMeta(auth, playlistId) }
+        }
 
     suspend fun fetchRecentlyPlayed(afterMs: Long? = null): SpotifyResult<com.theveloper.pixelplay.data.network.spotify.SpotifyRecentlyPlayedPage> =
         withContext(Dispatchers.IO) {

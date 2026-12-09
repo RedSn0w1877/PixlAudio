@@ -100,5 +100,9 @@ sealed class Screen(val route: String) {
             "spotify_browse?q=" + java.net.URLEncoder.encode(query, "UTF-8")
     }
     object YouTubeLogin : Screen("youtube_login")
+    /** Friends: this week's minutes, what friends play now, the listener's sharing switches. */
+    object SpotifyFriends : Screen("spotify_friends")
+    /** Friends: Spotify's web sign-in, for the friend feed. */
+    object SpotifyWebLogin : Screen("spotify_web_login")
 
 }

@@ -228,6 +228,8 @@ class MusicService : MediaLibraryService() {
     @Inject
     lateinit var spotifyConnectController: com.theveloper.pixelplay.data.spotify.connect.SpotifyConnectController
     @Inject
+    lateinit var listeningShare: com.theveloper.pixelplay.presentation.viewmodel.ListeningShareStateHolder
+    @Inject
     lateinit var mediaSessionTokenHolder: MediaSessionTokenHolder
     @Inject
     lateinit var blockedArtistsRepository: com.theveloper.pixelplay.data.blocking.BlockedArtistsRepository
@@ -748,6 +750,8 @@ class MusicService : MediaLibraryService() {
         forceNewSession: Boolean = false,
         reasons: com.theveloper.pixelplay.data.brain.PlayReasons.Reasons? = null,
     ) {
+        // Friends: the silent Spotify player and the status follow the same events as the stats.
+        listeningShare.onPlayer(player)
         val mediaItem = player.currentMediaItem
         val songId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
         if (songId == null) {
@@ -829,6 +833,7 @@ class MusicService : MediaLibraryService() {
 
         super.onCreate()
         listeningStatsTracker.initialize(appScope)
+        listeningShare.start()
         
         // Ensure engine is ready (re-initialize if service was restarted)
         engine.initialize()
@@ -2079,6 +2084,7 @@ class MusicService : MediaLibraryService() {
                 instrumentalCrossfadeController.onMainSeek(newPosition.positionMs)
                 spatialSwap.onMainSeek(newPosition.positionMs)
                 realSpatialPlayback.onSeek()
+                listeningShare.onPlayer(mediaSession?.player ?: engine.masterPlayer)
             }
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION ||
                 reason == Player.DISCONTINUITY_REASON_SEEK
@@ -2308,6 +2314,7 @@ class MusicService : MediaLibraryService() {
 
     override fun onDestroy() {
         endSpotifyConnectForUnload()
+        listeningShare.shutdown()
         // Also switches the engine's next-item preload off: the engine is a singleton, so a stale
         // "on" would carry over to the next service instance before anything plays.
         stopStreamPreparation()

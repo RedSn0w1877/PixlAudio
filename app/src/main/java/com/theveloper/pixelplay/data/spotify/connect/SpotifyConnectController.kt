@@ -193,6 +193,42 @@ class SpotifyConnectController @Inject constructor(
 
     // ─── Devices ──────────────────────────────────────────────────────────────────────────
 
+    /** Device ids of the silent sharing player ([com.theveloper.pixelplay.data.spotify.mirror.SpotifyMirror]). */
+    @Volatile
+    private var hiddenDeviceIds: Set<String> = emptySet()
+
+    fun setHiddenDeviceIds(ids: Set<String>) {
+        hiddenDeviceIds = ids
+        _uiState.update { ui ->
+            val filtered = ui.devices.filterNot(::isHiddenDevice)
+            if (filtered.size == ui.devices.size) ui else ui.copy(devices = filtered.toImmutableList())
+        }
+    }
+
+    private fun isHiddenDevice(device: SpotifyConnectDevice): Boolean =
+        device.deviceId in hiddenDeviceIds ||
+            device.name == com.theveloper.pixelplay.data.spotify.mirror.SpotifyMirrorWebPlayer.DEVICE_NAME
+
+    /**
+     * One item's Spotify URI for the silent sharing player, through the same cache and search as a
+     * Connect session (cached answers cost nothing; a miss is one search). Never throws.
+     */
+    suspend fun resolveForMirror(item: MediaItem): SpotifyConnectSlot = withContext(Dispatchers.IO) {
+        val track = ConnectTrack.from(item)
+        val cached = resolver.cached(track)
+        if (cached != SpotifyConnectSlot.Pending) return@withContext cached
+        val slot = try {
+            resolver.resolve(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "mirror resolution failed")
+            SpotifyConnectSlot.Pending
+        }
+        resolver.flush()
+        slot
+    }
+
     /** The sheet opened or the refresh action ran: list the devices again. */
     fun refreshDevices() {
         scope.launch { refreshDevicesNow() }
@@ -205,7 +241,8 @@ class SpotifyConnectController @Inject constructor(
         try {
             when (val result = client.devices()) {
                 is ConnectResult.Ok -> {
-                    val list = SpotifyConnectDevice.sortedForDisplay(result.value)
+                    // The silent "Show what I play on Spotify" player is never an output choice.
+                    val list = SpotifyConnectDevice.sortedForDisplay(result.value.filterNot(::isHiddenDevice))
                     _uiState.update { ui ->
                         val active = ui.active?.let { active ->
                             list.firstOrNull { it.deviceId == active.deviceId }?.let { device ->

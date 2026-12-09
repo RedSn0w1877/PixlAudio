@@ -292,7 +292,26 @@ fun AppNavigation(
                     com.theveloper.pixelplay.presentation.spotify.dashboard.SpotifyDashboardScreen(
                         onBackClick = { navController.popBackStack() },
                         onBrowseClick = { navController.navigate(Screen.SpotifyBrowse.createRoute()) },
-                        onOpenYouTubeLogin = { navController.navigate(Screen.YouTubeLogin.route) }
+                        onOpenYouTubeLogin = { navController.navigate(Screen.YouTubeLogin.route) },
+                        onFriendsClick = { navController.navigate(Screen.SpotifyFriends.route) }
+                    )
+                }
+            }
+            composable(Screen.SpotifyFriends.route) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.social.FriendsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onConnectFeed = { navController.navigate(Screen.SpotifyWebLogin.route) },
+                        onSearch = { query -> navController.navigate(Screen.SpotifyBrowse.createRoute(query)) },
+                        onPlaySong = { song -> playerViewModel.playSongs(listOf(song), song, "Friends") }
+                    )
+                }
+            }
+            composable(Screen.SpotifyWebLogin.route) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.social.SpotifyWebLoginScreen(
+                        onDone = { navController.popBackStack() },
+                        onBackClick = { navController.popBackStack() }
                     )
                 }
             }

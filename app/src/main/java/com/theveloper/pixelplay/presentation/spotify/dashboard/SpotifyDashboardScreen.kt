@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MusicNote
@@ -91,6 +92,7 @@ fun SpotifyDashboardScreen(
     onBackClick: () -> Unit,
     onBrowseClick: () -> Unit = {},
     onOpenYouTubeLogin: () -> Unit = {},
+    onFriendsClick: () -> Unit = {},
     viewModel: SpotifyDashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -161,6 +163,16 @@ fun SpotifyDashboardScreen(
                         Text("Browse artists, albums & top songs")
                     }
                 }
+                item {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = onFriendsClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Group, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Friends")
+                    }
+                }
             }
 
             if (uiState.reconnectRequired) {
@@ -179,6 +191,10 @@ fun SpotifyDashboardScreen(
 
             if (uiState.skippedPlaylists.isNotEmpty()) {
                 item { SkippedPlaylistsCard(uiState.skippedPlaylists) }
+            }
+
+            if (developerMode && uiState.isLoggedIn) {
+                item { com.theveloper.pixelplay.presentation.social.SpotifySharingDiagnosticsCard() }
             }
 
             if (developerMode) {

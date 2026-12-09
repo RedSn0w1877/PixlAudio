@@ -456,6 +456,14 @@ class PlaybackStatsRepository @Inject constructor(
         )
     }
 
+    /** Plays that ended at or after [sinceMs], normalised (Friends: this week's minutes). */
+    suspend fun eventsSince(sinceMs: Long): List<PlaybackEvent> = withContext(Dispatchers.IO) {
+        readEvents().asSequence()
+            .map { event -> sanitizeEvent(event) }
+            .filter { (it.endTimestamp ?: it.timestamp) >= sinceMs }
+            .toList()
+    }
+
     suspend fun exportEventsForBackup(): List<PlaybackEvent> = withContext(Dispatchers.IO) {
         readEvents().map { event -> sanitizeEvent(event) }
     }

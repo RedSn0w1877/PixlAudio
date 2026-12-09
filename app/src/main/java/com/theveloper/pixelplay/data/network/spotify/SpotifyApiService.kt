@@ -1,11 +1,14 @@
 package com.theveloper.pixelplay.data.network.spotify
 
+import okhttp3.ResponseBody
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -199,7 +202,37 @@ interface SpotifyApiService {
         @Query("after") after: String? = null
     ): Response<SpotifyFollowedArtistsResponse>
 
+    // ─── Status playlist (Friends: what PixlAudio friends read of each other) ──────────
+
+    /** Creates a playlist for the signed-in user (`POST /me/playlists`; needs `playlist-modify-public`). */
+    @POST("v1/me/playlists")
+    suspend fun createPlaylist(
+        @Header("Authorization") authorization: String,
+        @Body body: SpotifyCreatePlaylistRequest
+    ): Response<SpotifyPlaylist>
+
+    /** Name, description or visibility (`PUT /playlists/{id}`); answers 200 with an empty body. */
+    @PUT("v1/playlists/{playlistId}")
+    suspend fun changePlaylistDetails(
+        @Header("Authorization") authorization: String,
+        @Path("playlistId") playlistId: String,
+        @Body body: SpotifyPlaylistDetailsRequest
+    ): Response<ResponseBody>
+
+    /**
+     * Any playlist's metadata. Since February 2026 another user's playlist returns metadata only
+     * (no items), which is all a status needs.
+     */
+    @GET("v1/playlists/{playlistId}")
+    suspend fun getPlaylistMeta(
+        @Header("Authorization") authorization: String,
+        @Path("playlistId") playlistId: String,
+        @Query("fields") fields: String = STATUS_PLAYLIST_FIELDS
+    ): Response<SpotifyPlaylistMeta>
+
     companion object {
+        const val STATUS_PLAYLIST_FIELDS = "id,name,description,public,owner(id,display_name),images(url,width,height)"
+
         // `track` was the field name on the old, now-removed /tracks endpoint. /items
         // renamed it to `item` (a oneOf TrackObject/EpisodeObject) and kept `track` only as
         // a deprecated alias that Spotify's `fields` filter no longer reliably honors —

@@ -70,3 +70,12 @@ annotation class BackupGson
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AppScope
+
+/**
+ * Qualifier for the plain OkHttpClient that talks to Spotify's web-player endpoints
+ * (open.spotify.com token, spclient friend feed). Like YouTube's, it must not be the shared
+ * client: that one overwrites User-Agent, and these endpoints expect a browser.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SpotifyWebOkHttpClient
