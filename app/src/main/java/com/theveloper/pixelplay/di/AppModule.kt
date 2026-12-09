@@ -535,22 +535,8 @@ object AppModule {
     @Provides
     @Singleton
     @YouTubeOkHttpClient
-    fun provideYouTubeOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder()
-            .connectionPool(
-                okhttp3.ConnectionPool(
-                    maxIdleConnections = 5,
-                    keepAliveDuration = 60,
-                    timeUnit = java.util.concurrent.TimeUnit.SECONDS
-                )
-            )
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .addInterceptor(com.theveloper.pixelplay.data.diagnostics.DiagnosticsHttpInterceptor)
-            .build()
-    }
+    fun provideYouTubeOkHttpClient(): OkHttpClient =
+        com.theveloper.pixelplay.data.youtube.YouTubeHttpClientFactory.create()
 
     /**
      * The client of the brain's knowledge sources (docs/brain-spec.md, 3.7): no cookies, no account, a User-Agent that identifies

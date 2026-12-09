@@ -68,6 +68,8 @@ class SpotiFLACClient @Inject constructor(
     suspend fun resolve(query: SpotiFLACTrackQuery): SpotiFLACResolvedStream? = withContext(Dispatchers.IO) {
         val cacheKey = cacheKeyFor(query)
         val now = System.currentTimeMillis()
+        // The source refuses its audio to everyone right now: no lookup is worth its time.
+        if (now < audioRefusedUntilMs) return@withContext null
 
         resolvedCache[cacheKey]?.let { hit ->
             if (now < hit.expiresAtMs) return@withContext hit.stream
@@ -96,6 +98,23 @@ class SpotiFLACClient @Inject constructor(
         }
         null
     }
+
+    @Volatile
+    private var audioRefusedUntilMs = 0L
+
+    /**
+     * The audio URL the source gave was refused with 401/403. Its URLs are not signed per user or IP,
+     * so this is the source itself (on 2026-12-09 Monochrome's `/track/<id>` started answering
+     * `401 {"error":"SESSION_REQUIRED"}` to anonymous requests while its search still answered). Every
+     * lookup is skipped for [AUDIO_REFUSED_COOLDOWN_MS]: before, each Pro start paid the lookup plus a
+     * refused request before falling back to YouTube (the live check: ~1.3 s a song).
+     */
+    fun markAudioRefused() {
+        audioRefusedUntilMs = System.currentTimeMillis() + AUDIO_REFUSED_COOLDOWN_MS
+    }
+
+    /** Whether the source is skipped right now because it refused its audio (diagnostics, tests). */
+    val isAudioRefused: Boolean get() = System.currentTimeMillis() < audioRefusedUntilMs
 
     /**
      * Invalidates any cached resolution for [spotifyId] (or query cache key).
@@ -347,5 +366,6 @@ class SpotiFLACClient @Inject constructor(
         private const val POSITIVE_CACHE_TTL_MS = 30L * 60L * 1_000L // 30 minutes
         private const val NEGATIVE_CACHE_TTL_MS = 10L * 60L * 1_000L // 10 minutes (as on iOS)
         private const val INSTANCE_COOLDOWN_MS = 60L * 1_000L // 60 seconds
+        private const val AUDIO_REFUSED_COOLDOWN_MS = 30L * 60L * 1_000L // 30 minutes
     }
 }

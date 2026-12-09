@@ -160,6 +160,7 @@ class AudioCacheManager @Inject constructor(
             // it in the shared queue. A timestamp lets just this song's older jobs become no-ops.
             removalPreferences.edit().putLong(songId, System.currentTimeMillis()).commit()
             downloadLocks.getOrPut(songId) { Mutex() }.withLock {
+                AudioDownloadTransfer.discardPart(partFileFor(songId))
                 mutationLock.withLock mutation@ {
                     val entity = songCacheDao.get(songId) ?: return@mutation
                     if (!entity.isPermanent) return@mutation
@@ -201,19 +202,24 @@ class AudioCacheManager @Inject constructor(
             if (!spotifyStreamProxy.ensureReady()) return@download null
             val proxyUrl = spotifyStreamProxy.getProxyUrl(songId)
             if (proxyUrl.isBlank()) return@download null
-            val pending = try {
-                File.createTempFile("download_", ".part", downloadsDir)
-            } catch (error: java.io.IOException) {
-                Timber.w(error, "Not enough writable storage for offline audio")
-                return@download null
+            // One stable partial file per song (was a temp file deleted on any failure): the
+            // worker's retries continue where the last attempt stopped instead of fetching the
+            // whole song again. A part left for over a day is not trusted any more.
+            val pending = partFileFor(songId)
+            if (pending.isFile && System.currentTimeMillis() - pending.lastModified() > STALE_PART_MS) {
+                AudioDownloadTransfer.discardPart(pending)
             }
+            var completed = false
+            val startedAtNs = System.nanoTime()
+            val resumedFrom = if (pending.isFile) pending.length() else 0L
             try {
                 // Solo se publica el progreso de una descarga explícita: la caché automática pasa
                 // sola por aquí al escuchar una canción y su porcentaje no es algo que el usuario
                 // haya pedido ver.
-                val contentType = AudioDownloadTransfer.fetch(client, proxyUrl, pending) { percent ->
+                val contentType = AudioDownloadTransfer.fetch(client, proxyUrl, pending, resumable = true) { percent ->
                     if (isPermanent) DownloadProgressCache.update(songId, percent)
                 }
+                recordDownload(pending.length() - resumedFrom, startedAtNs)
                 currentCoroutineContext().ensureActive()
                 mutationLock.withLock {
                     val previous = songCacheDao.get(songId)
@@ -227,6 +233,7 @@ class AudioCacheManager @Inject constructor(
                         previous?.createdAt ?: now, now
                     ))
                     if (!permanent) evictIfNeededLocked(excludingSongId = songId)
+                    completed = true
                     target
                 }
             } catch (cancelled: CancellationException) {
@@ -235,9 +242,26 @@ class AudioCacheManager @Inject constructor(
                 Timber.w(error, "Could not save offline audio for %s", songId)
                 null
             } finally {
-                pending.delete()
+                // A failed transfer keeps its part for the retry; a finished one never leaves it behind.
+                if (completed) AudioDownloadTransfer.discardPart(pending)
                 DownloadProgressCache.clear(songId)
             }
+        }
+    }
+
+    /** The song's partial download (song ids are validated Spotify ids, safe as file names). */
+    private fun partFileFor(songId: String): File = File(downloadsDir, "$songId.part")
+
+    /** Whole-song download time and speed for the performance report (no track id). */
+    private fun recordDownload(bytes: Long, startedAtNs: Long) {
+        val ms = (System.nanoTime() - startedAtNs) / 1_000_000L
+        com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.recordTiming(
+            com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.Timings.SONG_DOWNLOAD, ms
+        )
+        if (ms > 0L && bytes > 0L) {
+            com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.recordTiming(
+                com.theveloper.pixelplay.data.diagnostics.PerformanceMetrics.Timings.SONG_DOWNLOAD_KB_PER_S, bytes / ms
+            )
         }
     }
 
@@ -346,6 +370,7 @@ class AudioCacheManager @Inject constructor(
 
     companion object {
         private const val MAX_AUTO_CACHE_BYTES = 1_000_000_000L
+        private const val STALE_PART_MS = 24L * 60L * 60L * 1_000L
     }
 }
 
