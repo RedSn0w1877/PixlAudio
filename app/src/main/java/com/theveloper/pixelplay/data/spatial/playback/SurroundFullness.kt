@@ -281,7 +281,7 @@ internal class SurroundFullness {
 
         /** -1 dBFS, the same threshold as the stage's soft limiter (which then never engages). */
         const val CEILING = 0.8912509f
-        const val INTERSAMPLE_MARGIN = 1.06f
+        const val INTERSAMPLE_MARGIN = 1.12f
         const val RELEASE_MS = 80.0
 
         fun samples(ms: Double, rate: Int): Int = (ms * rate / 1000.0).roundToInt()
