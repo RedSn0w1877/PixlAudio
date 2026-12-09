@@ -373,8 +373,8 @@ fun FullPlayerContent(
 
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // Portrait: the cover fills the player (PlayerFullBleed) and the song block sits on a neutral
-    // dark scrim over it, so its text is the album's light tone in both themes: dark themes'
+    // Portrait: the cover's blurred continuation fills the player (PlayerFullBleed) and the song
+    // block sits on it behind a mild neutral scrim, so its text is the album's light tone in both themes: dark themes'
     // onPrimaryContainer and light themes' primaryContainer are the same tone (90) of the album
     // palette. Landscape keeps the plain background and its usual colour.
     val playerScheme = LocalMaterialTheme.current
@@ -709,8 +709,9 @@ fun FullPlayerContent(
         }
     }
 
-    // Owner 2026-12-04: the cover fills the whole portrait player (PlayerFullBleed) and the title
-    // sits on the real cover behind a neutral dark scrim: no card, no blurred colour band.
+    // Owner 2026-12-09: the cover is a full-width square at the top and the picture carries on below
+    // it, blurred (PlayerFullBleed); the title sits on that behind a mild neutral scrim. No card, no
+    // colour band, no saturation.
 
     val portraitSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
@@ -906,8 +907,8 @@ fun FullPlayerContent(
                 .fillMaxSize()
                 .graphicsLayer { alpha = contentAlpha }
         ) {
-            // Portrait draws no ambient background: the full-bleed cover covers the whole player
-            // (owner 2026-12-04). Landscape keeps the picked ambient style.
+            // Portrait draws no ambient background: the extended cover covers the whole player
+            // (owner 2026-12-04, 2026-12-09). Landscape keeps the picked ambient style.
             if (isLandscape) {
                 val ambientStyle by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
                 val drawAmbient = ambientStyle != com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF
@@ -932,7 +933,7 @@ fun FullPlayerContent(
                     controlsSection = controlsSection
                 )
             } else {
-                // The cover fills the whole player (PlayerFullBleed); the swipe / tap / double-tap /
+                // The cover and its continuation fill the whole player (PlayerFullBleed); the swipe / tap / double-tap /
                 // long-press of the old carousel live on the picture between the top bar and the
                 // title. Its animated cover plays only while expanded and not covered by the
                 // lyrics page or the sync editor.
@@ -1505,8 +1506,8 @@ private fun FullPlayerSongMetadataSection(
 
 /**
  * Portrait. The song block (title, progress, controls, bottom pills) is measured first and sits at
- * the bottom. The cover ([PlayerFullBleed]) fills the whole player behind everything, the top bar
- * included; a short scrim sits under the top bar and a taller one rises behind the song block; the
+ * the bottom. The extended cover ([PlayerFullBleed]: a full-width square at the top, its blurred
+ * continuation below) fills the whole player behind everything, the top bar included; a short scrim sits under the top bar and a taller one rises behind the song block; the
  * gesture area is the picture between the top bar and the title. Everything is decided in this one
  * measure pass: no positions go back through state, nothing re-lays out per frame.
  */
