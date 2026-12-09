@@ -40,16 +40,6 @@ class SpatialAudioUiTest {
         SpatialStatusLine.PAUSED_FOR_SING to "Paused while Sing is on.",
     )
 
-    /** §6.5's profile names and one-liners, in §1's order. */
-    private val specProfiles = listOf(
-        SpatialProfile.STUDIO to ("Studio" to "Clean and close, like good speakers in a quiet room."),
-        SpatialProfile.WIDE to ("Wide" to "Instruments pushed out to the sides."),
-        SpatialProfile.INTIMATE to ("Intimate" to "The voice right in front of you."),
-        SpatialProfile.HALL to ("Concert Hall" to "A big room, a few rows back."),
-        SpatialProfile.SURROUND to ("Surround" to "Sound beside and behind you."),
-        SpatialProfile.NIGHT to ("Night" to "Softer and gentler for late listening."),
-    )
-
     @Test
     fun `every status line shows the spec's words and NONE shows nothing`() {
         assertNull(SpatialAudioUi.statusLineRes(SpatialStatusLine.NONE))
@@ -65,21 +55,21 @@ class SpatialAudioUiTest {
     }
 
     @Test
-    fun `the profiles have the spec's names and one-liners in the spec's order`() {
-        assertEquals(specProfiles.map { it.first }, SpatialProfile.entries)
-        for ((profile, words) in specProfiles) {
-            assertEquals(words.first, text(SpatialAudioUi.nameRes(profile)), profile.id)
-            assertEquals(words.second, text(SpatialAudioUi.lineRes(profile)), profile.id)
+    fun `surround is the one profile, and every stored profile reads as it`() {
+        // Owner 2026-12-09: the other five profiles are gone from the UI; a stored one plays as Surround.
+        for (profile in SpatialProfile.entries) {
+            assertEquals("Surround", text(SpatialAudioUi.nameRes(profile)), profile.id)
+            assertEquals("Full, wide sound all around you.", text(SpatialAudioUi.lineRes(profile)), profile.id)
         }
         assertEquals("Off", text(SpatialAudioUi.nameRes(null)))
         assertEquals("Spatial audio", text(R.string.spatial_ui_audio))
-        assertEquals("Spatial plays a little quieter so the peaks stay clean.", text(R.string.spatial_ui_quieter_note))
+        assertEquals("Just as loud as stereo, with the peaks kept clean.", text(R.string.spatial_ui_quieter_note))
     }
 
     @Test
-    fun `the sheet lists Off then the six profiles, with exactly the stored one selected`() {
-        val expectedKeys = listOf("off", "studio", "wide", "intimate", "hall", "surround", "night")
-        for (stored in listOf<SpatialProfile?>(null) + SpatialProfile.entries) {
+    fun `the sheet lists Off then Surround, with exactly the stored one selected`() {
+        val expectedKeys = listOf("off", "surround")
+        for (stored in listOf(null, SpatialProfile.SURROUND)) {
             val choices = SpatialAudioUi.choices(stored)
             assertEquals(expectedKeys, choices.map { it.key })
             assertEquals(listOf(stored), choices.filter { it.selected }.map { it.profile })
@@ -101,25 +91,24 @@ class SpatialAudioUiTest {
             assertEquals(SpatialButtonUi.OFF, SpatialButtonUi.of(null, block), block.name)
         }
 
-        val studio = SpatialButtonUi.of(SpatialProfile.STUDIO, null)
-        assertTrue(studio.isOn)
-        assertFalse(studio.heldBack)
-        assertEquals("Studio", text(studio.labelRes))
-        assertEquals("Concert Hall", text(SpatialButtonUi.of(SpatialProfile.HALL, null).labelRes))
+        val surround = SpatialButtonUi.of(SpatialProfile.SURROUND, null)
+        assertTrue(surround.isOn)
+        assertFalse(surround.heldBack)
+        assertEquals("Surround", text(surround.labelRes))
 
         // "Headphones only. Plug in to hear it." and "Paused while Sing is on." explain a dimmed button.
-        assertTrue(SpatialButtonUi.of(SpatialProfile.STUDIO, SpatialBlock.ROUTE).heldBack)
-        assertTrue(SpatialButtonUi.of(SpatialProfile.STUDIO, SpatialBlock.SING).heldBack)
+        assertTrue(SpatialButtonUi.of(SpatialProfile.SURROUND, SpatialBlock.ROUTE).heldBack)
+        assertTrue(SpatialButtonUi.of(SpatialProfile.SURROUND, SpatialBlock.SING).heldBack)
         // Another device and a rate the stage doesn't take have no line (§6.3, §6.5): the button stays as it is.
-        assertFalse(SpatialButtonUi.of(SpatialProfile.STUDIO, SpatialBlock.REMOTE).heldBack)
-        assertFalse(SpatialButtonUi.of(SpatialProfile.STUDIO, SpatialBlock.FORMAT).heldBack)
+        assertFalse(SpatialButtonUi.of(SpatialProfile.SURROUND, SpatialBlock.REMOTE).heldBack)
+        assertFalse(SpatialButtonUi.of(SpatialProfile.SURROUND, SpatialBlock.FORMAT).heldBack)
     }
 
     @Test
     fun `until the engine lands nothing is audible and the button only follows the stored pick`() {
         // SpatialPlayback's no-op reports SpatialAudible.NOTHING: no block, so a stored profile shows plainly.
-        val ui = SpatialButtonUi.of(SpatialProfile.NIGHT, SpatialAudible.NOTHING.blockedBy)
-        assertEquals(SpatialButtonUi(SpatialProfile.NIGHT, heldBack = false), ui)
+        val ui = SpatialButtonUi.of(SpatialProfile.SURROUND, SpatialAudible.NOTHING.blockedBy)
+        assertEquals(SpatialButtonUi(SpatialProfile.SURROUND, heldBack = false), ui)
         assertNull(SpatialAudioUi.fileInfo(SpatialAudible.NOTHING))
         assertTrue(SpatialDiagnostics.rows(SpatialAudible.NOTHING, SpatialRenditionStatus.NONE, null).isEmpty())
     }
@@ -128,12 +117,12 @@ class SpatialAudioUiTest {
     fun `the settings rows follow the settings, the library's stats and the two switches`() {
         val stats = SpatialLibraryStats(songsReady = 12, bytesOnPhone = 1_503_238_553L) // 1.4 GB
         val on = SpatialSettingsUi.of(
-            settings = SpatialSettings(profile = SpatialProfile.WIDE, cloud = true),
+            settings = SpatialSettings(profile = SpatialProfile.SURROUND, cloud = true),
             stats = stats,
             cloudRendersOn = true,
             locale = Locale.US,
         )
-        assertEquals(SpatialProfile.WIDE, on.profile)
+        assertEquals(SpatialProfile.SURROUND, on.profile)
         assertTrue(on.cloudChecked)
         assertFalse(on.masterOff)
         assertTrue(on.prepareAheadChecked)

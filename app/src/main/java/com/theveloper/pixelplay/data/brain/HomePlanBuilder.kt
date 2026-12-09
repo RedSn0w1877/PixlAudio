@@ -76,7 +76,9 @@ class HomePlanBuilder @Inject constructor(
 
     private fun cardOf(view: MixView): PlanMix = PlanMix(
         mixId = view.spec.surfaceId, kind = view.spec.kind, number = view.number, subtitle = view.subtitle,
-        count = view.songs.size, covers = view.songs.mapNotNull(::art).distinct().take(3), builtAtMs = view.builtAtMs,
+        // Four covers distinct by album and image: the card's 2 x 2 collage (MixCoverPick).
+        count = view.songs.size, covers = com.theveloper.pixelplay.data.image.MixCoverPick.pick(view.songs, albumId = { it.albumId }, artUri = { art(it) }),
+        builtAtMs = view.builtAtMs,
     )
 
     private suspend fun plan(now: Long): HomePlan {

@@ -72,6 +72,7 @@ fun MixDetailScreen(
                     title = ui.title,
                     meta = mixMetaLine(ui.songs),
                     why = mixWhyLine(ui.note, ui.songs.size, ui.songs.count { it.id in ui.novelIds }),
+                    covers = com.theveloper.pixelplay.presentation.components.redesign.rememberMixCovers(ui.songs),
                     onShuffle = {
                         if (ui.songs.isNotEmpty()) {
                             viewModel.expectPlay()

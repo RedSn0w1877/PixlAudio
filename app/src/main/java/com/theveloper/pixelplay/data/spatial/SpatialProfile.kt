@@ -8,8 +8,12 @@ package com.theveloper.pixelplay.data.spatial
 // handoff/2026-11-10-plans/android-integration-map.md.
 
 /**
- * The six headphone profiles of Spatial audio (§1), with the ids of §2. The declaration order is the spec's, and the
- * order the player sheet lists them in (§6.5).
+ * The six headphone profiles of Spatial audio (§1), with the ids of §2, in the spec's order.
+ *
+ * Owner, 2026-12-09: "surround sound spatial audio sounds amazing, get rid of the rest of the spatial audio presets".
+ * Only [SURROUND] can be picked now ([SELECTABLE]); the other five stay here as wire ids only (the worker's table and
+ * golden file, cloud job records and renders already on the phone name them), and a stored pick of one of them plays
+ * as Surround ([fromStoredId]).
  *
  * [id] is the wire value everywhere: the `spatial.profile` setting (§6.1), the library keys
  * `lib/v1/<videoId>/sp-<id>.flac` (§3), a job's `library.renders[].profile` (§4) and the profile keys of
@@ -38,11 +42,20 @@ enum class SpatialProfile(val id: String) {
         /** The value of `spatial.profile` while Spatial audio is off (§6.1). Not a profile: it reads as `null`. */
         const val OFF_ID = "off"
 
-        /** The profile §1 marks as the default: the one to start on when Spatial audio is switched on without a pick. */
-        val DEFAULT = STUDIO
+        /** The one profile left to pick (owner 2026-12-09): Spatial audio is Surround, on or off. */
+        val SELECTABLE = SURROUND
+
+        /** The profile to start on when Spatial audio is switched on: Surround (it was Studio until 2026-12-09). */
+        val DEFAULT = SELECTABLE
 
         /** The profile with the wire [id] (§2), or null for `off`, null and anything unknown. */
         fun fromId(id: String?): SpatialProfile? = entries.firstOrNull { it.id == id }
+
+        /**
+         * What a stored `spatial.profile` plays as: any profile, the retired ones included, is [SELECTABLE] (the person
+         * had Spatial audio on, so it stays on, as Surround); `off`, null and anything unknown are off.
+         */
+        fun fromStoredId(id: String?): SpatialProfile? = fromId(id)?.let { SELECTABLE }
     }
 }
 

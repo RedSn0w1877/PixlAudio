@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.taizo
 
+import com.theveloper.pixelplay.data.network.spotify.largestImageUrl
 import androidx.compose.animation.animateContentSize
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -782,7 +783,7 @@ private fun MediaBubble(
                     Spacer(Modifier.height(10.dp))
                     result.tracks.take(8).forEach { track ->
                         ResultRow(
-                            art = track.album?.images?.firstOrNull()?.url,
+                            art = track.album?.images.largestImageUrl(),
                             title = track.name.orEmpty(),
                             subtitle = track.artists?.joinToString { it.name.orEmpty() }.orEmpty(),
                             enabled = !busy,

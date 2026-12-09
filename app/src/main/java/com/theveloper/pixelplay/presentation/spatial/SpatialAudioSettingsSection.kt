@@ -388,7 +388,7 @@ private fun SpatialAudioSettingsRowsPreview() {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SpatialAudioSettingsRowsContent(
                 ui = SpatialSettingsUi.of(
-                    settings = SpatialSettings(profile = SpatialProfile.STUDIO, cloud = true),
+                    settings = SpatialSettings(profile = SpatialProfile.SURROUND, cloud = true),
                     stats = SpatialLibraryStats(songsReady = 12, bytesOnPhone = 1_503_238_553L),
                     cloudRendersOn = false,
                 ),
@@ -408,7 +408,7 @@ private fun SpatialAudioDeveloperRowsPreview() {
     MaterialTheme {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SpatialAudioDeveloperRowsContent(
-                settings = SpatialSettings(profile = SpatialProfile.HALL, cloud = true),
+                settings = SpatialSettings(profile = SpatialProfile.SURROUND, cloud = true),
                 stats = SpatialLibraryStats(songsReady = 3, bytesOnPhone = 98_000_000L, spentThisMonthMicroUsd = 1_240_000L, sentToday = 4),
                 audible = SpatialAudible.NOTHING,
                 status = SpatialRenditionStatus.NONE,

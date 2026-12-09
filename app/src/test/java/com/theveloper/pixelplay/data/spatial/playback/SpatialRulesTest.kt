@@ -93,6 +93,9 @@ class SpatialRulesTest {
         assertEquals(1f, SpatialLevelRule.liftFor(stereo, renderHeadroomDb = 4f, tableHeadroomDb = 4f))
         assertEquals(SpatialLevelRule.liftFactor(4f), SpatialLevelRule.liftFor(onDevice, renderHeadroomDb = 6f, tableHeadroomDb = 4f))
         assertEquals(SpatialLevelRule.liftFactor(6f), SpatialLevelRule.liftFor(cloud, renderHeadroomDb = 6f, tableHeadroomDb = 4f))
+        // On-device Surround makes its own level back (SurroundFullness): no lift on top.
+        val surround = SpatialAudible(songId = "s", rendition = SpatialRendition.ON_DEVICE, profile = SpatialProfile.SURROUND)
+        assertEquals(1f, SpatialLevelRule.liftFor(surround, renderHeadroomDb = 6f, tableHeadroomDb = 4f))
     }
 
     @Test

@@ -101,7 +101,7 @@ class SpatialSettingsRepositoryTest {
             val store = newStore(dir)
             val repository = SpatialSettingsRepository(store, NoBuiltInCloudConfig)
 
-            repository.setProfile(SpatialProfile.HALL)
+            repository.setProfile(SpatialProfile.SURROUND)
             repository.setRouteMode(SpatialRouteMode.ALWAYS)
             repository.setCloud(true)
             repository.setPrepareAhead(false)
@@ -111,7 +111,7 @@ class SpatialSettingsRepositoryTest {
 
             assertEquals(
                 mapOf<String, Any>(
-                    "spatial.profile" to "hall",
+                    "spatial.profile" to "surround",
                     "spatial.route" to "always",
                     "spatial.cloud" to true,
                     "spatial.prepareAhead" to false,
@@ -123,7 +123,7 @@ class SpatialSettingsRepositoryTest {
             )
             assertEquals(
                 SpatialSettings(
-                    profile = SpatialProfile.HALL,
+                    profile = SpatialProfile.SURROUND,
                     routeMode = SpatialRouteMode.ALWAYS,
                     cloud = true,
                     prepareAhead = false,
@@ -137,17 +137,18 @@ class SpatialSettingsRepositoryTest {
     }
 
     @Test
-    fun `picking a profile turns Spatial audio on and Off stores off`() = runTest {
+    fun `picking a profile turns Spatial audio on as Surround and Off stores off`() = runTest {
         withTempDir { dir ->
             val store = newStore(dir)
             val repository = SpatialSettingsRepository(store, NoBuiltInCloudConfig)
 
+            // Owner 2026-12-09: Surround is the only profile left; any pick stores it.
             for (profile in SpatialProfile.entries) {
                 repository.setProfile(profile)
                 val settings = repository.settings.first()
-                assertEquals(profile, settings.profile)
+                assertEquals(SpatialProfile.SURROUND, settings.profile)
                 assertTrue(settings.isOn)
-                assertEquals(profile.id, store.stored()["spatial.profile"])
+                assertEquals("surround", store.stored()["spatial.profile"])
             }
 
             repository.setProfile(null)
@@ -279,13 +280,13 @@ class SpatialSettingsRepositoryTest {
         withTempDir { dir ->
             val store = newStore(dir)
             val repository = SpatialSettingsRepository(store, NoBuiltInCloudConfig)
-            repository.setProfile(SpatialProfile.NIGHT)
+            repository.setProfile(SpatialProfile.SURROUND)
             repository.setPrepareAhead(false)
             repository.setMonthlyCapUsd(null)
 
             val exported = UserPreferencesRepository(dataStore = store, json = Json).exportPreferencesForBackup()
 
-            assertTrue(exported.contains(PreferenceBackupEntry(key = "spatial.profile", type = "string", stringValue = "night")))
+            assertTrue(exported.contains(PreferenceBackupEntry(key = "spatial.profile", type = "string", stringValue = "surround")))
             assertTrue(exported.contains(PreferenceBackupEntry(key = "spatial.prepareAhead", type = "boolean", booleanValue = false)))
             assertTrue(exported.contains(PreferenceBackupEntry(key = "cloudAudio.monthlyCapUSD", type = "int", intValue = -1)))
         }
@@ -296,7 +297,7 @@ class SpatialSettingsRepositoryTest {
         withTempDir { dir ->
             val store = newStore(dir)
             val repository = SpatialSettingsRepository(store, NoBuiltInCloudConfig)
-            repository.setProfile(SpatialProfile.HALL)
+            repository.setProfile(SpatialProfile.SURROUND)
             repository.setSongOff("track1", off = true)
             repository.setSongOff("track2", off = true)
             repository.setSongOff("track2", off = false)
@@ -305,9 +306,26 @@ class SpatialSettingsRepositoryTest {
             assertEquals(setOf("track1"), settings.songsOff)
             assertNull(settings.profileFor("track1"))
             assertTrue(settings.isOffFor("track1"))
-            assertEquals(SpatialProfile.HALL, settings.profileFor("track2"))
-            assertEquals(SpatialProfile.HALL, settings.profileFor(null))
+            assertEquals(SpatialProfile.SURROUND, settings.profileFor("track2"))
+            assertEquals(SpatialProfile.SURROUND, settings.profileFor(null))
             assertEquals(setOf("track1"), store.stored()[SpatialSettingsRepository.KEY_SONGS_OFF])
+        }
+    }
+
+    @Test
+    fun `a stored retired profile plays as Surround and off stays off`() = runTest {
+        withTempDir { dir ->
+            val store = newStore(dir)
+            val repository = SpatialSettingsRepository(store, NoBuiltInCloudConfig)
+            val key = stringPreferencesKey("spatial.profile")
+            for (id in listOf("studio", "wide", "intimate", "hall", "night", "surround")) {
+                store.edit { it[key] = id }
+                assertEquals(SpatialProfile.SURROUND, repository.current().profile, id)
+            }
+            for (id in listOf("off", "cinema", "")) {
+                store.edit { it[key] = id }
+                assertNull(repository.current().profile, id)
+            }
         }
     }
 }

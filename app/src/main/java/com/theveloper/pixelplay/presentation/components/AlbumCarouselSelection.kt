@@ -50,7 +50,7 @@ fun AlbumCarouselSection(
     modifier: Modifier = Modifier,
     carouselStyle: String = CarouselStyle.NO_PEEK,
     itemSpacing: Dp = 8.dp,
-    albumArtQuality: AlbumArtQuality = AlbumArtQuality.MEDIUM,
+    albumArtQuality: AlbumArtQuality = AlbumArtQuality.DEFAULT,
     /** Corner radius of each art item. */
     itemCornerRadius: Dp = 18.dp,
     /**
@@ -94,10 +94,10 @@ fun AlbumCarouselSection(
         )
     }
 
-    // Calculate target size based on quality
-    val targetSize = remember(albumArtQuality) {
-        if (albumArtQuality.maxSize == 0) SafeOriginalAlbumArtSize
-        else Size(albumArtQuality.maxSize, albumArtQuality.maxSize)
+    // Calculate target size based on quality, capped at the screen's longest side (2048 px at most)
+    val screenLongestPx = com.theveloper.pixelplay.presentation.components.player.rememberScreenLongestPx()
+    val targetSize = remember(albumArtQuality, screenLongestPx) {
+        com.theveloper.pixelplay.presentation.components.player.heroArtTargetSize(albumArtQuality, screenLongestPx)
     }
 
     val requestedTargetIndex = remember(requestedScrollIndex, queue) {

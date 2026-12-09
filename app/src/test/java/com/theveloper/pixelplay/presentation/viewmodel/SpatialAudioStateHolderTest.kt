@@ -101,7 +101,7 @@ class SpatialAudioStateHolderTest {
         songId = "42",
         videoId = video,
         rendition = rendition,
-        profile = SpatialProfile.WIDE.takeIf { rendition != SpatialRendition.STEREO },
+        profile = SpatialProfile.SURROUND.takeIf { rendition != SpatialRendition.STEREO },
         blockedBy = blockedBy,
     )
 
@@ -111,9 +111,9 @@ class SpatialAudioStateHolderTest {
             val holder = fixture.holder
             assertEquals(SpatialSettings.defaults(builtInCloudKeys = false), holder.settings.value)
 
-            holder.selectProfile(SpatialProfile.WIDE)
-            assertEquals(SpatialProfile.WIDE, holder.settings.first { it.profile != null }.profile)
-            assertEquals(SpatialProfile.WIDE, fixture.repository.current().profile)
+            holder.selectProfile(SpatialProfile.SURROUND)
+            assertEquals(SpatialProfile.SURROUND, holder.settings.first { it.profile != null }.profile)
+            assertEquals(SpatialProfile.SURROUND, fixture.repository.current().profile)
 
             holder.setCloud(true)
             holder.setPrepareAhead(false)
@@ -122,7 +122,7 @@ class SpatialAudioStateHolderTest {
             holder.setMonthlyCapUsd(null)
             holder.setDailyAhead(5)
             val expected = SpatialSettings(
-                profile = SpatialProfile.WIDE,
+                profile = SpatialProfile.SURROUND,
                 routeMode = SpatialRouteMode.ALWAYS,
                 cloud = true,
                 prepareAhead = false,
@@ -146,9 +146,9 @@ class SpatialAudioStateHolderTest {
             assertNull(holder.storedSettings.value)
             assertEquals(SpatialSettings.defaults(builtInCloudKeys = false), holder.storedSettings.first { it != null })
 
-            holder.selectProfile(SpatialProfile.NIGHT)
-            assertEquals(SpatialProfile.NIGHT, holder.storedSettings.first { it?.profile != null }?.profile)
-            assertEquals(holder.settings.first { it.profile == SpatialProfile.NIGHT }, holder.storedSettings.value)
+            holder.selectProfile(SpatialProfile.SURROUND)
+            assertEquals(SpatialProfile.SURROUND, holder.storedSettings.first { it?.profile != null }?.profile)
+            assertEquals(holder.settings.first { it.profile == SpatialProfile.SURROUND }, holder.storedSettings.value)
         }
     }
 
@@ -156,11 +156,11 @@ class SpatialAudioStateHolderTest {
     fun `the status and the status line follow the playing song, the profile and the library`() = runTest {
         withHolder { fixture ->
             val holder = fixture.holder
-            fixture.repository.setProfile(SpatialProfile.WIDE)
+            fixture.repository.setProfile(SpatialProfile.SURROUND)
             fixture.repository.setCloud(true)
-            // Another profile's render does not count for the selected one.
+            // A retired profile's render (still on the phone) does not count for Surround.
             fixture.library.statuses.value = mapOf(
-                (video to SpatialProfile.WIDE) to SpatialRenditionStatus.QUEUED,
+                (video to SpatialProfile.SURROUND) to SpatialRenditionStatus.QUEUED,
                 (video to SpatialProfile.NIGHT) to SpatialRenditionStatus.READY,
             )
             fixture.playback.audible.value = heard(SpatialRendition.ON_DEVICE)
@@ -169,7 +169,7 @@ class SpatialAudioStateHolderTest {
             assertEquals(SpatialStatusLine.ON_PHONE_FOR_NOW, holder.statusLine.first { it != SpatialStatusLine.NONE })
 
             // The render arrives and the player fades to it.
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.READY)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.READY)
             fixture.playback.audible.value = heard(SpatialRendition.CLOUD_RENDER)
             assertEquals(SpatialRenditionStatus.READY, holder.currentStatus.first { it == SpatialRenditionStatus.READY })
             assertEquals(SpatialStatusLine.CLOUD_VERSION, holder.statusLine.first { it == SpatialStatusLine.CLOUD_VERSION })
@@ -177,17 +177,6 @@ class SpatialAudioStateHolderTest {
             // The headphones are unplugged.
             fixture.playback.audible.value = heard(SpatialRendition.STEREO, blockedBy = SpatialBlock.ROUTE)
             assertEquals(SpatialStatusLine.HEADPHONES_ONLY, holder.statusLine.first { it == SpatialStatusLine.HEADPHONES_ONLY })
-
-            // The person picks another profile: that profile's own status shows, not the old one's.
-            holder.selectProfile(SpatialProfile.NIGHT)
-            fixture.library.statuses.value = mapOf(
-                (video to SpatialProfile.WIDE) to SpatialRenditionStatus.FAILED,
-                (video to SpatialProfile.NIGHT) to SpatialRenditionStatus.PROCESSING,
-            )
-            assertEquals(
-                SpatialRenditionStatus.PROCESSING,
-                holder.currentStatus.first { it == SpatialRenditionStatus.PROCESSING }
-            )
 
             // Off: nothing to say, whatever plays.
             holder.selectProfile(null)
@@ -200,7 +189,7 @@ class SpatialAudioStateHolderTest {
     fun `the playing song is a preview until the cloud has something, and the line follows both switches`() = runTest {
         withHolder { fixture ->
             val holder = fixture.holder
-            fixture.repository.setProfile(SpatialProfile.WIDE)
+            fixture.repository.setProfile(SpatialProfile.SURROUND)
             fixture.playback.audible.value = heard(SpatialRendition.ON_DEVICE)
 
             // The library has nothing under way: the on-device stage stands in, and the render is wanted.
@@ -214,7 +203,7 @@ class SpatialAudioStateHolderTest {
 
             // Back on, and the shared library has the render: it comes down.
             fixture.library.cloudRendersOn.value = true
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.DOWNLOADING)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.DOWNLOADING)
             assertEquals(
                 SpatialRenditionStatus.DOWNLOADING,
                 holder.currentStatus.first { it == SpatialRenditionStatus.DOWNLOADING }
@@ -225,14 +214,14 @@ class SpatialAudioStateHolderTest {
             )
 
             // The library reports that the render cannot start: the month's limit is reached. The line says so.
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.CAP_REACHED)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.CAP_REACHED)
             assertEquals(
                 SpatialStatusLine.CLOUD_LIMIT_REACHED,
                 holder.statusLine.first { it == SpatialStatusLine.CLOUD_LIMIT_REACHED }
             )
 
             // It fails: the phone's version plays on.
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.FAILED)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.FAILED)
             assertEquals(SpatialStatusLine.CLOUD_FAILED, holder.statusLine.first { it == SpatialStatusLine.CLOUD_FAILED })
 
             // Sing's instrumental mode comes on.
@@ -245,12 +234,12 @@ class SpatialAudioStateHolderTest {
     fun `a reopened sheet starts on the line of the song playing now, not the one it showed last`() = runTest {
         withHolder { fixture ->
             val holder = fixture.holder
-            fixture.repository.setProfile(SpatialProfile.WIDE)
+            fixture.repository.setProfile(SpatialProfile.SURROUND)
             fixture.repository.setCloud(true)
-            holder.settings.first { it.profile == SpatialProfile.WIDE }
+            holder.settings.first { it.profile == SpatialProfile.SURROUND }
 
             // Song A plays its cloud render, and the sheet is open on it.
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.READY)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.READY)
             fixture.playback.audible.value = heard(SpatialRendition.CLOUD_RENDER)
             val sheet = backgroundScope.launch { holder.statusLine.collect {} }
             assertEquals(SpatialStatusLine.CLOUD_VERSION, holder.statusLine.first { it == SpatialStatusLine.CLOUD_VERSION })
@@ -262,14 +251,14 @@ class SpatialAudioStateHolderTest {
 
             // Song B starts on the phone, its render queued; time passes with nothing on screen.
             fixture.library.statuses.value = mapOf(
-                (video to SpatialProfile.WIDE) to SpatialRenditionStatus.READY,
-                (otherVideo to SpatialProfile.WIDE) to SpatialRenditionStatus.QUEUED,
+                (video to SpatialProfile.SURROUND) to SpatialRenditionStatus.READY,
+                (otherVideo to SpatialProfile.SURROUND) to SpatialRenditionStatus.QUEUED,
             )
             fixture.playback.audible.value = SpatialAudible(
                 songId = "43",
                 videoId = otherVideo,
                 rendition = SpatialRendition.ON_DEVICE,
-                profile = SpatialProfile.WIDE,
+                profile = SpatialProfile.SURROUND,
             )
             advanceTimeBy(QUIET_MS)
             runCurrent()
@@ -298,10 +287,10 @@ class SpatialAudioStateHolderTest {
             assertEquals(0, fixture.library.statusCalls)
 
             // On: the playing song is followed with nothing on screen.
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.FAILED)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.FAILED)
             fixture.playback.audible.value = heard(SpatialRendition.ON_DEVICE)
-            fixture.repository.setProfile(SpatialProfile.WIDE)
-            holder.settings.first { it.profile == SpatialProfile.WIDE }
+            fixture.repository.setProfile(SpatialProfile.SURROUND)
+            holder.settings.first { it.profile == SpatialProfile.SURROUND }
             runCurrent()
             assertEquals(SpatialRenditionStatus.FAILED, holder.currentStatus.value)
             assertEquals(SpatialStatusLine.CLOUD_FAILED, holder.statusLine.value)
@@ -323,7 +312,7 @@ class SpatialAudioStateHolderTest {
             val holder = fixture.holder
             val render = SpatialRender(
                 videoId = video,
-                profile = SpatialProfile.WIDE,
+                profile = SpatialProfile.SURROUND,
                 file = File("sp-wide.flac"),
                 sampleRate = 48_000,
                 samples = 9_696_000,
@@ -334,12 +323,12 @@ class SpatialAudioStateHolderTest {
                 integratedLufs = -13.8f,
                 sourceLufs = -9.8f,
             )
-            fixture.library.renders[video to SpatialProfile.WIDE] = render
-            fixture.repository.setProfile(SpatialProfile.WIDE)
+            fixture.library.renders[video to SpatialProfile.SURROUND] = render
+            fixture.repository.setProfile(SpatialProfile.SURROUND)
             fixture.playback.audible.value = heard(SpatialRendition.ON_DEVICE)
             assertNull(holder.currentRender.value)
 
-            fixture.library.statuses.value = mapOf((video to SpatialProfile.WIDE) to SpatialRenditionStatus.READY)
+            fixture.library.statuses.value = mapOf((video to SpatialProfile.SURROUND) to SpatialRenditionStatus.READY)
             assertEquals(render, holder.currentRender.first { it != null })
         }
     }
@@ -354,7 +343,7 @@ class SpatialAudioStateHolderTest {
             fixture.playback.audible.value = heard(SpatialRendition.ON_DEVICE)
             assertTrue(holder.audible.value.isSpatial)
 
-            assertEquals(SpatialRenditionStatus.NONE, holder.statusOf(null, SpatialProfile.WIDE).first())
+            assertEquals(SpatialRenditionStatus.NONE, holder.statusOf(null, SpatialProfile.SURROUND).first())
             assertEquals(SpatialRenditionStatus.NONE, holder.statusOf(video, null).first())
             fixture.library.statuses.value = mapOf((video to SpatialProfile.HALL) to SpatialRenditionStatus.PROCESSING)
             assertEquals(SpatialRenditionStatus.PROCESSING, holder.statusOf(video, SpatialProfile.HALL).first())

@@ -74,7 +74,16 @@ enum class AlbumArtQuality(val maxSize: Int, val label: String) {
     LOW(256, "Low (256px) - Better performance"),
     MEDIUM(512, "Medium (512px) - Balanced"),
     HIGH(800, "High (800px) - Best quality"),
-    ORIGINAL(0, "Original - Maximum quality")
+    ORIGINAL(0, "Original - Maximum quality");
+
+    companion object {
+        /**
+         * Owner 2026-12-09: the crispest cover by default. Original is still capped by the view
+         * (the full player asks for at most the screen's longest side, 2048 px at most), so it
+         * costs no more memory than the screen can show. A stored choice is kept as it is.
+         */
+        val DEFAULT: AlbumArtQuality = ORIGINAL
+    }
 }
 
 /**
@@ -1829,7 +1838,7 @@ suspend fun markDirectoryRulesVersionApplied(version: Int) {
         pref { preferences ->
             preferences[PreferencesKeys.ALBUM_ART_QUALITY]
                 ?.let { runCatching { AlbumArtQuality.valueOf(it) }.getOrNull() }
-                ?: AlbumArtQuality.MEDIUM
+                ?: AlbumArtQuality.DEFAULT
         }
 
     suspend fun setAlbumArtQuality(quality: AlbumArtQuality) {
