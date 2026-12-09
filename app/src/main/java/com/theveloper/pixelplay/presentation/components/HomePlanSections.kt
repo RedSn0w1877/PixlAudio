@@ -185,7 +185,8 @@ fun MixCard(card: MixCardUi, onOpen: (MixCardUi) -> Unit, modifier: Modifier = M
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (art in card.covers) SmartImage(art, null, Modifier.size(60.dp), shape = RoundedCornerShape(18.dp))
+                // Three fit the card; the plan keeps four for the collage cards.
+                for (i in 0 until minOf(3, card.covers.size)) SmartImage(card.covers[i], null, Modifier.size(60.dp), shape = RoundedCornerShape(18.dp))
             }
             Text(card.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(card.subtitle, style = MaterialTheme.typography.bodyMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)

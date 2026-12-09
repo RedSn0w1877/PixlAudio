@@ -55,11 +55,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
@@ -86,30 +89,36 @@ import com.theveloper.pixelplay.ui.theme.FlexSpec
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import com.theveloper.pixelplay.ui.theme.flexColor
 import com.theveloper.pixelplay.ui.theme.flexStyle
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import java.util.Date
 
 /*
  * Home, redesign batch 3 (project/Main.dc.html, project/AndroidHomeScrolled.dc.html; 390 x 844 frames, 1 px = 1 dp).
  *
- *   header     status bar + 12 dp, 16 dp gutter. Left column 8 dp apart: time chip (28 dp, 14 dp corners, surfaceContainerHigh,
- *              10/12 dp padding, 16 dp icon, 6 dp gap, 13/18 medium onSurfaceVariant), the greeting on two lines (60/56 sp, w800:
- *              line one wdth 125 / -1.8 sp, line two wdth 75 / -0.8 sp in primary; both fitted to the width, ROND 0), the sub line
- *              14/20 onSurfaceVariant (only with a real play count). Right column 8 dp apart: Ask Taizo (48 dp circle,
+ *   header     status bar + 12 dp, 16 dp gutter. Left column 6 dp apart: time chip (28 dp, 14 dp corners, surfaceContainerHigh,
+ *              10/12 dp padding, 16 dp icon, 6 dp gap, 13/18 medium onSurfaceVariant), the greeting on two lines (38/34 sp, w620:
+ *              line one wdth 125 / -1.2 sp, line two wdth 75 / -0.6 sp in primary; both fitted to the width, ROND 0), the sub line
+ *              14/20 onSurfaceVariant (only with a real play count). Owner 2026-12-09 ("smaller and less intrusive"): the greeting
+ *              was 60/56 sp w800 (-1.8 / -0.8 sp), 8 dp apart; Home is content-first now. Right column 8 dp apart: Ask Taizo (48 dp circle,
  *              secondaryContainer, a 34 dp Sunny in onSecondaryContainer with the sparkle), Settings (48 dp circle surfaceContainerHigh).
  *   your mix   164 dp, 32 dp corners, primaryContainer; 230 dp Clover4 in primary at right -46 / top -50; 104 dp Cookie9 in tertiary at
  *              right 92 / top 84; tag 26 dp pill in onPrimary... (the frame's #381E72) 12/26 sp w600 0.3 sp at 16/16; title 38/40 w800
  *              wdth 125 -1 sp and line 14/20 at left 16 / bottom 16; 64 dp play button, 22 dp corners, primary / onPrimary, 30 dp icon.
  *   endless    72 dp pill (36 dp corners) tertiaryContainer, 10/14 dp padding, 14 dp gap; 52 dp onTertiaryContainer circle with the
  *              30 dp infinity in tertiaryContainer; "Endless Listening" 19/24 w750 wdth 112, line 13/18; 24 dp chevron.
- *   sections   title 30/32 sp w800 -0.6 sp: wide part wdth 125, accent part wdth 75 in primary; "See all" 14 sp medium primary;
+ *   sections   title 22/26 sp w650 -0.3 sp (was 30/32 w800 -0.6): wide part wdth 125, accent part wdth 75 in primary; "See all" 14 sp medium primary;
  *              12 dp to the content. Blocks are 20 dp apart (24 dp once scrolled, the frame's own spacing).
  *   mixes      148 dp squares, 28 dp corners, 10 dp apart; a 120-130 dp expressive shape at right -24..-34 / top -28..-30; title
- *              20/24 w800 wdth 110, line 12/16, at left 14 / bottom 12. Tones cycle tertiary, secondary, primary.
+ *              20/24 w800 wdth 110, line 12/16, at left 14 / bottom 12. Tones cycle tertiary, secondary, primary. With album art
+ *              (2026-12-09): the covers fill the card (2 x 2, 2 dp gaps, or one), a container scrim 0 % to 32 %, 78 % at 62 %,
+ *              95 % at the bottom, and the shape shrinks to a 26 dp badge at top right, 10 dp in.
  *   rewind     2 columns, 8 dp gaps; 64 dp tiles, 16 dp corners, surfaceContainer; 64 dp art 16/4/4/16; 12 dp; title 14/18 medium.
  *   fresh      124 dp items 12 dp apart: art clipped to Sunny / Clover4 / Flower, 8 dp, title 14/20 medium, artist 13/18.
  *   taizo      28 dp corners, secondaryContainer, 14/16 dp padding, 40 dp Sunny avatar, 14 dp; title 16/24 medium, example 14/20.
- *   collapsed  status bar + 72 dp, surface at 94 %, the greeting on one line 26/32 sp (wdth 125 + 75), the two buttons 8 dp apart.
+ *   collapsed  status bar + 72 dp, surface at 94 %, the greeting on one line 20/24 sp w650 -0.3 sp (wdth 125 + 75; was 26/32 w800
+ *              -0.4), the two buttons 8 dp apart.
  */
 
 /** Wide and narrow cuts of the wordplay, ROND 0 (the house default). */
@@ -118,14 +127,25 @@ private val NarrowSpec = FlexSpec(weight = 800f, width = 75f)
 private val MixTitleSpec = FlexSpec(weight = 800f, width = 110f)
 private val EndlessTitleSpec = FlexSpec(weight = 750f, width = 112f)
 
+/** The greeting's lighter cuts (w620; the titles' 800 shouted over the content). */
+private const val GREETING_WEIGHT = 620f
+private val GreetingWideSpec = WideSpec.copy(weight = GREETING_WEIGHT)
+private val GreetingNarrowSpec = NarrowSpec.copy(weight = GREETING_WEIGHT)
+
+/** Section titles: calmer than the greeting used to be, still two-tone. */
+private const val SECTION_TITLE_SIZE = 22f
+private const val SECTION_TITLE_LINE = 26f
+private const val SECTION_TITLE_TRACKING = -0.3f
+private const val SECTION_TITLE_WEIGHT = 650f
+
 /** Line one of the greeting: as wide as the font allows (125), condensed to stay on the line, two lines at most. */
 private val GreetingWidePolicy = FlexFitPolicy(minWidth = 50f, maxWidth = 125f, multiLineMaxWidth = 100f, maxLines = 2)
 
 /** Line two: the narrow cut (75) and narrower when it has to. */
 private val GreetingNarrowPolicy = FlexFitPolicy(minWidth = 25f, maxWidth = 75f, multiLineMaxWidth = 75f, maxLines = 2)
 
-private val GreetingBase = TextStyle(fontSize = 60.sp, lineHeight = 56.sp, letterSpacing = (-1.8).sp)
-private val GreetingNarrowBase = TextStyle(fontSize = 60.sp, lineHeight = 56.sp, letterSpacing = (-0.8).sp)
+private val GreetingBase = TextStyle(fontSize = 38.sp, lineHeight = 34.sp, letterSpacing = (-1.2).sp)
+private val GreetingNarrowBase = TextStyle(fontSize = 38.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp)
 
 private val ChipShape = RoundedCornerShape(14.dp)
 private val HeroShape = RoundedCornerShape(32.dp)
@@ -220,7 +240,10 @@ private fun timeIcon(hour: Int): ImageVector = when (HomeWordplay.timeBucket(hou
     HomeWordplay.TimeBucket.LATE_NIGHT -> Icons.Rounded.Bedtime
 }
 
-/** A section title in two cuts: [wide] at wdth 125, [accent] at wdth 75 in [accentColor]. One AnnotatedString, built once per text. */
+/**
+ * A section title in two cuts: [wide] at wdth 125, [accent] at wdth 75 in [accentColor], both at [weight]. One AnnotatedString,
+ * built once per text.
+ */
 @Composable
 fun TwoToneTitle(
     wide: String,
@@ -232,10 +255,12 @@ fun TwoToneTitle(
     color: Color = MaterialTheme.colorScheme.onSurface,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     maxLines: Int = 2,
+    weight: Float = 800f,
 ) {
     val context = LocalContext.current.applicationContext
-    val families = remember(fontSize) {
-        FlexFonts.family(context, WideSpec.atSize(fontSize)) to FlexFonts.family(context, NarrowSpec.atSize(fontSize))
+    val families = remember(fontSize, weight) {
+        FlexFonts.family(context, WideSpec.copy(weight = weight).atSize(fontSize)) to
+            FlexFonts.family(context, NarrowSpec.copy(weight = weight).atSize(fontSize))
     }
     val text = remember(wide, accent, families, accentColor) {
         buildAnnotatedString {
@@ -243,10 +268,10 @@ fun TwoToneTitle(
             withStyle(SpanStyle(fontFamily = families.second, color = accentColor)) { append(accent) }
         }
     }
-    val style = remember(fontSize, lineHeight, letterSpacing) {
+    val style = remember(families, lineHeight, letterSpacing, weight) {
         TextStyle(
             fontFamily = families.first,
-            fontWeight = FontWeight(800),
+            fontWeight = FontWeight(weight.toInt().coerceIn(1, 1000)),
             fontSize = fontSize.sp,
             lineHeight = lineHeight.sp,
             letterSpacing = letterSpacing.sp,
@@ -281,7 +306,7 @@ fun HomeRedesignHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier
                     .height(28.dp)
@@ -299,7 +324,7 @@ fun HomeRedesignHeader(
                     text = words.first,
                     style = GreetingBase,
                     color = flexColor(scheme.onSurface),
-                    spec = WideSpec,
+                    spec = GreetingWideSpec,
                     policy = GreetingWidePolicy,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -307,7 +332,7 @@ fun HomeRedesignHeader(
                     text = words.second,
                     style = GreetingNarrowBase,
                     color = flexColor(scheme.primary),
-                    spec = NarrowSpec,
+                    spec = GreetingNarrowSpec,
                     policy = GreetingNarrowPolicy,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -415,9 +440,10 @@ fun HomeCollapsedHeader(
             TwoToneTitle(
                 wide = words.first,
                 accent = " " + words.second,
-                fontSize = 26f,
-                lineHeight = 32f,
-                letterSpacing = -0.4f,
+                fontSize = 20f,
+                lineHeight = 24f,
+                letterSpacing = SECTION_TITLE_TRACKING,
+                weight = SECTION_TITLE_WEIGHT,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
@@ -441,7 +467,15 @@ fun HomeSectionHeader(
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(horizontal = Redesign.Gutter), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TwoToneTitle(wide = wide, accent = accent, modifier = Modifier.weight(1f))
+            TwoToneTitle(
+                wide = wide,
+                accent = accent,
+                fontSize = SECTION_TITLE_SIZE,
+                lineHeight = SECTION_TITLE_LINE,
+                letterSpacing = SECTION_TITLE_TRACKING,
+                weight = SECTION_TITLE_WEIGHT,
+                modifier = Modifier.weight(1f),
+            )
             if (actionLabel != null && onAction != null) {
                 Text(
                     text = actionLabel,
@@ -537,9 +571,14 @@ fun HomeEndlessEntry(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Mod
     }
 }
 
-/** One mix card's words (plan card or the legacy Daily Mix). */
+/** One mix card's words (plan card or the legacy Daily Mix) and its album covers ([MixCoverArt]; empty = the shape art). */
 @Immutable
-data class HomeMixTile(val key: String, val title: String, val subtitle: String)
+data class HomeMixTile(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val covers: ImmutableList<String> = persistentListOf(),
+)
 
 /** The tone of the [index]-th mix card: container, content, the decoration's colour, and its shape. */
 @Immutable
@@ -562,15 +601,29 @@ private fun mixShape(index: Int): Shape = when (index % 3) {
     else -> MaterialShapes.Cookie9Sided.toShape()
 }
 
-/** A 148 dp square mix card (or [fill] wide in the grid). */
+/**
+ * A 148 dp square mix card (or [size] Unspecified to fill the grid's cell). With covers (owner 2026-12-09) the card is the mix's
+ * real album art ([MixCoverArt]: 2 x 2 collage, or one cover), a scrim of the mix's container colour under the words, and the
+ * mix's shape as a 26 dp badge in its accent at the top right (10 dp in), so the colour and the shape still say which mix it is.
+ * Without any artwork it is the shape art as before.
+ */
 @Composable
 fun HomeMixSquareCard(tile: HomeMixTile, index: Int, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 148.dp) {
     val tone = mixTone(index)
     val shape = mixShape(index)
     val titleStyle = flexStyle(MixTitleBase, MixTitleSpec)
-    val decoSize = if (index % 3 == 0) 130.dp else 120.dp
-    val decoX = if (index % 3 == 0) 34.dp else 24.dp
-    val decoY = if (index % 3 == 0) (-30).dp else (-28).dp
+    val hasCovers = tile.covers.isNotEmpty()
+    val density = LocalDensity.current
+    // Explicit pixel size for the shelf's fixed card; the grid's cell is sized by its layout (0 = Coil reads it there).
+    val viewSizePx = if (size.isSpecified) with(density) { size.roundToPx() } else 0
+    val scrim = remember(tone.container) {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.32f to Color.Transparent,
+            0.62f to tone.container.copy(alpha = 0.78f),
+            1f to tone.container.copy(alpha = 0.95f),
+        )
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -578,7 +631,16 @@ fun HomeMixSquareCard(tile: HomeMixTile, index: Int, onClick: () -> Unit, modifi
             .background(tone.container)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).offset(x = decoX, y = decoY).size(decoSize).clip(shape).background(tone.deco))
+        if (hasCovers) {
+            MixCoverArt(tile.covers, viewSizePx, placeholderColor = tone.container, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(scrim))
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(26.dp).clip(shape).background(tone.deco))
+        } else {
+            val decoSize = if (index % 3 == 0) 130.dp else 120.dp
+            val decoX = if (index % 3 == 0) 34.dp else 24.dp
+            val decoY = if (index % 3 == 0) (-30).dp else (-28).dp
+            Box(Modifier.align(Alignment.TopEnd).offset(x = decoX, y = decoY).size(decoSize).clip(shape).background(tone.deco))
+        }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 12.dp, bottom = 12.dp)) {
             Text(tile.title, style = titleStyle, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (tile.subtitle.isNotBlank()) {

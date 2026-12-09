@@ -246,6 +246,7 @@ fun YourMixScreen(
                         title = stringResource(R.string.home_your_mix_name),
                         meta = mixMetaLine(yourMixSongs),
                         why = mixWhyLine(null, yourMixSongs.size, yourMixSongs.count { it.id in mixNovelSongIds }),
+                        covers = com.theveloper.pixelplay.presentation.components.redesign.rememberMixCovers(yourMixSongs),
                         onRemix = { if (!isRegeneratingYourMix) playerViewModel.regenerateYourMix() },
                         remixBusy = isRegeneratingYourMix,
                         onShuffle = {

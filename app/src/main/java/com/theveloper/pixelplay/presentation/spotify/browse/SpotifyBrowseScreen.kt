@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.spotify.browse
 
+import com.theveloper.pixelplay.data.network.spotify.largestImageUrl
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -347,7 +348,7 @@ private fun ArtistBubble(artist: SpotifyArtistFull, onClick: () -> Unit) {
             modifier = Modifier.size(80.dp).clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            val image = artist.images?.firstOrNull()?.url
+            val image = artist.images.largestImageUrl()
             if (image != null) {
                 AsyncImage(
                     model = image,
@@ -373,7 +374,7 @@ private fun ArtistBubble(artist: SpotifyArtistFull, onClick: () -> Unit) {
 private fun ArtistHeader(artist: SpotifyArtistFull) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Box(modifier = Modifier.size(72.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-            val image = artist.images?.firstOrNull()?.url
+            val image = artist.images.largestImageUrl()
             if (image != null) {
                 AsyncImage(
                     model = image,
@@ -410,7 +411,7 @@ private fun AlbumHeader(album: SpotifyAlbumFull) {
             modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
-            val image = album.images?.firstOrNull()?.url
+            val image = album.images.largestImageUrl()
             if (image != null) {
                 AsyncImage(
                     model = image,
@@ -453,7 +454,7 @@ private fun AlbumRow(album: SpotifyAlbumFull, onClick: () -> Unit) {
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                val image = album.images?.firstOrNull()?.url
+                val image = album.images.largestImageUrl()
                 if (image != null) {
                     AsyncImage(
                         model = image,
@@ -498,7 +499,7 @@ private fun TrackRow(track: SpotifyTrack, onAdd: () -> Unit) {
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                val image = track.album?.images?.firstOrNull()?.url
+                val image = track.album?.images.largestImageUrl()
                 if (image != null) {
                     AsyncImage(
                         model = image,
