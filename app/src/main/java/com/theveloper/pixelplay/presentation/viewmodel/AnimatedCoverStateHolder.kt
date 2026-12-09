@@ -373,8 +373,8 @@ class AnimatedCoverStateHolder @Inject constructor(
     }
 
     /**
-     * The shorter side, in pixels, the video is drawn at when it fills the portrait player
-     * (aspect-fill on the whole screen); the rendition must be at least this sharp, or the sharpest.
+     * The shorter side, in pixels, the video is drawn at in the portrait player (full width at its
+     * natural aspect, so the screen's width); the rendition must be at least this sharp, or the sharpest.
      */
     private fun targetShortSidePx(shape: CanvasShape): Int {
         val metrics = context.resources.displayMetrics

@@ -18,14 +18,16 @@ import kotlinx.collections.immutable.ImmutableList
 /**
  * Art size the player's cover requests, the same as the old carousel's so both share Coil's
  * cache. (The full-bleed blurred hero that used to live in this file was replaced by
- * a cover card on 2026-12-03, then by the full-bleed cover [PlayerFullBleedCover] on 2026-12-04.)
+ * a cover card on 2026-12-03, then by the full-bleed cover [PlayerFullBleedCover] on 2026-12-04, which
+ * became the extended cover, a sharp square over its blurred continuation, on 2026-12-09.)
  */
 internal fun heroArtTargetSize(quality: AlbumArtQuality): Size =
     if (quality.maxSize == 0) SafeOriginalAlbumArtSize else Size(quality.maxSize, quality.maxSize)
 
 /**
- * Warms the next and previous songs' covers (Coil, at the card's size), so a skip or a swipe shows
- * the new cover at once instead of a placeholder.
+ * Warms the next and previous songs' covers (Coil, at the cover's size) and their blurred
+ * continuations ([PlayerCoverBlurBaker]), so a skip or a swipe shows the new cover at once instead
+ * of a placeholder.
  */
 @Composable
 internal fun PrefetchHeroNeighbors(
@@ -53,6 +55,7 @@ internal fun PrefetchHeroNeighbors(
                     .allowHardware(true)
                     .build()
             )
+            PlayerCoverBlurBaker.bake(context, uri)
         }
     }
 }

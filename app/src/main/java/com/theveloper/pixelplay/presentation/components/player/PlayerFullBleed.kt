@@ -5,15 +5,18 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The portrait full player's full-bleed cover (owner, 2026-12-04: "replace the full screen thing
- * and the bottom part ... just seamlessly continue the song cover instead of faking it with blurred
- * colors"). The cover, or its animated video, fills the whole player edge to edge, aspect-fill and
- * centre-cropped; the title and controls sit on it. The only thing drawn over the picture is a
- * neutral dark scrim: a short one under the header buttons and one rising behind the song block.
- * No blurred copy, no colour band, no card. Pure Kotlin, unit-tested (PlayerFullBleedTest).
+ * The portrait full player's cover, "extended" (owner, 2026-12-09, with two reference screenshots:
+ * "it continues at the bottom and it looks like it's extending the image sorta but blurred, and make
+ * the album smaller"). The sharp cover is a full-width square at the very top (edge to edge, under
+ * the status bar and the header), at its natural size: no zoom to the player's height. Below it the
+ * same picture carries on down to the bottom edge, blurred: a lightly blurred copy, aligned texel
+ * for texel with the sharp square and mirrored past its bottom edge, melts in over the square's
+ * lower part, and a heavily blurred copy takes over below it. Real colours only: no saturation
+ * boost, no colour bands, no tint. The only other thing drawn is a mild neutral darkening under the
+ * header buttons and behind the song block, for legibility.
  *
- * A tall 3:4 video on a ~9:20 phone is scaled to the player's height and loses a little of each
- * side; a square still is scaled to the height too and loses more of each side (centred).
+ * An animated cover plays in the same place at its natural aspect (a tall 3:4 video is W × 4W/3),
+ * with the same continuation computed for that taller area. Pure Kotlin, unit-tested (PlayerFullBleedTest).
  */
 internal object PlayerFullBleed {
 
@@ -26,48 +29,63 @@ internal object PlayerFullBleed {
     /** Black alpha of the scrims: at the very top, at the title row, at the bottom edge. */
     data class ScrimAlphas(val top: Float, val title: Float, val end: Float)
 
-    /** Dark theme: a deeper scrim, like the rest of the dark player. */
-    val DARK = ScrimAlphas(top = 0.40f, title = 0.56f, end = 0.80f)
+    /**
+     * Dark theme. Milder than the full-bleed version's 0.40 / 0.56 / 0.80: the continuation is
+     * already soft, so the darkening only has to carry the light title and controls.
+     */
+    val DARK = ScrimAlphas(top = 0.30f, title = 0.36f, end = 0.56f)
 
     /** Light theme: a touch lighter, still dark enough for the light text that sits on it. */
-    val LIGHT = ScrimAlphas(top = 0.32f, title = 0.50f, end = 0.74f)
+    val LIGHT = ScrimAlphas(top = 0.26f, title = 0.32f, end = 0.50f)
 
     fun scrimAlphas(darkTheme: Boolean): ScrimAlphas = if (darkTheme) DARK else LIGHT
 
-    /** Where a picture of [contentAspect] (width / height) goes to cover a [width]×[height] box. */
-    data class Fill(val x: Int, val y: Int, val width: Int, val height: Int)
-
     /**
-     * Aspect-fill, centred: the smallest scale at which the picture covers the box. The overflow is
-     * split evenly on both sides (so x or y is ≤ 0). An empty box or a bad aspect gives the box.
+     * Height, in pixels, of the picture at the top of a [width]-wide player: the cover (square) or
+     * the video at its natural [contentAspect] (width / height), full width. A bad aspect gives a square.
      */
-    fun aspectFill(width: Int, height: Int, contentAspect: Float): Fill {
-        if (width <= 0 || height <= 0 || !(contentAspect > 0f) || contentAspect.isInfinite()) {
-            return Fill(0, 0, max(0, width), max(0, height))
-        }
-        val boxAspect = width.toFloat() / height
-        val w: Int
-        val h: Int
-        if (boxAspect > contentAspect) {
-            // The box is wider than the picture: fit the width, crop top and bottom.
-            w = width
-            h = max(height, (width / contentAspect).roundToInt())
-        } else {
-            // The box is taller (any phone in portrait): fit the height, crop the sides.
-            h = height
-            w = max(width, (height * contentAspect).roundToInt())
-        }
-        return Fill(x = (width - w) / 2, y = (height - h) / 2, width = w, height = h)
+    fun topAreaHeight(width: Int, contentAspect: Float): Int {
+        if (width <= 0) return 0
+        val aspect = if (contentAspect > 0f && !contentAspect.isInfinite()) contentAspect else 1f
+        return max(1, (width / aspect).roundToInt())
     }
 
     /**
      * The shorter side, in pixels, at which a video of [contentAspect] is drawn on a [width]×[height]
-     * player: the rendition only needs to be that sharp ([com.theveloper.pixelplay.data.canvas.HlsVariantPicker]).
+     * portrait player (full width, natural aspect): the rendition only needs to be that sharp
+     * ([com.theveloper.pixelplay.data.canvas.HlsVariantPicker]). 1080 px on a 1080-wide phone.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun videoShortSidePx(width: Int, height: Int, contentAspect: Float): Int {
-        val fill = aspectFill(width, height, contentAspect)
-        return max(1, min(fill.width, fill.height))
+        if (width <= 0) return 1
+        return max(1, min(width, topAreaHeight(width, contentAspect)))
     }
+
+    /**
+     * Where the two blurred copies fade in, as fractions of the top picture's height (1 = its bottom
+     * edge; values above 1 are below the picture). The soft copy goes from clear at [softStart] to
+     * opaque at [softEnd]; the deep copy, drawn over it, from [deepStart] to [deepEnd].
+     */
+    data class Continuation(val softStart: Float, val softEnd: Float, val deepStart: Float, val deepEnd: Float)
+
+    /** The still cover: its last ~third melts into the soft copy, the deep blur from just below it. */
+    val STILL = Continuation(softStart = 0.62f, softEnd = 0.94f, deepStart = 0.90f, deepEnd = 1.34f)
+
+    /**
+     * A video: it moves, and the blurred copy over it doesn't, so only its last ~sixth melts
+     * (a frozen strip any taller reads as a smudge on the moving picture).
+     */
+    val VIDEO = Continuation(softStart = 0.84f, softEnd = 0.98f, deepStart = 0.95f, deepEnd = 1.30f)
+
+    /**
+     * Blur of the two copies, as a fraction of the picture's width (Gaussian σ). On a 1080 px wide
+     * player: soft ≈ 19 px, deep ≈ 76 px.
+     */
+    const val SOFT_SIGMA_FRACTION = 0.018f
+    const val DEEP_SIGMA_FRACTION = 0.070f
+
+    /** Side, in texels, of the decoded cover the copies are blurred from (and of a video frame grab). */
+    const val BLUR_TEXELS = 128
 
     /**
      * The bottom scrim as gradient stops over its own height [heightPx], which starts [leadPx]

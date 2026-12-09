@@ -119,11 +119,11 @@ object ArtworkSpriteBaker {
         }
     }
 
-    /** Decodes [uri] as unpremultiplied ARGB, centre-cropped to ART_TEXELS². */
-    internal suspend fun decodeArt(context: Context, uri: String): IntArray? {
+    /** Decodes [uri] as unpremultiplied ARGB, centre-cropped to [texels]² (ART_TEXELS unless asked). */
+    internal suspend fun decodeArt(context: Context, uri: String, texels: Int = ART_TEXELS): IntArray? {
         val request = ImageRequest.Builder(context)
             .data(uri)
-            .size(ART_TEXELS, ART_TEXELS)
+            .size(texels, texels)
             .scale(Scale.FILL)
             .precision(Precision.INEXACT)
             .allowHardware(false) // CPU pixel access
@@ -137,15 +137,15 @@ object ArtworkSpriteBaker {
         val result = context.imageLoader.execute(request) as? SuccessResult ?: return null
         val drawable = result.drawable
 
-        val bitmap = Bitmap.createBitmap(ART_TEXELS, ART_TEXELS, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(texels, texels, Bitmap.Config.ARGB_8888)
         try {
-            val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: ART_TEXELS
-            val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: ART_TEXELS
-            val scale = max(ART_TEXELS / intrinsicW.toFloat(), ART_TEXELS / intrinsicH.toFloat())
+            val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: texels
+            val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: texels
+            val scale = max(texels / intrinsicW.toFloat(), texels / intrinsicH.toFloat())
             val drawW = intrinsicW * scale
             val drawH = intrinsicH * scale
-            val left = (ART_TEXELS - drawW) / 2f
-            val top = (ART_TEXELS - drawH) / 2f
+            val left = (texels - drawW) / 2f
+            val top = (texels - drawH) / 2f
             drawable.setBounds(
                 left.roundToInt(),
                 top.roundToInt(),
@@ -153,8 +153,8 @@ object ArtworkSpriteBaker {
                 (top + drawH).roundToInt()
             )
             drawable.draw(Canvas(bitmap))
-            val pixels = IntArray(ART_TEXELS * ART_TEXELS)
-            bitmap.getPixels(pixels, 0, ART_TEXELS, 0, 0, ART_TEXELS, ART_TEXELS)
+            val pixels = IntArray(texels * texels)
+            bitmap.getPixels(pixels, 0, texels, 0, 0, texels, texels)
             return pixels
         } finally {
             bitmap.recycle()
