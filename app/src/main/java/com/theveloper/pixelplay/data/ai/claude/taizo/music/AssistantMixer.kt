@@ -51,6 +51,8 @@ class AssistantPickData(
     val servedX: ByteArray?,
     val year: Int,
     val genreIds: IntArray,
+    /** The scorer's probability for the pick x 10,000 (`play_event.pServedQ`); 0 for none. */
+    val pServedQ: Int = 0,
 )
 
 class AssistantPlan(
@@ -236,6 +238,7 @@ class AssistantMixer @Inject constructor(
                     whyKey = pick.whyKey, whyName = whyName, retrQ = pick.retrQ,
                     radioRank = novel?.radioRank?.takeIf { it > 0 } ?: pick.radioRank, explore = pick.explore,
                     servedX = pick.servedX, year = f?.year ?: 0, genreIds = genresOf[pick.rid] ?: IntArray(0),
+                    pServedQ = pick.pQ,
                 )
             )
         }

@@ -223,6 +223,8 @@ class BrainEventRecorder @Inject constructor(
                 route = context.route,
                 retrQ = context.retrQ,
                 radioRank = context.radioRank,
+                // The scorer's probability for the pick when it was served (4.1, for calibration); 0 for a track it did not serve.
+                pServedQ = tag?.pServedQ?.coerceIn(0, 10_000) ?: 0,
                 modelVersion = if (tag != null && tag.modelVersion >= 0) tag.modelVersion else 0,
                 servedX = com.theveloper.pixelplay.brain.ServedVector.fromHex(tag?.servedX),
             )
@@ -285,6 +287,13 @@ class BrainEventRecorder @Inject constructor(
         w.int("retrQ", c.retrQ).int("radioRank", c.radioRank).bool("shuffle", c.shuffle).bool("repeatOne", c.repeatOne)
         w.int("route", c.route)
         c.tag?.servedX?.let { w.string("sx", it) }
+        // What the list was ranked with travels too, or a play cut off by a process death loses it (and its control flag).
+        c.tag?.let { t ->
+            if (t.control) w.bool("ctrl", true)
+            if (t.modelVersion >= 0) w.int("model", t.modelVersion)
+            if (t.explore) w.bool("explore", true)
+            if (t.pServedQ > 0) w.int("pq", t.pServedQ)
+        }
         return w.endObject().toString()
     }
 
@@ -302,6 +311,10 @@ class BrainEventRecorder @Inject constructor(
             slot = int("slot", -1),
             arm = str("arm").ifEmpty { null },
             servedX = str("sx").ifEmpty { null },
+            control = m["ctrl"] == true,
+            modelVersion = int("model", -1),
+            explore = m["explore"] == true,
+            pServedQ = int("pq", 0),
         ).takeUnless { it.isEmpty }
         return FinishedPlay(
             songId = songId,

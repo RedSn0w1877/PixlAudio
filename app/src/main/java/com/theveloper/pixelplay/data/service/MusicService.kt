@@ -663,7 +663,8 @@ class MusicService : MediaLibraryService() {
     // window after a crossfade), how long that queue was, and whether the player just failed.
     private var brainLastAbsoluteIndex = -1
     private var brainLastQueueSize = 0
-    private var brainPendingErrorEnd = false
+    // The song the player just failed on: its play ends with "error", and only its own (PlayErrorMarker).
+    private val brainErrorMarker = com.theveloper.pixelplay.data.service.player.PlayErrorMarker()
     // The track a running crossfade hand-over is leaving; null when none runs.
     private var brainHandOverFromId: String? = null
     // The last jump the player reported, read by the transition that follows it in the same breath:
@@ -672,12 +673,12 @@ class MusicService : MediaLibraryService() {
     private var brainJumpFromPositionMs = 0L
     private var brainJumpToPositionMs = 0L
 
-    /** `EndReason.ERROR` once after a player error, else [reason]. */
-    private fun brainEndReason(reason: Int): Int {
-        if (!brainPendingErrorEnd) return reason
-        brainPendingErrorEnd = false
-        return com.theveloper.pixelplay.brain.EndReason.ERROR
-    }
+    /**
+     * `EndReason.ERROR` when the play that is ending now is the one the player failed on, else [reason]. Only for a play
+     * that really ends: an update of the same song must not spend the mark (see [PlayErrorMarker]).
+     */
+    private fun brainEndReason(reason: Int): Int =
+        brainErrorMarker.endReason(reason, listeningStatsTracker.openPlaySongId())
 
     /** Where this phone's audio goes, as a `Route` code. Remote sessions are named by their own code. */
     private fun brainRoute(): Int {
@@ -760,7 +761,12 @@ class MusicService : MediaLibraryService() {
             }
             return
         }
-        val endReason = brainEndReason(reasons?.end ?: com.theveloper.pixelplay.brain.EndReason.UNKNOWN)
+        // Worked out only when the play really changes: the same song's update must not spend an error mark.
+        val rawEndReason = reasons?.end ?: com.theveloper.pixelplay.brain.EndReason.UNKNOWN
+        val openSongId = listeningStatsTracker.openPlaySongId()
+        val endReason = if (openSongId != null && openSongId == songId && !forceNewSession) rawEndReason
+            else brainEndReason(rawEndReason)
+        brainErrorMarker.onPlayStarted(songId)
         val startReason = reasons?.start
             ?: if (isRestoringPlaybackSnapshot) com.theveloper.pixelplay.brain.StartReason.RESTORE
             else com.theveloper.pixelplay.brain.StartReason.UNKNOWN
@@ -1835,21 +1841,71 @@ class MusicService : MediaLibraryService() {
         PlayerTransport.ensurePrepared(engine.masterPlayer)
     }
 
-    /** A song failed: move on to the next one (a few times at most), or stop with the player pausable. */
+    /**
+     * A retry that is running: the song it is for and which path, so the song being heard again (or failing again) can be
+     * credited to it in [PlaybackRecoveryLog]. Main thread only.
+     */
+    private class PendingRecovery(val mediaId: String, val path: com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path)
+
+    private var pendingRecovery: PendingRecovery? = null
+
+    private fun onAudibleAfterRecovery(mediaId: String?) {
+        brainErrorMarker.onAudible(mediaId)
+        val pending = pendingRecovery ?: return
+        pendingRecovery = null
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(pending.path, saved = pending.mediaId == mediaId)
+    }
+
+    private fun onErrorAfterRecovery(mediaId: String?, errorCode: String) {
+        val pending = pendingRecovery ?: return
+        pendingRecovery = null
+        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(pending.path, saved = false, detail = errorCode)
+    }
+
+    /** A song failed: try it once more, move on to the next one (a few times at most), or stop with the player pausable. */
     private fun recoverFromPlaybackError(): Boolean {
         if (isPlaybackUnloadInProgress || connectSessionPlayer != null) return false
         val player = engine.masterPlayer
+        val item = player.currentMediaItem
+        val spotifyId = spotifyIdOf(item)
         val decision = playbackErrorSkipPolicy.onError(
             nowMs = SystemClock.elapsedRealtime(),
             hasNext = player.hasNextMediaItem(),
-            mediaId = player.currentMediaItem?.mediaId,
-            positionMs = player.currentPosition
+            mediaId = item?.mediaId,
+            positionMs = player.currentPosition,
+            // Only a streamed song has a stream to refresh; a local file that failed fails again.
+            streamed = spotifyId != null,
         )
         return when (decision) {
-            PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT -> {
-                // Lost the stream mid-song: prepare again, playback resumes from the same spot.
-                Timber.tag(TAG).w("Playback error mid-song: retrying in place")
-                player.prepare()
+            PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT,
+            PlaybackErrorSkipPolicy.Decision.RETRY_FRESH -> {
+                val path = if (decision == PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT) {
+                    com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.MID_SONG_RETRY
+                } else {
+                    com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.FRESH_RETRY
+                }
+                Timber.tag(TAG).w("Playback error: retrying the song with a fresh stream (%s)", path)
+                com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(path)
+                pendingRecovery = item?.mediaId?.let { PendingRecovery(it, path) }
+                val retryId = item?.mediaId
+                serviceScope.launch {
+                    // The cached URL may be the one that failed (lapsed, bound to the previous network, a refused
+                    // client): the next open resolves afresh. A server that stopped answering is started again.
+                    if (spotifyId != null) {
+                        withContext(Dispatchers.IO) {
+                            spotifyStreamProxy.forgetStream(spotifyId)
+                            if (spotifyStreamProxy.restartIfUnresponsive()) {
+                                com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(
+                                    com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.PROXY_RESTART
+                                )
+                            }
+                        }
+                    }
+                    val now = engine.masterPlayer
+                    // Still the same song and still meant to be here (not skipped or unloaded meanwhile).
+                    if (isPlaybackUnloadInProgress || connectSessionPlayer != null || now.currentMediaItem?.mediaId != retryId) return@launch
+                    now.prepare()
+                }
                 false
             }
             PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT -> {
@@ -1957,6 +2013,7 @@ class MusicService : MediaLibraryService() {
             if (isPlaying) {
                 automaticStudioManager.onSongChanged(player.currentMediaItem?.mediaId)
                 playbackErrorSkipPolicy.onPlaybackStarted()
+                onAudibleAfterRecovery(player.currentMediaItem?.mediaId)
             }
             updateNextStreamPrefetch()
             syncLocalListeningStatsFromPlayer(player)
@@ -2224,17 +2281,21 @@ class MusicService : MediaLibraryService() {
 
         override fun onPlayerError(error: PlaybackException) {
             Timber.tag(TAG).e(error, "Error en el reproductor: ")
-            // The play that failed ends with "error" in the event log, whatever moves the queue on.
-            brainPendingErrorEnd = true
             // The failed song, read before the recovery moves the index to the next one.
             val currentMediaItem = mediaSession?.player?.currentMediaItem
+            // The play that failed ends with "error" in the event log, whatever moves the queue on (unless a retry saves it).
+            brainErrorMarker.onError(currentMediaItem?.mediaId ?: engine.masterPlayer.currentMediaItem?.mediaId)
+            // A retry that ran for this song did not save it.
+            onErrorAfterRecovery(currentMediaItem?.mediaId, error.errorCodeName)
             // A pick of the engine that fails is not offered again for a while (docs/brain-spec.md, 12.3).
             val failedEnginePick =
                 com.theveloper.pixelplay.data.brain.BrainExtras.isEngineOwned(currentMediaItem?.mediaMetadata?.extras)
-            if (failedEnginePick) currentMediaItem?.mediaId?.let(autoplayController::onItemFailed)
             // A failed stream used to leave a silent IDLE player behind (and a mini player with
-            // dead buttons). Move on to the next song, or stop in a state the play button restarts.
+            // dead buttons). Try it once more, move on to the next song, or stop in a state the play button restarts.
             val skippedToNext = recoverFromPlaybackError()
+            // A retry is silent: the listener hears the song, or the next failure speaks (and marks the pick).
+            val retrying = pendingRecovery != null
+            if (failedEnginePick && !retrying) currentMediaItem?.mediaId?.let(autoplayController::onItemFailed)
             serviceScope.launch {
                 val trackTitle = currentMediaItem?.mediaMetadata?.title?.toString()
                     ?: currentMediaItem?.mediaId
@@ -2253,6 +2314,7 @@ class MusicService : MediaLibraryService() {
                     )
                 )
 
+                if (retrying) return@launch
                 // The listener did not ask for this track: when the engine's pick fails and the next one
                 // plays, nothing is said. A player that stopped still says why.
                 if (failedEnginePick && skippedToNext) return@launch

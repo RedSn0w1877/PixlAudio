@@ -96,8 +96,29 @@ class PixelPlayPoTokenProvider @Inject constructor(
         anonymousVisitorData()
     }
 
+    @Volatile
+    private var visitorDataDroppedAtMs = 0L
+
+    /**
+     * Forgets the anonymous visitorData so the next request fetches a new one; true when it did. Called when every client
+     * answered LOGIN_REQUIRED ("Sign in to confirm you're not a bot"): the cached value lived for the whole process, so once
+     * YouTube stopped accepting it every song failed until the app was restarted (handoff/2026-12-09-playback-reliability.md).
+     * At most once per [VISITOR_DATA_REFRESH_MS]: when the network itself is behind the bot check a new identity won't help,
+     * and each song would otherwise pay one more fetch and one more round of clients.
+     */
+    fun dropAnonymousVisitorData(nowMs: Long = System.currentTimeMillis()): Boolean {
+        synchronized(lock) {
+            if (nowMs - visitorDataDroppedAtMs < VISITOR_DATA_REFRESH_MS) return false
+            visitorDataDroppedAtMs = nowMs
+            cachedAnonymousVisitorData = null
+            visitorDataFailedAtMs = 0L
+            return true
+        }
+    }
+
     private companion object {
         const val VISITOR_DATA_RETRY_MS = 30_000L
+        const val VISITOR_DATA_REFRESH_MS = 60_000L
     }
 
     override fun getWebClientPoToken(videoId: String): PoTokenResult? = try {

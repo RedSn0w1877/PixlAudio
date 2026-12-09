@@ -77,6 +77,8 @@
     <string name="stream_start_timings_title">Recent stream starts</string>
     <string name="stream_start_timings_explainer">Newest first, in milliseconds: from pressing play (or skipping) to hearing the song, and where the time went.</string>
     <string name="stream_start_timings_empty">No streamed song has started since the app opened. Play one, then run the test again.</string>
+    <string name="playback_recoveries_title">Songs the app saved</string>
+    <string name="playback_recoveries_explainer">Since the app opened: what it tried when a song failed, and whether the song played after.</string>
 
     <!-- Common Text & Labels -->
     <string name="common_back">Back</string>

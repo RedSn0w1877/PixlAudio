@@ -52,13 +52,18 @@ data class BrainItemTag(
      * It rides with the queue entry and goes into the play event, so the learner trains on what the ranker saw (stage 4).
      */
     val servedX: String? = null,
+    /**
+     * The scorer's predicted probability for the pick when it was served, x 10,000 (`play_event.pServedQ`, docs/brain-spec.md 4.1, for
+     * calibration); 0 for a track the scorer did not serve. It rides with the queue entry like [servedX].
+     */
+    val pServedQ: Int = 0,
 ) {
     val isEngineOwned: Boolean get() = !chosen && arm != null && Arm.codeOf(arm) != Arm.NONE
 
     val isEmpty: Boolean
         get() = surface == null && surfaceId == null && recId == 0L && slot < 0 && arm == null &&
             whyKey == null && whyArg == null && primaryArtist == null && !chosen && retrQ < 0 && radioRank < 0 &&
-            !control && modelVersion < 0 && !explore && servedX == null
+            !control && modelVersion < 0 && !explore && servedX == null && pServedQ <= 0
 }
 
 object BrainExtras {
@@ -81,6 +86,9 @@ object BrainExtras {
 
     /** The served feature vector, as hex (stage 4): see [BrainItemTag.servedX]. */
     const val SERVED_X = "brain.sx"
+
+    /** The scorer's served probability x 10,000: see [BrainItemTag.pServedQ]. */
+    const val P_SERVED = "brain.pq"
 
     /** The name of the artist the pick is explained by ("Fans of X also play this"); display only. */
     const val WHY_ARG = "brain.whyArg"
@@ -114,6 +122,7 @@ object BrainExtras {
             modelVersion = extras.getInt(MODEL, -1),
             explore = extras.getBoolean(EXPLORE, false),
             servedX = extras.getString(SERVED_X)?.takeIf { it.length == com.theveloper.pixelplay.brain.ServedVector.BYTES * 2 },
+            pServedQ = extras.getInt(P_SERVED, 0),
         )
         return tag.takeUnless { it.isEmpty }
     }
@@ -135,6 +144,7 @@ object BrainExtras {
         if (tag.modelVersion >= 0) extras.putInt(MODEL, tag.modelVersion)
         if (tag.explore) extras.putBoolean(EXPLORE, true)
         tag.servedX?.takeIf { it.length == com.theveloper.pixelplay.brain.ServedVector.BYTES * 2 }?.let { extras.putString(SERVED_X, it) }
+        if (tag.pServedQ > 0) extras.putInt(P_SERVED, tag.pServedQ)
     }
 
     /**

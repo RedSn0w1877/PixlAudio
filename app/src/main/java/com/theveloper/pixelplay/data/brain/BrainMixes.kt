@@ -366,6 +366,7 @@ class BrainMixes @Inject constructor(
                         rid = pick.rid, row = novel.stored, arm = pick.arm, slot = items.size, whyKey = whyKey,
                         whyArg = pick.whyArg, whyName = whyName, retrQ = pick.retrQ, radioRank = novel.radioRank.takeIf { it > 0 } ?: -1, explore = pick.explore,
                         sx = pick.servedX?.let(com.theveloper.pixelplay.brain.ServedVector::toHex).orEmpty(),
+                        pq = pick.pQ,
                     )
                 )
             } else {
@@ -375,6 +376,7 @@ class BrainMixes @Inject constructor(
                         rid = pick.rid, songId = track.song.id, arm = pick.arm, slot = items.size, whyKey = whyKey,
                         whyArg = pick.whyArg, whyName = whyName, retrQ = pick.retrQ, radioRank = pick.radioRank, explore = pick.explore,
                         sx = pick.servedX?.let(com.theveloper.pixelplay.brain.ServedVector::toHex).orEmpty(),
+                        pq = pick.pQ,
                     )
                 )
             }
@@ -651,6 +653,7 @@ class BrainMixes @Inject constructor(
                 modelVersion = stored.model,
                 explore = item.explore,
                 servedX = item.sx.takeIf { it.isNotEmpty() },
+                pServedQ = item.pq,
             )
         }
         // A mix is the same all day: what is left of it is shown, a new list is drawn only when almost nothing is.

@@ -37,6 +37,8 @@ data class StoredMixItem(
     val explore: Boolean = false,
     /** The feature vector the pick was served with (hex, stage 4); empty for none. */
     val sx: String = "",
+    /** The scorer's probability for the pick x 10,000 (`play_event.pServedQ`); 0 for none. */
+    val pq: Int = 0,
 ) {
     val isOutsideLibrary: Boolean get() = songId == null
 }

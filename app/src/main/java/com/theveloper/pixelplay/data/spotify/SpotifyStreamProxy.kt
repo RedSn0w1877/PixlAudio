@@ -234,6 +234,12 @@ class SpotifyStreamProxy @Inject constructor(
         }
     }
 
+    // The spare YouTube URL goes too: it was resolved together with the one that failed.
+    override fun forgetStream(id: String) {
+        super.forgetStream(id)
+        spareYouTubeUrls.remove(id)
+    }
+
     private fun excludedStrategies(id: String): Set<String> = failuresById[id].orEmpty()
         .filter { System.currentTimeMillis() - it.atMs < 120_000L }
         .mapTo(HashSet()) { it.name }
@@ -530,13 +536,18 @@ class SpotifyStreamProxy @Inject constructor(
                 // here and the next attempt may re-match. Still set before the recursive resolve below.
                 if (rematchedAtMs.size > 256) rematchedAtMs.clear()
                 rematchedAtMs[id] = System.currentTimeMillis()
+                val rematchPath = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.REMATCH
+                com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.attempt(rematchPath)
                 if (replacement != null && replacement.videoId != videoId &&
                     CloudStreamSecurity.validateYouTubeVideoId(replacement.videoId)
                 ) {
                     Timber.d("Video $videoId unplayable; re-matched $id to ${replacement.videoId}")
                     spotifyDao.updateMatch(id, replacement.videoId, replacement.score, SpotifyMatchState.MATCHED)
-                    return resolveStreamUrl(id)
+                    return resolveStreamUrl(id).also {
+                        com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(rematchPath, saved = it != null)
+                    }
                 }
+                com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.outcome(rematchPath, saved = false, detail = "no other video")
             }
         }
         return null

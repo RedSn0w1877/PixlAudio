@@ -127,27 +127,55 @@ class PendingSeek {
  * Decides what to do when the player fails on a song. A failed song used to leave a silent,
  * IDLE player behind; now playback moves on to the next song, but gives up after a few failures
  * in a row (offline, YouTube blocked) instead of racing through the whole queue.
+ *
+ * Before moving on, a streamed song gets one more go (handoff/2026-12-09-playback-reliability.md):
+ * 17 % of the owner's plays ended in an error, nearly all at the very start of a song, and most of
+ * those causes heal on a second try with a fresh stream (a URL that lapsed while it sat in the
+ * cache, a refused client, a dropped connection, the audio server restarted, the first song failing
+ * before its queue was attached so there was no "next" to go to).
  */
 class PlaybackErrorSkipPolicy(
     private val maxConsecutiveSkips: Int = 3,
     private val windowMs: Long = 60_000L,
     private val retryInPlaceFromMs: Long = 5_000L,
 ) {
-    enum class Decision { RETRY_CURRENT, SKIP_TO_NEXT, STOP }
+    enum class Decision {
+        /** Lost the stream mid-song: prepare again from the same spot. */
+        RETRY_CURRENT,
+
+        /** Failed at its start: drop the song's cached stream and prepare it again, once. */
+        RETRY_FRESH,
+        SKIP_TO_NEXT,
+        STOP,
+    }
 
     private val failures = ArrayDeque<Long>()
     private var retriedMediaId: String? = null
+    private var freshRetriedMediaId: String? = null
 
     /**
      * A song that already played for a while and then lost its stream (a dropped connection, an
-     * expired link) is retried in place once, from where it stopped. Anything else moves on.
+     * expired link) is retried in place once, from where it stopped. A streamed song that fails at
+     * its start is tried once more with a fresh stream, unless songs have just been failing one after
+     * another (offline, a blocked network): then each retry would only double the wait. Anything else
+     * moves on.
      */
-    fun onError(nowMs: Long, hasNext: Boolean, mediaId: String? = null, positionMs: Long = 0L): Decision {
+    fun onError(
+        nowMs: Long,
+        hasNext: Boolean,
+        mediaId: String? = null,
+        positionMs: Long = 0L,
+        streamed: Boolean = false,
+    ): Decision {
         if (mediaId != null && positionMs >= retryInPlaceFromMs && retriedMediaId != mediaId) {
             retriedMediaId = mediaId
             return Decision.RETRY_CURRENT
         }
         while (failures.isNotEmpty() && nowMs - failures.first() > windowMs) failures.removeFirst()
+        if (streamed && mediaId != null && freshRetriedMediaId != mediaId && failures.isEmpty()) {
+            freshRetriedMediaId = mediaId
+            return Decision.RETRY_FRESH
+        }
         failures.addLast(nowMs)
         return if (hasNext && failures.size <= maxConsecutiveSkips) Decision.SKIP_TO_NEXT else Decision.STOP
     }

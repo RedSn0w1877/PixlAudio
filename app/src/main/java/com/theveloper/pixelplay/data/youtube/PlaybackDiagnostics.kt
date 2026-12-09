@@ -23,7 +23,12 @@ data class PlaybackDiagnosticsReport(
      * between pressing play and hearing the song. Read from memory, no network; `succeeded`
      * does not depend on it.
      */
-    val streamStarts: List<String> = emptyList()
+    val streamStarts: List<String> = emptyList(),
+    /**
+     * What the playback chain did when a song failed, since the app started, and whether it saved the song
+     * ([com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog]). From memory, no network.
+     */
+    val recoveries: List<String> = emptyList()
 ) {
     data class Step(
         val title: String,
@@ -42,6 +47,10 @@ data class PlaybackDiagnosticsReport(
         if (streamStarts.isNotEmpty()) {
             appendLine("Recent stream starts (ms, newest first):")
             streamStarts.forEach { appendLine("  $it") }
+        }
+        if (recoveries.isNotEmpty()) {
+            appendLine("Recoveries since the app started:")
+            recoveries.forEach { appendLine("  $it") }
         }
     }
 }
@@ -62,7 +71,8 @@ class PlaybackDiagnostics @Inject constructor(
     /** The chain test, plus the recorded stream-start timings (in memory, read first). */
     suspend fun run(): PlaybackDiagnosticsReport {
         val streamStarts = StreamStartTimings.recentLines()
-        return runChain().copy(streamStarts = streamStarts)
+        val recoveries = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.lines()
+        return runChain().copy(streamStarts = streamStarts, recoveries = recoveries)
     }
 
     private suspend fun runChain(): PlaybackDiagnosticsReport = withContext(Dispatchers.IO) {

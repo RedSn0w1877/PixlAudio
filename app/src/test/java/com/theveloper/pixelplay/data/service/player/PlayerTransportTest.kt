@@ -291,6 +291,139 @@ class PlaybackErrorSkipPolicyTest {
             policy.onError(2_000L, true, "b", 30_000L)
         )
     }
+
+    @Test
+    fun `a streamed song that fails at its start gets one fresh try, then moves on`() {
+        val policy = PlaybackErrorSkipPolicy()
+
+        assertEquals(
+            PlaybackErrorSkipPolicy.Decision.RETRY_FRESH,
+            policy.onError(nowMs = 1_000L, hasNext = true, mediaId = "a", positionMs = 0L, streamed = true)
+        )
+        assertEquals(
+            PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT,
+            policy.onError(nowMs = 3_000L, hasNext = true, mediaId = "a", positionMs = 0L, streamed = true)
+        )
+    }
+
+    @Test
+    fun `the first song of a tap gets its fresh try even with no queue attached yet`() {
+        // Failing before the rest of the queue was attached used to stop playback outright (no "next" to go to).
+        val policy = PlaybackErrorSkipPolicy()
+
+        assertEquals(
+            PlaybackErrorSkipPolicy.Decision.RETRY_FRESH,
+            policy.onError(nowMs = 1_000L, hasNext = false, mediaId = "a", streamed = true)
+        )
+    }
+
+    @Test
+    fun `while songs keep failing one after another there are no fresh tries, so the wait does not double`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(PlaybackErrorSkipPolicy.Decision.RETRY_FRESH, policy.onError(1_000L, true, "a", 0L, streamed = true))
+        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(2_000L, true, "a", 0L, streamed = true))
+
+        // The next song fails too within the window: skipped at once.
+        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(3_000L, true, "b", 0L, streamed = true))
+
+        // Audio again: the next failure gets its fresh try.
+        policy.onPlaybackStarted()
+        assertEquals(PlaybackErrorSkipPolicy.Decision.RETRY_FRESH, policy.onError(90_000L, true, "c", 0L, streamed = true))
+    }
+
+    @Test
+    fun `a local file is not retried`() {
+        val policy = PlaybackErrorSkipPolicy()
+
+        assertEquals(
+            PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT,
+            policy.onError(nowMs = 1_000L, hasNext = true, mediaId = "local", positionMs = 0L, streamed = false)
+        )
+    }
+}
+
+class PlayErrorMarkerTest {
+
+    private val error = com.theveloper.pixelplay.brain.EndReason.ERROR
+    private val picked = com.theveloper.pixelplay.brain.EndReason.PICKED_OTHER
+
+    @Test
+    fun `the failed song's play ends with error when the listener moves on, even after other updates`() {
+        val marker = PlayErrorMarker()
+        marker.onError("a")
+        // The service's update for the same song (IDLE after the error) does not ask for an end reason any more,
+        // and an end of another play does not spend the mark.
+        assertEquals(picked, marker.endReason(picked, endingId = "x"))
+        assertEquals(error, marker.endReason(picked, endingId = "a"))
+        // Spent: the next play's end is its own.
+        assertEquals(picked, marker.endReason(picked, endingId = "a"))
+    }
+
+    @Test
+    fun `a song heard again after a retry is not an error`() {
+        val marker = PlayErrorMarker()
+        marker.onError("a")
+        marker.onAudible("a")
+
+        assertFalse(marker.isPending)
+        assertEquals(picked, marker.endReason(picked, endingId = "a"))
+    }
+
+    @Test
+    fun `another song being heard does not take the mark back`() {
+        val marker = PlayErrorMarker()
+        marker.onError("a")
+        marker.onAudible("b")
+
+        assertEquals(error, marker.endReason(picked, endingId = "a"))
+    }
+
+    @Test
+    fun `a mark no play took is dropped when another song starts`() {
+        val marker = PlayErrorMarker()
+        marker.onError("a")
+        marker.onPlayStarted("b")
+
+        assertFalse(marker.isPending)
+    }
+
+    @Test
+    fun `an error without an id applies to the play that ends next`() {
+        val marker = PlayErrorMarker()
+        marker.onError(null)
+
+        assertEquals(error, marker.endReason(picked, endingId = "z"))
+    }
+}
+
+class PlaybackRecoveryLogTest {
+
+    @Test
+    fun `attempts and saves are counted per path, newest line first`() {
+        val log = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog
+        val path = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.FRESH_RETRY
+        log.reset()
+        log.attempt(path)
+        log.outcome(path, saved = true)
+        log.attempt(path, "403")
+        log.outcome(path, saved = false, detail = "ERROR_CODE_IO_BAD_HTTP_STATUS")
+
+        assertEquals(2 to 1, log.count(path))
+        val lines = log.lines()
+        assertEquals("fresh stream at the start: saved 1 of 2", lines.first())
+        assertEquals("fresh stream at the start: did not help (ERROR_CODE_IO_BAD_HTTP_STATUS)", lines[1])
+        log.reset()
+    }
+
+    @Test
+    fun `the event list is bounded`() {
+        val log = com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog
+        log.reset()
+        repeat(40) { log.attempt(com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.Path.URL_REFRESH, "403") }
+
+        assertEquals(1 + com.theveloper.pixelplay.data.diagnostics.PlaybackRecoveryLog.MAX_LINES, log.lines().size)
+        log.reset()
+    }
 }
 
 class QueueAttachGateTest {

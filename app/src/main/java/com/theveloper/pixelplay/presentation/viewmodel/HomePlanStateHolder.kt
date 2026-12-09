@@ -569,6 +569,7 @@ class HomePlanStateHolder @Inject constructor(
         modelVersion = shelf.model,
         explore = item.explore,
         servedX = item.sx.takeIf { it.isNotEmpty() },
+        pServedQ = item.pq,
     )
 
     // ---- playing a shelf ----------------------------------------------------------------------
