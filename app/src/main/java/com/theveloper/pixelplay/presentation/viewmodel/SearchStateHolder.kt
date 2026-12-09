@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
+import com.theveloper.pixelplay.data.network.spotify.largestImageUrl
 import android.content.Context
 import com.theveloper.pixelplay.data.database.SpotifyDao
 import com.theveloper.pixelplay.data.database.SpotifyMatchState
@@ -405,7 +406,7 @@ class SearchStateHolder @Inject constructor(
         artist = artists.orEmpty().mapNotNull { it.name?.ifBlank { null } }
             .joinToString(", ").ifBlank { "Unknown Artist" },
         album = album?.name?.ifBlank { null } ?: "Unknown Album",
-        albumArtUrl = album?.images?.firstOrNull()?.url,
+        albumArtUrl = album?.images.largestImageUrl(),
         durationMs = durationMs ?: 0L
     )
 

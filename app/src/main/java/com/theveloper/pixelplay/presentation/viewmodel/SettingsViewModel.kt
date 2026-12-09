@@ -95,7 +95,7 @@ data class SettingsUiState(
     val fullPlayerLoadingTweaks: FullPlayerLoadingTweaks = FullPlayerLoadingTweaks(),
     val showPlayerFileInfo: Boolean = true,
     // Developer Options
-    val albumArtQuality: AlbumArtQuality = AlbumArtQuality.MEDIUM,
+    val albumArtQuality: AlbumArtQuality = AlbumArtQuality.DEFAULT,
     val albumArtCacheLimitMb: Int = 200,
     val tapBackgroundClosesPlayer: Boolean = false,
     val hapticsEnabled: Boolean = true,
@@ -1499,7 +1499,7 @@ class SettingsViewModel @Inject constructor(
     // ===== Developer Options =====
 
     val albumArtQuality: StateFlow<AlbumArtQuality> = userPreferencesRepository.albumArtQualityFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumArtQuality.MEDIUM)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumArtQuality.DEFAULT)
 
     val useSmoothCorners: StateFlow<Boolean> = userPreferencesRepository.useSmoothCornersFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)

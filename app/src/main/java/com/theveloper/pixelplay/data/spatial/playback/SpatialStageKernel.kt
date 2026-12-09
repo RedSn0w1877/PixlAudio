@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.spatial.playback
 
+import com.theveloper.pixelplay.data.spatial.SpatialProfile
 import java.util.Arrays
 import kotlin.math.abs
 import kotlin.math.tanh
@@ -33,7 +34,17 @@ internal class SpatialStageKernel(
     val maxBlock: Int = DEFAULT_MAX_BLOCK,
     /** §7 Headroom: the soft limiter on the stage's output. Off only to compare with the reference (the golden file). */
     private val limitOutput: Boolean = true,
+    /**
+     * Surround's fuller layer ([SurroundFullness], owner 2026-12-09) on the Surround preset. The app's own, not the
+     * worker's: off with the reference ([limitOutput] false), so the golden test still compares the table alone.
+     */
+    enhanceSurround: Boolean = limitOutput,
 ) {
+
+    private val fuller: SurroundFullness? = if (enhanceSurround) SurroundFullness() else null
+
+    /** The fuller layer ran on the last block (else its state is stale and starts from silence). */
+    private var fullerWarm = false
 
     // High band (FIR input), as left + right and left - right.
     private var firSize = 0
@@ -197,6 +208,8 @@ internal class SpatialStageKernel(
         dryDelay = want?.lowDelay ?: 0
         mixStep = defaultStep
         fastUntilSettled = false
+        fuller?.reset()
+        fullerWarm = false
     }
 
     /**
@@ -229,6 +242,7 @@ internal class SpatialStageKernel(
             mixWet(outL, outR, n, p)
         } else {
             copyDry(outL, outR, n)
+            fullerWarm = false
         }
         t += n
         if (mix >= 1f && mixTarget >= 1f) dryDelay = p.lowDelay
@@ -431,14 +445,35 @@ internal class SpatialStageKernel(
         val dryDelay = dryDelay
         val limit = limitOutput
         val start = t
+        // The table's wet signal, into accL / accR (each slot is read before it is written).
+        for (j in 0 until n) {
+            val lq = (start + j - lowDelay) and mask
+            val sj = s[j]
+            val dj = d[j]
+            l[j] = gain * (sj + dj + l[j] + lowL[lq])
+            r[j] = gain * (sj - dj + r[j] + lowR[lq])
+        }
+        val fuller = fuller
+        if (fuller != null && p.profile == SpatialProfile.SURROUND) {
+            // The dry input lined up with the wet (delayed by lowDelay), into accS / accD (free now).
+            for (j in 0 until n) {
+                val lq = (start + j - lowDelay) and mask
+                s[j] = dryL[lq]
+                d[j] = dryR[lq]
+            }
+            fuller.configure(p.sampleRate)
+            if (!fullerWarm) fuller.reset()
+            fuller.process(l, r, s, d, n)
+            fullerWarm = true
+        } else {
+            fullerWarm = false
+        }
         var m = mix
         val target = mixTarget
         val step = mixStep
         for (j in 0 until n) {
-            val a = start + j
-            val lq = (a - lowDelay) and mask
-            var wl = gain * (s[j] + d[j] + l[j] + lowL[lq])
-            var wr = gain * (s[j] - d[j] + r[j] + lowR[lq])
+            var wl = l[j]
+            var wr = r[j]
             if (limit) {
                 wl = softLimit(wl)
                 wr = softLimit(wr)
@@ -448,7 +483,7 @@ internal class SpatialStageKernel(
                 outL[j] = wl
                 outR[j] = wr
             } else {
-                val dq = (a - dryDelay) and mask
+                val dq = (start + j - dryDelay) and mask
                 val dl = dryL[dq]
                 val dr = dryR[dq]
                 outL[j] = dl + m * (wl - dl)

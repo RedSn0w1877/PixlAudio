@@ -83,10 +83,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * Spatial audio's sheet (cloud-audio-spec §6.5): the status line for the current song, Off and the six profiles with
- * their one-liners, and under the list the quiet line about level. Picking a row applies at once (the holder only
- * stores it; the player and the cloud side react to the stored value) and the sheet stays open, so profiles can be
- * compared by ear. It collects only while it is shown.
+ * Spatial audio's sheet (cloud-audio-spec §6.5): the status line for the current song, Off and Surround (the one profile
+ * left, owner 2026-12-09) with their one-liners, and under the list the line about level. Picking a row applies at
+ * once (the holder only stores it; the player and the cloud side react to the stored value) and the sheet stays open,
+ * so Off and Surround can be compared by ear. It collects only while it is shown.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -154,7 +154,7 @@ internal fun SpatialAudioSheetContent(
             SpatialStatusCard(line = statusLine)
         }
         item(key = "choices", contentType = "choices") {
-            // One selectable group for TalkBack ("1 of 7"); seven fixed rows need no lazy items of their own.
+            // One selectable group for TalkBack ("1 of 2"): Off and Surround, fixed rows with no lazy items of their own.
             Column(
                 modifier = Modifier.fillMaxWidth().selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
@@ -460,7 +460,7 @@ private fun SpatialAudioSheetOnDevicePreview() {
     MaterialTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             SpatialAudioSheetContent(
-                selected = SpatialProfile.HALL,
+                selected = SpatialProfile.SURROUND,
                 statusLine = SpatialStatusLine.ON_PHONE_FOR_NOW,
                 onSelect = {},
             )
@@ -474,7 +474,7 @@ private fun SpatialAudioSheetHeadphonesOnlyPreview() {
     MaterialTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             SpatialAudioSheetContent(
-                selected = SpatialProfile.STUDIO,
+                selected = SpatialProfile.SURROUND,
                 statusLine = SpatialStatusLine.HEADPHONES_ONLY,
                 onSelect = {},
             )

@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.spotify
 
+import com.theveloper.pixelplay.data.network.spotify.largestImageUrl
 import com.theveloper.pixelplay.data.database.AlbumEntity
 import com.theveloper.pixelplay.data.database.ArtistEntity
 import com.theveloper.pixelplay.data.database.MusicDao
@@ -390,7 +391,7 @@ class SpotifyRepository @Inject constructor(
                 entity = SpotifyPlaylistEntity(
                     id = id,
                     name = name,
-                    coverUrl = playlist.images?.firstOrNull()?.url,
+                    coverUrl = playlist.images.largestImageUrl(),
                     songCount = (playlist.items?.total ?: playlist.tracks?.total) ?: previous?.songCount ?: 0,
                     lastSyncTime = previous?.lastSyncTime ?: 0L
                 ),
@@ -1303,7 +1304,7 @@ class SpotifyRepository @Inject constructor(
             album = track.album?.name?.ifBlank { null } ?: "Unknown Album",
             albumId = track.album?.id,
             durationMs = track.durationMs ?: 0L,
-            albumArtUrl = track.album?.images?.firstOrNull()?.url,
+            albumArtUrl = track.album?.images.largestImageUrl(),
             isrc = track.externalIds?.isrc,
             dateAdded = parseAddedAt(addedAt),
             genre = genre

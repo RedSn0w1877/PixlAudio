@@ -26,32 +26,24 @@ import kotlinx.collections.immutable.toImmutableList
 /** The words the UI shows for profiles and status lines (§6.5): one string resource each. */
 object SpatialAudioUi {
 
-    /** The sheet's choices, in order: Off, then the six profiles in the spec's order (§6.5). */
-    val choiceOrder: ImmutableList<SpatialProfile?> = (listOf<SpatialProfile?>(null) + SpatialProfile.entries).toImmutableList()
+    /**
+     * The sheet's choices, in order: Off, then Surround. Owner 2026-12-09: Surround is the only profile left, so the
+     * sheet is Spatial audio on or off.
+     */
+    val choiceOrder: ImmutableList<SpatialProfile?> = persistentListOf(null, SpatialProfile.SELECTABLE)
 
-    /** A profile's name (§6.5; `hall` is "Concert Hall"), or "Off" for null. */
+    /**
+     * A profile's name, or "Off" for null. Every profile is "Surround": the retired ones only still exist as wire ids
+     * (a stored pick of one plays as Surround).
+     */
     @StringRes
-    fun nameRes(profile: SpatialProfile?): Int = when (profile) {
-        null -> R.string.spatial_ui_off
-        SpatialProfile.STUDIO -> R.string.spatial_ui_profile_studio
-        SpatialProfile.WIDE -> R.string.spatial_ui_profile_wide
-        SpatialProfile.INTIMATE -> R.string.spatial_ui_profile_intimate
-        SpatialProfile.HALL -> R.string.spatial_ui_profile_hall
-        SpatialProfile.SURROUND -> R.string.spatial_ui_profile_surround
-        SpatialProfile.NIGHT -> R.string.spatial_ui_profile_night
-    }
+    fun nameRes(profile: SpatialProfile?): Int =
+        if (profile == null) R.string.spatial_ui_off else R.string.spatial_ui_profile_surround
 
-    /** A profile's one-liner (§6.5), or Off's own ("The normal stereo sound."). */
+    /** Surround's one-liner, or Off's own ("The normal stereo sound."). */
     @StringRes
-    fun lineRes(profile: SpatialProfile?): Int = when (profile) {
-        null -> R.string.spatial_ui_off_line
-        SpatialProfile.STUDIO -> R.string.spatial_ui_profile_studio_line
-        SpatialProfile.WIDE -> R.string.spatial_ui_profile_wide_line
-        SpatialProfile.INTIMATE -> R.string.spatial_ui_profile_intimate_line
-        SpatialProfile.HALL -> R.string.spatial_ui_profile_hall_line
-        SpatialProfile.SURROUND -> R.string.spatial_ui_profile_surround_line
-        SpatialProfile.NIGHT -> R.string.spatial_ui_profile_night_line
-    }
+    fun lineRes(profile: SpatialProfile?): Int =
+        if (profile == null) R.string.spatial_ui_off_line else R.string.spatial_ui_profile_surround_line
 
     /** The sheet's status line (§6.5: "Every state has one"), or null for [SpatialStatusLine.NONE]: no line at all. */
     @StringRes

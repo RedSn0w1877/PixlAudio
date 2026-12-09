@@ -57,9 +57,12 @@ class SpatialSettingsRepository @Inject constructor(
     /** The settings right now (one read of the store). */
     suspend fun current(): SpatialSettings = settings.first()
 
-    /** `spatial.profile` (§6.1): [profile], or null for `off`. */
+    /**
+     * `spatial.profile` (§6.1): Surround for any [profile] (the only one left to pick, owner 2026-12-09), or `off` for
+     * null.
+     */
     suspend fun setProfile(profile: SpatialProfile?) {
-        dataStore.edit { it[Keys.PROFILE] = profile?.id ?: SpatialProfile.OFF_ID }
+        dataStore.edit { it[Keys.PROFILE] = profile?.let { SpatialProfile.SELECTABLE.id } ?: SpatialProfile.OFF_ID }
     }
 
     /**
@@ -121,7 +124,8 @@ class SpatialSettingsRepository @Inject constructor(
         val stored = preferences.asMap()
         val capUsd = stored[Keys.MONTHLY_CAP_USD] as? Int
         return SpatialSettings(
-            profile = SpatialProfile.fromId(stored[Keys.PROFILE] as? String),
+            // A retired profile (Studio, Wide, Intimate, Concert Hall, Night) reads as Surround: owner 2026-12-09.
+            profile = SpatialProfile.fromStoredId(stored[Keys.PROFILE] as? String),
             routeMode = SpatialRouteMode.fromId(stored[Keys.ROUTE] as? String),
             cloud = stored[Keys.CLOUD] as? Boolean ?: builtInCloud.isBundled,
             prepareAhead = stored[Keys.PREPARE_AHEAD] as? Boolean ?: SpatialSettings.DEFAULT_PREPARE_AHEAD,
