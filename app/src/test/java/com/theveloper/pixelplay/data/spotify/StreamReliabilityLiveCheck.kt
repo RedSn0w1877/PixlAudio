@@ -282,8 +282,9 @@ class StreamReliabilityLiveCheck {
             every { trustedHosts } returns emptySet()
             coEvery { resolve(any()) } returns null
         }
+        var lastChain: ChainedYouTubeStreamResolver? = null
         fun proxy(quality: AudioQuality) = SpotifyStreamProxy(
-            http, dao, matcher, chained(quality), newPipe, piped, SpotiFLACClient(http), prefs(quality), ephemeral
+            http, dao, matcher, chained(quality).also { lastChain = it }, newPipe, piped, SpotiFLACClient(http), prefs(quality), ephemeral
         ).also { check(runBlocking { it.ensureReady(10_000L) }) }
 
         note("# Stream reliability live check, ${java.time.LocalDate.now()}")
@@ -321,6 +322,7 @@ class StreamReliabilityLiveCheck {
                 val tap = read64k(staleProxy.getProxyUrl(song.spotifyId))
                 staleTaps += tap
                 note("stale identity ${song.title}: ${tap.result} ${tap.ms} ms")
+                if (staleTaps.size == 1) note("  clients: ${lastChain?.lastAttempts?.joinToString(" | ")}")
             }
         } finally {
             staleProxy.stop()
