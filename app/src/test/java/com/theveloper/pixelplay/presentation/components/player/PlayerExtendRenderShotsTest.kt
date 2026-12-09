@@ -195,7 +195,7 @@ private fun paintSea(w: Int, h: Int): Bitmap {
     p.color = 0x66FFF1EA
     for (i in 0 until 7) c.drawOval(w * (0.05f + i * 0.14f), h * (0.15f + (i % 3) * 0.04f), w * (0.30f + i * 0.14f), h * (0.19f + (i % 3) * 0.04f), p)
     // Water: light teal at the surface, deep teal-black at the bottom.
-    p.shader = LinearGradient(0f, horizon, 0f, h.toFloat(), intArrayOf(0xFF3E8C95.toInt(), 0xFF1F6E78.toInt(), 0xFF0D3D47.toInt(), 0xFF062A33.toInt()), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
+    p.shader = LinearGradient(0f, horizon, 0f, h.toFloat(), intArrayOf(0xFF4A9AA2.toInt(), 0xFF2A7F89.toInt(), 0xFF155A64.toInt(), 0xFF0C4650.toInt()), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
     c.drawRect(0f, horizon, w.toFloat(), h.toFloat(), p)
     // Waves.
     p.shader = null

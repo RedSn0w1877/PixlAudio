@@ -10,8 +10,9 @@ import kotlin.math.roundToInt
  * the album smaller"). The sharp cover is a full-width square at the very top (edge to edge, under
  * the status bar and the header), at its natural size: no zoom to the player's height. Below it the
  * same picture carries on down to the bottom edge, blurred: a lightly blurred copy, aligned texel
- * for texel with the sharp square and mirrored past its bottom edge, melts in over the square's
- * lower part, and a heavily blurred copy takes over below it. Real colours only: no saturation
+ * for texel with the sharp square, melts in over the square's lower part, and a heavily blurred copy
+ * takes over below it. Past the square both go on as the picture's reflection for
+ * [REFLECT_FRACTION] of its height, then their last row runs straight down to the bottom. Real colours only: no saturation
  * boost, no colour bands, no tint. The only other thing drawn is a mild neutral darkening under the
  * header buttons and behind the song block, for legibility.
  *
@@ -86,6 +87,16 @@ internal object PlayerFullBleed {
 
     /** Side, in texels, of the decoded cover the copies are blurred from (and of a video frame grab). */
     const val BLUR_TEXELS = 128
+
+    /**
+     * How far below the picture its blurred copies go on as its reflection (a fraction of its
+     * height); from there the last reflected row carries on straight down to the bottom edge, so a
+     * tall screen never shows the top of the picture again near its bottom.
+     */
+    const val REFLECT_FRACTION = 0.30f
+
+    /** [REFLECT_FRACTION] of a [size]-row copy, in rows (at least 1). */
+    fun reflectRows(size: Int): Int = max(1, (size * REFLECT_FRACTION).roundToInt()).coerceAtMost(max(1, size))
 
     /**
      * The bottom scrim as gradient stops over its own height [heightPx], which starts [leadPx]

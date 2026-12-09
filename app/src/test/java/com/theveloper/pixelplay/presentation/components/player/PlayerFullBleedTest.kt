@@ -17,6 +17,15 @@ class PlayerFullBleedTest {
     }
 
     @Test
+    fun `the copies reflect for 30 percent of the picture, then run straight down`() {
+        assertEquals(38, PlayerFullBleed.reflectRows(128))
+        assertEquals(1, PlayerFullBleed.reflectRows(1))
+        assertEquals(1, PlayerFullBleed.reflectRows(0))
+        // The deep copy is opaque before the reflection runs out, so the straight run is all deep blur.
+        assertTrue(PlayerFullBleed.STILL.deepEnd >= 1f + PlayerFullBleed.REFLECT_FRACTION)
+    }
+
+    @Test
     fun `the rendition only needs the drawn short side - the screen width`() {
         assertEquals(1080, PlayerFullBleed.videoShortSidePx(1080, 2400, 0.75f))
         assertEquals(1080, PlayerFullBleed.videoShortSidePx(1080, 2400, 1f))

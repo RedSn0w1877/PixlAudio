@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.PorterDuff
 import android.graphics.Shader
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -45,7 +46,10 @@ import timber.log.Timber
  * frame and look the same on API 30 (minSdk). The upscale is part of the softening.
  */
 
-/** The two blurred copies of one picture (opaque, [PlayerFullBleed.BLUR_TEXELS]², real colours). */
+/**
+ * The two blurred copies of one picture (opaque, real colours): [PlayerFullBleed.BLUR_TEXELS] wide,
+ * the picture's rows then [PlayerFullBleed.reflectRows] of them mirrored below.
+ */
 @Immutable
 internal class PlayerCoverBlur(val key: String, val soft: Bitmap, val deep: Bitmap)
 
@@ -92,15 +96,32 @@ internal object PlayerCoverBlurBaker {
     fun bakePixels(key: String, art: IntArray, size: Int): PlayerCoverBlur {
         val softSigma = PlayerFullBleed.SOFT_SIGMA_FRACTION * size
         val deepSigma = PlayerFullBleed.DEEP_SIGMA_FRACTION * size
-        // opaque = mirrored edges, the same MIRROR tiling the copies are drawn with, so the seam
-        // at the picture's bottom edge (where the continuation turns into its reflection) is invisible.
+        // opaque = mirrored edges, so the blur at the picture's bottom edge already is the blur of
+        // the picture continuing as its own reflection: extending it below is seamless.
         val soft = SpriteBlur.bakeSprite(art, size, 0, softSigma, opaque = true)
         val deep = SpriteBlur.bakeSprite(art, size, 0, deepSigma, opaque = true)
+        val reflect = PlayerFullBleed.reflectRows(size)
         return PlayerCoverBlur(
             key = key,
-            soft = Bitmap.createBitmap(soft, size, size, Bitmap.Config.ARGB_8888),
-            deep = Bitmap.createBitmap(deep, size, size, Bitmap.Config.ARGB_8888),
+            soft = extendedBitmap(soft, size, reflect),
+            deep = extendedBitmap(deep, size, reflect),
         ).also { cache.put(key, it) }
+    }
+
+    /**
+     * The [size]² blurred [pixels] with their last [reflect] rows mirrored below them: the
+     * continuation is drawn with CLAMP, so the picture reflects for a short while, then its last
+     * extended row (the picture's row size - reflect, blurred) carries on to the bottom edge
+     * instead of the whole picture repeating upside down (sky at the bottom of a sea cover).
+     */
+    private fun extendedBitmap(pixels: IntArray, size: Int, reflect: Int): Bitmap {
+        val rows = size + reflect
+        val out = IntArray(size * rows)
+        System.arraycopy(pixels, 0, out, 0, size * size)
+        for (k in 0 until reflect) {
+            System.arraycopy(pixels, (size - 1 - k) * size, out, (size + k) * size, size)
+        }
+        return Bitmap.createBitmap(out, size, rows, Bitmap.Config.ARGB_8888)
     }
 }
 
@@ -208,13 +229,17 @@ private fun continuationBrushes(
 )
 
 /**
- * [bitmap] stretched over the [width]×[areaHeight] picture at the top (so it lines up with it),
- * mirrored below it, and shown only where the vertical mask is opaque: clear above [rampStart],
- * opaque from [rampEnd] down.
+ * [bitmap] (square picture + its reflected rows) scaled so its square lines up with the
+ * [width]×[areaHeight] picture at the top, the reflection and then its last row carrying on below,
+ * shown only where the vertical mask is opaque: clear above [rampStart], opaque from [rampEnd] down.
  */
 private fun maskedCopy(bitmap: Bitmap, width: Float, areaHeight: Float, rampStart: Float, rampEnd: Float): Brush {
-    val image = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR).apply {
-        setLocalMatrix(Matrix().apply { setScale(width / bitmap.width, areaHeight / bitmap.height) })
+    val side = bitmap.width.toFloat()
+    val image = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        setLocalMatrix(Matrix().apply { setScale(width / side, areaHeight / side) })
+        // Bilinear, explicitly: inside a ComposeShader the paint's filter flag isn't always honoured,
+        // and nearest sampling shows the 128 px copy's texels as steps.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) filterMode = BitmapShader.FILTER_MODE_LINEAR
     }
     // Smoothstep over five stops, so neither end of the ramp shows as a line.
     val mask = LinearGradient(
