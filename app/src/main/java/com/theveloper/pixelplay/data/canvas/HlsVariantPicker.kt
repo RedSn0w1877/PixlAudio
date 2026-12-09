@@ -21,7 +21,7 @@ object HlsVariantPicker {
         val isAvc: Boolean get() = codecs.contains("avc1", ignoreCase = true)
     }
 
-    /** Short sides this close (fraction) count as the same size when nothing is sharp enough. */
+    /** Short sides this close (fraction) count as the same size, so the cheaper one wins. */
     const val SAME_SIZE_TOLERANCE = 0.02f
 
     private val ATTRIBUTE = Regex("""([A-Z0-9-]+)=("[^"]*"|[^,]*)""")
@@ -64,12 +64,16 @@ object HlsVariantPicker {
     fun pick(variants: List<Variant>, targetShortSidePx: Int): Variant? {
         if (variants.isEmpty()) return null
         val pool = variants.filter { it.isAvc }.ifEmpty { variants }
-        val sharp = pool.filter { it.shortSide >= targetShortSidePx }
+        // "Sharp enough" and "same size" both allow [SAME_SIZE_TOLERANCE]: the player draws a tall
+        // video 1080 px wide on a 1080 px phone, and a 1078x1438 at 4 Mbps must win over a
+        // 1080x1440 at 14 Mbps there (both seen live on 2026-12-04).
+        val sharp = pool.filter { it.shortSide >= targetShortSidePx * (1f - SAME_SIZE_TOLERANCE) }
         return if (sharp.isNotEmpty()) {
-            sharp.minWith(compareBy<Variant> { it.shortSide }.thenBy { it.bandwidth })
+            val smallest = sharp.minOf { it.shortSide }
+            sharp.filter { it.shortSide <= smallest * (1f + SAME_SIZE_TOLERANCE) }
+                .minWith(compareBy<Variant> { it.bandwidth }.thenBy { it.shortSide })
         } else {
-            // None is sharp enough (the full-bleed player wants ~1800 px): the cheapest of the
-            // largest. "Largest" allows [SAME_SIZE_TOLERANCE], so a 1080x1440 at 14 Mbps never wins
+            // None is sharp enough: the cheapest of the largest. "Largest" allows [SAME_SIZE_TOLERANCE], so a 1080x1440 at 14 Mbps never wins
             // over a 1078x1438 at 4 Mbps (seen live on 2026-12-04).
             val largest = pool.maxOf { it.shortSide }
             pool.filter { it.shortSide >= largest * (1f - SAME_SIZE_TOLERANCE) }
