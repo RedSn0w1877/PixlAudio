@@ -69,7 +69,7 @@ jobs:
       # The lyrics render shots (LyricsRenderShotsTest: Robolectric + Roborazzi PNGs, looked at, not compared).
       - name: Upload lyrics render shots
         if: always()
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: lyrics-render-shots
           path: app/build/outputs/roborazzi/
@@ -78,7 +78,7 @@ jobs:
 
       - name: Upload unit test reports
         if: failure()
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: unit-test-reports
           path: |
@@ -97,7 +97,7 @@ jobs:
         run: ./gradlew :app:assembleDebug -Ppixelplay.enableAbiSplits=true
 
       - name: Upload arm64 debug APK
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: pixlaudio-arm64-debug-apk
           path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
