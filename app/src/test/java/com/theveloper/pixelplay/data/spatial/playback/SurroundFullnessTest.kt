@@ -16,9 +16,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Surround's fuller layer ([SurroundFullness], owner 2026-12-09) through the whole stage, fully wet: as loud as stereo
- * (K-weighted, within 1 dB), balanced between the ears, never over -1 dBFS (and never over full scale between samples)
- * on full-scale input, a mono sum that keeps its level, and the stage's latency unchanged.
+ * Surround's Apple AirPods Pro–inspired HRTF layer ([SurroundFullness]) through the whole stage, fully wet:
+ * as loud as stereo (K-weighted, within 1 dB), balanced between the ears, forward/clear center vocals, wider
+ * than the table alone, never clipping on full-scale input (sample peak <= [SurroundFullness.CEILING] and 4x
+ * true peak < 1.0) without slow gain-pumping, a mono sum that keeps its level, and unchanged stage latency.
  */
 class SurroundFullnessTest {
 
@@ -306,5 +307,65 @@ class SurroundFullnessTest {
         fuller.process(zl, zr, FloatArray(n), FloatArray(n), n)
         assertTrue(zl.all { it == 0f } && zr.all { it == 0f }, "silence in, silence out after a reset")
         assertEquals(1f, fuller.limiterGain)
+    }
+
+    @Test
+    fun `center vocals are louder and more forward than the table alone`() {
+        val rate = 48_000
+        val frames = rate * 2
+        // Multi-tone vocal-presence band (1.2–4.0 kHz) avoids single-frequency comb-filter lottery while
+        // measuring true perceptual center-vocal projection over the plain table.
+        val freqs = doubleArrayOf(1200.0, 1700.0, 2200.0, 2800.0, 3400.0, 4000.0)
+        val scale = 0.2 / freqs.size
+        val vocal = FloatArray(frames) { i ->
+            var sum = 0.0
+            for (f in freqs) sum += sin(2 * PI * f * i / rate)
+            (scale * sum).toFloat()
+        }
+        val input = Stereo(vocal, vocal.copyOf())
+        val plain = surround(input, rate, fuller = false)
+        val fuller = surround(input, rate, fuller = true)
+        val plainDb = monoLoudness(plain, rate, rate / 2)
+        val fullerDb = monoLoudness(fuller, rate, rate / 2)
+        assertTrue(fullerDb - plainDb >= 3.5, "vocal presence lift ${fullerDb - plainDb} dB over plain table")
+    }
+
+    @Test
+    fun `loud playback stays punchy without slow pumping after a transient`() {
+        val rate = 48_000
+        val fuller = SurroundFullness()
+        fuller.configure(rate)
+        val zeros = FloatArray(rate / 10)
+        // 100 ms of loud 1 kHz stereo audio below soft knee: true-peak guard must stay completely open.
+        val steadyFrames = rate / 10
+        val steadyL = FloatArray(steadyFrames) { (0.62 * sin(2 * PI * 1000.0 * it / rate)).toFloat() }
+        val steadyR = steadyL.copyOf()
+        fuller.process(steadyL, steadyR, zeros, zeros, steadyFrames)
+        assertTrue(fuller.limiterGain >= 0.999f, "guard should stay inactive on clean loud audio: ${fuller.limiterGain}")
+
+        // 5 ms full-scale square burst on the left ear only, followed by 25 ms of steady audio.
+        val burstFrames = rate / 200
+        val burstL = FloatArray(burstFrames) { sign(sin(2 * PI * 997.0 * it / rate)).toFloat() }
+        val burstR = FloatArray(burstFrames) { (0.62 * sin(2 * PI * 1000.0 * it / rate)).toFloat() }
+        fuller.process(burstL, burstR, FloatArray(burstFrames), FloatArray(burstFrames), burstFrames)
+
+        // 25 ms later (5x ISP_RELEASE_MS), the micro-guard has recovered — no 80 ms mushy mix ducking.
+        val tailFrames = rate / 40
+        val tailL = FloatArray(tailFrames) { (0.62 * sin(2 * PI * 1000.0 * it / rate)).toFloat() }
+        val tailR = tailL.copyOf()
+        fuller.process(tailL, tailR, FloatArray(tailFrames), FloatArray(tailFrames), tailFrames)
+        assertTrue(fuller.limiterGain >= 0.98f, "guard should recover rapidly after transient: ${fuller.limiterGain}")
+    }
+
+    @Test
+    fun `left-panned content stays anchored to the left side of the virtual stage`() {
+        val rate = 48_000
+        val frames = rate * 2
+        val p = pink(frames, 7)
+        val input = Stereo(FloatArray(frames) { (0.15 * p[it]).toFloat() }, FloatArray(frames))
+        val out = surround(input, rate)
+        val leftPower = meanSquare(out.l, rate / 2)
+        val rightPower = meanSquare(out.r, rate / 2)
+        assertTrue(leftPower > rightPower * 2.0, "left power $leftPower should clearly exceed right power $rightPower")
     }
 }
