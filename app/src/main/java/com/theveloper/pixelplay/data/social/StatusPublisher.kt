@@ -160,6 +160,14 @@ class StatusPublisher @Inject constructor(
         }
     }
 
+    /** This week's minutes for the listener's own eyes (Home, Friends), whether or not sharing is on. Writes nothing. */
+    suspend fun refreshMyMinutes() {
+        if (!auth.isLoggedIn.value) return
+        runCatching { myWeek.minutesThisWeek(System.currentTimeMillis()) }
+            .onSuccess { _myMinutes.value = it }
+            .onFailure { Timber.tag(TAG).w(it, "week minutes not read") }
+    }
+
     /** Signed out of Spotify. */
     fun onSignedOut() {
         pending?.cancel()

@@ -2740,6 +2740,11 @@ class MusicService : MediaLibraryService() {
                 snapshotItem.mediaId.startsWith("external:")
             )
             putString(MediaItemBuilder.EXTERNAL_EXTRA_CONTENT_URI, item.uri)
+            if (item.uri.startsWith("spotify://")) {
+                item.uri.removePrefix("spotify://").substringBefore('?').trim('/').takeIf { it.isNotBlank() }?.let {
+                    putString(MediaItemBuilder.EXTERNAL_EXTRA_SPOTIFY_ID, it)
+                }
+            }
             snapshotItem.albumTitle?.takeIf { it.isNotBlank() }?.let {
                 putString(MediaItemBuilder.EXTERNAL_EXTRA_ALBUM, it)
             }

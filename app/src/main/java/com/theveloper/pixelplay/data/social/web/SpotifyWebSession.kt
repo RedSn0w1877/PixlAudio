@@ -74,10 +74,14 @@ class SpotifyWebSession @Inject constructor(
         prefs.edit().remove(KEY_SP_DC).apply()
         _isConnected.value = false
         _expired.value = false
-        // The WebView's own copy too, so the next sign-in starts clean.
+        // The WebView's own copy too, so the next sign-in starts clean. Use https:// URLs with
+        // Secure so Chromium reliably expires Spotify's Secure sp_dc cookie.
         runCatching {
-            CookieManager.getInstance().setCookie(".spotify.com", "sp_dc=; Max-Age=0; Path=/; Domain=.spotify.com")
-            CookieManager.getInstance().flush()
+            val cm = CookieManager.getInstance()
+            cm.setCookie("https://spotify.com/", "sp_dc=; Max-Age=0; Path=/; Domain=.spotify.com; Secure")
+            cm.setCookie("https://open.spotify.com/", "sp_dc=; Max-Age=0; Path=/; Secure")
+            cm.setCookie("https://accounts.spotify.com/", "sp_dc=; Max-Age=0; Path=/; Secure")
+            cm.flush()
         }
     }
 

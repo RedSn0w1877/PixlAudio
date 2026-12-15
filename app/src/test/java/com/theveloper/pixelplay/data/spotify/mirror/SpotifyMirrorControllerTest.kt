@@ -154,4 +154,58 @@ class SpotifyMirrorControllerTest {
         c.tick(3_000)
         assertThat(c.onLocal(null, false, 0, 5_000)).containsExactly(MirrorCommand.Pause)
     }
+
+    @Test
+    fun `resuming when the mirror device went inactive re-sends Play instead of yielding`() {
+        val c = ready()
+        c.onLocal("a", true, 0, 0)
+        c.tick(3_000) // Play sent at 3s
+        c.onLocal("a", false, 15_000, 15_000) // paused for 45s
+        assertThat(c.onLocal("a", true, 15_000, 60_000))
+            .containsExactly(MirrorCommand.Resume, MirrorCommand.Seek(15_000)).inOrder()
+        // Resume notices getCurrentState() == null and emits gone right away.
+        assertThat(c.onRemoteGone(60_100)).isEmpty() // waits startDelayMs from resume
+        assertThat(c.tick(63_500)).containsExactly(MirrorCommand.Play("a", uriA, 18_500))
+    }
+
+    @Test
+    fun `relinked track URI does not pause itself after the grace window`() {
+        val c = ready()
+        val relinked = "spotify:track:1111111111111111111111"
+        c.onLocal("a", true, 0, 0)
+        c.tick(3_000)
+        // Initial state carries linked_from = uriA.
+        assertThat(c.onRemoteState(relinked, paused = false, positionMs = 3_500, nowMs = 3_500, linkedUri = uriA)).isEmpty()
+        // Later poll omits linked_from after playGraceMs has elapsed: still recognized as our track.
+        assertThat(c.onRemoteState(relinked, paused = false, positionMs = 20_000, nowMs = 20_000, linkedUri = null)).isEmpty()
+        assertThat(c.isMirroring).isTrue()
+    }
+
+    @Test
+    fun `onPlayDispatched extends the grace window past network and transfer latency`() {
+        val c = ready()
+        c.onLocal("a", true, 0, 0)
+        c.tick(3_000) // Play started at 3s
+        c.onPlayDispatched("a", 8_000) // network + transfer finished at 8s
+        // Initial paused=true while EME buffers at 16s is still inside grace (8s + 12s = 20s).
+        c.onRemoteState(uriA, paused = true, positionMs = 8_000, nowMs = 16_000)
+        assertThat(c.isMirroring).isTrue()
+    }
+
+    @Test
+    fun `delayed report from the previous track during skip grace is not adopted as the new track`() {
+        val c = ready()
+        val relinkedB = "spotify:track:2222222222222222222222"
+        c.onLocal("a", true, 0, 0)
+        c.tick(3_000) // Play a
+        c.onLocal("b", true, 0, 10_000) // Skip to b
+        assertThat(c.tick(13_000)).containsExactly(MirrorCommand.Play("b", uriB, 3_000))
+        // Delayed report from song a arrives during song b's grace window.
+        assertThat(c.onRemoteState(uriA, paused = false, positionMs = 13_000, nowMs = 13_500)).isEmpty()
+        // Then song b starts with a relinked URI (without linked_from): it should be adopted cleanly.
+        assertThat(c.onRemoteState(relinkedB, paused = false, positionMs = 4_000, nowMs = 14_000)).isEmpty()
+        // After grace expires, song b continues mirroring without pausing itself.
+        assertThat(c.onRemoteState(relinkedB, paused = false, positionMs = 20_000, nowMs = 30_000)).isEmpty()
+        assertThat(c.isMirroring).isTrue()
+    }
 }

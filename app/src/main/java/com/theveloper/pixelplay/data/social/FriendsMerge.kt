@@ -36,6 +36,8 @@ data class LeaderboardEntry(val key: String, val name: String, val imageUrl: Str
 object FriendsMerge {
     const val FEED_LIVE_MS = 5 * 60_000L
     const val STATUS_LIVE_MS = 12 * 60_000L
+    /** Tolerate minor device-vs-Spotify clock skew so a play stamped slightly ahead still shows Live. */
+    private const val CLOCK_SKEW_MS = 60_000L
 
     fun merge(buddies: List<SpotifyBuddy>, pixl: List<PixlFriend>, nowMs: Long, weekKey: String, myUserId: String?): List<FriendRow> {
         val byUser = pixl.filter { it.userId != null }.associateBy { it.userId!! }
@@ -60,7 +62,7 @@ object FriendsMerge {
                 trackId = if (statusNewer) status!!.trackId else buddy.trackId,
                 artUrl = if (statusNewer) null else buddy.artUrl,
                 activeAtMs = if (statusNewer) statusAt else buddy.timestampMs,
-                isLive = nowMs - buddy.timestampMs in 0..FEED_LIVE_MS || (status != null && statusLive(status, nowMs)),
+                isLive = nowMs - buddy.timestampMs in -CLOCK_SKEW_MS..FEED_LIVE_MS || (status != null && statusLive(status, nowMs)),
                 weekMinutes = status?.let { minutesFor(it, weekKey) },
             )
         }
@@ -95,7 +97,7 @@ object FriendsMerge {
     }
 
     private fun statusLive(status: ListeningStatus, nowMs: Long): Boolean =
-        status.isPlaying && nowMs - status.updatedAtSec * 1000L in 0..STATUS_LIVE_MS
+        status.isPlaying && nowMs - status.updatedAtSec * 1000L in -CLOCK_SKEW_MS..STATUS_LIVE_MS
 
     private fun minutesFor(status: ListeningStatus, weekKey: String): Int =
         if (status.weekKey == weekKey) status.weekMinutes else 0

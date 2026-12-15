@@ -311,6 +311,19 @@ fun HomeScreen(
 
     val homeStatsOverview by statsViewModel.homeOverview.collectAsStateWithLifecycle()
 
+    // Friends on Home: polls only while Home is resumed, and only reads (it never turns sharing on by itself).
+    val friendsViewModel: com.theveloper.pixelplay.presentation.social.FriendsViewModel = hiltViewModel()
+    val friendsState by friendsViewModel.uiState.collectAsStateWithLifecycle()
+    com.theveloper.pixelplay.presentation.social.FriendsPolling(friendsViewModel, markOpened = false)
+    val friendsNow = com.theveloper.pixelplay.presentation.social.rememberFriendsClock()
+    val friendsMessage by friendsViewModel.messages.collectAsStateWithLifecycle()
+    LaunchedEffect(friendsMessage) {
+        friendsMessage?.let {
+            discoverySnackbar.showSnackbar(it)
+            friendsViewModel.consumeMessage()
+        }
+    }
+
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val density = LocalDensity.current
 
@@ -564,6 +577,28 @@ fun HomeScreen(
                         onClick = openEndless,
                         onLongClick = { navController.navigateSafely(Screen.EndlessIntro.route) },
                     )
+                }
+
+                // Friends: what they play right now and the week's race (presentation/social/FriendsHome.kt). Draws nothing until
+                // the listener is signed in to Spotify.
+                if (friendsState.loaded && friendsState.signedIn) {
+                    item(key = "home_friends", contentType = "home_friends") {
+                        com.theveloper.pixelplay.presentation.social.FriendsHomeSection(
+                            state = friendsState,
+                            nowMs = friendsNow,
+                            onOpenRow = { row ->
+                                com.theveloper.pixelplay.presentation.social.openFriendRow(
+                                    scope, friendsViewModel, row,
+                                    onPlaySong = { song -> playerViewModel.playSongs(listOf(song), song, "Friends") },
+                                    onSearch = { query -> navController.navigateSafely(Screen.SpotifyBrowse.createRoute(query)) },
+                                )
+                            },
+                            onOpenInSpotify = { row -> com.theveloper.pixelplay.presentation.social.openInSpotify(context, row) },
+                            onSeeAll = { navController.navigateSafely(Screen.SpotifyFriends.route) },
+                            onConnectFeed = { navController.navigateSafely(Screen.SpotifyWebLogin.route) },
+                            onInvite = { friendsViewModel.invite(context) },
+                        )
+                    }
                 }
 
                 if (mixTiles.isNotEmpty()) {

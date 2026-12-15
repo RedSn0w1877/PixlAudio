@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.social
 
+import com.theveloper.pixelplay.data.social.web.FriendFeedDiagnosticStage
 import com.theveloper.pixelplay.data.social.web.FriendFeedResult
 import com.theveloper.pixelplay.data.social.web.SpotifyBuddy
 import com.theveloper.pixelplay.data.social.web.SpotifyBuddyListClient
@@ -42,6 +43,14 @@ class FriendsRepository @Inject constructor(
     private val _feedUpdatedAtMs = MutableStateFlow(0L)
     val feedUpdatedAtMs: StateFlow<Long> = _feedUpdatedAtMs.asStateFlow()
 
+    private val _feedConnectedRevision = MutableStateFlow(0L)
+    /** Bumped each time a new web-session sign-in completes so visible screens refresh at once. */
+    val feedConnectedRevision: StateFlow<Long> = _feedConnectedRevision.asStateFlow()
+
+    private val _lastFeedDiagnostic = MutableStateFlow<String?>(null)
+    /** Last friend-feed result for Developer Mode diagnostics only. */
+    val lastFeedDiagnostic: StateFlow<String?> = _lastFeedDiagnostic.asStateFlow()
+
     val pixlFriends: StateFlow<List<PixlFriend>> = store.friends
 
     fun feedState(): FriendFeedState = when {
@@ -55,11 +64,23 @@ class FriendsRepository @Inject constructor(
             is FriendFeedResult.Ok -> {
                 _buddies.value = result.friends
                 _feedUpdatedAtMs.value = System.currentTimeMillis()
+                _lastFeedDiagnostic.value = "OK (${result.friends.size} friends)"
             }
-            FriendFeedResult.NotConnected -> _buddies.value = emptyList()
-            FriendFeedResult.Expired, is FriendFeedResult.Failed -> Unit // keep the last feed
+            FriendFeedResult.NotConnected -> {
+                _buddies.value = emptyList()
+                _lastFeedDiagnostic.value = "Not connected"
+            }
+            FriendFeedResult.Expired -> {
+                _lastFeedDiagnostic.value = "Session expired"
+            }
+            is FriendFeedResult.Failed -> {
+                _lastFeedDiagnostic.value = "Failed: ${result.detail}"
+            }
         }
     }
+
+    /** Runs the stage-by-stage friend-feed check (Developer Mode only). */
+    suspend fun diagnoseFeed(): List<FriendFeedDiagnosticStage> = feed.runDiagnostics()
 
     /** Reads every PixlAudio friend's status playlist. */
     suspend fun refreshStatuses() = statusMutex.withLock {
@@ -116,5 +137,6 @@ class FriendsRepository @Inject constructor(
     /** A new sign-in for the friend feed was captured. */
     fun onFeedConnected() {
         feed.reset()
+        _feedConnectedRevision.value++
     }
 }

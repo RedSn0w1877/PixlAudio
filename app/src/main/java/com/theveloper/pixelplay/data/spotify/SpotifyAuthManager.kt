@@ -113,7 +113,7 @@ class SpotifyAuthManager @Inject constructor(
     fun buildAuthorizationUri(): Uri? {
         val clientId = clientId()
         if (clientId.isBlank()) {
-            _lastError.value = "Falta el client ID de Spotify"
+            _lastError.value = "Spotify Client ID is missing"
             return null
         }
 
@@ -160,8 +160,8 @@ class SpotifyAuthManager @Inject constructor(
                 )
                 true
             } catch (e2: Exception) {
-                Timber.e(e2, "No hay ningún navegador para completar el login de Spotify")
-                _lastError.value = "No se encontró un navegador para iniciar sesión"
+                Timber.e(e2, "No browser available to complete Spotify sign-in")
+                _lastError.value = "No browser found to sign in"
                 false
             }
         }
@@ -181,24 +181,27 @@ class SpotifyAuthManager @Inject constructor(
         val error = uri.getQueryParameter("error")
         if (!error.isNullOrBlank()) {
             _lastError.value = error
-            return@withContext Result.failure(IllegalStateException("Spotify devolvió: $error"))
+            return@withContext Result.failure(IllegalStateException("Spotify returned: $error"))
         }
 
         val expectedState = prefs.getString(KEY_AUTH_STATE, null)
         val receivedState = uri.getQueryParameter("state")
         if (expectedState == null || expectedState != receivedState) {
-            _lastError.value = "Respuesta de login no válida"
-            return@withContext Result.failure(IllegalStateException("state no coincide"))
+            _lastError.value = "Invalid sign-in response"
+            return@withContext Result.failure(IllegalStateException("OAuth state mismatch"))
         }
 
         val code = uri.getQueryParameter("code")
         if (code.isNullOrBlank()) {
-            _lastError.value = "Spotify no devolvió ningún código"
-            return@withContext Result.failure(IllegalStateException("sin código de autorización"))
+            _lastError.value = "Spotify did not return an authorization code"
+            return@withContext Result.failure(IllegalStateException("Missing authorization code"))
         }
 
         val verifier = prefs.getString(KEY_CODE_VERIFIER, null)
-            ?: return@withContext Result.failure(IllegalStateException("sin code_verifier guardado"))
+            ?: run {
+                _lastError.value = "Sign-in session expired; please try again"
+                return@withContext Result.failure(IllegalStateException("Missing saved code verifier"))
+            }
 
         return@withContext try {
             val response = authApi.exchangeCode(
@@ -209,7 +212,7 @@ class SpotifyAuthManager @Inject constructor(
             )
             val body = response.body()
             if (!response.isSuccessful || body?.accessToken.isNullOrBlank()) {
-                val message = "Canje de código fallido (HTTP ${response.code()})"
+                val message = "Spotify sign-in failed (HTTP ${response.code()})"
                 _lastError.value = message
                 Result.failure(IllegalStateException(message))
             } else {
@@ -278,7 +281,7 @@ class SpotifyAuthManager @Inject constructor(
     private suspend fun refreshAccessTokenLocked(): Result<String> = withContext(NonCancellable + Dispatchers.IO) {
         val refreshToken = prefs.getString(KEY_REFRESH_TOKEN, null)
         if (refreshToken.isNullOrBlank()) {
-            return@withContext Result.failure(IllegalStateException("sin refresh token"))
+            return@withContext Result.failure(IllegalStateException("Missing refresh token"))
         }
         try {
             val response = authApi.refreshToken(
@@ -291,10 +294,10 @@ class SpotifyAuthManager @Inject constructor(
                 // 400 con `invalid_grant` significa que el refresh token ya no vale:
                 // la sesión está muerta y hay que volver a iniciarla.
                 if (response.code() == 400) {
-                    Timber.w("Refresh token de Spotify rechazado; cerrando sesión")
+                    Timber.w("Spotify refresh token rejected; clearing session")
                     clearSession()
                 }
-                val message = "Refresco de token fallido (HTTP ${response.code()})"
+                val message = "Spotify session refresh failed (HTTP ${response.code()})"
                 _lastError.value = message
                 return@withContext Result.failure(IllegalStateException(message))
             }

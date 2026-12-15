@@ -77,7 +77,7 @@ class SpotifyMirror @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller = SpotifyMirrorController()
-    private val silence = SilenceWatch()
+    private val silence = SilenceWatch(confirmWindowMs = SILENCE_CONFIRM_MS)
     private var web: SpotifyMirrorWebPlayer? = null
 
     private val _status = MutableStateFlow(MirrorStatus.OFF)
@@ -86,22 +86,46 @@ class SpotifyMirror @Inject constructor(
     /** The SDK device, once ready. Hidden from PixlAudio's own Spotify Connect list. */
     private var deviceId: String? = null
     private var currentItem: MediaItem? = null
+    private var localPlaying = false
     private var allowed = false
     private var wanted = false
     private var testing = false
     private var tickJob: Job? = null
     private var idleDestroyJob: Job? = null
+    private var playJob: Job? = null
     private var reconnectNeeded = false
     private var lastScopes: Set<String>? = null
     /** The last gate: wanted, allowed and nothing to fix. */
     private var effectiveAllowed = false
 
+    // Health watchdogs & recovery state.
+    private var webStartedAtMs = 0L
+    private var notReadySinceMs: Long? = null
+    private var playConfirmed = false
+    private var playDispatchedAtMs = 0L
+    private var consecutiveUnconfirmedTimeouts = 0
+    private var authRecoveryAttempts = 0
+    private var restartBackoffUntilMs = 0L
+    private var lastDiagNote = "idle"
+
     // Self-test plumbing.
     private var readyWaiter: CompletableDeferred<String>? = null
     private var drmOk: Boolean? = null
     private var lastRemote: Triple<String?, Boolean, Long>? = null
+    /** Last error the SDK reported, shown by the self-test when playback does not start. */
+    private var lastSdkError: String? = null
+    private var tickCount = 0L
 
     private fun now(): Long = SystemClock.elapsedRealtime()
+
+    /** Live diagnostic summary for Developer Mode only (never shown in normal UI). */
+    fun diagnosticSummary(): String = buildString {
+        append("status=").append(_status.value.name)
+        append(" · web=").append(if (web?.isAlive == true) "up" else "down")
+        append(" · device=").append(deviceId?.take(8) ?: "none")
+        if (controller.failedClosed) append(" · failedClosed=true")
+        if (lastDiagNote.isNotBlank()) append(" · ").append(lastDiagNote)
+    }
 
     // ─── Inputs ──────────────────────────────────────────────────────────────────────────
 
@@ -114,24 +138,33 @@ class SpotifyMirror @Inject constructor(
         if (grantedScopes != lastScopes) {
             lastScopes = grantedScopes
             reconnectNeeded = false
+            authRecoveryAttempts = 0
         }
         this.wanted = wanted
         this.allowed = allowed
         if (!wanted) {
             effectiveAllowed = false
+            playJob?.cancel()
+            playJob = null
             run(controller.setAllowed(false, now()))
             // A self-test owns the page while it runs; it drops it itself when done.
-            if (!testing) scheduleDestroy(immediately = true)
+            if (!testing) scheduleDestroy(delayMs = 0L)
             publishStatus()
             return
         }
         val effective = allowed && !reconnectNeeded && !missingScopes() && !controller.failedClosed
         effectiveAllowed = effective
         if (effective) {
-            idleDestroyJob?.cancel()
-            ensureStarted()
+            if (localPlaying) {
+                idleDestroyJob?.cancel()
+                ensureStarted()
+            } else if (web?.isAlive == true) {
+                scheduleDestroy(delayMs = IDLE_DESTROY_MS)
+            }
         } else if (!testing) {
-            scheduleDestroy(immediately = false)
+            playJob?.cancel()
+            playJob = null
+            scheduleDestroy(delayMs = IDLE_DESTROY_MS)
         }
         run(controller.setAllowed(effective, now()))
         publishStatus()
@@ -140,11 +173,15 @@ class SpotifyMirror @Inject constructor(
     /** The local player, on every play/pause, track change and seek. */
     fun onPlayback(item: MediaItem?, isPlaying: Boolean, positionMs: Long) {
         currentItem = item
+        localPlaying = isPlaying && item != null
         if (testing) return
-        // The page was dropped with the previous service instance: bring it back for this play.
-        if (isPlaying && effectiveAllowed && web?.isAlive != true) {
+        if (localPlaying && effectiveAllowed) {
             idleDestroyJob?.cancel()
-            ensureStarted()
+            if (web?.isAlive != true) ensureStarted()
+        } else if (!localPlaying && web?.isAlive == true) {
+            // Tear down the hidden WebView after a couple minutes paused so resuming hours later
+            // starts with a live WebSocket and fresh token instead of a stale Connect device.
+            scheduleDestroy(delayMs = IDLE_DESTROY_MS)
         }
         run(controller.onLocal(item?.mediaId?.takeIf { it.isNotBlank() }, isPlaying, positionMs, now()))
         publishStatus()
@@ -157,6 +194,7 @@ class SpotifyMirror @Inject constructor(
         if (web?.isAlive == true) return true
         if (!SpotifyMirrorWebPlayer.isSupported()) {
             Timber.tag(TAG).w("WebView lacks document-start scripts or message listeners: mirror unavailable")
+            lastDiagNote = "WebView unsupported"
             return false
         }
         val script = runCatching {
@@ -165,27 +203,39 @@ class SpotifyMirror @Inject constructor(
         val player = SpotifyMirrorWebPlayer(context) { json, main -> onPageMessage(json, main) }
         runCatching { player.start(script) }.onFailure {
             Timber.tag(TAG).w(it, "mirror WebView failed to start")
+            lastDiagNote = "WebView start failed"
             return false
         }
         web = player
+        webStartedAtMs = now()
+        notReadySinceMs = null
+        playConfirmed = false
+        playDispatchedAtMs = 0L
+        lastDiagNote = "starting player"
         startTicking()
         return true
     }
 
-    private fun scheduleDestroy(immediately: Boolean) {
+    private fun scheduleDestroy(delayMs: Long) {
         idleDestroyJob?.cancel()
         if (web == null) return
         idleDestroyJob = scope.launch {
-            if (!immediately) delay(IDLE_DESTROY_MS)
+            if (delayMs > 0L) delay(delayMs)
             destroyWeb()
         }
     }
 
     private fun destroyWeb() {
+        playJob?.cancel()
+        playJob = null
         tickJob?.cancel()
         tickJob = null
         web?.destroy()
         web = null
+        webStartedAtMs = 0L
+        notReadySinceMs = null
+        playConfirmed = false
+        playDispatchedAtMs = 0L
         if (deviceId != null) {
             deviceId = null
             connectController.setHiddenDeviceIds(emptySet())
@@ -193,6 +243,17 @@ class SpotifyMirror @Inject constructor(
         }
         silence.onRemoteStopped()
         publishStatus()
+    }
+
+    private fun restartWeb(reason: String) {
+        Timber.tag(TAG).w("Restarting mirror WebView: %s", reason)
+        restartBackoffUntilMs = now() + RESTART_BACKOFF_MS
+        web?.eval("window.px && window.px.pause()")
+        destroyWeb()
+        if (effectiveAllowed && localPlaying && !testing && !controller.failedClosed) {
+            ensureStarted()
+        }
+        lastDiagNote = reason
     }
 
     /** Service unload: nothing may keep playing once the service is gone. */
@@ -206,11 +267,53 @@ class SpotifyMirror @Inject constructor(
         tickJob = scope.launch {
             while (isActive) {
                 delay(TICK_MS)
-                if (silence.check(now())) {
-                    failClosed("no silent element confirmed while playing")
+                val t = now()
+                tickCount++
+                // Actively ping subframes for silence reports: Chromium throttles setInterval in
+                // background/detached cross-origin iframes (up to once a minute), which otherwise
+                // starved SilenceWatch while the foreground service kept ticking.
+                if ((silence.isWatching || controller.isMirroring) && tickCount % SILENCE_PING_EVERY_TICKS == 0L) {
+                    web?.eval("window.px && window.px.silence()")
+                }
+                if (silence.check(t)) {
+                    if (testing || consecutiveUnconfirmedTimeouts >= 1) {
+                        failClosed("no silent element confirmed while playing")
+                    } else {
+                        // First unconfirmed timeout outside self-test (e.g. renderer frozen on
+                        // screen-off): pause immediately and recycle the WebView. If a fresh
+                        // WebView also fails to confirm silence, failClosed triggers permanently.
+                        consecutiveUnconfirmedTimeouts++
+                        web?.eval("window.px && window.px.pause()")
+                        deviceId?.let { id -> scope.launch { client.pause(id) } }
+                        silence.onRemoteStopped()
+                        restartWeb("silence ping timed out; recycled player")
+                    }
                     continue
                 }
-                if (!testing) run(controller.tick(now()))
+                if (!testing) {
+                    run(controller.tick(t))
+                    // Watchdog 1: WebView stuck loading or stuck in not_ready while music plays.
+                    if (effectiveAllowed && localPlaying && deviceId == null && web?.isAlive == true) {
+                        val stuckSince = notReadySinceMs ?: webStartedAtMs
+                        if (stuckSince > 0L && t - stuckSince >= READY_WATCHDOG_MS && t >= restartBackoffUntilMs) {
+                            restartWeb("no ready device after ${READY_WATCHDOG_MS / 1000}s")
+                            continue
+                        }
+                    }
+                    // Watchdog 2: Web API accepted Play, yet the SDK never reported playing
+                    // (dropped dealer WebSocket or frozen renderer).
+                    if (effectiveAllowed && localPlaying && controller.isMirroring && !playConfirmed &&
+                        playDispatchedAtMs > 0L && t - playDispatchedAtMs >= PLAY_CONFIRM_WATCHDOG_MS &&
+                        t >= restartBackoffUntilMs
+                    ) {
+                        restartWeb("play not confirmed by player")
+                        continue
+                    }
+                }
+                // The SDK reports nothing while a song simply plays on: ask for the position now and then.
+                if (deviceId != null && (controller.isMirroring || testing) && tickCount % POLL_EVERY_TICKS == 0L) {
+                    web?.eval("window.px && window.px.poll()")
+                }
             }
         }
     }
@@ -220,7 +323,10 @@ class SpotifyMirror @Inject constructor(
     private fun onPageMessage(json: JSONObject, isMainFrame: Boolean) {
         val type = json.optString("type")
         if (type == "silence") {
-            if (silence.onReport(json.optInt("playing"), json.optInt("loud"), now())) {
+            val playing = json.optInt("playing")
+            val loud = json.optInt("loud")
+            if (loud == 0 && playing > 0) consecutiveUnconfirmedTimeouts = 0
+            if (silence.onReport(playing, loud, now())) {
                 failClosed("loud element reported (${json.optString("origin")})")
             }
             return
@@ -231,7 +337,7 @@ class SpotifyMirror @Inject constructor(
             "token" -> {
                 val id = json.optInt("id")
                 scope.launch {
-                    val token = withContext(Dispatchers.IO) { authManager.ensureValidToken() } ?: return@launch
+                    val token = withContext(Dispatchers.IO) { authManager.ensureValidToken() }.orEmpty()
                     web?.eval("window.__pxToken($id, ${JSONObject.quote(token)})")
                 }
             }
@@ -239,6 +345,9 @@ class SpotifyMirror @Inject constructor(
             "ready" -> {
                 val id = json.optString("deviceId").takeIf { it.isNotBlank() } ?: return
                 deviceId = id
+                notReadySinceMs = null
+                authRecoveryAttempts = 0
+                lastDiagNote = "ready (${id.take(8)})"
                 connectController.setHiddenDeviceIds(setOf(id))
                 readyWaiter?.complete(id)
                 if (!testing) run(controller.onDeviceReady(id, now()))
@@ -246,6 +355,10 @@ class SpotifyMirror @Inject constructor(
             }
             "notReady" -> {
                 deviceId = null
+                notReadySinceMs = now()
+                playConfirmed = false
+                playDispatchedAtMs = 0L
+                lastDiagNote = "device not_ready"
                 connectController.setHiddenDeviceIds(emptySet())
                 silence.onRemoteStopped()
                 run(controller.onDeviceGone(now()))
@@ -253,27 +366,68 @@ class SpotifyMirror @Inject constructor(
             }
             "state" -> {
                 val uri = json.optString("uri").takeIf { it.isNotBlank() }
+                val linkedUri = json.optString("linkedUri").takeIf { it.isNotBlank() }
                 val paused = json.optBoolean("paused", true)
                 val position = json.optLong("position")
-                lastRemote = Triple(uri, paused, position)
-                if (paused) silence.onRemoteStopped() else silence.onRemotePlaying(now())
+                lastRemote = Triple(linkedUri ?: uri, paused, position)
+                if (paused) {
+                    silence.onRemoteStopped()
+                } else {
+                    silence.onRemotePlaying(now())
+                    playConfirmed = true
+                }
                 if (testing) return
-                run(controller.onRemoteState(uri, paused, position, now()))
+                run(controller.onRemoteState(uri, paused, position, now(), linkedUri))
                 publishStatus()
             }
             "gone" -> {
+                playConfirmed = false
+                playDispatchedAtMs = 0L
                 silence.onRemoteStopped()
                 if (!testing) run(controller.onRemoteGone(now()))
                 publishStatus()
             }
             "error" -> {
                 val kind = json.optString("kind")
-                Timber.tag(TAG).w("SDK %s: %s", kind, json.optString("message"))
+                val msg = json.optString("message")
+                Timber.tag(TAG).w("SDK %s: %s", kind, msg)
+                lastSdkError = "$kind: $msg".trimEnd(' ', ':')
+                lastDiagNote = lastSdkError ?: kind
                 when (kind) {
                     "guard" -> failClosed("silence guard missing in the page")
-                    "authentication_error" -> markReconnect()
+                    "renderer_gone" -> if (!testing) restartWeb("WebView renderer restarted")
+                    "authentication_error" -> if (!testing) handleAuthError()
+                    "connect" -> if (!testing && effectiveAllowed && localPlaying && now() >= restartBackoffUntilMs) {
+                        restartWeb("SDK connect refused")
+                    }
                     "account_error", "initialization_error" -> { /* not Premium / unsupported: the self-test reports it */ }
                 }
+            }
+        }
+    }
+
+    private fun handleAuthError() {
+        if (missingScopes() || authRecoveryAttempts >= MAX_AUTH_RECOVERY) {
+            markReconnect()
+            return
+        }
+        authRecoveryAttempts++
+        lastDiagNote = "refreshing token (#$authRecoveryAttempts)"
+        scope.launch {
+            val refreshed = withContext(Dispatchers.IO) { authManager.forceRefresh().isSuccess }
+            if (refreshed) {
+                restartWeb("refreshed Spotify token")
+            } else if (!authManager.isLoggedIn.value) {
+                markReconnect()
+            } else {
+                // Transient refresh failure (e.g. offline): clear deviceId so Watchdog 1 restarts
+                // the player once backoff expires instead of leaving an auth-errored SDK stranded.
+                lastDiagNote = "token refresh failed; will retry"
+                deviceId = null
+                notReadySinceMs = now()
+                connectController.setHiddenDeviceIds(emptySet())
+                controller.onDeviceGone(now())
+                publishStatus()
             }
         }
     }
@@ -281,17 +435,23 @@ class SpotifyMirror @Inject constructor(
     private fun failClosed(reason: String) {
         if (controller.failedClosed) return
         Timber.tag(TAG).e("Mirror switched off: %s", reason)
+        lastDiagNote = "switched off: $reason"
+        playJob?.cancel()
+        playJob = null
         run(controller.onSilenceViolation())
         web?.eval("window.px && window.px.pause()")
         // Belt and braces: also tell Spotify, then drop the page altogether.
         deviceId?.let { id -> scope.launch { client.pause(id) } }
-        scheduleDestroy(immediately = true)
+        scheduleDestroy(delayMs = 0L)
         publishStatus()
     }
 
     private fun markReconnect() {
         reconnectNeeded = true
         effectiveAllowed = false
+        lastDiagNote = "reconnect required"
+        playJob?.cancel()
+        playJob = null
         run(controller.setAllowed(false, now()))
         publishStatus()
     }
@@ -299,14 +459,36 @@ class SpotifyMirror @Inject constructor(
     // ─── Commands ────────────────────────────────────────────────────────────────────────
 
     private fun run(commands: List<MirrorCommand>) {
-        for (command in commands) {
+        var i = 0
+        while (i < commands.size) {
+            val command = commands[i]
+            // Coalesce Resume + Seek into one JS call that checks device liveness, resumes, then seeks.
+            if (command is MirrorCommand.Resume && i + 1 < commands.size && commands[i + 1] is MirrorCommand.Seek) {
+                val pos = (commands[i + 1] as MirrorCommand.Seek).positionMs.coerceAtLeast(0L)
+                playConfirmed = false
+                playDispatchedAtMs = now()
+                web?.eval("window.px && window.px.resume($pos)")
+                i += 2
+                continue
+            }
             when (command) {
-                is MirrorCommand.Pause -> web?.eval("window.px && window.px.pause()")
-                is MirrorCommand.Resume -> web?.eval("window.px && window.px.resume()")
+                is MirrorCommand.Pause -> {
+                    playJob?.cancel()
+                    playJob = null
+                    playConfirmed = false
+                    playDispatchedAtMs = 0L
+                    web?.eval("window.px && window.px.pause()")
+                }
+                is MirrorCommand.Resume -> {
+                    playConfirmed = false
+                    playDispatchedAtMs = now()
+                    web?.eval("window.px && window.px.resume()")
+                }
                 is MirrorCommand.Seek -> web?.eval("window.px && window.px.seek(${command.positionMs.coerceAtLeast(0L)})")
                 is MirrorCommand.Resolve -> resolve(command.songId)
                 is MirrorCommand.Play -> play(command)
             }
+            i++
         }
     }
 
@@ -319,28 +501,72 @@ class SpotifyMirror @Inject constructor(
         scope.launch {
             when (val slot = connectController.resolveForMirror(item)) {
                 is SpotifyConnectSlot.Uri -> run(controller.onResolved(songId, slot.uri, now()))
-                SpotifyConnectSlot.Skipped -> run(controller.onResolved(songId, null, now()))
-                SpotifyConnectSlot.Pending -> run(controller.onResolveFailed(songId, now()))
+                SpotifyConnectSlot.Skipped -> {
+                    lastDiagNote = "no Spotify match for ${item.mediaMetadata.title ?: songId}"
+                    run(controller.onResolved(songId, null, now()))
+                }
+                SpotifyConnectSlot.Pending -> {
+                    lastDiagNote = "track resolve failed; will retry"
+                    run(controller.onResolveFailed(songId, now()))
+                }
             }
         }
     }
 
     private fun play(command: MirrorCommand.Play) {
         val device = deviceId ?: return
-        scope.launch {
+        playJob?.cancel()
+        playConfirmed = false
+        playDispatchedAtMs = 0L
+        playJob = scope.launch {
+            if (!controller.isExpecting(command.songId) || deviceId != device) return@launch
             // Never take Spotify away from a device the listener is using right now.
             val state = client.playbackState()
-            val busy = (state as? ConnectResult.Ok)?.value?.let { it.isPlaying && it.device?.deviceId != device } == true
+            if (state is ConnectResult.Err) {
+                if (state.error == SpotifyConnectError.MissingScope ||
+                    (state.error == SpotifyConnectError.NotSignedIn && !authManager.isLoggedIn.value)
+                ) {
+                    markReconnect()
+                }
+                lastDiagNote = "state check failed: ${state.error}"
+                run(controller.onPlayFailed(command.songId, busyElsewhere = false, nowMs = now()))
+                return@launch
+            }
+            val snap = (state as ConnectResult.Ok).value
+            val busy = snap != null && snap.isPlaying && snap.device?.deviceId != device
             if (busy) {
+                lastDiagNote = "yielded: Spotify playing on ${snap?.device?.name ?: "another device"}"
                 run(controller.onPlayFailed(command.songId, busyElsewhere = true, nowMs = now()))
                 return@launch
             }
+            if (!controller.isExpecting(command.songId) || deviceId != device) return@launch
+            val isActive = snap?.device?.deviceId == device
             web?.eval("window.px && (window.px.activate(), window.px.silence())")
-            when (val result = client.play(device, listOf(command.uri), command.positionMs)) {
-                is ConnectResult.Ok -> publishStatus()
+            // Use client.start() so an inactive Web Playback SDK device is woken with transfer(play=false)
+            // and retried once on 404 NO_ACTIVE_DEVICE, using the live position after the state check.
+            val pos = controller.expectedPositionMs(now())
+            when (val result = client.start(device, isActive = isActive, uris = listOf(command.uri), positionMs = pos)) {
+                is ConnectResult.Ok -> {
+                    if (!controller.isExpecting(command.songId) || deviceId != device) {
+                        // Local playback paused or changed while `start` was in flight: silence at once.
+                        web?.eval("window.px && window.px.pause()")
+                        return@launch
+                    }
+                    val t = now()
+                    controller.onPlayDispatched(command.songId, t)
+                    playDispatchedAtMs = t
+                    lastDiagNote = "playing ${command.uri.substringAfterLast(':')}"
+                    publishStatus()
+                }
                 is ConnectResult.Err -> {
+                    lastDiagNote = "play failed: ${result.error}"
                     when (result.error) {
-                        SpotifyConnectError.MissingScope, SpotifyConnectError.NotSignedIn -> markReconnect()
+                        SpotifyConnectError.MissingScope -> markReconnect()
+                        SpotifyConnectError.NotSignedIn -> if (!authManager.isLoggedIn.value) markReconnect()
+                        SpotifyConnectError.NoActiveDevice -> {
+                            // Even transfer + retry got 404: this SDK device id is dead on Spotify's side.
+                            if (now() >= restartBackoffUntilMs) restartWeb("device expired (404); restarting player")
+                        }
                         else -> Unit
                     }
                     run(controller.onPlayFailed(command.songId, busyElsewhere = false, nowMs = now()))
@@ -382,11 +608,13 @@ class SpotifyMirror @Inject constructor(
             if (!stage("Permissions", missing.isEmpty(), if (missing.isEmpty()) "" else "missing: ${missing.joinToString()}")) return@withContext MirrorTestReport(stages)
 
             idleDestroyJob?.cancel()
-            drmOk = null
+            if (deviceId == null) drmOk = null
             val waiter = CompletableDeferred<String>()
             readyWaiter = waiter
             deviceId?.let { waiter.complete(it) }
-            if (!stage("Player page", ensureStarted())) return@withContext MirrorTestReport(stages)
+            if (!stage("Player page", ensureStarted(), if (controller.failedClosed) "switched off after silence check" else "")) {
+                return@withContext MirrorTestReport(stages)
+            }
             val device = withTimeoutOrNull(READY_TIMEOUT_MS) { waiter.await() }
             stage("Widevine", drmOk == true, if (drmOk == null) "no answer" else "")
             if (!stage("Spotify player ready", device != null, if (device == null) "no device after ${READY_TIMEOUT_MS / 1000}s" else device.take(8) + "…")) {
@@ -395,7 +623,8 @@ class SpotifyMirror @Inject constructor(
             device!!
 
             val state = client.playbackState()
-            val busy = (state as? ConnectResult.Ok)?.value?.let { it.isPlaying && it.device?.deviceId != device } == true
+            val snap = (state as? ConnectResult.Ok)?.value
+            val busy = snap != null && snap.isPlaying && snap.device?.deviceId != device
             if (!stage("Spotify free on other devices", !busy, if (busy) "Spotify is playing on another device; stop it and test again" else "")) {
                 return@withContext MirrorTestReport(stages)
             }
@@ -403,28 +632,52 @@ class SpotifyMirror @Inject constructor(
             val uri = testUri()
             if (!stage("Test song", uri != null, uri ?: "nothing in the Spotify library")) return@withContext MirrorTestReport(stages)
             lastRemote = null
+            lastSdkError = null
             web?.eval("window.px && (window.px.activate(), window.px.silence())")
-            val played = client.play(device, listOf(uri!!), 30_000L)
+            val played = client.start(device, isActive = snap?.device?.deviceId == device, uris = listOf(uri!!), positionMs = 5_000L)
             if (!stage("Play accepted", played is ConnectResult.Ok, (played as? ConnectResult.Err)?.error?.toString().orEmpty())) {
                 return@withContext MirrorTestReport(stages)
             }
 
             // Position must advance while every frame stays silent.
+            // Two witnesses: the SDK's own position (asked for, since it reports nothing while a song
+            // plays on) and what Spotify's servers say the PixlAudio device is doing.
             val startAt = now()
             var firstPos: Long? = null
+            var firstServerPos: Long? = null
+            var serverNote = "Spotify saw nothing"
             var advanced = false
+            var round = 0
             while (now() - startAt < PLAY_CHECK_MS && !controller.failedClosed) {
                 delay(500)
-                val r = lastRemote ?: continue
-                if (r.second) continue
-                if (firstPos == null) firstPos = r.third
-                web?.eval("window.px && window.px.silence()")
-                if (r.third - (firstPos ?: r.third) >= 2_000) { advanced = true; break }
+                round++
+                web?.eval("window.px && (window.px.poll(), window.px.silence())")
+                val r = lastRemote
+                if (r != null && !r.second) {
+                    if (firstPos == null) firstPos = r.third
+                    if (r.third - (firstPos ?: r.third) >= 2_000) { advanced = true; break }
+                }
+                if (round % 4 == 0) {
+                    val snap = (client.playbackState() as? ConnectResult.Ok)?.value
+                    serverNote = when {
+                        snap == null -> "Spotify saw nothing playing"
+                        snap.device?.deviceId != device -> "Spotify is on ${snap.device?.name ?: "another device"}"
+                        !snap.isPlaying -> "Spotify sees PixlAudio paused at ${(snap.progressMs ?: 0) / 1000}s"
+                        else -> "Spotify sees PixlAudio at ${(snap.progressMs ?: 0) / 1000}s"
+                    }
+                    if (snap != null && snap.device?.deviceId == device && snap.isPlaying) {
+                        val pos = snap.progressMs ?: 0L
+                        if (firstServerPos == null) firstServerPos = pos
+                        else if (pos - firstServerPos!! >= 2_000) { advanced = true; break }
+                    }
+                }
             }
+            val sdkNote = lastRemote?.let { (_, paused, pos) -> "player ${if (paused) "paused" else "playing"} at ${pos / 1000}s" }
+                ?: "player sent no state"
             stage("Playing silently", advanced && !controller.failedClosed,
                 when {
                     controller.failedClosed -> "a sound was not provably muted: switched off"
-                    !advanced -> "position did not advance"
+                    !advanced -> listOfNotNull("position did not advance", sdkNote, serverNote, lastSdkError).joinToString(" · ")
                     else -> ""
                 })
             // One more silence report after playing a while.
@@ -439,8 +692,14 @@ class SpotifyMirror @Inject constructor(
             testing = false
             val report = MirrorTestReport(stages)
             settings.setMirrorVerified(report.passed)
-            // Switch off (the test ran from diagnostics, or before the switch flips on): no idle page.
-            if (!wanted) scheduleDestroy(immediately = true)
+            // Re-sync the controller with the warm device (while testing == true, `ready` did not
+            // notify the controller, and the test track overwrote whatever was previously playing).
+            val t = now()
+            controller.onDeviceGone(t)
+            deviceId?.let { id -> run(controller.onDeviceReady(id, t)) }
+            // Switch off (the test ran from diagnostics, or before the switch flips on): keep a
+            // passing page alive for a few seconds so turning the switch on right away reuses it.
+            if (!wanted) scheduleDestroy(delayMs = if (report.passed) 5_000L else 0L)
             // Back to following PixlAudio.
             run(controller.tick(now()))
             publishStatus()
@@ -461,6 +720,13 @@ class SpotifyMirror @Inject constructor(
         const val TICK_MS = 1_000L
         const val IDLE_DESTROY_MS = 120_000L
         const val READY_TIMEOUT_MS = 25_000L
+        const val READY_WATCHDOG_MS = 20_000L
+        const val PLAY_CONFIRM_WATCHDOG_MS = 15_000L
+        const val RESTART_BACKOFF_MS = 15_000L
         const val PLAY_CHECK_MS = 12_000L
+        const val SILENCE_CONFIRM_MS = 10_000L
+        const val SILENCE_PING_EVERY_TICKS = 2L
+        const val POLL_EVERY_TICKS = 5L
+        const val MAX_AUTH_RECOVERY = 2
     }
 }
