@@ -83,6 +83,17 @@ class FriendsMergeTest {
     }
 
     @Test
+    fun `minor forward clock skew still counts as live`() {
+        val rows = FriendsMerge.merge(
+            buddies = listOf(buddy("alice", "Just started", -15_000L)),
+            pixl = emptyList(),
+            nowMs = now, weekKey = week, myUserId = null
+        )
+        assertThat(rows).hasSize(1)
+        assertThat(rows[0].isLive).isTrue()
+    }
+
+    @Test
     fun `invite links parse`() {
         assertThat(FriendsStore.parsePlaylistId("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"))
             .isEqualTo("37i9dQZF1DXcBWIGoYBM5M")

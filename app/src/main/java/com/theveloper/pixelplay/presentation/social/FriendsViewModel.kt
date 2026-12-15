@@ -127,13 +127,33 @@ class FriendsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendsUiState())
 
-    /** The screen is on: refresh now, then keep the feed and statuses fresh. */
-    fun onVisible() {
-        if (pollJob?.isActive == true) return
-        settings.onFriendsOpened()
+    /**
+     * The screen is on: refresh now, then keep the feed and statuses fresh. [markOpened] is the full Friends screen: the first
+     * visit there turns status sharing on (a public playlist). Home's Friends section only reads, so seeing Home never
+     * publishes anything the listener did not ask for; inviting a friend does (it needs the link).
+     */
+    fun onVisible(markOpened: Boolean = true) {
+        if (markOpened) settings.onFriendsOpened()
+        if (pollJob?.isActive == true) {
+            // Already polling (e.g. returning from web login without ON_PAUSE): kick an immediate feed read.
+            viewModelScope.launch { friends.refreshFeed() }
+            return
+        }
         pollJob = viewModelScope.launch {
-            if (myUserId.value == null) myUserId.value = friends.myUserId()
-            launch { publisher.publish(force = false) }
+            if (auth.isLoggedIn.value && myUserId.value == null) {
+                // Do not block the initial friend-feed poll on GET /v1/me.
+                launch { myUserId.value = friends.myUserId() }
+            }
+            launch { publisher.refreshMyMinutes(); publisher.publish(force = false) }
+            launch {
+                var seen = friends.feedConnectedRevision.value
+                friends.feedConnectedRevision.collect { rev ->
+                    if (rev != seen) {
+                        seen = rev
+                        friends.refreshFeed()
+                    }
+                }
+            }
             var tick = 0
             while (isActive) {
                 clock.value = System.currentTimeMillis()

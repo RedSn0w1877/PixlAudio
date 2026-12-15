@@ -16,18 +16,41 @@
   function emit(obj) {
     try { obj.frame = 'main'; window.PixlMirror.postMessage(JSON.stringify(obj)); } catch (e) {}
   }
-  function silenceNow() { return window.__pxSilenceReport ? window.__pxSilenceReport() : -1; }
+  function pingSubframes() {
+    try {
+      for (var i = 0; i < window.frames.length; i++) {
+        try { window.frames[i].postMessage('__pxSilencePing', '*'); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function silenceNow() {
+    pingSubframes();
+    return window.__pxSilenceReport ? window.__pxSilenceReport() : -1;
+  }
 
   var tokenWaiters = {};
   var tokenSeq = 0;
   var player = null;
 
-  // The app answers a token request with window.__pxToken(id, token).
+  // The app answers a token request with window.__pxToken(id, token). Passing an empty token lets
+  // the SDK fail fast with authentication_error instead of hanging forever.
   window.__pxToken = function (id, token) {
     var cb = tokenWaiters[id];
     delete tokenWaiters[id];
-    if (cb && token) cb(token);
+    if (cb) { try { cb(token || ''); } catch (e) {} }
   };
+
+  // player_state_changed only fires on changes (play, pause, seek, track), never as the song
+  // plays on, so the position is also read on demand through window.px.poll(). Emit both the
+  // playback URI and linked_from URI so relinked tracks match even when getCurrentState() omits
+  // linked_from later in the song.
+  function emitState(s) {
+    if (!s) { emit({ type: 'gone' }); return; }
+    var t = s.track_window && s.track_window.current_track;
+    var uri = t ? t.uri : null;
+    var linkedUri = (t && t.linked_from && t.linked_from.uri) || null;
+    emit({ type: 'state', uri: uri, linkedUri: linkedUri, paused: !!s.paused, position: s.position || 0 });
+  }
 
   if (!window.__pxGuard) emit({ type: 'error', kind: 'guard', message: 'silence guard missing' });
 
@@ -57,10 +80,7 @@
       player.addListener('player_state_changed', function (s) {
         player.setVolume(0);
         silenceNow();
-        if (!s) { emit({ type: 'gone' }); return; }
-        var t = s.track_window && s.track_window.current_track;
-        var uri = t ? ((t.linked_from && t.linked_from.uri) || t.uri) : null;
-        emit({ type: 'state', uri: uri, paused: !!s.paused, position: s.position || 0 });
+        emitState(s);
       });
       ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed']
         .forEach(function (kind) {
@@ -72,11 +92,32 @@
 
   // Commands from the app. Each one re-asserts volume 0 first.
   window.px = {
-    pause: function () { if (player) { player.setVolume(0); player.pause(); } },
-    resume: function () { if (player) { player.setVolume(0); silenceNow(); player.resume(); } },
-    seek: function (ms) { if (player) { player.setVolume(0); player.seek(ms); } },
+    pause: function () { if (player) { player.setVolume(0); player.pause().catch(function () {}); } },
+    resume: function (ms) {
+      if (!player) return;
+      player.setVolume(0);
+      silenceNow();
+      player.getCurrentState().then(function (s) {
+        if (!s) {
+          // Device is no longer active on Spotify: tell Kotlin so it re-starts via the Web API.
+          emit({ type: 'gone' });
+          return;
+        }
+        return player.resume().then(function () {
+          player.setVolume(0);
+          silenceNow();
+          if (typeof ms === 'number' && ms >= 0) return player.seek(ms);
+        });
+      }).catch(function () { emit({ type: 'gone' }); });
+    },
+    seek: function (ms) { if (player) { player.setVolume(0); player.seek(ms).catch(function () {}); } },
     activate: function () { if (player && player.activateElement) player.activateElement(); },
     silence: function () { if (player) player.setVolume(0); return silenceNow(); },
+    poll: function () {
+      pingSubframes();
+      if (!player) return;
+      player.getCurrentState().then(function (s) { emitState(s); }).catch(function () {});
+    },
     disconnect: function () { if (player) { player.pause(); player.disconnect(); player = null; } }
   };
 })();

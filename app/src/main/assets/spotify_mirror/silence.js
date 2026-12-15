@@ -24,7 +24,18 @@
   }
 
   var seen = [];
-  function track(el) { if (seen.indexOf(el) < 0) { seen.push(el); if (seen.length > 64) seen.shift(); } }
+  function track(el) {
+    if (seen.indexOf(el) >= 0) return;
+    seen.push(el);
+    if (seen.length > 64) {
+      // Never evict an actively playing element (e.g. a long-lived SDK audio element at index 0).
+      var dropIdx = -1;
+      for (var i = 0; i < seen.length - 1; i++) {
+        if (seen[i].paused) { dropIdx = i; break; }
+      }
+      seen.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+    }
+  }
 
   var P = HTMLMediaElement.prototype;
   var volDesc = Object.getOwnPropertyDescriptor(P, 'volume');
@@ -56,7 +67,13 @@
     });
   }
   var origPlay = P.play;
-  P.play = function () { silence(this); var r = origPlay.apply(this, arguments); report(); return r; };
+  P.play = function () {
+    silence(this);
+    var r = origPlay.apply(this, arguments);
+    report();
+    setTimeout(report, 250);
+    return r;
+  };
   var origLoad = P.load;
   P.load = function () { silence(this); return origLoad.apply(this, arguments); };
 
@@ -113,5 +130,17 @@
     return loud;
   }
   window.__pxSilenceReport = report;
+  // Active ping from the main frame: Chromium throttles setInterval in background/detached
+  // cross-origin iframes (up to once a minute), so Kotlin also pings through the main frame.
+  window.addEventListener('message', function (e) {
+    if (e && e.data === '__pxSilencePing') {
+      report();
+      try {
+        for (var i = 0; i < window.frames.length; i++) {
+          try { window.frames[i].postMessage('__pxSilencePing', '*'); } catch (err) {}
+        }
+      } catch (err) {}
+    }
+  });
   setInterval(report, 2000);
 })();

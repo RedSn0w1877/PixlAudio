@@ -74,6 +74,11 @@ class SpotifyMirrorController(
 
     private var mirrorSongId: String? = null
     private var mirrorUri: String? = null
+    /** Market-relinked track URI reported by the SDK for [mirrorUri], so polls without `linked_from` still match. */
+    private var adoptedRemoteUri: String? = null
+    /** URIs from the previous track, so a delayed report from it during a skip's grace is never adopted as the new track. */
+    private var previousMirrorUri: String? = null
+    private var previousAdoptedRemoteUri: String? = null
     private var expectPlaying = false
     private var lastPlaySentAtMs = Long.MIN_VALUE / 2
     private var lastSeekAtMs = Long.MIN_VALUE / 2
@@ -91,6 +96,12 @@ class SpotifyMirrorController(
     /** True while the mirror is (or was just told to be) playing. */
     val isMirroring: Boolean get() = expectPlaying
 
+    /** True when the controller currently expects [songId] to be playing on the mirror. */
+    fun isExpecting(songId: String): Boolean = expectPlaying && mirrorSongId == songId
+
+    /** The local player's estimated position at [nowMs]. */
+    fun expectedPositionMs(nowMs: Long): Long = expectedLocalPos(nowMs)
+
     // ─── Events ────────────────────────────────────────────────────────────────────────────
 
     /** Whether mirroring may run at all (setting on, signed in, network allowed, no Connect/Cast, not private). */
@@ -105,7 +116,10 @@ class SpotifyMirrorController(
             // A new device knows nothing of what the old one played.
             mirrorSongId = null
             mirrorUri = null
+            adoptedRemoteUri = null
             expectPlaying = false
+            // Don't hold a stale failure backoff once a fresh device connects.
+            retryAfterMs = 0L
         }
         return decide(nowMs)
     }
@@ -114,8 +128,17 @@ class SpotifyMirrorController(
         deviceId = null
         mirrorSongId = null
         mirrorUri = null
+        adoptedRemoteUri = null
         expectPlaying = false
         return decide(nowMs)
+    }
+
+    /** Called once `PUT /me/player/play` actually succeeded, so [playGraceMs] excludes network/transfer latency. */
+    fun onPlayDispatched(songId: String, nowMs: Long) {
+        if (mirrorSongId == songId && expectPlaying) {
+            lastPlaySentAtMs = nowMs
+            lastSeekAtMs = nowMs
+        }
     }
 
     /** The local player's state: called on every play/pause, track change and seek, and periodically. */
@@ -151,14 +174,28 @@ class SpotifyMirrorController(
     }
 
     /** The SDK's `player_state_changed` with a state: the mirror device is the active one. */
-    fun onRemoteState(uri: String?, paused: Boolean, positionMs: Long, nowMs: Long): List<MirrorCommand> {
+    fun onRemoteState(
+        uri: String?,
+        paused: Boolean,
+        positionMs: Long,
+        nowMs: Long,
+        linkedUri: String? = null,
+    ): List<MirrorCommand> {
         remoteUri = uri
         remotePaused = paused
         remotePosMs = positionMs.coerceAtLeast(0L)
         remoteAtMs = nowMs
         val inGrace = nowMs - lastPlaySentAtMs < playGraceMs
         if (!paused) {
-            val ours = !failedClosed && expectPlaying && (uri == mirrorUri || inGrace)
+            val matchesTrack = matchesMirrorTrack(uri, linkedUri)
+            val isStalePrevious = uri != null && uri != mirrorUri &&
+                (uri == previousMirrorUri || uri == previousAdoptedRemoteUri)
+            if (!failedClosed && expectPlaying && uri != null &&
+                (linkedUri == mirrorUri || (inGrace && adoptedRemoteUri == null && linkedUri == null && !isStalePrevious))
+            ) {
+                adoptedRemoteUri = uri
+            }
+            val ours = !failedClosed && expectPlaying && (matchesTrack || inGrace)
             // Rule 2: something else started the mirror (a Spotify client picked it, a stale resume).
             if (!ours) return listOf(MirrorCommand.Pause)
         } else if (expectPlaying && !inGrace && nowMs - lastSeekAtMs >= playGraceMs) {
@@ -167,6 +204,13 @@ class SpotifyMirrorController(
             expectPlaying = false
         }
         return decide(nowMs)
+    }
+
+    private fun matchesMirrorTrack(uri: String?, linkedUri: String?): Boolean {
+        val target = mirrorUri ?: return false
+        return uri == target ||
+            (linkedUri != null && linkedUri == target) ||
+            (adoptedRemoteUri != null && uri == adoptedRemoteUri)
     }
 
     /** The SDK's `player_state_changed` with no state: Spotify moved playback away from the mirror. */
@@ -180,6 +224,7 @@ class SpotifyMirrorController(
         expectPlaying = false
         mirrorSongId = null
         mirrorUri = null
+        adoptedRemoteUri = null
         return decide(nowMs)
     }
 
@@ -191,6 +236,7 @@ class SpotifyMirrorController(
         if (mirrorSongId == songId) {
             mirrorSongId = null
             mirrorUri = null
+            adoptedRemoteUri = null
             expectPlaying = false
         }
         if (busyElsewhere) yieldSongId = songId else retryAfterMs = nowMs + retryBackoffMs
@@ -203,6 +249,7 @@ class SpotifyMirrorController(
         expectPlaying = false
         mirrorSongId = null
         mirrorUri = null
+        adoptedRemoteUri = null
         return listOf(MirrorCommand.Pause)
     }
 
@@ -245,8 +292,11 @@ class SpotifyMirrorController(
             if (nowMs < retryAfterMs) return out
             if (nowMs - playingSinceMs < startDelayMs) return out
             out += MirrorCommand.Play(song, uri, pos)
+            previousMirrorUri = mirrorUri
+            previousAdoptedRemoteUri = adoptedRemoteUri
             mirrorSongId = song
             mirrorUri = uri
+            adoptedRemoteUri = null
             expectPlaying = true
             lastPlaySentAtMs = nowMs
             lastSeekAtMs = nowMs
@@ -257,6 +307,9 @@ class SpotifyMirrorController(
             out += MirrorCommand.Resume
             out += MirrorCommand.Seek(pos)
             expectPlaying = true
+            // Refresh the grace window on resume too: if Spotify deactivated the mirror while
+            // paused, `resume()` emits `gone` at once and we must re-send `Play`, not yield.
+            lastPlaySentAtMs = nowMs
             lastSeekAtMs = nowMs
             seekPending = false
             return out
@@ -268,7 +321,7 @@ class SpotifyMirrorController(
             return out
         }
         val settled = nowMs - lastPlaySentAtMs >= playGraceMs && nowMs - lastSeekAtMs >= seekCooldownMs
-        if (settled && remoteAtMs > 0L && !remotePaused && remoteUri == mirrorUri) {
+        if (settled && remoteAtMs > 0L && !remotePaused && matchesMirrorTrack(remoteUri, null)) {
             val remotePos = remotePosMs + (nowMs - remoteAtMs).coerceAtLeast(0L)
             if (abs(remotePos - pos) > driftToleranceMs) {
                 out += MirrorCommand.Seek(pos)
@@ -282,8 +335,8 @@ class SpotifyMirrorController(
         const val START_DELAY_MS = 3_000L
         const val DRIFT_TOLERANCE_MS = 4_000L
         const val SEEK_COOLDOWN_MS = 10_000L
-        const val PLAY_GRACE_MS = 6_000L
-        const val RETRY_BACKOFF_MS = 30_000L
+        const val PLAY_GRACE_MS = 12_000L
+        const val RETRY_BACKOFF_MS = 10_000L
         /** A local position this far from where it should be is a seek. */
         const val SEEK_DETECT_MS = 2_500L
         private const val MAX_RESOLUTIONS = 64

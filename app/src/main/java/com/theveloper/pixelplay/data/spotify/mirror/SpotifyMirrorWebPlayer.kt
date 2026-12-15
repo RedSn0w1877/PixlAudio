@@ -3,8 +3,10 @@ package com.theveloper.pixelplay.data.spotify.mirror
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -64,6 +66,16 @@ class SpotifyMirrorWebPlayer(
                 assetLoader.shouldInterceptRequest(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Timber.tag(TAG).w("mirror WebView render process gone (didCrash=%s)", detail.didCrash())
+                onMessage(
+                    JSONObject().put("type", "error").put("kind", "renderer_gone")
+                        .put("message", if (detail.didCrash()) "renderer crashed" else "renderer killed"),
+                    true
+                )
+                return true
+            }
         }
         view.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -81,8 +93,15 @@ class SpotifyMirrorWebPlayer(
                 return true
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Keep the renderer at foreground priority while MusicService plays, so Android does not
+            // aggressively freeze its WebSocket or kill the renderer under background pressure.
+            runCatching { view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) }
+        }
         // A few pixels so Chromium lays it out; it is never attached or shown.
         view.layout(0, 0, 1, 1)
+        view.onResume()
+        view.resumeTimers()
         view.loadUrl(PAGE_URL)
         webView = view
     }
@@ -95,9 +114,9 @@ class SpotifyMirrorWebPlayer(
         val view = webView ?: return
         webView = null
         runCatching { view.evaluateJavascript("window.px && window.px.disconnect()", null) }
-        view.stopLoading()
-        view.loadUrl("about:blank")
-        view.destroy()
+        runCatching { view.stopLoading() }
+        runCatching { view.loadUrl("about:blank") }
+        runCatching { view.destroy() }
     }
 
     companion object {

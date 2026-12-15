@@ -16,6 +16,9 @@ class SilenceWatch(private val confirmWindowMs: Long = CONFIRM_WINDOW_MS) {
     private var remotePlayingSinceMs: Long? = null
     private var lastConfirmedAtMs = Long.MIN_VALUE / 2
 
+    /** True while Spotify says the mirror is playing and silence must be continuously confirmed. */
+    val isWatching: Boolean get() = remotePlayingSinceMs != null
+
     /** Returns true when this report is a violation. */
     fun onReport(playing: Int, loud: Int, nowMs: Long): Boolean {
         if (loud > 0) return true
