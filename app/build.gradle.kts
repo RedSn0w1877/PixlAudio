@@ -504,6 +504,7 @@ dependencies {
     implementation(project(":brain"))
     // Song Tap's pure logic (handoff/2026-11-20-song-tap.md): Kotlin JVM, no Android dependency.
     implementation(project(":songtap"))
+    implementation(project(":listenparty"))
 
     // Testing (Unit)
     testImplementation(libs.junit.jupiter.api)

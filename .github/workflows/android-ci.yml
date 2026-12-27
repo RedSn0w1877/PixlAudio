@@ -60,6 +60,9 @@ jobs:
       - name: Song Tap core tests (pure JVM, golden vectors)
         run: ./gradlew :songtap:test
 
+      - name: Listen Party core tests (pure JVM, golden vectors, loopback party)
+        run: ./gradlew :listenparty:test
+
       - name: Unit tests
         env:
           CLOUD_DEFAULTS_KEY: ${{ secrets.CLOUD_DEFAULTS_KEY }}
