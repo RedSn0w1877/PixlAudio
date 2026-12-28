@@ -181,9 +181,9 @@ class AutoplayControllerHarnessTest {
                 queueAttach, mockk(relaxed = true), mockk(relaxed = true),
             )
             onMain { controller.attach(host) }
-            // The service attaches long before a track plays: the switches are read by then. The first turn of the
-            // thread starts the collectors, the second one lets them run.
-            repeat(2) { onMain { } }
+            // The service attaches long before a track plays: the switches are read by then. The collectors need a few
+            // turns of the thread to start, and `collectLatest` some more: each one looks at the queue when it does.
+            repeat(12) { onMain { } }
         }
 
         fun items(count: Int): List<MediaItem> = (0 until count).map { i ->
@@ -311,8 +311,9 @@ class AutoplayControllerHarnessTest {
     @Test
     fun `while a tapped song's queue is still being attached nothing is decided, and when it is attached the queue is looked at`() {
         val h = Harness()
-        h.queue = h.items(1)
+        // In the app's order: the signal is given before the tapped song is set.
         onMain { h.queueAttach.onBegin() }
+        h.queue = h.items(1)
         onMain { h.controller.onTransition() }
         assertTrue(h.staysQuiet(), "a one-item queue that is still being filled is not a short queue")
         // The rest of the queue arrives: it is longer than the trigger, so still nothing.

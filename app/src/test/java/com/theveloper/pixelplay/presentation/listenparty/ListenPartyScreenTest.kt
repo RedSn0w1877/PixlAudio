@@ -79,9 +79,15 @@ class ListenPartyScreenTest {
     /** Scrolls to a button and presses it. The clock stands still here, and a scroll takes its time. */
     private fun reach(text: String) {
         compose.onNodeWithText(text).performScrollTo()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle()
         compose.onNodeWithText(text).performClick()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle()
+    }
+
+    /** What an action changed reaches the composition only when the main thread has had its turn, and is drawn with the next frame. */
+    private fun settle() = repeat(4) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(300)
     }
 
     @Test
