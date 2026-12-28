@@ -59,7 +59,7 @@ class ListenPartyControllerTest {
         private var baseUs = 0L
         private var sinceUs = 0L
         var remote = false
-        var isHosting = false
+        var toldToHost = false
 
         fun positionUs(): Long = if (playing) baseUs + clockUs() - sinceUs else baseUs
 
@@ -86,7 +86,7 @@ class ListenPartyControllerTest {
         }
 
         override fun setHosting(on: Boolean) {
-            isHosting = on
+            toldToHost = on
         }
     }
 
@@ -287,7 +287,7 @@ class ListenPartyControllerTest {
         val host = host()
         val guest = Phone("iPhone", -300_000_000L)
         host.joinedBy(guest)
-        assertTrue(host.deck.isHosting)
+        assertTrue(host.deck.toldToHost)
         waitFor("in sync") { guest.ui.status == GuestStatus.IN_SYNC }
         assertEquals("Title songA", guest.ui.song?.title)
         assertEquals("https://i.example/songA.jpg", guest.ui.song?.artUrl)
@@ -317,7 +317,7 @@ class ListenPartyControllerTest {
         waitFor("over") { guest.ui.mode == PartyMode.IDLE }
         assertEquals(PartyNotice(PartyNotice.Kind.OVER, "Pixel"), guest.ui.notice)
         assertTrue(guest.sound!!.released)
-        assertFalse(host.deck.isHosting)
+        assertFalse(host.deck.toldToHost)
         assertNull(host.radio.announced)
         assertEquals(PartyMode.IDLE, host.presence.now.value.mode)
         assertTrue(host.deck.playing, "the host's own music goes on")
