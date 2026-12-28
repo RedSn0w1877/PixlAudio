@@ -29,10 +29,11 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,10 +62,20 @@ class AutoplayControllerHarnessTest {
     // What a coroutine of the controller throws is kept, not thrown into the test runner's thread: building a
     // media item needs Android's Uri and Bundle, which the JVM stubs do not have (see the class comment).
     private val thrown = CopyOnWriteArrayList<Throwable>()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> thrown.add(e) })
+
+    // The controller keeps all its state on the main thread and has no locks. Here one thread plays that part: on a
+    // pool of threads two of its coroutines looked at the queue at once, and a radio was asked for twice.
+    private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + main + CoroutineExceptionHandler { _, e -> thrown.add(e) })
+
+    /** Runs [block] on the controller's thread, as the service's main-thread calls do, and waits for it. */
+    private fun onMain(block: () -> Unit) = runBlocking(main) { block() }
 
     @AfterEach
-    fun tearDown() = scope.cancel()
+    fun tearDown() {
+        scope.cancel()
+        main.close()
+    }
 
     private class Host(override val scope: CoroutineScope, var output: AutoplayPolicy.RemoteOutput = AutoplayPolicy.RemoteOutput.NONE) :
         AutoplayController.Host {
@@ -169,7 +180,10 @@ class AutoplayControllerHarnessTest {
                 BrainEngine(MemoryBrainStore(), { noRebuild }, clock), recorder, MemoryTrackResolver(), stations,
                 queueAttach, mockk(relaxed = true), mockk(relaxed = true),
             )
-            controller.attach(host)
+            onMain { controller.attach(host) }
+            // The service attaches long before a track plays: the switches are read by then. The collectors need a few
+            // turns of the thread to start, and `collectLatest` some more: each one looks at the queue when it does.
+            repeat(12) { onMain { } }
         }
 
         fun items(count: Int): List<MediaItem> = (0 until count).map { i ->
@@ -199,7 +213,7 @@ class AutoplayControllerHarnessTest {
         val h = Harness()
         h.queue = h.items(2)
         h.index = 0
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.waitFor { h.radioSeeds.isNotEmpty() }, "a radio was asked for")
         val seed = h.radioSeeds.first()
         assertEquals("Song A", seed.title)
@@ -215,7 +229,7 @@ class AutoplayControllerHarnessTest {
         val h = Harness()
         h.queue = h.items(6)
         h.index = 0
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.staysQuiet(), "no radio and no append while four songs are still queued")
     }
 
@@ -224,7 +238,7 @@ class AutoplayControllerHarnessTest {
         val h = Harness()
         h.queue = h.items(6)
         h.index = 3 // two after the current one
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.waitFor { h.radioSeeds.isNotEmpty() })
         assertEquals("Song A", h.radioSeeds.first().title)
     }
@@ -233,12 +247,12 @@ class AutoplayControllerHarnessTest {
     fun `under repeat nothing is added, and with the switch off nothing is added`() {
         val repeating = Harness(repeatMode = Player.REPEAT_MODE_ALL)
         repeating.queue = repeating.items(2)
-        repeating.controller.onTransition()
+        onMain { repeating.controller.onTransition() }
         assertTrue(repeating.staysQuiet(), "repeat all")
 
         val off = Harness(autoplayOn = false)
         off.queue = off.items(2)
-        off.controller.onTransition()
+        onMain { off.controller.onTransition() }
         assertTrue(off.staysQuiet(), "autoplay off")
     }
 
@@ -247,13 +261,13 @@ class AutoplayControllerHarnessTest {
         val cast = Harness()
         cast.host.output = AutoplayPolicy.RemoteOutput.CAST
         cast.queue = cast.items(2)
-        cast.controller.onTransition()
+        onMain { cast.controller.onTransition() }
         assertTrue(cast.staysQuiet(), "cast without a readable queue")
 
         val connect = Harness()
         connect.host.output = AutoplayPolicy.RemoteOutput.CONNECT
         connect.queue = connect.items(2)
-        connect.controller.onTransition()
+        onMain { connect.controller.onTransition() }
         assertTrue(connect.waitFor { connect.radioSeeds.isNotEmpty() }, "connect")
     }
 
@@ -265,7 +279,7 @@ class AutoplayControllerHarnessTest {
         h.queue = h.items(9)
         h.index = 0
         h.host.cast = FakeCastQueue(items = h.items(3), currentIndex = 1)
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.waitFor { h.radioSeeds.isNotEmpty() }, "a radio was asked for the device's short queue")
         assertEquals("Song B", h.radioSeeds.first().title, "seeded from the track the device plays")
         // Nothing went into the phone's own queue.
@@ -279,7 +293,7 @@ class AutoplayControllerHarnessTest {
         h.queue = h.items(1)
         h.index = 0
         h.host.cast = FakeCastQueue(items = h.items(8), currentIndex = 0)
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.staysQuiet(), "eight on the device")
     }
 
@@ -288,7 +302,7 @@ class AutoplayControllerHarnessTest {
         val h = Harness()
         h.host.output = AutoplayPolicy.RemoteOutput.CAST
         h.host.cast = FakeCastQueue(items = h.items(3), currentIndex = 2, hasEnded = true)
-        h.controller.onQueueEnded()
+        onMain { h.controller.onQueueEnded() }
         assertTrue(h.waitFor { h.radioSeeds.isNotEmpty() }, "the backstop asked for picks")
         assertEquals("Song C", h.radioSeeds.first().title)
         assertTrue(h.appended.isEmpty())
@@ -297,18 +311,19 @@ class AutoplayControllerHarnessTest {
     @Test
     fun `while a tapped song's queue is still being attached nothing is decided, and when it is attached the queue is looked at`() {
         val h = Harness()
+        // In the app's order: the signal is given before the tapped song is set.
+        onMain { h.queueAttach.onBegin() }
         h.queue = h.items(1)
-        h.queueAttach.onBegin()
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.staysQuiet(), "a one-item queue that is still being filled is not a short queue")
         // The rest of the queue arrives: it is longer than the trigger, so still nothing.
         h.queue = h.items(6)
-        h.queueAttach.onEnd()
+        onMain { h.queueAttach.onEnd() }
         assertTrue(h.staysQuiet(), "an attached queue of six has songs left")
         // The attach ends with the queue as short as it was: now it is a short queue.
         h.queue = h.items(2)
-        h.queueAttach.onBegin()
-        h.queueAttach.onEnd()
+        onMain { h.queueAttach.onBegin() }
+        onMain { h.queueAttach.onEnd() }
         assertTrue(h.waitFor { h.radioSeeds.isNotEmpty() })
     }
 
@@ -319,7 +334,7 @@ class AutoplayControllerHarnessTest {
         val h = Harness(station = station)
         h.queue = h.items(2)
         h.index = 0
-        h.controller.onTransition()
+        onMain { h.controller.onTransition() }
         assertTrue(h.waitFor { h.radioSeeds.size >= 3 }, "a radio for each seed, got ${h.radioSeeds.map { it.title }}")
         assertEquals(setOf("Song A", "Song B", "Song C"), h.radioSeeds.map { it.title }.toSet())
         // The queue holds the station's first seed, so the station is not ended.

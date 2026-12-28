@@ -204,7 +204,8 @@ internal fun UnifiedPlayerSongInfoLayer(
     onNavigateToAlbum: (Song) -> Unit,
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
-    onOpenSongTap: () -> Unit = {}
+    onOpenSongTap: () -> Unit = {},
+    onOpenListenParty: () -> Unit = {}
 ) {
     selectedSongForInfo?.let { staticSong ->
         val context = LocalContext.current
@@ -245,6 +246,10 @@ internal fun UnifiedPlayerSongInfoLayer(
                     onSongTapClick = {
                         onDismissSongInfo()
                         onOpenSongTap()
+                    },
+                    onListenPartyClick = {
+                        onDismissSongInfo()
+                        onOpenListenParty()
                     },
                     onAskHostClick = if (endlessActive) {
                         {
@@ -359,7 +364,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     onNavigateToGenre: (Song) -> Unit,
     queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>,
     queuePredictiveBackSwipeEdge: State<Int?>,
-    onOpenSongTap: () -> Unit = {}
+    onOpenSongTap: () -> Unit = {},
+    onOpenListenParty: () -> Unit = {}
 ) {
     if (!shouldRenderHost) return
 
@@ -520,7 +526,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onNavigateToAlbum = onNavigateToAlbum,
                 onNavigateToArtist = onNavigateToArtist,
                 onNavigateToGenre = onNavigateToGenre,
-                onOpenSongTap = onOpenSongTap
+                onOpenSongTap = onOpenSongTap,
+                onOpenListenParty = onOpenListenParty
             )
         }
     }

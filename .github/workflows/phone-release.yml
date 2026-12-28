@@ -80,7 +80,7 @@ jobs:
           CLOUD_DEFAULTS_KEY: ${{ secrets.CLOUD_DEFAULTS_KEY }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: gradle :app:assembleRelease -Ppixelplay.enableAbiSplits=true
+        run: gradle :app:assembleRelease -Ppixelplay.enableAbiSplits=true -Ppixelplay.enableUniversalApk=true
 
       - name: Verify Phone split APKs
         run: |
@@ -102,3 +102,45 @@ jobs:
             app/build/outputs/apk/release/app-armeabi-v7a-release.apk
           if-no-files-found: error
           compression-level: 0
+
+      # The one to put on a phone: a single APK, no zip around it, so it opens with a tap in the phone's browser.
+      # Checked here: it needs no other split, holds the 64-bit code, is signed, and (when the secrets are there)
+      # carries the permanent key's certificate, so it installs over the builds before it.
+      - name: Verify the single phone APK
+        env:
+          PERMANENT_KEY: ${{ steps.permanent-key.outputs.used }}
+        run: |
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          APK=PixlAudio-universal.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk "$APK"
+          ls -l "$APK"
+          sha256sum "$APK"
+
+          package_of() { "$TOOLS/aapt2" dump badging "$1" | sed -n "s/^package: name='\([^']*\)'.*/\1/p"; }
+          code_of() { "$TOOLS/aapt2" dump badging "$1" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p"; }
+          cert_of() { "$TOOLS/apksigner" verify --print-certs "$1" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1; }
+
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/aapt2" dump badging "$APK" > badging.txt
+          grep -E "^(package|native-code|minSdkVersion|targetSdkVersion)" badging.txt
+          grep "^native-code" badging.txt | grep -q "arm64-v8a"
+          "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          if grep -iE "requiredSplitTypes|isSplitRequired|com.android.vending.splits.required" manifest.txt; then
+            echo "This APK asks for other splits, so it cannot be installed on its own."
+            exit 1
+          fi
+          echo "This build:   $(package_of "$APK") version $(code_of "$APK") cert $(cert_of "$APK")"
+
+          # The certificate of the permanent key (public: it is in every APK). Another one could not update the app.
+          if [ "$PERMANENT_KEY" = "true" ]; then
+            [ "$(package_of "$APK")" = "com.theveloper.pixelplay" ]
+            [ "$(cert_of "$APK")" = "0f54de63df28a8eabeab3a18d79633b4667f3cb9225d27b7d98f2c151fcd08f5" ]
+            echo "Signed with the permanent key: installs over earlier builds and keeps the app's data."
+          fi
+
+      - name: Upload the single phone APK
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          path: PixlAudio-universal.apk
+          if-no-files-found: error
+          archive: false

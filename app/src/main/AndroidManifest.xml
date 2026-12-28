@@ -20,6 +20,8 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Listen Party finds the other phones on this Wi-Fi by multicast; only while its screen is open. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -230,6 +232,10 @@
 
         <service
             android:name=".data.service.http.MediaFileHttpServerService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+        <service
+            android:name=".data.listenparty.ListenPartyService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
         <service

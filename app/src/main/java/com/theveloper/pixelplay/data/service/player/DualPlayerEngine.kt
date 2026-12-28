@@ -1467,8 +1467,11 @@ class DualPlayerEngine @Inject constructor(
      */
     private var spatialProfileSelected = false
 
+    /** This phone hosts a Listen Party: other phones follow the reported position, which offload makes too coarse. */
+    private var partyHosting = false
+
     private val offloadAllowed: Boolean
-        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive && !spatialProfileSelected
+        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive && !spatialProfileSelected && !partyHosting
 
     /** Hi-Fi float output, unless Spatial audio needs the processor chain ("Spatial wins", §6.3). */
     private val floatOutputEnabled: Boolean get() = hiFiModeEnabled && !spatialProfileSelected
@@ -1493,6 +1496,16 @@ class DualPlayerEngine @Inject constructor(
         if (pcmAnalysisActive == active) return
         pcmAnalysisActive = active
         if (!::playerA.isInitialized) return
+        applyOffloadMode(playerA, enabled = offloadAllowed)
+        playerB?.let { applyOffloadMode(it, enabled = offloadAllowed) }
+    }
+
+    /** Main thread. A Listen Party starts or ends on this phone (the crossfade is `TransitionController.suspend`'s business). */
+    fun setPartyHosting(hosting: Boolean) {
+        if (partyHosting == hosting) return
+        partyHosting = hosting
+        if (isReleased || !::playerA.isInitialized || exactTimingSessions > 0) return
+        if (hosting) cancelAudioOffloadFallback()
         applyOffloadMode(playerA, enabled = offloadAllowed)
         playerB?.let { applyOffloadMode(it, enabled = offloadAllowed) }
     }

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Listen Party: two to four phones in one room play one song together (docs/listen-party-spec.md). iOS says the same words
+         (ListenPartyStrings.swift). -->
+    <string name="listenparty_title">Listen Party</string>
+
+    <!-- Player menu row -->
+    <string name="listenparty_menu_supporting">Play together on phones in the room</string>
+    <string name="listenparty_menu_on">On</string>
+    <string name="listenparty_menu_off">Off</string>
+
+    <!-- Settings -->
+    <string name="settings_category_listen_party_title">Listen Party</string>
+    <string name="settings_category_listen_party_subtitle">Play the same song on up to 4 phones</string>
+    <string name="listenparty_settings_open">Open Listen Party</string>
+    <string name="listenparty_settings_open_subtitle">Start one, or join one in the room</string>
+    <string name="listenparty_settings_name">Your name</string>
+    <string name="listenparty_settings_name_subtitle">%1$s. Change it in Song Tap.</string>
+    <string name="listenparty_settings_timing">Reset this phone\'s timing</string>
+    <string name="listenparty_settings_timing_subtitle">Now %1$s</string>
+
+    <!-- Nothing open -->
+    <string name="listenparty_headline">Every phone in the room, one song</string>
+    <string name="listenparty_body">One phone hosts and picks the music. Up to three others join and play it at the same moment, iPhone or Android.</string>
+    <string name="listenparty_same_wifi">All phones need to be on the same Wi-Fi.</string>
+    <string name="listenparty_start">Start a party</string>
+    <string name="listenparty_nearby">Parties nearby</string>
+    <string name="listenparty_looking">Looking for parties on this Wi-Fi</string>
+    <string name="listenparty_join">Join</string>
+    <string name="listenparty_join_name">Join %1$s</string>
+    <string name="listenparty_scan">Scan a party code</string>
+    <string name="listenparty_stop_scan">Stop scanning</string>
+    <string name="listenparty_scan_hint">Point the camera at the code on the host\'s screen.</string>
+    <string name="listenparty_not_a_code">That is not a Listen Party code.</string>
+    <string name="listenparty_camera_needed">The camera reads the code. Nothing is recorded.</string>
+    <string name="listenparty_allow_camera">Allow camera</string>
+
+    <!-- Hosting -->
+    <string name="listenparty_hosting">You\'re hosting</string>
+    <string name="listenparty_nothing_playing">Play something and everyone hears it</string>
+    <!-- 1: phones in the party, 2: how many fit -->
+    <string name="listenparty_phones">%1$d of %2$d phones</string>
+    <string name="listenparty_this_phone">This phone, host</string>
+    <string name="listenparty_host_label">Host</string>
+    <string name="listenparty_wants_to_join">%1$s wants to join</string>
+    <string name="listenparty_requests_channel">Who wants to join your Listen Party</string>
+    <string name="listenparty_let_in">Let in</string>
+    <string name="listenparty_not_now">Not now</string>
+    <string name="listenparty_remove">Remove %1$s</string>
+    <string name="listenparty_code_hint">Scan this in Listen Party on another phone to join right away.</string>
+    <string name="listenparty_code_description">Party code to scan</string>
+    <string name="listenparty_no_address">Connect this phone to Wi-Fi and others can join.</string>
+    <string name="listenparty_end">End party</string>
+    <string name="listenparty_fade_note">Crossfade is off while the party is on.</string>
+
+    <!-- Guest -->
+    <string name="listenparty_host">%1$s\'s party</string>
+    <string name="listenparty_in_party">In a Listen Party</string>
+    <string name="listenparty_connecting">Connecting</string>
+    <string name="listenparty_connecting_to">Connecting to %1$s</string>
+    <string name="listenparty_waiting">Waiting for %1$s to let you in</string>
+    <string name="listenparty_reconnecting">Lost %1$s, trying again</string>
+    <string name="listenparty_host_choosing">The host hasn\'t started any music yet</string>
+    <string name="listenparty_timing_title">This phone\'s timing</string>
+    <string name="listenparty_timing_hint">Hear an echo? Slide until the phones sound like one. Bluetooth speakers usually need earlier.</string>
+    <string name="listenparty_earlier">Earlier</string>
+    <string name="listenparty_later">Later</string>
+    <string name="listenparty_timing_none">no change</string>
+    <string name="listenparty_timing_earlier">%1$d ms earlier</string>
+    <string name="listenparty_timing_later">%1$d ms later</string>
+    <string name="listenparty_pause_here">Pause on this phone</string>
+    <string name="listenparty_resume_here">Play on this phone</string>
+    <string name="listenparty_held">Paused on this phone</string>
+    <string name="listenparty_leave">Leave party</string>
+
+    <!-- How this phone keeps time, for a report when phones drift apart -->
+    <string name="listenparty_details">Sync details</string>
+    <string name="listenparty_details_hint">Phones out of step? Copy this while it happens and send it along.</string>
+    <string name="listenparty_details_copy">Copy details</string>
+    <string name="listenparty_details_copied">Copied</string>
+
+    <!-- How a phone is doing -->
+    <string name="listenparty_status_loading">Loading</string>
+    <string name="listenparty_status_catching">Catching up</string>
+    <string name="listenparty_status_synced">In sync</string>
+    <string name="listenparty_status_paused">Paused</string>
+    <string name="listenparty_status_failed">Can\'t play this song</string>
+
+    <!-- The pill over the app while a party is on -->
+    <string name="listenparty_pill_hosting">Hosting, %1$d of %2$d phones</string>
+    <string name="listenparty_pill_description">Open Listen Party</string>
+
+    <!-- Why it ended, or could not start -->
+    <string name="listenparty_the_host">The host</string>
+    <string name="listenparty_note_remote_first">Your music is playing on another device. Bring it back to this phone first.</string>
+    <string name="listenparty_note_could_not_start">The party couldn\'t start. Check that Wi-Fi is on and try again.</string>
+    <string name="listenparty_note_closed_empty">The party closed because nobody was in it.</string>
+    <string name="listenparty_note_own_music">You left the party to play your own music.</string>
+    <string name="listenparty_note_over">%1$s ended the party.</string>
+    <string name="listenparty_note_removed">%1$s took this phone out of the party.</string>
+    <string name="listenparty_note_full">The party is full. It takes %1$d phones.</string>
+    <string name="listenparty_note_denied">%1$s said not now.</string>
+    <string name="listenparty_note_timeout">%1$s didn\'t answer.</string>
+    <string name="listenparty_note_busy">Too many phones are asking at once. Try again in a moment.</string>
+    <string name="listenparty_note_version">The two phones have different versions of PixlAudio. Update both.</string>
+    <string name="listenparty_note_unreachable">The party can\'t be reached. Check that both phones are on the same Wi-Fi.</string>
+    <string name="listenparty_note_lost">The connection to %1$s was lost.</string>
+    <string name="listenparty_note_bad">Something went wrong while joining. Try again.</string>
+</resources>
