@@ -684,6 +684,13 @@ fun AppNavigation(
                 }
             }
             composable(
+                Screen.ListenParty.route,
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    com.theveloper.pixelplay.presentation.listenparty.ListenPartyScreen(navController = navController)
+                }
+            }
+            composable(
                 Screen.SongTapDiagnostics.route,
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {

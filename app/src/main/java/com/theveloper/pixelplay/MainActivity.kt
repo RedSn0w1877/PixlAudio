@@ -209,8 +209,13 @@ class MainActivity : ComponentActivity() {
     lateinit var syncManager: SyncManager
     @Inject
     lateinit var appUpdateManager: com.theveloper.pixelplay.data.update.AppUpdateManager
+    @Inject
+    lateinit var listenPartyPresence: com.theveloper.pixelplay.data.listenparty.ListenPartyPresence
     // For handling shortcut navigation - using StateFlow so composables can observe changes
     private val _pendingPlaylistNavigation = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Listen Party's notification was tapped: its screen opens once the navigation graph is there. */
+    private val _pendingListenParty = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val _pendingShuffleAll = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     private val requestAllFilesAccessLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
@@ -500,6 +505,11 @@ class MainActivity : ComponentActivity() {
                 intent.action = null
             }
 
+            intent.action == MainActivityIntentContract.ACTION_OPEN_LISTEN_PARTY -> {
+                _pendingListenParty.value = true
+                intent.action = null
+            }
+
             intent.getBooleanExtra("ACTION_SHOW_PLAYER", false) -> {
                 playerViewModel.showPlayer()
             }
@@ -681,6 +691,25 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val pendingListenParty by _pendingListenParty.collectAsStateWithLifecycle()
+        LaunchedEffect(pendingListenParty) {
+            if (!pendingListenParty) return@LaunchedEffect
+            var attempts = 0
+            while (attempts++ < 50) { // 5 seconds max
+                val open = try {
+                    navController.currentDestination?.route == Screen.ListenParty.route || navController.navigateSafely(Screen.ListenParty.route)
+                } catch (e: IllegalArgumentException) {
+                    false
+                }
+                if (open) {
+                    playerViewModel.collapsePlayerSheet()
+                    break
+                }
+                delay(100)
+            }
+            _pendingListenParty.value = false
+        }
+
         // Estado para controlar si el indicador de carga puede mostrarse después de un delay
         var canShowLoadingIndicator by remember { mutableStateOf(false) }
         // Track when the loading indicator was first shown for minimum display time
@@ -775,6 +804,7 @@ class MainActivity : ComponentActivity() {
                 Screen.RecentlyPlayed.route,
                 Screen.DeviceCapabilities.route,
                 Screen.SongTap.route,
+                Screen.ListenParty.route,
                 Screen.SongTapDiagnostics.route,
                 Screen.RingCodeDiagnostics.route,
                 Screen.EasterEgg.route,
@@ -1216,6 +1246,19 @@ class MainActivity : ComponentActivity() {
                             com.theveloper.pixelplay.presentation.components.PrivatePill(
                                 onClick = { playerViewModel.brainSession.setPrivateSession(false) },
                                 modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        }
+                        // Listen Party: the way back to it from anywhere (not over its own screen, nor over the full player).
+                        val party by listenPartyPresence.now.collectAsStateWithLifecycle()
+                        if (party.mode != com.theveloper.pixelplay.data.listenparty.PartyMode.IDLE && !isExpandedOrExpanding &&
+                            currentRouteProvider() != Screen.ListenParty.route
+                        ) {
+                            com.theveloper.pixelplay.presentation.listenparty.ListenPartyPill(
+                                mode = party.mode,
+                                phones = party.phones,
+                                onClick = { navController.navigateSafely(Screen.ListenParty.route) },
+                                // Under the "Private" pill when both are on.
+                                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (privateOn) 40.dp else 0.dp)
                             )
                         }
                         BrainSheets(playerViewModel = playerViewModel, navController = navController)

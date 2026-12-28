@@ -86,6 +86,8 @@ sealed class Screen(val route: String) {
     object DeviceCapabilities : Screen("device_capabilities")
     /** Song Tap: send the playing song to a phone nearby, or take one (handoff/2026-11-20-song-tap.md). */
     object SongTap : Screen("song_tap")
+    /** Listen Party: two to four phones in one room play one song together (docs/listen-party-spec.md). */
+    object ListenParty : Screen("listen_party")
     object SongTapDiagnostics : Screen("song_tap_diagnostics")
     /** Developer mode: the camera, the plate the scanner found and the last results for the Pixl ring code. */
     object RingCodeDiagnostics : Screen("ring_code_diagnostics")

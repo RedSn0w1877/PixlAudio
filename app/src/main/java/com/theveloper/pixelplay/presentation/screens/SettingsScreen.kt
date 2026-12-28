@@ -302,6 +302,7 @@ private val SettingsListeningCategories = listOf(
     SettingsCategory.SING,
     SettingsCategory.ENDLESS,
     SettingsCategory.SONG_TAP,
+    SettingsCategory.LISTEN_PARTY,
 )
 
 /** The badge shapes cycle in the mockup's order: cookie, sunny, flower, clover, soft burst. */
@@ -669,6 +670,7 @@ private fun getCategoryColors(category: SettingsCategory, isDark: Boolean): Pair
             SettingsCategory.SING -> Color(0xFF5C3B1E) to Color(0xFFFFDCC2)
             SettingsCategory.ENDLESS -> Color(0xFF1F4D45) to Color(0xFFBFF2E6)
             SettingsCategory.SONG_TAP -> Color(0xFF00504B) to Color(0xFFA8F0E8)
+            SettingsCategory.LISTEN_PARTY -> Color(0xFF4F3D74) to Color(0xFFE9DDFF)
             SettingsCategory.DEVICE_CAPABILITIES -> Color(0xFF004D61) to Color(0xFFACEFEE) // Custom teal/cyan mix
             SettingsCategory.ABOUT -> Color(0xFF3F474D) to Color(0xFFDEE3EB) 
         }
@@ -686,6 +688,7 @@ private fun getCategoryColors(category: SettingsCategory, isDark: Boolean): Pair
             SettingsCategory.SING -> Color(0xFFFFDCC2) to Color(0xFF2D1600)
             SettingsCategory.ENDLESS -> Color(0xFFBFF2E6) to Color(0xFF00201B)
             SettingsCategory.SONG_TAP -> Color(0xFFA8F0E8) to Color(0xFF00201D)
+            SettingsCategory.LISTEN_PARTY -> Color(0xFFE9DDFF) to Color(0xFF22005D)
             SettingsCategory.DEVICE_CAPABILITIES -> Color(0xFFACEFEE) to Color(0xFF002022)
             SettingsCategory.ABOUT -> Color(0xFFEFF1F7) to Color(0xFF44474F)
         }
