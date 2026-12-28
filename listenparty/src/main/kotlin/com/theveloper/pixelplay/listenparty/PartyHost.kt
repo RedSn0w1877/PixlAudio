@@ -122,7 +122,7 @@ class PartyHost(
             out.add(HostEffect.Close(old.conn))
         }
         if (known || (inviteCode.isNotEmpty() && message["code"] == inviteCode)) {
-            return out + admit(peer)
+            return out + admit(peer, if (known) token else null)
         }
         if (guestCount >= PartyRules.MAX_DEVICES - 1) return out + refuse(peer, "full")
         val until = deniedUntilUs[id]
@@ -158,10 +158,11 @@ class PartyHost(
         ) + changed(true)
     }
 
-    private fun admit(peer: Peer): List<HostEffect> {
+    /** @param kept the token of a guest that comes back: what its player is still fetching keeps working */
+    private fun admit(peer: Peer, kept: String? = null): List<HostEffect> {
         if (guestCount >= PartyRules.MAX_DEVICES - 1) return refuse(peer, "full") + HostEffect.Changed
         peer.stage = Stage.IN
-        peer.token = newToken()
+        peer.token = kept ?: newToken()
         tokens[peer.id] = peer.token
         deniedUntilUs.remove(peer.id)
         val out = ArrayList<HostEffect>()
