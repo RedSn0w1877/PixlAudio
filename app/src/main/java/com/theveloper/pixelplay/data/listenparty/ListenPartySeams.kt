@@ -72,6 +72,9 @@ interface PartyRadio {
     fun address(): String?
 }
 
+/** The guest's player as the sync details name it: its kind of audio, how much of the song is here, how far ahead of the ear. */
+data class SoundFacts(val kind: String = "nothing", val fetchedPercent: Int = -1, val aheadMs: Long = 0)
+
 /** The guest's player. Main thread. */
 interface PartySound {
     /** What it is doing, and the moment (µs, the party's clock) that is true of. */
@@ -83,6 +86,9 @@ interface PartySound {
 
     /** Silent and paused, on this phone only. */
     fun hold()
+
+    /** What the sync details say about it. */
+    val facts: SoundFacts
     fun release()
 }
 

@@ -85,7 +85,7 @@ class PartyCoreTest {
     // The host's line
 
     @Test
-    fun `steady music costs one line every two seconds, a seek goes out at once`() {
+    fun `steady music costs one line every two seconds, a seek goes out with the second reading that shows it`() {
         val dice = Dice(3)
         val tracker = AnchorTracker()
         var now = 0L
@@ -96,15 +96,40 @@ class PartyCoreTest {
         }
         assertTrue(sent in 6..14, "$sent lines in 20 s")
         assertTrue(abs(tracker.current!!.posAt(now) - now - 5_000) < 3_000)
+        assertNull(tracker.sample("a", true, 90 * second - 100_000, now - 100_000, 1_000_000), "one odd reading is not a seek")
         val seek = tracker.sample("a", true, 90 * second, now, 1_000_000)
         assertEquals(90 * second, seek?.posUs)
-        assertNull(tracker.sample("a", true, 90 * second + 200_000, now + 100_000, 1_000_000), "one odd reading is not a seek")
-        assertNotNull(tracker.sample("a", true, 90 * second + 300_000, now + 200_000, 1_000_000))
+        // A tenth of a second away: a player that wanders after a start, unless it stays there.
+        for (i in 1L..7L) assertNull(tracker.sample("a", true, 90 * second + (i + 1) * 100_000, now + i * 100_000, 1_000_000))
+        assertNotNull(tracker.sample("a", true, 90 * second + 900_000, now + 800_000, 1_000_000))
+        now += 800_000
         assertEquals(false, tracker.sample("a", false, 91 * second, now + 300_000, 1_000_000)?.playing)
         assertNull(tracker.sample("a", false, 91 * second, now + 400_000, 1_000_000))
         val next = tracker.sample("b", true, 0, now + 500_000, 1_000_000)!!
         assertEquals("b", next.key)
         assertTrue(next.seq > seek!!.seq)
+    }
+
+    // The report
+
+    @Test
+    fun `the sync details say it in the same words on both phones`() {
+        val details = SyncDetails(
+            nowUs = 60 * second, app = "Test 1", status = GuestStatus.IN_SYNC, driftUs = -3_600, startCompensationUs = 71_200, starts = 2, gaps = 1,
+            clockBoundUs = 2_400, bestRttUs = 4_100, lastRttUs = 87_900, player = "FLAC", fetchedPercent = 62, aheadMs = 35_400, latencyUs = 12_300,
+            nudgeMs = 0, notes = listOf(SyncNote(10 * second, "place", 0), SyncNote(47 * second + 550_000, "rate 3000", -12_400)),
+        )
+        assertEquals(
+            "Listen Party sync, Test 1\nNow: synced, off by -4 ms\nHost clock: within 2 ms, ping 4 ms at best, 88 ms last\n" +
+                "Song: FLAC, 62 % here, 35 s ahead\nStarts: 2, gaps: 1, start delay 71 ms, output 12 ms\n" +
+                "12.4 s ago: rate 3000, -12 ms\n50.0 s ago: place\n",
+            details.report(),
+        )
+        val early = details.copy(driftUs = null, clockBoundUs = null, fetchedPercent = -1, latencyUs = null, nudgeMs = 40)
+        assertEquals("Now: synced, finding its place", early.lines()[0])
+        assertEquals("Host clock: not known yet", early.lines()[1])
+        assertEquals("Song: FLAC, 35 s ahead", early.lines()[2])
+        assertEquals("Starts: 2, gaps: 1, start delay 71 ms, slider 40 ms", early.lines()[3])
     }
 
     // The door

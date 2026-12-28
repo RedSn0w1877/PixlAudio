@@ -23,6 +23,7 @@ import com.theveloper.pixelplay.listenparty.GuestStatus
 import com.theveloper.pixelplay.listenparty.JoinRequest
 import com.theveloper.pixelplay.listenparty.PartyHost
 import com.theveloper.pixelplay.listenparty.PartyMember
+import com.theveloper.pixelplay.listenparty.SyncDetails
 import java.net.InetSocketAddress
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -54,6 +55,13 @@ class ListenPartyScreenTest {
         hold = { said += "hold $it" },
         nudge = { said += "nudge $it" },
         clearNotice = { said += "clear" },
+        syncDetails = {
+            SyncDetails(
+                nowUs = 9_000_000, app = "Android 1.0", status = GuestStatus.IN_SYNC, driftUs = 3_100, startCompensationUs = 70_000, starts = 1,
+                gaps = 0, clockBoundUs = 2_000, bestRttUs = 3_000, lastRttUs = 40_000, player = "audio/flac 44100 Hz", fetchedPercent = 40,
+                aheadMs = 50_000, latencyUs = null, nudgeMs = 0, notes = emptyList(),
+            )
+        },
     )
 
     private val song = PartySongUi("k", "Midnight City", "M83", "Hurry Up, We're Dreaming", null, 243_000)
@@ -122,6 +130,12 @@ class ListenPartyScreenTest {
         compose.onNodeWithText("35 ms earlier").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause on this phone").performClick()
         compose.onNodeWithContentDescription("This phone's timing").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(-122f) }
+        compose.onNodeWithText("Sync details").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Now: synced, off by 3 ms").assertExists()
+        compose.onNodeWithText("Copy details").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("Copied").assertExists()
         compose.onNodeWithText("Leave party").performScrollTo().performClick()
         // Steps of five.
         assertEquals(listOf("hold true", "nudge -120", "leave"), said)

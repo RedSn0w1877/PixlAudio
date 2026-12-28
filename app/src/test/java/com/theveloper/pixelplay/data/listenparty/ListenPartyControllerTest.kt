@@ -124,6 +124,8 @@ class ListenPartyControllerTest {
             return if (now < goUs + LATE_US) going.posUs else going.posUs + (now - goUs - LATE_US) * ratePpm / 1_000_000
         }
 
+        override val facts get() = SoundFacts("fake", if (items.firstOrNull()?.bytes != null) 100 else 0, 0)
+
         override fun snapshot() = PlayerSnapshot(
             key = items.firstOrNull()?.key, nextKey = items.getOrNull(1)?.key, ready = items.firstOrNull()?.bytes != null,
             playing = isPlaying(), posUs = positionUs(), failed = items.firstOrNull()?.failed == true,

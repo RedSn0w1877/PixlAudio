@@ -14,6 +14,7 @@ import com.theveloper.pixelplay.listenparty.PartyText
 import com.theveloper.pixelplay.listenparty.PartyTimeline
 import com.theveloper.pixelplay.listenparty.PartyTrack
 import com.theveloper.pixelplay.listenparty.SyncController
+import com.theveloper.pixelplay.listenparty.SyncDetails
 import com.theveloper.pixelplay.listenparty.net.PartyClient
 import com.theveloper.pixelplay.listenparty.net.PartyServer
 import java.io.IOException
@@ -57,6 +58,8 @@ class ListenPartyController(
     private val clockUs: () -> Long,
     private val presence: ListenPartyPresence,
     main: CoroutineDispatcher,
+    /** "Android 1.0", for the sync details. */
+    private val appName: String = "Android",
 ) {
     private val scope = CoroutineScope(SupervisorJob() + main)
 
@@ -97,6 +100,9 @@ class ListenPartyController(
 
         /** The last known difference to the host's clock: right after coming back it is measured afresh, and the music goes on. */
         @Volatile var offsetUs: Long? = null
+
+        /** How well that is known, for the sync details: the most it can be wrong by, the best and the last round trip. */
+        @Volatile var clock: Triple<Long, Long, Long>? = null
     }
 
     private data class GuestView(
@@ -313,7 +319,7 @@ class ListenPartyController(
         ownMusicWasQuiet = false
         val link = GuestLink(hostName)
         this.link = link
-        sync.reset()
+        sync.newParty()
         _position.value = null
         _ui.update { ListenPartyUiState(mode = PartyMode.GUEST, hostName = hostName, nudgeMs = it.nudgeMs) }
         foreground.start()
@@ -327,7 +333,9 @@ class ListenPartyController(
                 address, rules, clockUs,
                 report = {
                     // Twenty times a second on the party's thread: also where the measured clock is picked up.
-                    rules.clock.offsetUs()?.let { link.offsetUs = it }
+                    val clock = rules.clock
+                    clock.offsetUs()?.let { link.offsetUs = it }
+                    link.clock = clock.boundUs()?.let { Triple(it, clock.bestRttUs() ?: 0, clock.lastRttUs() ?: 0) }
                     link.report
                 },
                 onChanged = { guest ->
@@ -381,6 +389,18 @@ class ListenPartyController(
         if (player.key != null && player.key == now.track?.key && (player.ready || player.playing)) sound.setNext(now.next?.key, now::urlOf)
         show(sync.status, sync.driftUs)
         if (_position.value == null) showPosition(now)
+    }
+
+    /** How this phone keeps time as a guest, for the listener to read and to send; null in no party. */
+    fun syncDetails(): SyncDetails? {
+        val facts = sound?.facts ?: return null
+        val clock = link.clock
+        return SyncDetails(
+            nowUs = clockUs(), app = appName, status = sync.status, driftUs = sync.driftUs, startCompensationUs = sync.startCompensationUs,
+            starts = sync.starts, gaps = sync.gaps, clockBoundUs = clock?.first, bestRttUs = clock?.second, lastRttUs = clock?.third,
+            player = facts.kind, fetchedPercent = facts.fetchedPercent, aheadMs = facts.aheadMs, latencyUs = null,
+            nudgeMs = _ui.value.nudgeMs, notes = sync.notes,
+        )
     }
 
     private fun show(status: GuestStatus, driftUs: Long?) {

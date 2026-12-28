@@ -35,5 +35,6 @@ class ListenPartyViewModel @Inject constructor(
     fun setHeld(held: Boolean) = party.setHeld(held)
     fun nudge(ms: Int) = party.setNudgeMs(ms)
     fun saveNudge() = party.saveNudge()
+    fun syncDetails() = party.syncDetails()
     fun clearNotice() = party.clearNotice()
 }

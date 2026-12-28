@@ -33,17 +33,17 @@ class GoldenScript {
             "request" -> PartyHttp.parse(s("t").split('|'))?.let { "${it.key} ${it.token} ${it.headOnly} ${it.range ?: "-"}" } ?: "-"
 
             "clock_new" -> { clock = ClockSync(); "ok" }
-            "clock" -> "${clock.add(l("t0"), l("t1"), l("t2"), l("t3"))} ${clock.offsetUs() ?: "-"} ${clock.bestRttUs() ?: "-"}"
+            "clock" -> "${clock.add(l("t0"), l("t1"), l("t2"), l("t3"))} ${clock.offsetUs() ?: "-"} ${clock.boundUs() ?: "-"} ${clock.bestRttUs() ?: "-"}"
 
             "anchor_new" -> { anchor = AnchorTracker(); "ok" }
             "anchor" -> anchor.sample(s("key"), m.flag("play"), l("pos"), l("now"), l("rate"))?.message()?.encode() ?: "-"
 
-            "sync_new" -> { sync = SyncController(); "ok" }
+            "sync_new" -> { sync = SyncController(seamless = m.flag("seamless")); "ok" }
             "sync" -> {
                 val line = if (m["seq"] == null) null else PartyTimeline(l("seq"), s("key"), m.flag("play"), l("pos"), l("at"), l("rate"))
                 val player = PlayerSnapshot(m["pkey"], m["pnext"], m.flag("pready"), m.flag("pplay"), l("ppos"), m.flag("pfail"))
                 val commands = sync.tick(l("now"), m.long("off"), line, l("dur"), l("nudge"), player)
-                (commands.map(::show) + "${sync.status.wire} ${sync.driftUs ?: "-"} ${sync.startCompensationUs}").joinToString("; ")
+                (commands.map(::show) + "${sync.status.wire} ${sync.driftUs ?: "-"} ${sync.startCompensationUs} ${sync.starts} ${sync.notes.lastOrNull()?.what ?: "-"}").joinToString("; ")
             }
 
             "host_new" -> { host = newHost(); "ok" }

@@ -73,6 +73,12 @@
     <string name="listenparty_held">Paused on this phone</string>
     <string name="listenparty_leave">Leave party</string>
 
+    <!-- How this phone keeps time, for a report when phones drift apart -->
+    <string name="listenparty_details">Sync details</string>
+    <string name="listenparty_details_hint">Phones out of step? Copy this while it happens and send it along.</string>
+    <string name="listenparty_details_copy">Copy details</string>
+    <string name="listenparty_details_copied">Copied</string>
+
     <!-- How a phone is doing -->
     <string name="listenparty_status_loading">Loading</string>
     <string name="listenparty_status_catching">Catching up</string>

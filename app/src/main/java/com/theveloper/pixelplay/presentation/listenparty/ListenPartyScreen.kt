@@ -1,6 +1,9 @@
 package com.theveloper.pixelplay.presentation.listenparty
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -56,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,11 +101,13 @@ import com.theveloper.pixelplay.listenparty.JoinRequest
 import com.theveloper.pixelplay.listenparty.PartyHost
 import com.theveloper.pixelplay.listenparty.PartyMember
 import com.theveloper.pixelplay.listenparty.PartyRules
+import com.theveloper.pixelplay.listenparty.SyncDetails
 import com.theveloper.pixelplay.presentation.songtap.QrScanner
 import com.theveloper.pixelplay.presentation.songtap.rememberQrImage
 import com.theveloper.pixelplay.presentation.viewmodel.ListenPartyViewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** What the screen can ask for; the preview and the render tests pass nothing. */
 class ListenPartyActions(
@@ -115,6 +123,7 @@ class ListenPartyActions(
     val nudge: (Int) -> Unit = {},
     val saveNudge: () -> Unit = {},
     val clearNotice: () -> Unit = {},
+    val syncDetails: () -> SyncDetails? = { null },
 )
 
 /**
@@ -153,6 +162,7 @@ fun ListenPartyScreen(navController: NavController, viewModel: ListenPartyViewMo
             nudge = viewModel::nudge,
             saveNudge = viewModel::saveNudge,
             clearNotice = viewModel::clearNotice,
+            syncDetails = viewModel::syncDetails,
         )
     }
     Scaffold(
@@ -370,6 +380,7 @@ private fun Guest(ui: ListenPartyUiState, actions: ListenPartyActions) {
         Timing(ui.nudgeMs, actions)
         SectionTitle(stringResource(R.string.listenparty_phones, ui.members.size, PartyRules.MAX_DEVICES))
         Members(ui.members, isHost = false, onRemove = {})
+        Details(actions.syncDetails)
     }
     OutlinedButton(onClick = actions.leave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.listenparty_leave)) }
 }
@@ -429,6 +440,46 @@ private fun Timing(nudgeMs: Int, actions: ListenPartyActions) {
 }
 
 private const val NUDGE_STEP = 5
+
+/** Closed until asked for: how this phone keeps time, twice a second, and a button that copies all of it. */
+@Composable
+private fun Details(read: () -> SyncDetails?) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    PartyCard(scheme.surfaceContainerHigh, 24) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.listenparty_details), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = scheme.onSurfaceVariant)
+            }
+            if (open) {
+                var lines by remember { mutableStateOf(read()?.lines().orEmpty()) }
+                var copied by remember { mutableStateOf(false) }
+                LaunchedEffect(read) {
+                    while (true) {
+                        delay(500)
+                        lines = read()?.lines().orEmpty()
+                    }
+                }
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (line in lines) Text(line, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.listenparty_details_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    FilledTonalButton(onClick = {
+                        read()?.let { details ->
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Listen Party", details.report()))
+                            copied = true
+                        }
+                    }) { Text(stringResource(if (copied) R.string.listenparty_details_copied else R.string.listenparty_details_copy)) }
+                }
+            }
+        }
+    }
+}
 
 // Shared pieces
 

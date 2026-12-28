@@ -104,7 +104,7 @@ class ExoPartySound(context: Context, private val onHeld: () -> Unit) : PartySou
                 player.setMediaItems(listOf(item(command.key, url)), 0, command.posUs / 1_000)
                 player.prepare()
             }
-            is PlayerCommand.Start -> begin(command.key, command.line, FIRST_LEAD_US, partyClockUs() + GIVE_UP_US)
+            is PlayerCommand.Start -> begin(command.key, command.line, FIRST_LEAD_US)
             is PlayerCommand.Pause -> {
                 cancelStart()
                 player.playWhenReady = false
@@ -116,7 +116,7 @@ class ExoPartySound(context: Context, private val onHeld: () -> Unit) : PartySou
     }
 
     /** Gets ready where [line] will be in [leadUs], and goes when it is there. Not ready by then: again, a moment further on. */
-    private fun begin(key: String, line: LocalLine, leadUs: Long, untilUs: Long) {
+    private fun begin(key: String, line: LocalLine, leadUs: Long) {
         cancelStart()
         val index = indexOf(key) ?: return
         val goUs = partyClockUs() + leadUs
@@ -125,15 +125,14 @@ class ExoPartySound(context: Context, private val onHeld: () -> Unit) : PartySou
         speed(line.ratePpm)
         player.seekTo(index, maxOf(line.posAt(goUs), 0L) / 1_000)
         whenDue(goUs) {
-            if (player.playbackState == Player.STATE_READY) player.play() else awaitReady(key, line, untilUs)
+            if (player.playbackState == Player.STATE_READY) player.play() else awaitReady(key, line)
         }
     }
 
-    private fun awaitReady(key: String, line: LocalLine, untilUs: Long) {
-        // Given up: the party's rules look again and start anew when there is something to play.
-        if (partyClockUs() > untilUs) return
+    /** For as long as it takes: a slow start is not a failed one, and another command ends the wait. */
+    private fun awaitReady(key: String, line: LocalLine) {
         whenDue(partyClockUs() + POLL_US) {
-            if (player.playbackState == Player.STATE_READY) begin(key, line, NEXT_LEAD_US, untilUs) else awaitReady(key, line, untilUs)
+            if (player.playbackState == Player.STATE_READY) begin(key, line, NEXT_LEAD_US) else awaitReady(key, line)
         }
     }
 
@@ -179,6 +178,16 @@ class ExoPartySound(context: Context, private val onHeld: () -> Unit) : PartySou
         player.volume = 1f
     }
 
+    override val facts: SoundFacts
+        get() {
+            val format = player.audioFormat
+            return SoundFacts(
+                kind = (format?.sampleMimeType ?: "nothing") + if (format == null || format.sampleRate <= 0) "" else " ${format.sampleRate} Hz",
+                fetchedPercent = player.bufferedPercentage,
+                aheadMs = player.totalBufferedDuration,
+            )
+        }
+
     override fun release() {
         cancelStart()
         player.release()
@@ -192,8 +201,5 @@ class ExoPartySound(context: Context, private val onHeld: () -> Unit) : PartySou
         const val FIRST_LEAD_US = 300_000L
         const val NEXT_LEAD_US = 200_000L
         const val POLL_US = 20_000L
-
-        /** Shorter than the rules' own patience with a start that makes no sound. */
-        const val GIVE_UP_US = 2_300_000L
     }
 }

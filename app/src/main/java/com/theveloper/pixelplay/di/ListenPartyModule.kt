@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.di
 
 import android.content.Context
+import com.theveloper.pixelplay.BuildConfig
 import com.theveloper.pixelplay.data.listenparty.CatalogPartySongSource
 import com.theveloper.pixelplay.data.listenparty.EnginePartyDeck
 import com.theveloper.pixelplay.data.listenparty.ExoPartySound
@@ -44,5 +45,6 @@ object ListenPartyModule {
         clockUs = ::partyClockUs,
         presence = presence,
         main = Dispatchers.Main.immediate,
+        appName = "Android ${BuildConfig.VERSION_NAME}",
     )
 }

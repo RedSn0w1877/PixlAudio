@@ -110,8 +110,9 @@ object GoldenGenerator {
         val out = ArrayList<String>()
         for (seed in 1L..6L) {
             val dice = Dice(seed * 7)
-            val controller = SyncController()
-            out.add(op("sync_new"))
+            val seamless = seed % 2 == 0L
+            val controller = SyncController(seamless)
+            out.add(op("sync_new", "seamless" to flag(seamless)))
             val player = SimulatedPlayer(dice, startLatencyUs = dice.around(180_000), crystalPpm = dice.around(80))
             player.failNext = seed == 6L
             val offset = dice.around(3_000_000_000)
@@ -130,6 +131,7 @@ object GoldenGenerator {
                     240 -> { player.failNext = false; hosts("b", true, 0) }
                     300 -> player.stall(now)
                     350 -> nudge = 50_000
+                    375 -> line = line!!.let { it.copy(seq = ++seq, posUs = it.posUs + 120_000) }
                     400 -> hosts("c", true, 0)
                 }
                 val said = line
