@@ -444,37 +444,53 @@ private const val NUDGE_STEP = 5
 /** Closed until asked for: how this phone keeps time, twice a second, and a button that copies all of it. */
 @Composable
 private fun Details(read: () -> SyncDetails?) {
-    val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    var lines by remember { mutableStateOf(emptyList<String>()) }
+    if (open) {
+        LaunchedEffect(read) {
+            while (true) {
+                lines = read()?.lines().orEmpty()
+                delay(500)
+            }
+        }
+    }
+    DetailsCard(
+        open, lines, copied,
+        onToggle = {
+            open = !open
+            copied = false
+        },
+        onCopy = {
+            read()?.let { details ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Listen Party", details.report()))
+                copied = true
+            }
+        },
+    )
+}
+
+@Composable
+internal fun DetailsCard(open: Boolean, lines: List<String>, copied: Boolean, onToggle: () -> Unit, onCopy: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     PartyCard(scheme.surfaceContainerHigh, 24) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.padding(horizontal = 20.dp, vertical = 16.dp),
+                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.listenparty_details), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = scheme.onSurfaceVariant)
             }
             if (open) {
-                var lines by remember { mutableStateOf(read()?.lines().orEmpty()) }
-                var copied by remember { mutableStateOf(false) }
-                LaunchedEffect(read) {
-                    while (true) {
-                        delay(500)
-                        lines = read()?.lines().orEmpty()
-                    }
-                }
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (line in lines) Text(line, style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.listenparty_details_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = {
-                        read()?.let { details ->
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Listen Party", details.report()))
-                            copied = true
-                        }
-                    }) { Text(stringResource(if (copied) R.string.listenparty_details_copied else R.string.listenparty_details_copy)) }
+                    FilledTonalButton(onClick = onCopy) {
+                        Text(stringResource(if (copied) R.string.listenparty_details_copied else R.string.listenparty_details_copy))
+                    }
                 }
             }
         }

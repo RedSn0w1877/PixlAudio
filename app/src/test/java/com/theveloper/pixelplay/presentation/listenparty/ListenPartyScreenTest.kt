@@ -23,7 +23,6 @@ import com.theveloper.pixelplay.listenparty.GuestStatus
 import com.theveloper.pixelplay.listenparty.JoinRequest
 import com.theveloper.pixelplay.listenparty.PartyHost
 import com.theveloper.pixelplay.listenparty.PartyMember
-import com.theveloper.pixelplay.listenparty.SyncDetails
 import java.net.InetSocketAddress
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -55,13 +54,6 @@ class ListenPartyScreenTest {
         hold = { said += "hold $it" },
         nudge = { said += "nudge $it" },
         clearNotice = { said += "clear" },
-        syncDetails = {
-            SyncDetails(
-                nowUs = 9_000_000, app = "Android 1.0", status = GuestStatus.IN_SYNC, driftUs = 3_100, startCompensationUs = 70_000, starts = 1,
-                gaps = 0, clockBoundUs = 2_000, bestRttUs = 3_000, lastRttUs = 40_000, player = "audio/flac 44100 Hz", fetchedPercent = 40,
-                aheadMs = 50_000, latencyUs = null, nudgeMs = 0, notes = emptyList(),
-            )
-        },
     )
 
     private val song = PartySongUi("k", "Midnight City", "M83", "Hurry Up, We're Dreaming", null, 243_000)
@@ -74,20 +66,6 @@ class ListenPartyScreenTest {
         compose.setContent { MaterialTheme { Surface { ListenPartyContent(state, actions) } } }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/listenparty/$name.png")
-    }
-
-    /** Scrolls to a button and presses it. The clock stands still here, and a scroll takes its time. */
-    private fun reach(text: String) {
-        compose.onNodeWithText(text).performScrollTo()
-        settle()
-        compose.onNodeWithText(text).performClick()
-        settle()
-    }
-
-    /** What an action changed reaches the composition only when the main thread has had its turn, and is drawn with the next frame. */
-    private fun settle() = repeat(4) {
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(300)
     }
 
     @Test
@@ -144,12 +122,8 @@ class ListenPartyScreenTest {
         compose.onNodeWithText("35 ms earlier").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause on this phone").performClick()
         compose.onNodeWithContentDescription("This phone's timing").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(-122f) }
-        reach("Sync details")
-        compose.onNodeWithText("Now: synced, off by 3 ms").assertExists()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/listenparty/guest-details.png")
-        reach("Copy details")
-        compose.onNodeWithText("Copied").assertExists()
-        reach("Leave party")
+        compose.onNodeWithText("Sync details").assertExists()
+        compose.onNodeWithText("Leave party").performScrollTo().performClick()
         // Steps of five.
         assertEquals(listOf("hold true", "nudge -120", "leave"), said)
     }
@@ -160,5 +134,24 @@ class ListenPartyScreenTest {
         compose.onNodeWithText("Waiting for Pixel 10 Pro to let you in").assertIsDisplayed()
         compose.onNodeWithText("Leave party").performClick()
         assertEquals(listOf("leave"), said)
+    }
+
+    @Test
+    fun `the sync details, open`() {
+        compose.setContent {
+            MaterialTheme {
+                Surface {
+                    DetailsCard(
+                        open = true, lines = listOf("Now: synced, off by 3 ms", "Starts: 1, gaps: 0, start delay 70 ms"), copied = false,
+                        onToggle = { said += "toggle" }, onCopy = { said += "copy" },
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/listenparty/details.png")
+        compose.onNodeWithText("Now: synced, off by 3 ms").assertIsDisplayed()
+        compose.onNodeWithText("Copy details").performClick()
+        compose.onNodeWithText("Sync details").performClick()
+        assertEquals(listOf("copy", "toggle"), said)
     }
 }

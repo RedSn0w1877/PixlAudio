@@ -40,7 +40,8 @@ change of speed. The rules of that build (`4d6e98c`) and the new ones in the sam
 
 So: a start was given up after 2.5 s and begun again, which threw away what it had fetched; and speed was changed up to twice a second.
 The causes are in the rules both apps share, but an iPhone guest was hit hardest, because AVPlayer needs seconds for a jump on a song it is
-still fetching. It has a player of its own now (iOS handoff). Reproduced in simulation only: nobody measured the phones themselves.
+still fetching: on an iPhone simulator the first jump on a FLAC arriving at 900 kB/s took 7.2 s to sound, and each later one was 0.2 to
+0.55 s of silence. It has a player of its own now (iOS handoff). Nobody measured the phones themselves.
 
 ## Tested without phones
 
@@ -55,7 +56,9 @@ still fetching. It has a player of its own now (iOS handoff). Reproduced in simu
 - How tight it is in a room. The players' own idea of their position is all the software has; a phone's speaker path beyond that is
   what the timing slider is for.
 - Bluetooth speakers and headphones (late by 100 to 300 ms, and not all say so).
-- Android and iPhone mixed: AAC and Opus delay handling differs per decoder; a constant offset is possible and the slider fixes it.
+- AAC in a constant way: a file that does not say how much of its beginning is encoder padding is cut by 2112 samples (48 ms) by AVFoundation
+  and, as far as we know, not by ExoPlayer. An iPhone and an Android phone could be apart by that on such a song; the slider fixes it.
+  FLAC and Opus are not affected.
 - Finding each other: some routers and guest networks keep phones apart. The code does not need Bonjour, but it needs the same network.
 - Long parties with the screen off, a phone call, a weak Wi-Fi.
 
