@@ -108,6 +108,12 @@ val enableAbiSplits = providers.gradleProperty("pixelplay.enableAbiSplits")
     .getOrElse("true")
     .toBoolean()
 
+// One APK that installs on any phone (`app-universal-release.apk`), next to the per-ABI ones. Off by default:
+// it is the biggest of the three. The release workflow turns it on, for a download that opens with a tap.
+val enableUniversalApk = providers.gradleProperty("pixelplay.enableUniversalApk")
+    .getOrElse("false")
+    .toBoolean()
+
 val enableComposeCompilerReports = providers.gradleProperty("pixelplay.enableComposeCompilerReports")
     .getOrElse("false")
     .toBoolean()
@@ -145,6 +151,10 @@ android {
     packaging {
         // LiteRT discovers the Google Tensor dispatch library through nativeLibraryDir.
         jniLibs.useLegacyPackaging = true
+        if (enableUniversalApk) {
+            // Phones only: the x86 libraries are for emulators and would only make the download bigger.
+            jniLibs.excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
         resources {
             excludes += listOf(
                 "META-INF/INDEX.LIST",
@@ -268,7 +278,7 @@ android {
             reset()
             if (enableAbiSplits) {
                 include("arm64-v8a", "armeabi-v7a")
-                isUniversalApk = false
+                isUniversalApk = enableUniversalApk
             }
         }
     }

@@ -44,7 +44,8 @@ Lint is not enforced on release builds (`lint.checkReleaseBuilds = false`); ther
 
 ### Build flags
 
-- `-Ppixelplay.enableAbiSplits=true|false` (default true) — per-ABI APKs for `arm64-v8a` / `armeabi-v7a`, no universal APK. CI verifies both split outputs.
+- `-Ppixelplay.enableAbiSplits=true|false` (default true) — per-ABI APKs for `arm64-v8a` / `armeabi-v7a`, no universal APK unless asked (next flag). CI verifies both split outputs.
+- `-Ppixelplay.enableUniversalApk=true` (default false) — also builds `app-universal-release.apk`, one APK with both ARM ABIs. `phone-release.yml` uses it and uploads `PixlAudio-universal.apk` unzipped, for installing straight from the phone's browser.
 - `-Ppixelplay.enableComposeCompilerReports=true` — emits Compose stability/metrics reports under `app/build/compose_compiler_reports`.
 - Release signing reads `keystore.properties` at the repo root and `vz-pixelplay.jks`; if the keystore is absent the release build silently falls back to the debug signing config.
 - `SPOTIFY_CLIENT_ID` → `BuildConfig.SPOTIFY_CLIENT_ID` is read from the **`SPOTIFY_CLIENT_ID` environment variable first** (the CI secret of that name, passed in by every workflow that builds the app), then from `local.properties`. If both are absent it is an empty string and Spotify sign-in is disabled at runtime (`SpotifyAuthManager.hasClientId()`); the login page and the dashboard say so instead of opening a dead browser tab.
