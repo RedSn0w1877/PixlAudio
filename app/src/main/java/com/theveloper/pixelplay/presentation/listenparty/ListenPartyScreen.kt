@@ -480,7 +480,7 @@ private fun SongCard(song: PartySongUi?, caption: String, whenEmpty: String) {
                 Text(song?.title ?: whenEmpty, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!song?.artist.isNullOrEmpty()) {
                     Text(
-                        song?.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                        song.artist, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
