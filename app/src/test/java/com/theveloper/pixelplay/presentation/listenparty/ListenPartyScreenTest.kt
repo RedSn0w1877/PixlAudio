@@ -76,6 +76,14 @@ class ListenPartyScreenTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/listenparty/$name.png")
     }
 
+    /** Scrolls to a button and presses it. The clock stands still here, and a scroll takes its time. */
+    private fun reach(text: String) {
+        compose.onNodeWithText(text).performScrollTo()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText(text).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
     @Test
     fun `nothing open`() {
         show(
@@ -130,13 +138,12 @@ class ListenPartyScreenTest {
         compose.onNodeWithText("35 ms earlier").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause on this phone").performClick()
         compose.onNodeWithContentDescription("This phone's timing").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(-122f) }
-        compose.onNodeWithText("Sync details").performScrollTo().performClick()
-        compose.mainClock.advanceTimeBy(1_000)
+        reach("Sync details")
         compose.onNodeWithText("Now: synced, off by 3 ms").assertExists()
-        compose.onNodeWithText("Copy details").performScrollTo().performClick()
-        compose.mainClock.advanceTimeBy(200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/listenparty/guest-details.png")
+        reach("Copy details")
         compose.onNodeWithText("Copied").assertExists()
-        compose.onNodeWithText("Leave party").performScrollTo().performClick()
+        reach("Leave party")
         // Steps of five.
         assertEquals(listOf("hold true", "nudge -120", "leave"), said)
     }
