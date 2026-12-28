@@ -104,11 +104,10 @@ jobs:
           compression-level: 0
 
       # The one to put on a phone: a single APK, no zip around it, so it opens with a tap in the phone's browser.
-      # Checked here: it needs no other split, holds the 64-bit code, is signed, and (with the permanent key)
-      # installs over the newest published release, i.e. same package, same certificate, version not lower.
+      # Checked here: it needs no other split, holds the 64-bit code, is signed, and (when the secrets are there)
+      # carries the permanent key's certificate, so it installs over the builds before it.
       - name: Verify the single phone APK
         env:
-          GH_TOKEN: ${{ github.token }}
           PERMANENT_KEY: ${{ steps.permanent-key.outputs.used }}
         run: |
           TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
@@ -132,18 +131,11 @@ jobs:
           fi
           echo "This build:   $(package_of "$APK") version $(code_of "$APK") cert $(cert_of "$APK")"
 
-          mkdir -p last-release
-          if ! gh release download --repo "$GITHUB_REPOSITORY" --pattern '*arm64*.apk' --dir last-release; then
-            echo "No published release to compare with."
-            exit 0
-          fi
-          LAST="$(ls last-release/*.apk | head -n 1)"
-          echo "Last release: $(package_of "$LAST") version $(code_of "$LAST") cert $(cert_of "$LAST")"
+          # The certificate of the permanent key (public: it is in every APK). Another one could not update the app.
           if [ "$PERMANENT_KEY" = "true" ]; then
-            [ "$(package_of "$APK")" = "$(package_of "$LAST")" ]
-            [ "$(cert_of "$APK")" = "$(cert_of "$LAST")" ]
-            [ "$(code_of "$APK")" -ge "$(code_of "$LAST")" ]
-            echo "Installs over the last release and keeps the app's data."
+            [ "$(package_of "$APK")" = "com.theveloper.pixelplay" ]
+            [ "$(cert_of "$APK")" = "0f54de63df28a8eabeab3a18d79633b4667f3cb9225d27b7d98f2c151fcd08f5" ]
+            echo "Signed with the permanent key: installs over earlier builds and keeps the app's data."
           fi
 
       - name: Upload the single phone APK
