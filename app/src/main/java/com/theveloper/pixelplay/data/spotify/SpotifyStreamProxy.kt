@@ -31,6 +31,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.theveloper.pixelplay.data.spotiflac.SpotiFLACClient
 import com.theveloper.pixelplay.data.stream.CloudStreamProxy
 import com.theveloper.pixelplay.data.stream.CloudStreamSecurity
+import com.theveloper.pixelplay.data.stream.PROXY_PURPOSE_HEADER
+import com.theveloper.pixelplay.data.stream.PROXY_PURPOSE_PARTY
 import com.theveloper.pixelplay.data.stream.PreferredSourceRace
 import com.theveloper.pixelplay.data.stream.StreamItag
 import com.theveloper.pixelplay.data.stream.SameFile
@@ -613,8 +615,9 @@ class SpotifyStreamProxy @Inject constructor(
         // A request in the middle of a plain file must not be moved to another answer here.
         val cachedUrl = peekCachedUrl(id)
         val activeUrl = when {
-            // The offline copy begins at its first byte, whatever plays: it is made from the best there is by now.
-            isDownload && from == 0L -> startUrl(id, newStart = true)
+            // The offline copy begins at its first byte, whatever plays: it is made from the best there is by now. A party's
+            // guests get what the host hears instead.
+            isDownload && from == 0L && call.request.headers[PROXY_PURPOSE_HEADER] != PROXY_PURPOSE_PARTY -> startUrl(id, newStart = true)
             cachedUrl == null || isSegmented(cachedUrl) -> startUrl(id)
             else -> cachedUrl
         } ?: return false

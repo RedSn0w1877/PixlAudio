@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhonelinkRing
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.theveloper.pixelplay.R
 
@@ -74,6 +75,12 @@ enum class SettingsCategory(
         titleRes = R.string.settings_category_song_tap_title,
         subtitleRes = R.string.settings_category_song_tap_subtitle,
         icon = Icons.Rounded.PhonelinkRing
+    ),
+    LISTEN_PARTY(
+        id = "listen_party",
+        titleRes = R.string.settings_category_listen_party_title,
+        subtitleRes = R.string.settings_category_listen_party_subtitle,
+        icon = Icons.Rounded.SpeakerGroup
     ),
     BEHAVIOR(
         id = "behavior",

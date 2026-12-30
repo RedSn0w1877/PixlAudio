@@ -980,7 +980,8 @@ fun UnifiedPlayerSheetV2(
                 onNavigateToGenre = sheetActionHandlers.onNavigateToGenre,
                 queuePredictiveBackProgress = queuePredictiveBackProgress,
                 queuePredictiveBackSwipeEdge = queuePredictiveBackSwipeEdgeState,
-                onOpenSongTap = sheetActionHandlers.onOpenSongTap
+                onOpenSongTap = sheetActionHandlers.onOpenSongTap,
+                onOpenListenParty = sheetActionHandlers.onOpenListenParty
             )
         }
     }

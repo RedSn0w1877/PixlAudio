@@ -54,6 +54,12 @@ internal const val PROXY_PURPOSE_DOWNLOAD = "download"
 /** A download as well, but one the listener asked for. */
 internal const val PROXY_PURPOSE_ASKED = "asked-download"
 
+/**
+ * The host of a Listen Party reads the song for its guests. Like a download, but it has to be the very file the host hears:
+ * another edition of the song has other silence at its start, and the phones would not play together.
+ */
+internal const val PROXY_PURPOSE_PARTY = "party"
+
 /** Marks a lookup for a song that is only coming up: nobody is waiting for it, so it may take its time. */
 internal object WarmUpLookup : AbstractCoroutineContextElement(WarmUpKey)
 
@@ -502,7 +508,8 @@ abstract class CloudStreamProxy<K : Any>(
                         return@get
                     }
                     val purpose = call.request.headers[PROXY_PURPOSE_HEADER]
-                    val isAsked = purpose == PROXY_PURPOSE_ASKED
+                    // Guests are waiting for it, as somebody is for a download they asked for.
+                    val isAsked = purpose == PROXY_PURPOSE_ASKED || purpose == PROXY_PURPOSE_PARTY
                     val isDownload = isAsked || purpose == PROXY_PURPOSE_DOWNLOAD
                     if (isDownload && !backgroundReads.mayStart(isAsked)) {
                         call.respond(HttpStatusCode.ServiceUnavailable, "Songs can't be had right now; try again later")
