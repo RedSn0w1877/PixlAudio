@@ -15,7 +15,7 @@ Until this branch, no build had both the Friends and Tidal work and Listen Party
 
 ## Checked
 
-- Listen Party, FLAC, stream proxy and link tests: 100 run, 0 failed.
+- All unit tests of the app and `:listenparty`: 3,613 counted, 4 skipped, 0 failed.
 - Release build for arm64 and armv7 on the PC: signed with the permanent key, aligned, signing password not inside.
 
 ## Not checked
