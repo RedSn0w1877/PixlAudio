@@ -26,8 +26,8 @@ class SilenceWatchTest {
         val w = SilenceWatch()
         w.onRemotePlaying(0)
         w.onReport(playing = 0, loud = 0, nowMs = 2_000) // a frame with nothing playing proves nothing
-        assertThat(w.check(5_000)).isFalse()
-        assertThat(w.check(7_000)).isTrue()
+        assertThat(w.check(11_000)).isFalse()
+        assertThat(w.check(12_500)).isTrue()
     }
 
     @Test
@@ -35,8 +35,8 @@ class SilenceWatchTest {
         val w = SilenceWatch()
         w.onRemotePlaying(0)
         w.onReport(playing = 1, loud = 0, nowMs = 1_000)
-        assertThat(w.check(6_500)).isFalse()
-        assertThat(w.check(8_000)).isTrue()
+        assertThat(w.check(12_500)).isFalse()
+        assertThat(w.check(13_500)).isTrue()
     }
 
     @Test

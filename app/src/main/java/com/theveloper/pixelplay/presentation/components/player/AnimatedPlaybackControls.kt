@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.State
@@ -196,7 +198,7 @@ fun AnimatedPlaybackControls(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Anterior",
+                        contentDescription = stringResource(R.string.common_previous_track),
                         tint = tintPreviousIcon,
                         modifier = Modifier.size(iconSize)
                     )
@@ -266,7 +268,7 @@ fun AnimatedPlaybackControls(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Siguiente",
+                        contentDescription = stringResource(R.string.common_next_track),
                         tint = tintNextIcon,
                         modifier = Modifier.size(iconSize)
                     )
@@ -366,7 +368,7 @@ private fun MorphingPlayPauseIcon(
     ) { playing ->
         Icon(
             imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = if (playing) "Pausar" else "Reproducir",
+            contentDescription = stringResource(if (playing) R.string.common_pause else R.string.common_play),
             tint = tint,
             modifier = Modifier.size(size)
         )

@@ -120,6 +120,7 @@ class TaisLyricsAligner @Inject constructor(
         onWindowProgress: suspend (Int, Int) -> Unit = { _, _ -> }
     ): List<SyncedLine> = taisAiEngine.runExclusive {
         withContext(Dispatchers.Default) {
+            wav2Vec2Aligner.requireModel()
             val samples = decodeToMono16k(sourceAudioPath)
             if (samples.isEmpty() || text.isEmpty()) return@withContext emptyList()
             val totalDurationMs = (samples.size.toLong() * 1000L / SAMPLE_RATE).toInt()

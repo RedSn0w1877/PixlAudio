@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">Yakında</string>
     <string name="accounts_action_open_service">Hizmeti Aç</string>
     <string name="accounts_logging_out_status">Oturum kapatılıyor…</string>
+    <string name="accounts_log_out_of_service">%1$s oturumunu kapat</string>
+    <string name="accounts_log_out_ask_title">%1$s oturumu kapatılsın mı?</string>
+    <string name="accounts_log_out_ask_body">İçe aktardığınız şarkılar ve çalma listeleri, beğenileri ve şarkı sözleriyle birlikte PixlAudio\'dan kaldırılır. %1$s hesabınız olduğu gibi kalır.</string>
     <string name="accounts_no_linked_title">Henüz bağlantılı hesap yok</string>
     <string name="accounts_no_linked_subtitle">Bu ekrandan yönetmek için bir sağlayıcı bağlayın.</string>
     <string name="accounts_connect_service">%1$s Bağla</string>

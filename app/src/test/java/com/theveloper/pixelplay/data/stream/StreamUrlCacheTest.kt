@@ -1,5 +1,7 @@
 package com.theveloper.pixelplay.data.stream
 
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -76,6 +78,27 @@ class StreamUrlCacheTest {
         assertNull(cache.getOrResolve("track", 120_000) { " " })
         assertEquals("expired", cache.getOrResolve("track", 120_000) { "expired" })
         assertEquals("retry", cache.getOrResolve("track", 120_000) { "retry" })
+    }
+
+    @Test fun `a lookup that found nothing is not repeated by the next in line`() = runTest {
+        val cache = StreamUrlCache<String>(clockMs = { testScheduler.currentTime })
+        var asked = 0
+        suspend fun ask() = cache.getOrResolve("song", 10_000L, failureMemoryMs = 3_000L) { asked++; delay(100); null }
+        val both = List(2) { async { ask() } }
+        both.forEach { assertNull(it.await()) }
+        assertNull(ask())
+        assertEquals(1, asked)
+
+        advanceTimeBy(3_001L)
+        assertNull(ask())
+        assertEquals(2, asked)
+        // Turned down on purpose: the next one asks at once.
+        cache.invalidate("song")
+        assertEquals("url", cache.getOrResolve("song", 10_000L, failureMemoryMs = 3_000L) { "url" })
+        // Whoever doesn't care about the last answer isn't held back by it.
+        cache.invalidate("song")
+        assertNull(ask())
+        assertEquals("url", cache.getOrResolve("song", 10_000L) { "url" })
     }
 
     @Test fun `upstream rejection and proxy stop invalidate cached URLs`() = runTest {

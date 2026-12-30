@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.data.brain
 
 import com.theveloper.pixelplay.data.brain.source.EphemeralTrackLookup
+import com.theveloper.pixelplay.data.brain.source.OutsideTrack
 import com.theveloper.pixelplay.data.brain.store.PlayableDao
 import com.theveloper.pixelplay.data.model.Song
 import java.util.concurrent.ConcurrentHashMap
@@ -34,6 +35,15 @@ class PlayableStore @Inject constructor(
             Timber.w(e, "playable lookup failed")
             null
         }
+    }
+
+    override suspend fun trackFor(synthId: String): OutsideTrack? = try {
+        dao.get(synthId)?.let { OutsideTrack(it.title, it.artistDisplay, it.album, it.durationMs) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "playable lookup failed")
+        null
     }
 
     /** Stores [tracks] so they can play. Suspends until the rows are written. */

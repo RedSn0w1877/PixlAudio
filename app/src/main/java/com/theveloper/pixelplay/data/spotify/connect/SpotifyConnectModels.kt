@@ -85,10 +85,9 @@ data class ConnectTrack(
         fun from(item: MediaItem): ConnectTrack {
             val metadata = item.mediaMetadata
             val extras = metadata.extras
-            val spotifyId = extras?.getString(MediaItemBuilder.EXTERNAL_EXTRA_SPOTIFY_ID)
-                ?: item.localConfiguration?.uri?.takeIf { it.scheme == "spotify" }?.let { uri ->
-                    uri.toString().removePrefix("spotify://").removePrefix("spotify:").substringBefore('?').trim('/')
-                }
+            val spotifyId = extras?.getString(MediaItemBuilder.EXTERNAL_EXTRA_SPOTIFY_ID)?.takeIf { it.isNotBlank() }
+                ?: extractSpotifyId(item.localConfiguration?.uri?.toString())
+                ?: extractSpotifyId(extras?.getString(MediaItemBuilder.EXTERNAL_EXTRA_CONTENT_URI))
             return ConnectTrack(
                 songId = item.mediaId,
                 title = metadata.title?.toString().orEmpty(),
@@ -97,6 +96,21 @@ data class ConnectTrack(
                 spotifyId = spotifyId?.takeIf { it.isNotBlank() },
                 filePath = extras?.getString(MediaItemBuilder.EXTERNAL_EXTRA_FILE_PATH)?.takeIf { it.isNotBlank() }
             )
+        }
+
+        private fun extractSpotifyId(rawUri: String?): String? {
+            if (rawUri.isNullOrBlank()) return null
+            if (rawUri.startsWith("spotify://") || rawUri.startsWith("spotify:")) {
+                return rawUri.removePrefix("spotify://").removePrefix("spotify:")
+                    .removePrefix("track:").substringBefore('?').trim('/').takeIf { it.isNotBlank() }
+            }
+            // Baked loopback proxy URI (e.g. http://127.0.0.1:port/spotify/<id>).
+            val marker = "/spotify/"
+            val idx = rawUri.indexOf(marker)
+            if (idx >= 0) {
+                return rawUri.substring(idx + marker.length).substringBefore('?').substringBefore('/').takeIf { it.isNotBlank() }
+            }
+            return null
         }
     }
 }

@@ -16,7 +16,7 @@ data class ListeningStatus(
     val artist: String?,
     /** Spotify track id of [title], when known. */
     val trackId: String?,
-    /** When the status was written (epoch seconds). */
+    /** When [title] was last heard (epoch seconds): the time of writing while it plays, else when it stopped. */
     val updatedAtSec: Long,
     val isPlaying: Boolean
 )

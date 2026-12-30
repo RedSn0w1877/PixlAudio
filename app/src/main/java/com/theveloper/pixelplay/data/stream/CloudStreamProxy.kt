@@ -37,6 +37,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Request header that marks a proxy request that is not the player (the offline/auto-cache
@@ -44,6 +50,14 @@ import java.net.ServerSocket
  */
 internal const val PROXY_PURPOSE_HEADER = "X-PixelPlay-Purpose"
 internal const val PROXY_PURPOSE_DOWNLOAD = "download"
+
+/** A download as well, but one the listener asked for. */
+internal const val PROXY_PURPOSE_ASKED = "asked-download"
+
+/** Marks a lookup for a song that is only coming up: nobody is waiting for it, so it may take its time. */
+internal object WarmUpLookup : AbstractCoroutineContextElement(WarmUpKey)
+
+internal object WarmUpKey : CoroutineContext.Key<WarmUpLookup>
 
 /**
  * Abstract base class for local HTTP proxy servers that stream cloud music audio.
@@ -90,13 +104,13 @@ abstract class CloudStreamProxy<K : Any>(
     private var startJob: Job? = null
 
     private val urlCache = StreamUrlCache<K>(signedExpiryMs = { url ->
-        Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()?.let { it * 1000L - 60_000L }
+        StreamItag.expireFromUrl(url)?.let { it * 1000L - 60_000L }
     })
     private val urlPrefetcher = StreamUrlPrefetcher<K>(
         scope = proxyScope,
         resolve = { id ->
             urlCache.getOrResolve(id, minOf(cacheExpirationMs, SPECULATIVE_URL_TTL_MS), SPECULATIVE_REFRESH_WITHIN_MS) {
-                withTimeoutOrNull(25_000L) { resolveStreamUrl(id) }
+                withContext(WarmUpLookup) { withTimeoutOrNull(25_000L) { resolveStreamUrl(id) } }
             }
             Unit
         },
@@ -120,6 +134,12 @@ abstract class CloudStreamProxy<K : Any>(
         // song resolved its successor about twice. The signed `expire` (minus a minute) still
         // caps it, and a 403 after a Wi-Fi/cellular switch refreshes it in one round trip.
         const val SPECULATIVE_URL_TTL_MS = 10 * 60_000L
+
+        // Every source has had its turn by then, or the network doesn't carry anything.
+        const val LOOKUP_TIMEOUT_MS = 15_000L
+
+        // Starting one song asks up to four times within a moment (how to read it, where, twice in the request).
+        const val FAILED_LOOKUP_MS = 1_500L
 
         // The warm-up re-checks the next songs every 60 s: a URL with less than two minutes left is
         // resolved again then, so the transition never lands on one that lapsed in between.
@@ -152,7 +172,7 @@ abstract class CloudStreamProxy<K : Any>(
             Timber.d(e, "$proxyTag relay preparation failed")
             null
         }
-        if (url.isNullOrBlank() || !safeUrl(url)) return null
+        if (url.isNullOrBlank() || !isSafeUpstreamUrl(url)) return null
         return contentTypeFor(id, url)
     }
 
@@ -347,6 +367,30 @@ abstract class CloudStreamProxy<K : Any>(
         null
     }
 
+    /** The rest of the file a reader is in the middle of can't be had any more; the song itself can, from the start. */
+    private class OtherFileException : IOException("The song now comes from another file")
+
+    /**
+     * The YouTube file each song was last read from the start of. Whoever comes back for the rest of it needs the same
+     * one, and the song may have been looked up again in the meantime.
+     */
+    private val beganWith: MutableMap<K, SameFile> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<K, SameFile>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, SameFile>?) = size > 64
+        }
+    )
+
+    /** Whether a whole copy of [lengthBytes] is the very file the player has the beginning of, so that it can go on in there. */
+    fun isReadingFileOf(id: K, lengthBytes: Long): Boolean = beganWith[id]?.lengthBytes == lengthBytes
+
+    /** Whether the player has the beginning of a YouTube file of [id]'s. */
+    protected fun isReadingYouTube(id: K): Boolean = beganWith[id] != null
+
+    /** [id] starts from another source now. That start may never be seen here: what the phone keeps of a song is read first. */
+    fun forgetBeginning(id: K) {
+        beganWith.remove(id)
+    }
+
     /** A failed parallel piece; [retryable] is false when another try can't help (gone, forbidden). */
     private class UpstreamPieceException(message: String, val retryable: Boolean) : IOException(message)
 
@@ -354,6 +398,46 @@ abstract class CloudStreamProxy<K : Any>(
     protected fun invalidateCachedUrl(id: K) {
         urlCache.invalidate(id)
     }
+
+    /** Returns the currently cached upstream URL for [id] without touching the network. */
+    protected fun peekCachedUrl(id: K): String? = urlCache.peek(id)
+
+    /** Clears all cached upstream URLs (e.g. when lossless resolver settings change). */
+    protected fun clearUrlCache() {
+        urlCache.clear()
+    }
+
+    /** Subclasses may allow verified URLs from user-configured private catalogs in addition to [allowedHostSuffixes]. */
+    protected open fun isSafeUpstreamUrl(url: String): Boolean = safeUrl(url)
+
+    /** Optional extra response headers added on the local loopback HTTP response (never sent upstream). */
+    protected open fun extraResponseHeaders(id: K, url: String, contentType: ContentType): Map<String, String> =
+        emptyMap()
+
+    /** Optional custom routes registered by subclasses on the local Ktor server (e.g. DASH MPD manifests). */
+    protected open fun registerExtraRoutes(routing: io.ktor.server.routing.Routing) = Unit
+
+    /** Called once headers are accepted for a live player request (never for download requests or prefetch). */
+    protected open fun onPlayerStreamStarted(id: K, url: String) = Unit
+
+    /** Optional hook allowing a subclass to serve a custom local stream (e.g. segmented DASH fMP4 FLAC). */
+    protected open suspend fun tryHandleCustomStream(
+        call: io.ktor.server.application.ApplicationCall,
+        id: K,
+        isDownload: Boolean,
+    ): Boolean = false
+
+    /** The address the offline copy of [id] is made from: the player's own, unless a subclass has a better one for keeping. */
+    protected open suspend fun downloadUrl(id: K): String? = getOrFetchStreamUrl(id)
+
+    /** The client that fetches [url]. */
+    protected open fun upstreamClient(id: K, url: String): OkHttpClient = okHttpClient
+
+    /**
+     * [url]'s host gave no answer at all (or none of the file). True when the subclass has let go of it and
+     * the song is worth resolving again: from another source, then.
+     */
+    protected open fun onUpstreamUnreachable(id: K, url: String): Boolean = false
 
     /** Called before refreshing so a source can advance past a rejected resolver. */
     protected open fun onUpstreamFailure(id: K, url: String, status: Int) = Unit
@@ -364,10 +448,39 @@ abstract class CloudStreamProxy<K : Any>(
      */
     protected open fun refreshSameSourceFirst(id: K, url: String): Boolean = true
 
+    /**
+     * [url]'s host turned it down (HTTP 403). True when the subclass did something about it, so that the same source is
+     * worth asking again: for the same file, even in the middle of it.
+     */
+    protected open suspend fun onUpstreamRefused(id: K, url: String): Boolean = false
+
     protected suspend fun getOrFetchStreamUrl(id: K): String? = getOrFetchStreamUrl(id, cacheExpirationMs)
 
-    private suspend fun getOrFetchStreamUrl(id: K, maxAgeMs: Long): String? =
-        urlCache.getOrResolve(id, maxAgeMs) { withTimeoutOrNull(25_000L) { resolveStreamUrl(id) } }
+    private val backgroundReads = BackgroundReads()
+
+    /** For a reader nobody waits for: whether asking for a song makes sense now. Lets the player go first. */
+    suspend fun mayReadInBackground(): Boolean = backgroundReads.mayStart()
+
+    /** The player waits for what [block] looks up, so reads nobody waits for stand back meanwhile. */
+    protected suspend fun <T> forTheListener(block: suspend () -> T): T = backgroundReads.listenerWaits().use { block() }
+
+    private suspend fun getOrFetchStreamUrl(id: K, maxAgeMs: Long): String? {
+        // Where only one certain file will do, a no says nothing about the song.
+        val aboutTheSong = currentCoroutineContext()[SameFile] == null
+        return urlCache.getOrResolve(id, maxAgeMs, failureMemoryMs = if (aboutTheSong) FAILED_LOOKUP_MS else 0L) {
+            val found = try {
+                withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { resolveStreamUrl(id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A lookup that breaks (YouTube's search can't be reached) has found nothing either, and says so as soon.
+                Timber.tag(proxyTag).w(e, "lookup failed")
+                null
+            }
+            if (aboutTheSong) backgroundReads.onLookup(found = !found.isNullOrBlank())
+            found
+        }
+    }
 
     private fun safeUrl(url: String) = CloudStreamSecurity.isSafeRemoteStreamUrl(
         url, allowedHostSuffixes, allowHttpForAllowedHosts = true
@@ -375,16 +488,28 @@ abstract class CloudStreamProxy<K : Any>(
 
     private fun totalLength(response: okhttp3.Response, url: String): Long? =
         response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull()
-            ?: Uri.parse(url).getQueryParameter("clen")?.toLongOrNull()
+            ?: StreamItag.contentLengthFromUrl(url)
             ?: response.body.contentLength().takeIf { response.code == 200 && it >= 0 }
 
     private fun createServer(port: Int): EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration> =
         embeddedServer(CIO, port = port, host = "127.0.0.1") {
             routing {
+                registerExtraRoutes(this)
                 get(routePath) {
                     val id = call.parameters[routeParamName]?.let(::parseRouteParam)
                     if (id == null || !validateId(id)) {
                         call.respond(HttpStatusCode.BadRequest, "Invalid ID")
+                        return@get
+                    }
+                    val purpose = call.request.headers[PROXY_PURPOSE_HEADER]
+                    val isAsked = purpose == PROXY_PURPOSE_ASKED
+                    val isDownload = isAsked || purpose == PROXY_PURPOSE_DOWNLOAD
+                    if (isDownload && !backgroundReads.mayStart(isAsked)) {
+                        call.respond(HttpStatusCode.ServiceUnavailable, "Songs can't be had right now; try again later")
+                        return@get
+                    }
+                    val waiting = if (isDownload) null else backgroundReads.listenerWaits()
+                    if (waiting.use { tryHandleCustomStream(call, id, isDownload) }) {
                         return@get
                     }
                     val range = CloudStreamSecurity.validateRangeHeader(call.request.headers["Range"])
@@ -394,15 +519,25 @@ abstract class CloudStreamProxy<K : Any>(
                     }
                     var headersSent = false
                     var initialResponse: okhttp3.Response? = null
+                    val stillWaiting = if (isDownload) null else backgroundReads.listenerWaits()
                     // R12: only the player's first request for the song being started records
                     // step marks; downloads, preloads and probes are just counted.
                     val idText = formatIdForUrl(id)
-                    val isDownload = call.request.headers[PROXY_PURPOSE_HEADER] == PROXY_PURPOSE_DOWNLOAD
                     val tracked = StreamStartTimings.proxyRequest(idText, isDownload)
                     try {
                         val urlWasCached = tracked && urlCache.peek(id) != null
                         val urlStartedAtMs = SystemClock.elapsedRealtime()
-                        var activeUrl = getOrFetchStreamUrl(id)
+                        suspend fun currentUrl(): String? = if (isDownload) downloadUrl(id) else getOrFetchStreamUrl(id)
+                        suspend fun urlOf(file: SameFile): String? = withContext(file) { currentUrl() }
+                        // The player comes back for the rest of a file (a lost connection, a jump). The song may have
+                        // another address by now, but these bytes belong to the file it has the beginning of, and nobody
+                        // else is asked for them.
+                        val reading = beganWith[id]?.takeIf {
+                            !isDownload && !range.isSuffixRange && (range.startInclusive ?: 0L) > 0L
+                        }
+                        if (reading != null && urlCache.peek(id)?.let(reading::isAt) == false) invalidateCachedUrl(id)
+                        val activeUrl = reading?.let { urlOf(it) } ?: currentUrl()
+                        if (reading != null && !activeUrl.isNullOrBlank() && !reading.isAt(activeUrl)) throw OtherFileException()
                         if (tracked) {
                             StreamStartTimings.proxyUrlReady(idText, SystemClock.elapsedRealtime() - urlStartedAtMs, urlWasCached)
                         }
@@ -411,14 +546,13 @@ abstract class CloudStreamProxy<K : Any>(
                             call.respond(HttpStatusCode.ServiceUnavailable, "Audio is not available yet; try again")
                             return@get
                         }
-                        if (!safeUrl(activeUrl)) {
+                        if (!isSafeUpstreamUrl(activeUrl)) {
                             call.respond(HttpStatusCode.BadGateway, "Rejected upstream stream URL")
                             return@get
                         }
                         var url: String = activeUrl
                         var expectedTotal: Long? = null
                         var deliveredAnyBytes = false
-                        var originalItag = Uri.parse(url).getQueryParameter("itag")
                         var chunkSize = UpstreamPiecePolicy.pieceBytes(upstreamChunkSize(id, url), isDownload)
 
                         suspend fun fetch(start: Long, end: Long): okhttp3.Response {
@@ -428,28 +562,41 @@ abstract class CloudStreamProxy<K : Any>(
                                     .header("Accept-Encoding", "identity")
                                     .apply { upstreamHeaders(id, url).forEach { (name, value) -> header(name, value) } }
                                     .build()
-                                val response = okHttpClient.newCall(request).awaitYouTubeResponse()
+                                val response = try {
+                                    upstreamClient(id, url).newCall(request).awaitYouTubeResponse()
+                                } catch (e: IOException) {
+                                    currentCoroutineContext().ensureActive()
+                                    // In the middle of a file a failure is mostly the phone's network dropping out: the
+                                    // player asks again and the same file goes on. Only silence is the host's.
+                                    if (deliveredAnyBytes || (start > 0L && e !is SocketTimeoutException)) throw e
+                                    // Only the start of a file can come from another source than planned.
+                                    if (!onUpstreamUnreachable(id, url) || start > 0L) throw e
+                                    if (tracked) StreamStartTimings.proxyRetry(idText)
+                                    url = currentUrl()?.takeIf(::isSafeUpstreamUrl) ?: throw e
+                                    return@repeat
+                                }
                                 val retryable = response.code in setOf(401, 403, 404, 410, 429, 500, 502, 503, 504)
                                 if (!retryable || attempt == MAX_UPSTREAM_ATTEMPTS - 1) return response
                                 val status = response.code
                                 response.close()
                                 if (tracked) StreamStartTimings.proxyRetry(idText)
+                                val lifted = status == 403 && onUpstreamRefused(id, url)
                                 // A new client can use another codec. Never splice its bytes
                                 // into an existing file; only switch strategies before delivery.
                                 // Refresh once with the same client first: the user's IP
                                 // may have changed after switching Wi-Fi/mobile data.
-                                if (!deliveredAnyBytes && (attempt > 0 || !refreshSameSourceFirst(id, url))) {
+                                if (!deliveredAnyBytes && (attempt > 0 || !(lifted || refreshSameSourceFirst(id, url)))) {
                                     onUpstreamFailure(id, url, status)
                                 }
                                 invalidateCachedUrl(id)
                                 if (status == 429 || status >= 500) delay(250L * (attempt + 1))
-                                val refreshed = getOrFetchStreamUrl(id)
-                                    ?: throw IOException("Could not refresh audio after HTTP $status")
-                                if (!safeUrl(refreshed)) throw IOException("Rejected refreshed audio URL")
-                                if (deliveredAnyBytes && originalItag != null &&
-                                    Uri.parse(refreshed).getQueryParameter("itag") != originalItag) {
-                                    throw IOException("Audio format changed during a stream; reconnect required")
-                                }
+                                // In the middle of a file only the same file can go on, which the second look may well bring.
+                                val file = if (start > 0L) SameFile.at(url) else null
+                                val refreshed = file?.let { urlOf(it)?.takeIf(it::isAt) } ?: currentUrl()
+                                // Nothing at all to be had this moment: that may pass, and the player asks again while it still has audio.
+                                if (refreshed.isNullOrBlank()) throw IOException("Could not refresh audio after HTTP $status")
+                                if (file?.isAt(refreshed) == false) throw OtherFileException()
+                                if (!isSafeUpstreamUrl(refreshed)) throw IOException("Rejected refreshed audio URL")
                                 url = refreshed
                             }
                             throw IOException("Audio retry budget exhausted")
@@ -506,11 +653,13 @@ abstract class CloudStreamProxy<K : Any>(
                         if (start == 0L && first.code == 206 && wantsStreamHead(id, url)) {
                             val probed = first
                             val head = withContext(Dispatchers.IO) { peekHead(probed) }
-                            if (head != null && !acceptStreamHead(id, url, head)) {
+                            // No first bytes at all: a host that says yes and then nothing.
+                            val accepted = if (head == null) !onUpstreamUnreachable(id, url) else acceptStreamHead(id, url, head)
+                            if (!accepted) {
                                 probed.close()
                                 invalidateCachedUrl(id)
-                                val refreshed = getOrFetchStreamUrl(id)
-                                if (refreshed.isNullOrBlank() || !safeUrl(refreshed)) {
+                                val refreshed = currentUrl()
+                                if (refreshed.isNullOrBlank() || !isSafeUpstreamUrl(refreshed)) {
                                     if (tracked) StreamStartTimings.proxyFailed(idText, "no stream URL after the file was turned down")
                                     call.respond(HttpStatusCode.ServiceUnavailable, "Audio is not available yet; try again")
                                     return@get
@@ -528,9 +677,12 @@ abstract class CloudStreamProxy<K : Any>(
                                 verifyChunk(first, start)
                             }
                         }
-                        originalItag = Uri.parse(url).getQueryParameter("itag")
                         val total = totalLength(first, url) ?: expectedTotal
                         expectedTotal = total
+                        if (start == 0L && !isDownload) {
+                            val file = SameFile.at(url)
+                            if (file != null) beganWith[id] = SameFile(file.itag, total ?: file.lengthBytes) else beganWith.remove(id)
+                        }
                         if (total != null) onUpstreamTotal(id, url, total)
                         if (total != null && !CloudStreamSecurity.isAcceptableContentLength(total.toString())) {
                             call.respond(HttpStatusCode(413, "Payload Too Large"))
@@ -550,6 +702,9 @@ abstract class CloudStreamProxy<K : Any>(
                         }
                         call.response.header("Accept-Ranges", "bytes")
                         val contentType = resolveResponseContentType(id, url, first.header("Content-Type"))
+                        extraResponseHeaders(id, url, contentType).forEach { (name, value) ->
+                            call.response.header(name, value)
+                        }
 
                         // The first fetch may have moved to another source (a refresh before any byte went
                         // out), so the piece policy is read again for the URL actually being served.
@@ -568,10 +723,25 @@ abstract class CloudStreamProxy<K : Any>(
                             deliveredAnyBytes = true
                         }
 
+                        val piecesFrom = AtomicReference(url)
+                        val renewing = Mutex()
+
+                        // The source turned [refused] down in the middle of the file. True when there is another address of
+                        // the same file, for every piece still to come.
+                        suspend fun renewPieces(refused: String): Boolean = renewing.withLock {
+                            if (piecesFrom.get() != refused) return@withLock true
+                            val file = SameFile.at(refused) ?: return@withLock false
+                            if (!onUpstreamRefused(id, refused)) return@withLock false
+                            invalidateCachedUrl(id)
+                            val renewed = urlOf(file)?.takeIf { file.isAt(it) && isSafeUpstreamUrl(it) } ?: return@withLock false
+                            piecesFrom.set(renewed)
+                            true
+                        }
+
                         // One later piece of a parallel stream, read whole into memory. Retried on 429/5xx
                         // and dropped connections; never moved to another source mid-song (its bytes
                         // can't be spliced in): the player's next request resolves afresh instead.
-                        suspend fun fetchPiece(pieceUrl: String, pieceStart: Long, pieceEnd: Long): ByteArray {
+                        suspend fun fetchPiece(pieceStart: Long, pieceEnd: Long): ByteArray {
                             val expectedLength = pieceEnd - pieceStart + 1
                             var lastFailure: IOException? = null
                             for (attempt in 0 until MAX_UPSTREAM_ATTEMPTS) {
@@ -579,13 +749,14 @@ abstract class CloudStreamProxy<K : Any>(
                                     if (tracked) StreamStartTimings.proxyRetry(idText)
                                     delay(250L * attempt)
                                 }
+                                val pieceUrl = piecesFrom.get()
                                 try {
                                     val request = Request.Builder().url(pieceUrl)
                                         .header("Range", "bytes=$pieceStart-$pieceEnd")
                                         .header("Accept-Encoding", "identity")
                                         .apply { upstreamHeaders(id, pieceUrl).forEach { (name, value) -> header(name, value) } }
                                         .build()
-                                    return okHttpClient.newCall(request).awaitYouTubeResponse().use { piece ->
+                                    return upstreamClient(id, pieceUrl).newCall(request).awaitYouTubeResponse().use { piece ->
                                         when (piece.code) {
                                             206 -> {
                                                 val contentRange = piece.header("Content-Range")
@@ -608,8 +779,13 @@ abstract class CloudStreamProxy<K : Any>(
                                             }
                                             429, 500, 502, 503, 504 ->
                                                 throw UpstreamPieceException("Audio upstream returned HTTP ${piece.code}", retryable = true)
+                                            403 -> {
+                                                val renewed = renewPieces(pieceUrl)
+                                                if (!renewed) invalidateCachedUrl(id)
+                                                throw UpstreamPieceException("Audio upstream returned HTTP 403", retryable = renewed)
+                                            }
                                             else -> {
-                                                if (piece.code in setOf(401, 403, 404, 410)) invalidateCachedUrl(id)
+                                                if (piece.code in setOf(401, 404, 410)) invalidateCachedUrl(id)
                                                 throw UpstreamPieceException("Audio upstream returned HTTP ${piece.code}", retryable = false)
                                             }
                                         }
@@ -626,18 +802,21 @@ abstract class CloudStreamProxy<K : Any>(
                         }
 
                         headersSent = true
+                        stillWaiting?.close()
+                        if (!isDownload) {
+                            onPlayerStreamStarted(id, url)
+                        }
                         call.respondBytesWriter(contentType = contentType, contentLength = responseLength) {
                             val channel = this
                             withContext(Dispatchers.IO) {
                                 if (parallelEnd != null) {
-                                    val pieceUrl = url
                                     val firstLength = firstEnd - start + 1
                                     ParallelPieces.stream(
                                         from = firstEnd + 1,
                                         to = parallelEnd,
                                         pieceSize = chunkSize,
                                         parallelism = parallelism,
-                                        fetch = { pieceStart, pieceEnd -> fetchPiece(pieceUrl, pieceStart, pieceEnd) },
+                                        fetch = { pieceStart, pieceEnd -> fetchPiece(pieceStart, pieceEnd) },
                                         // The first piece streams as it arrives: the player's first bytes
                                         // don't wait for the others.
                                         beforeFirstPiece = {
@@ -691,9 +870,12 @@ abstract class CloudStreamProxy<K : Any>(
                     } catch (e: Exception) {
                         Timber.w(e, "$proxyTag stream failed")
                         if (tracked) StreamStartTimings.proxyFailed(idText, e.message ?: e.javaClass.simpleName)
-                        if (!headersSent) call.respond(HttpStatusCode.BadGateway, "Unable to load audio; please retry")
-                        else throw e // An incomplete body must fail, never appear to be a finished song.
+                        if (headersSent) throw e // An incomplete body must fail, never appear to be a finished song.
+                        // "Conflict" makes the player prepare the song again, from where it is.
+                        if (e is OtherFileException) call.respond(HttpStatusCode.Conflict, e.message.orEmpty())
+                        else call.respond(HttpStatusCode.BadGateway, "Unable to load audio; please retry")
                     } finally {
+                        stillWaiting?.close()
                         initialResponse?.close()
                     }
                 }
@@ -708,6 +890,9 @@ object StreamItag {
 
     /** The URL's `clen` (the stream's length in bytes, googlevideo's own) when it is a positive number, else null. */
     fun contentLengthFromUrl(url: String): Long? = parameter(url, "clen")?.toLongOrNull()?.takeIf { it > 0 }
+
+    /** The URL's `expire` epoch seconds when it is a positive number, else null. */
+    fun expireFromUrl(url: String): Long? = parameter(url, "expire")?.toLongOrNull()?.takeIf { it > 0 }
 
     /** The first value of the query parameter [name] (an empty string when it has none), or null when it is absent. */
     private fun parameter(url: String, name: String): String? {

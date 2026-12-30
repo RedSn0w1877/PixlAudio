@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.theveloper.pixelplay.data.spotify.SpotifyAuthManager
 import com.theveloper.pixelplay.data.spotify.SpotifyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.text.NumberFormat
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,13 +60,16 @@ class AccountsViewModel @Inject constructor(
                         accountLabel = spotifyAuthManager.accountName()
                             ?: spotifyAuthManager.accountEmail()
                             ?: "Linked account",
-                        syncedContentLabel = "$trackCount tracks · ${playlists.size} playlists",
+                        syncedContentLabel = "${counted(trackCount, "song")} · ${counted(playlists.size, "playlist")}",
                         isLoggingOut = ExternalServiceAccount.SPOTIFY in loggingOut
                     )
                 )
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsUiState())
+
+    private fun counted(count: Int, what: String): String =
+        NumberFormat.getIntegerInstance().format(count) + " " + what + if (count == 1) "" else "s"
 
     fun logout(service: ExternalServiceAccount) {
         if (service != ExternalServiceAccount.SPOTIFY) return

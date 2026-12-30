@@ -234,8 +234,12 @@ class StreamFetchLiveCheck {
             every { trustedHosts } returns emptySet()
             coEvery { resolve(any()) } returns null
         }
+        val isrcResolver = com.theveloper.pixelplay.data.network.lyrics.SongIsrcResolver(dao)
+        val onDeviceResolver = com.theveloper.pixelplay.data.lossless.KtorOnDeviceLosslessResolver(http)
+        val losslessStreamCache = mockk<com.theveloper.pixelplay.data.cache.LosslessStreamCache>(relaxed = true)
         fun proxy(quality: AudioQuality) = SpotifyStreamProxy(
-            http, dao, matcher, chained(innerTube, quality), newPipe, piped, SpotiFLACClient(http), prefs(quality), ephemeral
+            http, dao, matcher, chained(innerTube, quality), newPipe, piped, prefs(quality), ephemeral,
+            isrcResolver, onDeviceResolver, losslessStreamCache
         ).also { check(runBlocking { it.ensureReady(10_000L) }) }
 
         note("# Stream fetch live check, ${java.time.LocalDate.now()}")

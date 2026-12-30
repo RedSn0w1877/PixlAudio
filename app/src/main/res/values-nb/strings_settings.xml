@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">Kommer snart</string>
     <string name="accounts_action_open_service">Åpne tjeneste</string>
     <string name="accounts_logging_out_status">Logger ut…</string>
+    <string name="accounts_log_out_of_service">Logg ut av %1$s</string>
+    <string name="accounts_log_out_ask_title">Logge ut av %1$s?</string>
+    <string name="accounts_log_out_ask_body">Sangene og spillelistene du importerte, fjernes fra PixlAudio sammen med likerklikk og sangtekster. %1$s-kontoen din forblir som den er.</string>
     <string name="accounts_no_linked_title">Ingen tilkoblede kontoer ennå</string>
     <string name="accounts_no_linked_subtitle">Koble til en leverandør for å administrere den fra denne skjermen.</string>
     <string name="accounts_connect_service">Koble til %1$s</string>

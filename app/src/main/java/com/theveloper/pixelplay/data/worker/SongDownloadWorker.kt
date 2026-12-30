@@ -46,6 +46,9 @@ class SongDownloadWorker @AssistedInject constructor(
             return@withContext Result.success()
         }
 
+        // Nobody asked for this copy, and songs can't be had right now: the downloads behind it shouldn't wait for it.
+        if (!isPermanent && !spotifyStreamProxy.mayReadInBackground()) return@withContext Result.success()
+
         val file = audioCacheManager.downloadAndCache(spotifyStreamProxy, songId, isPermanent)
         if (file == null) {
             Timber.w("SongDownloadWorker: downloadAndCache failed for $songId, retrying")

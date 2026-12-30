@@ -906,8 +906,17 @@ class SpotifyRepository @Inject constructor(
             name = album?.name,
             images = album?.images
         )
-        apiCall { auth -> api.getAlbumTracks(auth, albumId) }
-            ?.items.orEmpty()
+        // Spotify gives 50 at a time: a box set has more, and "add album" means all of it.
+        val tracks = mutableListOf<SpotifyTrack>()
+        var asked = 0
+        while (asked < MAX_ALBUM_TRACKS) {
+            val page = apiCall { auth -> api.getAlbumTracks(auth, albumId, offset = asked) } ?: break
+            val items = page.items.orEmpty()
+            tracks += items
+            asked += items.size
+            if (items.isEmpty() || page.next == null) break
+        }
+        tracks
             .filter { !it.id.isNullOrBlank() }
             .map { track -> track.copy(album = track.album ?: albumRef) }
     }
@@ -940,11 +949,44 @@ class SpotifyRepository @Inject constructor(
             }
         }
 
-    suspend fun updatePlaylistDescription(playlistId: String, description: String): SpotifyResult<okhttp3.ResponseBody> =
+    /** Friends: the ids of the listener's own playlists that [matches] (name, description), in library order. */
+    suspend fun findOwnPlaylists(matches: (String?, String?) -> Boolean): SpotifyResult<List<String>> =
         withContext(Dispatchers.IO) {
-            executor.execute("status-update") { auth ->
-                api.changePlaylistDetails(auth, playlistId, com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistDetailsRequest(description = description))
-            }
+            val me = myUserId() ?: return@withContext SpotifyResult.NetworkError(IOException("Spotify account not known yet"))
+            val found = ArrayList<String>()
+            var offset = 0
+            do {
+                val result = executor.execute("status-find") { auth -> api.getUserPlaylists(auth, limit = PLAYLIST_PAGE_SIZE, offset = offset) }
+                val page = (result as? SpotifyResult.Ok)?.body
+                    ?: @Suppress("UNCHECKED_CAST") return@withContext (result as SpotifyResult<Nothing>)
+                val items = page.items.orEmpty()
+                for (item in items) {
+                    val id = item.id
+                    if (!id.isNullOrBlank() && item.owner?.id == me && matches(item.name, item.description)) found += id
+                }
+                offset += items.size
+            } while (items.isNotEmpty() && page.next != null)
+            SpotifyResult.Ok(found)
+        }
+
+    /** Brings back a playlist the listener deleted in Spotify: the same one, with the link friends already have. */
+    suspend fun restorePlaylist(playlistId: String): SpotifyResult<okhttp3.ResponseBody> =
+        withContext(Dispatchers.IO) {
+            executor.execute("status-restore") { auth -> api.saveToLibrary(auth, "spotify:playlist:$playlistId") }
+        }
+
+    /** [makePublic]: also let everybody with the link open it (again). Otherwise that stays as the listener has it. */
+    suspend fun updatePlaylistDescription(
+        playlistId: String,
+        description: String,
+        makePublic: Boolean = false,
+    ): SpotifyResult<okhttp3.ResponseBody> =
+        withContext(Dispatchers.IO) {
+            val details = com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistDetailsRequest(
+                description = description,
+                isPublic = true.takeIf { makePublic },
+            )
+            executor.execute("status-update") { auth -> api.changePlaylistDetails(auth, playlistId, details) }
         }
 
     suspend fun fetchPlaylistMeta(playlistId: String): SpotifyResult<com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistMeta> =
@@ -1291,6 +1333,8 @@ class SpotifyRepository @Inject constructor(
      */
     suspend fun reauthorize() = withContext(Dispatchers.IO) {
         authManager.clearSession()
+        // It may be another account that signs in next.
+        currentUserId = null
         _reconnectRequired.value = false
     }
 
@@ -1301,6 +1345,7 @@ class SpotifyRepository @Inject constructor(
         musicDao.clearAllSpotifySongs()
         importStore.clear()
         authManager.clearSession()
+        currentUserId = null
     }
 
     // ─── Utilidades ────────────────────────────────────────────────────
@@ -1377,6 +1422,9 @@ class SpotifyRepository @Inject constructor(
          * que haya.
          */
         private const val MAX_SEARCH_PAGES = 4
+
+        /** More than any album has; only a page that keeps saying "there is more" ends here. */
+        private const val MAX_ALBUM_TRACKS = 1_000
 
         /**
          * Tamaño de página que Spotify usa cuando no se manda `limit` (que siempre falla).

@@ -26,7 +26,9 @@ import java.nio.ByteOrder
  * All other formats are passed through without modification.
  */
 @UnstableApi
-class SurroundDownmixProcessor : AudioProcessor {
+class SurroundDownmixProcessor(
+    private val bypassProvider: () -> Boolean = { false },
+) : AudioProcessor {
 
     companion object {
         /** Dolby standard surround downmix coefficient: 1/√2 ≈ 0.707 */
@@ -65,6 +67,11 @@ class SurroundDownmixProcessor : AudioProcessor {
     private val shortScratch = ShortArray(MAX_SUPPORTED_CHANNELS)
 
     override fun configure(inputAudioFormat: AudioFormat): AudioFormat {
+        if (bypassProvider()) {
+            inputFormat = AudioFormat.NOT_SET
+            outputFormat = AudioFormat.NOT_SET
+            return inputAudioFormat // pass-through unmodified for native hardware Dolby Atmos
+        }
         val isSupported = (inputAudioFormat.channelCount == 6 || inputAudioFormat.channelCount == 8)
                 && (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT)
 

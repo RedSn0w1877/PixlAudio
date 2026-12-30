@@ -1,5 +1,8 @@
 package com.theveloper.pixelplay.data.cloudstudio
 
+import com.theveloper.pixelplay.data.stream.CloudStreamSecurity
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 // Settings › Developer options › Experimental › Cloud processing (design §3.5 E, §7.2), ported from the iOS app's
 // `CloudConfig.swift`: what the person types, checked and normalised before anything is signed or sent. The six
 // fields, in screen order: Endpoint ID, RunPod key (Restricted), R2 endpoint or account ID, bucket, access key ID,
@@ -116,5 +119,87 @@ object CloudConfig {
         }
         if (input.accessKeyId.isBlank()) add("Paste the R2 access key ID.")
         if (input.secretAccessKey.isBlank()) add("Paste the R2 secret access key.")
+    }
+
+    /**
+     * Normalises a private Remote Lossless Catalog broker base URL:
+     * - Public hosts require HTTPS (a bare host like `lossless.example.com` gets `https://`).
+     * - Plain `http://` is accepted only for local/private hosts (LAN, Tailscale CGNAT, loopback) so a
+     *   self-hosted home broker works without exposing public tokens in cleartext.
+     * - Any trailing slash is stripped so callers can safely append `/v1/resolve/{isrc}`.
+     * - Embedded credentials, query strings, fragments, and whitespace are rejected.
+     */
+    fun normalizedBrokerEndpoint(input: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it.isISOControl() }) return null
+        val lower = trimmed.lowercase()
+        val candidate = when {
+            lower.startsWith("https://") -> trimmed
+            lower.startsWith("http://") -> trimmed
+            "://" in trimmed -> return null
+            else -> "https://$trimmed"
+        }
+        val parsed = candidate.toHttpUrlOrNull() ?: return null
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return null
+        if (parsed.encodedQuery != null || parsed.fragment != null) return null
+        val host = parsed.host.lowercase()
+        if (host.isEmpty() || host.startsWith('.') || host.endsWith('.')) return null
+        val isLocal = CloudStreamSecurity.isLocalOrPrivateHost(host)
+        if (parsed.scheme == "http" && !isLocal) return null
+        if (!isLocal && '.' !in host) return null
+        val defaultPort = (parsed.scheme == "https" && parsed.port == 443) || (parsed.scheme == "http" && parsed.port == 80)
+        val authority = if (defaultPort) host else "$host:${parsed.port}"
+        val encodedPath = parsed.encodedPath.trimEnd('/')
+        return "${parsed.scheme}://$authority$encodedPath"
+    }
+
+    /** Plain-English validation messages for a Remote Lossless Catalog configuration (empty = ready). */
+    fun brokerProblems(config: RemoteLosslessCatalogConfig): List<String> = buildList {
+        val endpoint = config.brokerEndpointUrl.trim()
+        val token = config.trimmedToken
+        if (endpoint.isEmpty() && token.isEmpty()) return@buildList
+        if (endpoint.isEmpty()) {
+            add("Add the server address.")
+        } else if (normalizedBrokerEndpoint(endpoint) == null) {
+            add("The server address must start with https:// (or http:// on your home network).")
+        }
+        if (token.isEmpty()) {
+            add("Add the invite key.")
+        } else if (token.any { it.isWhitespace() || it.isISOControl() }) {
+            add("The invite key cannot contain spaces or line breaks.")
+        }
+    }
+}
+
+/**
+ * Private Remote Lossless Catalog settings (Broker Endpoint URL + Bearer Invite Token).
+ * `toString` never prints the invite token.
+ */
+class RemoteLosslessCatalogConfig(
+    val brokerEndpointUrl: String = "",
+    val bearerInviteToken: String = "",
+) {
+    val trimmedEndpointUrl: String get() = brokerEndpointUrl.trim()
+    val normalizedEndpoint: String? get() = CloudConfig.normalizedBrokerEndpoint(brokerEndpointUrl)
+    val trimmedToken: String get() = bearerInviteToken.trim()
+
+    val isConfigured: Boolean
+        get() = normalizedEndpoint != null &&
+            trimmedToken.isNotEmpty() &&
+            trimmedToken.none { it.isWhitespace() || it.isISOControl() }
+
+    val endpointHost: String?
+        get() = normalizedEndpoint?.toHttpUrlOrNull()?.host?.lowercase()
+
+    override fun equals(other: Any?): Boolean = other is RemoteLosslessCatalogConfig &&
+        other.trimmedEndpointUrl == trimmedEndpointUrl &&
+        other.trimmedToken == trimmedToken
+
+    override fun hashCode(): Int = 31 * trimmedEndpointUrl.hashCode() + trimmedToken.hashCode()
+
+    override fun toString(): String = "RemoteLosslessCatalogConfig(endpoint=$normalizedEndpoint, token=…)"
+
+    companion object {
+        val EMPTY = RemoteLosslessCatalogConfig()
     }
 }

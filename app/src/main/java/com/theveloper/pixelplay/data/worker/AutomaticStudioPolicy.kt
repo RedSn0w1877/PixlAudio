@@ -36,6 +36,8 @@ internal object AutomaticStudioPolicy {
     fun blockedReason(conditions: Conditions, kind: AutomaticStudioKind): String? = when {
         kind == AutomaticStudioKind.LYRICS && !conditions.lyricsEnabled -> "Automatic lyrics are off"
         kind == AutomaticStudioKind.INSTRUMENTAL && !conditions.instrumentalsEnabled -> "Automatic instrumentals are off"
+        // Rendering one holds hundreds of MB, which the screens need more.
+        kind == AutomaticStudioKind.INSTRUMENTAL && conditions.appVisible -> "Automatic processing waits until you leave the app"
         kind == AutomaticStudioKind.LYRICS && !conditions.validatedNetwork -> "Waiting for internet to find synced lyrics"
         !conditions.charging && conditions.batteryPercent < 40 -> "Waiting for charging or at least 40% battery"
         conditions.thermalStatus >= 2 -> "Waiting for the phone to cool down"
@@ -132,6 +134,15 @@ internal class AutomaticStudioBudget(
     fun recordJob(nowMs: Long) {
         rollIfExpired(nowMs)
         jobs++
+        store.save(windowStartedMs, jobs)
+    }
+
+    /** A job that gave way to the listener was never done: it doesn't count. */
+    @Synchronized
+    fun giveBack(nowMs: Long) {
+        rollIfExpired(nowMs)
+        if (jobs == 0) return
+        jobs--
         store.save(windowStartedMs, jobs)
     }
 

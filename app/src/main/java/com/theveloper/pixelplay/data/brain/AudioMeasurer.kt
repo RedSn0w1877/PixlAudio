@@ -77,8 +77,7 @@ class AudioMeasurer @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var worker: Job? = null
 
-    @Volatile
-    private var stalled = false
+    private val stalled = MutableStateFlow(false)
 
     private val _status = MutableStateFlow<Status?>(null)
     val status: StateFlow<Status?> = _status.asStateFlow()
@@ -101,6 +100,8 @@ class AudioMeasurer @Inject constructor(
             delay(SETTLE_MS)
             for ((i, t) in targets.withIndex()) {
                 ensureActive()
+                // SETTLE_MS runs from the tap: a song may still wait for its first sound by then, and it goes first.
+                stalled.first { !it }
                 measure(t, isCurrent = i == 0)
             }
         }
@@ -108,7 +109,7 @@ class AudioMeasurer @Inject constructor(
 
     /** Main thread: playback is stalled (buffering while it should play), or no longer. */
     fun onStall(isStalled: Boolean) {
-        stalled = isStalled
+        stalled.value = isStalled
     }
 
     private fun publish(t: Target, isCurrent: Boolean, s: Status) {
@@ -151,6 +152,11 @@ class AudioMeasurer @Inject constructor(
             val uri = t.uri ?: return
             val proxy = streamProxy.get()
             if (!proxy.ensureReady()) return
+            // Songs can't be had right now: that says nothing about this one.
+            if (!proxy.mayReadInBackground()) {
+                publish(t, isCurrent, Status(t.mediaId, STATE_WAITING))
+                return
+            }
             source = proxy.resolveUri(uri)?.takeIf { it.isNotEmpty() } ?: run {
                 publish(t, isCurrent, Status(t.mediaId, STATE_UNKNOWN_TRACK))
                 return
@@ -170,6 +176,9 @@ class AudioMeasurer @Inject constructor(
         val took = SystemClock.elapsedRealtime() - started
         when {
             outcome === STALLED -> publish(t, isCurrent, Status(t.mediaId, STATE_WAITING))
+            // The lookup failed for everybody. Counted as this song's failure it would be left alone for a day.
+            outcome == null && file == null && !streamProxy.get().mayReadInBackground() ->
+                publish(t, isCurrent, Status(t.mediaId, STATE_WAITING))
             outcome == null || outcome.analysedMs < AudioFeatures.MIN_LOUDNESS_MS -> {
                 store.failed(rid, durationMs, clock.nowMs())
                 publish(t, isCurrent, Status(t.mediaId, STATE_FAILED, tookMs = took))
@@ -232,7 +241,7 @@ class AudioMeasurer @Inject constructor(
             while (true) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (SystemClock.elapsedRealtime() > deadline) break
-                if (stalled) {
+                if (stalled.value) {
                     // The listener's playback comes first: wait it out, and give the window up if it lasts.
                     if (stallSince == 0L) stallSince = SystemClock.elapsedRealtime()
                     if (SystemClock.elapsedRealtime() - stallSince > STALL_GIVE_UP_MS) return STALLED

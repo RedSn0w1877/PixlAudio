@@ -1,7 +1,9 @@
 package com.theveloper.pixelplay.data.youtube
 
+import com.theveloper.pixelplay.data.stream.SameFile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
@@ -18,7 +20,16 @@ data class ResolvedStream(
     val userAgent: String,
     val strategyName: String? = null,
     /** How long the `n` transform took (pre-signed clients only), for the stream-start timings. */
-    val nTransformMs: Long? = null
+    val nTransformMs: Long? = null,
+    /** The anonymous identity the address was asked for with ([AnonymousSessions.Session.number]), if any. */
+    val session: Int? = null
+)
+
+/** What one strategy found. Unlike a strategy's `last...` fields it can't belong to another lookup. */
+data class FoundStream(
+    val url: String,
+    val nTransformMs: Long? = null,
+    val session: Int? = null
 )
 
 /**
@@ -34,6 +45,10 @@ interface YouTubeStreamResolver {
 
     /** URL de audio directa, o null si esta estrategia no ha podido resolverla. */
     suspend fun resolve(videoId: String): String?
+
+    /** [resolve], with what is worth knowing about the answer. */
+    suspend fun find(videoId: String): FoundStream? =
+        resolve(videoId)?.takeIf { it.isNotBlank() }?.let { FoundStream(it) }
 
     /**
      * Por qué falló el último intento. Lo lee el diagnóstico: sin esto, cuando ninguna
@@ -68,28 +83,20 @@ class PreSignedStreamResolver(
     override var lastDetail: String? = null
         private set
 
-    /**
-     * Time the last `n` transform took, or null when the URL had no `n`. Diagnostics only
-     * (R12 asks whether VISIONOS URLs carry `n`, i.e. whether base.js is on the start path);
-     * like [lastDetail], two resolves at once may overwrite each other.
-     */
-    @Volatile
-    var lastNTransformMs: Long? = null
-        private set
-
     @Volatile
     override var lastPlayabilityStatus: String? = null
         private set
 
-    override suspend fun resolve(videoId: String): String? {
-        lastNTransformMs = null
+    override suspend fun resolve(videoId: String): String? = find(videoId)?.url
+
+    override suspend fun find(videoId: String): FoundStream? {
         lastPlayabilityStatus = null
         val response = innerTubeClient.fetchPlayer(videoId, profile)
         if (response == null) {
             lastDetail = innerTubeClient.lastFailureReason ?: "no response"
             return null
         }
-        lastPlayabilityStatus = response.status
+        lastPlayabilityStatus = response.statusOfTheVideo
         if (!response.isPlayable) {
             lastDetail = "${response.status}${response.reason?.let { " — $it" }.orEmpty()}"
             Timber.d("$strategyName: vídeo no reproducible (${lastDetail})")
@@ -98,7 +105,8 @@ class PreSignedStreamResolver(
         val eligible = if (profile.requiresStreamingPoToken && response.streamingPoToken == null) {
             response.formats.filter { it.isMuxedFallback }
         } else response.formats
-        val best = eligible.filter { it.url != null }.pickBestAudio(maxBitrateKbpsProvider())
+        val best = eligible.filter { it.url != null }
+            .pickBestAudio(maxBitrateKbpsProvider(), currentCoroutineContext()[SameFile])
         if (best?.url == null) {
             // "OK pero sin formatos" es la firma de que YouTube exige atestación
             // (PoToken) a este cliente.
@@ -111,13 +119,15 @@ class PreSignedStreamResolver(
         // ejecutando base.js, igual que en la estrategia con cifrado.
         val nStartedAtNs = System.nanoTime()
         val transformed = cipherSolver.applyNTransform(best.url)
-        if (best.url.contains("&n=") || best.url.contains("?n=")) {
-            lastNTransformMs = (System.nanoTime() - nStartedAtNs) / 1_000_000L
+        val nTransformMs = if (best.url.contains("&n=") || best.url.contains("?n=")) {
+            (System.nanoTime() - nStartedAtNs) / 1_000_000L
+        } else {
+            null
         }
         val nWasTransformed = transformed != best.url
         lastDetail = "itag ${best.itag}, ${best.bitrate / 1000} kbps" +
             if (nWasTransformed) ", n descifrado" else ", n sin cambiar"
-        return transformed
+        return transformed.takeIf { it.isNotBlank() }?.let { FoundStream(it, nTransformMs, response.session) }
     }
 }
 
@@ -142,7 +152,9 @@ class CipheredStreamResolver(
     override var lastPlayabilityStatus: String? = null
         private set
 
-    override suspend fun resolve(videoId: String): String? {
+    override suspend fun resolve(videoId: String): String? = find(videoId)?.url
+
+    override suspend fun find(videoId: String): FoundStream? {
         lastPlayabilityStatus = null
         val response = innerTubeClient.fetchPlayer(videoId, profile)
         if (response == null) {
@@ -150,7 +162,7 @@ class CipheredStreamResolver(
             Timber.d("$strategyName: sin respuesta ($lastDetail)")
             return null
         }
-        lastPlayabilityStatus = response.status
+        lastPlayabilityStatus = response.statusOfTheVideo
         if (!response.isPlayable) {
             lastDetail = "${response.status}${response.reason?.let { " — $it" }.orEmpty()}"
             Timber.d("$strategyName: vídeo no reproducible ($lastDetail)")
@@ -160,7 +172,7 @@ class CipheredStreamResolver(
         val eligible = if (profile.requiresStreamingPoToken && response.streamingPoToken == null) {
             response.formats.filter { it.isMuxedFallback }
         } else response.formats
-        val format = eligible.pickBestAudio(maxBitrateKbpsProvider())
+        val format = eligible.pickBestAudio(maxBitrateKbpsProvider(), currentCoroutineContext()[SameFile])
         if (format == null) {
             lastDetail = "OK but no audio formats"
             Timber.d("$strategyName: sin formatos de audio utilizables")
@@ -169,6 +181,7 @@ class CipheredStreamResolver(
         format.url?.let {
             lastDetail = "itag ${format.itag}, plain URL"
             return withStreamingPoToken(cipherSolver.applyNTransform(it), response.streamingPoToken)
+                ?.let { url -> FoundStream(url, session = response.session) }
         }
         val cipher = format.signatureCipher
         if (cipher == null) {
@@ -180,6 +193,7 @@ class CipheredStreamResolver(
         lastDetail = if (resolved == null) "could not run base.js" else "itag ${format.itag}, deciphered"
         if (resolved == null) Timber.d("$strategyName: no se pudo ejecutar base.js para descifrar la firma")
         return withStreamingPoToken(resolved, response.streamingPoToken)
+            ?.let { url -> FoundStream(url, session = response.session) }
     }
 
     /**
@@ -205,7 +219,7 @@ class CipheredStreamResolver(
  */
 @Singleton
 class ChainedYouTubeStreamResolver @Inject constructor(
-    innerTubeClient: InnerTubeClient,
+    private val innerTubeClient: InnerTubeClient,
     cipherSolver: SignatureCipherSolver,
     private val validator: StreamUrlValidator,
     private val authManager: com.theveloper.pixelplay.data.youtube.auth.YouTubeAuthManager,
@@ -242,24 +256,23 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         CipheredStreamResolver(innerTubeClient, cipherSolver, maxBitrateKbpsProvider = qualityCapProvider)
 
     // Los clientes que devuelven la URL ya firmada, en el orden de PLAYER_PROFILES: VISIONOS
-    // primero (ni PoToken ni base.js), luego ANDROID_VR, IOS y ANDROID_MUSIC.
+    // primero y luego IOS_PRODUCER. Ninguno necesita PoToken ni base.js.
     private val preSignedStrategies: List<YouTubeStreamResolver> =
         InnerTubeContexts.PLAYER_PROFILES
             .filter { it.expectsPreSignedUrls }
             .map { PreSignedStreamResolver(innerTubeClient, cipherSolver, it, qualityCapProvider) }
 
-    private val anonymousStrategies: List<YouTubeStreamResolver> =
-        preSignedStrategies + listOf(tvDowngradedStrategy, webRemixStrategy)
-
     // Los pre-firmados van primero TAMBIÉN con sesión iniciada: ninguno acepta cookie (no
     // están en `SUPPORTS_COOKIES`, y mandársela era lo que los tiraba con HTTP 400), así que
     // el login no les cambia nada — y siguen siendo los únicos que resuelven el audio con una
     // sola petición, sin PoToken ni base.js. Los que sí usan la cookie van detrás.
+    // Without an account those answer "The page needs to be reloaded" to every video (YouTube's player script changed
+    // in November 2026), so there they would only add two requests to every failure.
     private fun currentStrategies(): List<YouTubeStreamResolver> =
         if (authManager.isSignedIn.value) {
             preSignedStrategies + listOf(tvDowngradedStrategy, webStrategy, webRemixStrategy)
         } else {
-            anonymousStrategies
+            preSignedStrategies
         }
 
     override val strategyName: String = "chained"
@@ -287,6 +300,11 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         private set
 
     override suspend fun resolve(videoId: String): String? = resolveStream(videoId)?.url
+
+    /** Audio asked for with identity [session] was turned down: see [AnonymousSessions.replace]. Blocks. */
+    fun replaceSession(session: Int): Boolean = innerTubeClient.replaceAnonymousSession(session)
+
+    fun isCurrentSession(session: Int): Boolean = innerTubeClient.isCurrentAnonymousSession(session)
 
     /**
      * Igual que [resolve] pero devuelve también el `User-Agent` con el que se validó la
@@ -316,12 +334,13 @@ class ChainedYouTubeStreamResolver @Inject constructor(
 
         for (strategy in strategies) {
             val userAgent = strategy.userAgent()
-            val url = runCatching { withTimeoutOrNull(15_000L) { strategy.resolve(videoId) } }
+            val found = runCatching { withTimeoutOrNull(CLIENT_TIMEOUT_MS) { strategy.find(videoId) } }
                 .onFailure {
                     if (it is CancellationException) throw it
                     Timber.w(it, "Estrategia ${strategy.strategyName} falló")
                 }
                 .getOrNull()
+            val url = found?.url
 
             if (url.isNullOrBlank()) {
                 attempts += "${strategy.strategyName}: ${strategy.lastDetail ?: "no URL"}"
@@ -338,7 +357,8 @@ class ChainedYouTubeStreamResolver @Inject constructor(
                     url = url,
                     userAgent = userAgent,
                     strategyName = strategy.strategyName,
-                    nTransformMs = (strategy as? PreSignedStreamResolver)?.lastNTransformMs
+                    nTransformMs = found.nTransformMs,
+                    session = found.session
                 )
             }
 
@@ -352,7 +372,12 @@ class ChainedYouTubeStreamResolver @Inject constructor(
                 lastAttempts = attempts
                 lastSuccessfulStrategy = strategy.strategyName
                 Timber.d("Stream resuelto por ${strategy.strategyName}")
-                return ResolvedStream(url = url, userAgent = userAgent, strategyName = strategy.strategyName)
+                return ResolvedStream(
+                    url = url,
+                    userAgent = userAgent,
+                    strategyName = strategy.strategyName,
+                    session = found.session
+                )
             }
 
             attempts += "${strategy.strategyName}: got URL but ${probe.describe()}"
@@ -385,11 +410,11 @@ class ChainedYouTubeStreamResolver @Inject constructor(
             count = strategies.size,
             afterMs = hedging.afterMs,
             strategyTimeoutMs = hedging.strategyTimeoutMs,
-            attempt = { index -> strategies[index].resolve(videoId)?.takeIf { it.isNotBlank() } },
-            onFinished = { index, url ->
+            attempt = { index -> strategies[index].find(videoId) },
+            onFinished = { index, found ->
                 val strategy = strategies[index]
-                if (url == null) strategy.lastPlayabilityStatus?.let(statuses::add)
-                attempts += if (url == null) {
+                if (found == null) strategy.lastPlayabilityStatus?.let(statuses::add)
+                attempts += if (found == null) {
                     "${strategy.strategyName}: ${strategy.lastDetail ?: "no URL"}"
                 } else {
                     "${strategy.strategyName}: ${strategy.lastDetail ?: "url"} (sin validar, overlapped)"
@@ -407,11 +432,17 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         lastSuccessfulStrategy = strategy.strategyName
         Timber.d("Stream resuelto por ${strategy.strategyName} (overlapped)")
         return ResolvedStream(
-            url = winner.value,
+            url = winner.value.url,
             userAgent = strategy.userAgent(),
             strategyName = strategy.strategyName,
-            nTransformMs = (strategy as? PreSignedStreamResolver)?.lastNTransformMs
+            nTransformMs = winner.value.nTransformMs,
+            session = winner.value.session
         )
+    }
+
+    private companion object {
+        /** A client answers within a second or so. Another one is next, and somebody waits. */
+        const val CLIENT_TIMEOUT_MS = 8_000L
     }
 
     private fun YouTubeStreamResolver.userAgent(): String = when (this) {
@@ -420,6 +451,13 @@ class ChainedYouTubeStreamResolver @Inject constructor(
         else -> InnerTubeContexts.ANDROID_VR.userAgent
     }
 }
+
+/**
+ * What an answer says about the video. "The page needs to be reloaded" comes with UNPLAYABLE too, but YouTube says it
+ * to a client whose player script is out of date, whatever the video.
+ */
+internal val YouTubePlayerResponse.statusOfTheVideo: String
+    get() = if (reason?.startsWith("The page needs to be reloaded", ignoreCase = true) == true) "CLIENT_OUTDATED" else status
 
 /**
  * True when the clients that answered agree the video itself cannot be played: at least two of
@@ -444,9 +482,15 @@ internal fun isVideoUnavailable(statuses: List<String>): Boolean {
  *
  * Nota sobre "lossless": YouTube no sirve audio sin pérdida por ninguna vía. El techo real
  * son esos ~256 kbps. Lo que hay aquí es lo máximo que existe, no una limitación de la app.
+ *
+ * With [sameFile] a song goes on in the middle of a file, and only that file will do.
  */
-internal fun List<YouTubeAudioFormat>.pickBestAudio(maxBitrateKbps: Int? = null): YouTubeAudioFormat? {
+internal fun List<YouTubeAudioFormat>.pickBestAudio(
+    maxBitrateKbps: Int? = null,
+    sameFile: SameFile? = null
+): YouTubeAudioFormat? {
     if (isEmpty()) return null
+    if (sameFile != null) return firstOrNull { sameFile.matches(it.itag, it.contentLength) }
     // El tope de calidad del usuario solo recorta entre lo que YouTube realmente ofrece para
     // este vídeo — si aplicarlo dejara la lista vacía (p.ej. el vídeo solo trae un formato por
     // encima del tope), se ignora antes que devolver silencio.

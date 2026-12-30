@@ -29,16 +29,31 @@ class SongIsrcResolver @Inject constructor(
     suspend fun isrcFor(song: Song): String? = withContext(Dispatchers.IO) {
         try {
             song.spotifyId?.takeIf { it.isNotBlank() }?.let { id ->
-                // Any of the track's rows: the same track can sit in several playlists, and a row
-                // imported from an album page has no ISRC while its Liked Songs twin does.
-                spotifyDao.getIsrcs(listOf(id)).firstNotNullOfOrNull { BiniLyricsSource.normalizeIsrc(it.isrc) }
-                    ?.let { return@withContext it }
+                isrcForSpotifyId(id)?.let { return@withContext it }
             }
             readTagIsrc(song.path)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "No ISRC for %s", song.id)
+            null
+        }
+    }
+
+    /**
+     * Resolves the normalized ISRC for a Spotify track ID across all imported rows (the same track
+     * can sit in several playlists where an album row lacks ISRC while its Liked Songs twin has it).
+     */
+    suspend fun isrcForSpotifyId(spotifyId: String): String? = withContext(Dispatchers.IO) {
+        val trimmed = spotifyId.trim()
+        if (trimmed.isEmpty()) return@withContext null
+        try {
+            spotifyDao.getIsrcs(listOf(trimmed))
+                .firstNotNullOfOrNull { BiniLyricsSource.normalizeIsrc(it.isrc) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Timber.tag(TAG).d(t, "No ISRC for spotifyId=%s", trimmed)
             null
         }
     }

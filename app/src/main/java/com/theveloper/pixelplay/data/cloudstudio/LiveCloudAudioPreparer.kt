@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import com.theveloper.pixelplay.data.tais.dsp.openDataSource
 import java.io.File
 import java.io.FileInputStream
@@ -13,6 +14,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.round
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -190,10 +192,10 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
     /** Decodes [source] into [target]; returns (frames per channel, sample rate). */
     private suspend fun decodeToFlac(source: String, target: File): Pair<Long, Int> {
         var encoder: FlacEncoder? = null
-        var scratch = ShortArray(0)
+        var scratch = IntArray(0)
         try {
             val rate = decodeLoop(source) { buffer, encoding, _, channels, sampleRate ->
-                val flac = encoder ?: FlacEncoder(target, sampleRate, 2).also { encoder = it }
+                val flac = encoder ?: FlacEncoder(target, sampleRate, 2, targetBitDepthFor(encoding)).also { encoder = it }
                 scratch = appendStereo(buffer, encoding, channels, scratch, flac)
             }
             val flac = encoder ?: throw CloudPrepareException("The song decoded to no audio.", isDecodeFailure = true)
@@ -211,7 +213,7 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
      */
     private suspend fun decodeRangeToFlac(source: String, target: File, startMs: Long, endMs: Long): Pair<Long, Int> {
         var encoder: FlacEncoder? = null
-        var scratch = ShortArray(0)
+        var scratch = IntArray(0)
         var decoded = 0L
         var endFrame = Long.MAX_VALUE
         try {
@@ -220,13 +222,13 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
                 endFrame = endMs * sampleRate / 1000
                 val window = CloudClipFrames.slice(decoded, frames.toLong(), startFrame, endFrame)
                 if (window != null) {
-                    val bytesPerSample = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+                    val bytesPerSample = bytesPerSampleFor(encoding)
                     val frameBytes = bytesPerSample * channels.coerceAtLeast(1)
                     val base = buffer.position()
                     // Position first (it is inside the current limit), then the limit: only the clip's frames are read.
                     buffer.position(base + (window.from * frameBytes).toInt())
                     buffer.limit(base + (window.until * frameBytes).toInt())
-                    val flac = encoder ?: FlacEncoder(target, sampleRate, 2).also { encoder = it }
+                    val flac = encoder ?: FlacEncoder(target, sampleRate, 2, targetBitDepthFor(encoding)).also { encoder = it }
                     scratch = appendStereo(buffer, encoding, channels, scratch, flac)
                 }
                 decoded += frames
@@ -318,13 +320,7 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
                             val buffer = decoder.getOutputBuffer(outIndex) ?: error("no output buffer")
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
-                            val bytesPerSample = when (pcmEncoding) {
-                                AudioFormat.ENCODING_PCM_FLOAT -> 4
-                                AudioFormat.ENCODING_PCM_16BIT -> 2
-                                else -> throw CloudPrepareException(
-                                    "The decoder produced an audio format this app can't read.", isDecodeFailure = true
-                                )
-                            }
+                            val bytesPerSample = bytesPerSampleFor(pcmEncoding)
                             val frames = info.size / (bytesPerSample * channels.coerceAtLeast(1))
                             started = true
                             sink(buffer.order(ByteOrder.LITTLE_ENDIAN), pcmEncoding, frames, channels, sampleRate)
@@ -350,42 +346,90 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
         }
     }
 
+    private fun isHighResEncoding(encoding: Int): Boolean =
+        encoding == AudioFormat.ENCODING_PCM_FLOAT ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED || encoding == AudioFormat.ENCODING_PCM_32BIT))
+
+    private fun targetBitDepthFor(encoding: Int): Int = if (isHighResEncoding(encoding)) 24 else 16
+
+    private fun bytesPerSampleFor(encoding: Int): Int = when {
+        encoding == AudioFormat.ENCODING_PCM_FLOAT -> 4
+        encoding == AudioFormat.ENCODING_PCM_16BIT -> 2
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && encoding == AudioFormat.ENCODING_PCM_32BIT -> 4
+        else -> throw CloudPrepareException(
+            "The decoder produced an audio format this app can't read.", isDecodeFailure = true
+        )
+    }
+
     /**
-     * One decoded buffer as interleaved stereo 16-bit frames into the encoder. Mono is doubled; with more than two
-     * channels the first two (front left and right) are kept, as the worker's own `-ac 2` would mostly do.
+     * One decoded buffer as interleaved stereo PCM frames into [encoder], preserving 24-bit depth when
+     * the decoder outputs high-resolution PCM (float / 24-bit / 32-bit). Mono is doubled; with more than
+     * two channels the first two (front left and right) are kept.
      */
     private fun appendStereo(
         buffer: ByteBuffer,
         encoding: Int,
         channels: Int,
-        scratch: ShortArray,
+        scratch: IntArray,
         encoder: FlacEncoder,
-    ): ShortArray {
+    ): IntArray {
         val channelCount = channels.coerceAtLeast(1)
+        val is24Bit = encoder.bitsPerSample == 24
         val frames: Int
         var out = scratch
-        when (encoding) {
-            AudioFormat.ENCODING_PCM_FLOAT -> {
+        when {
+            encoding == AudioFormat.ENCODING_PCM_FLOAT -> {
                 val floats = buffer.asFloatBuffer()
                 frames = floats.remaining() / channelCount
-                if (out.size < frames * 2) out = ShortArray(frames * 2)
+                if (out.size < frames * 2) out = IntArray(frames * 2)
                 for (f in 0 until frames) {
                     val base = f * channelCount
                     val l = floats.get(base)
                     val r = if (channelCount > 1) floats.get(base + 1) else l
-                    out[2 * f] = toPcm16(l)
-                    out[2 * f + 1] = toPcm16(r)
+                    out[2 * f] = if (is24Bit) toPcm24(l) else toPcm16(l)
+                    out[2 * f + 1] = if (is24Bit) toPcm24(r) else toPcm16(r)
                 }
             }
-            AudioFormat.ENCODING_PCM_16BIT -> {
+            encoding == AudioFormat.ENCODING_PCM_16BIT -> {
                 val shorts = buffer.asShortBuffer()
                 frames = shorts.remaining() / channelCount
-                if (out.size < frames * 2) out = ShortArray(frames * 2)
+                if (out.size < frames * 2) out = IntArray(frames * 2)
+                val shift = if (is24Bit) 8 else 0
                 for (f in 0 until frames) {
                     val base = f * channelCount
-                    val l = shorts.get(base)
+                    val l = shorts.get(base).toInt() shl shift
+                    val r = if (channelCount > 1) shorts.get(base + 1).toInt() shl shift else l
                     out[2 * f] = l
-                    out[2 * f + 1] = if (channelCount > 1) shorts.get(base + 1) else l
+                    out[2 * f + 1] = r
+                }
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED -> {
+                val frameBytes = channelCount * 3
+                frames = buffer.remaining() / frameBytes
+                if (out.size < frames * 2) out = IntArray(frames * 2)
+                val dup = buffer.duplicate()
+                val startPos = dup.position()
+                for (f in 0 until frames) {
+                    val framePos = startPos + f * frameBytes
+                    val l = readLe24(dup, framePos)
+                    val r = if (channelCount > 1) readLe24(dup, framePos + 3) else l
+                    out[2 * f] = if (is24Bit) l else (l shr 8)
+                    out[2 * f + 1] = if (is24Bit) r else (r shr 8)
+                }
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && encoding == AudioFormat.ENCODING_PCM_32BIT -> {
+                val ints = buffer.asIntBuffer()
+                frames = ints.remaining() / channelCount
+                if (out.size < frames * 2) out = IntArray(frames * 2)
+                val shift = if (is24Bit) 8 else 16
+                for (f in 0 until frames) {
+                    val base = f * channelCount
+                    val l = ints.get(base) shr shift
+                    val r = if (channelCount > 1) ints.get(base + 1) shr shift else l
+                    out[2 * f] = l
+                    out[2 * f + 1] = r
                 }
             }
             else -> throw CloudPrepareException("The decoder produced an audio format this app can't read.", isDecodeFailure = true)
@@ -394,9 +438,21 @@ class LiveCloudAudioPreparer(private val context: Context) : CloudAudioPreparing
         return out
     }
 
-    private fun toPcm16(value: Float): Short {
-        val scaled = (value * 32767f).let { if (it.isNaN()) 0f else it }
-        return scaled.coerceIn(-32768f, 32767f).toInt().toShort()
+    private fun readLe24(buffer: ByteBuffer, offset: Int): Int {
+        val b0 = buffer.get(offset).toInt() and 0xFF
+        val b1 = buffer.get(offset + 1).toInt() and 0xFF
+        val b2 = buffer.get(offset + 2).toInt()
+        return b0 or (b1 shl 8) or (b2 shl 16)
+    }
+
+    private fun toPcm16(value: Float): Int {
+        val scaled = if (value.isNaN()) 0 else round(value.toDouble() * 32_768.0).toInt()
+        return scaled.coerceIn(-32_768, 32_767)
+    }
+
+    private fun toPcm24(value: Float): Int {
+        val scaled = if (value.isNaN()) 0 else round(value.toDouble() * 8_388_608.0).toInt()
+        return scaled.coerceIn(-8_388_608, 8_388_607)
     }
 
     companion object {

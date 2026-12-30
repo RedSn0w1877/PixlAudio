@@ -411,6 +411,7 @@ fun RedesignGroupedRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     minHeight: Dp = 52.dp,
+    subtitleMaxLines: Int = 3,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -418,7 +419,7 @@ fun RedesignGroupedRow(
             .heightIn(min = minHeight)
             .clip(shape)
             .background(containerColor)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
             .padding(start = 12.dp, end = if (trailing != null) 12.dp else 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -429,7 +430,7 @@ fun RedesignGroupedRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = RedesignType.RowTitle, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) {
-                Text(subtitle, style = RedesignType.RowSubtitle, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = RedesignType.RowSubtitle, color = scheme.onSurfaceVariant, maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis)
             }
         }
         if (!value.isNullOrEmpty()) {

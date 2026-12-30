@@ -195,6 +195,9 @@ class SpotifyDashboardViewModel @Inject constructor(
         }
     }
 
+    /** Known at once, while [uiState] still waits for the whole library to be read. */
+    fun isSignedInNow(): Boolean = repository.isLoggedIn.value
+
     fun signIn() = SpotifyLoginActivity.start(context)
 
     /** False in builds without a Spotify client ID (e.g. CI build without the secret). */

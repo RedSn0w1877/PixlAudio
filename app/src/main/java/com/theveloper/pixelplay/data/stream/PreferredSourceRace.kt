@@ -1,11 +1,18 @@
 package com.theveloper.pixelplay.data.stream
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Two ways to the same song's audio where one is preferred (Pro / Studio Pro: the FLAC source before
@@ -13,12 +20,17 @@ import kotlinx.coroutines.launch
  * FLAC source doesn't have paid both lookups back to back. Now the fallback starts after
  * [fallbackHeadStartMs] (or at once when the preferred one gives up sooner) and runs alongside:
  *
- * - the preferred answer always wins when there is one, however late (the quality setting decides,
- *   not the clock), and the fallback is cancelled;
+ * - the preferred answer wins when there is one, and the fallback is cancelled. How long it may take
+ *   once the fallback has its answer is [run]'s `patienceMs`: null for a song that isn't needed yet
+ *   (the quality setting decides, not the clock), a moment for one somebody just tapped;
  * - when the preferred lookup comes back empty, the fallback's answer is used, often already there.
  *
  * A failure of the preferred lookup counts as "no answer". The fallback's own failure is thrown, but
  * only when its answer is needed: it never cancels a preferred lookup still under way.
+ *
+ * The loser is cancelled but not waited for. Parts of the YouTube lookup block their thread and notice a
+ * cancellation only when their own network call ends, up to half a minute later; the winner's answer, and the
+ * caller's own time limit, must not hang on that.
  */
 internal object PreferredSourceRace {
 
@@ -31,12 +43,32 @@ internal object PreferredSourceRace {
 
     suspend fun <T : Any> run(
         fallbackHeadStartMs: Long,
+        patienceMs: Long? = null,
+        /** Told when the fallback's answer is taken while the preferred lookup is still under way. */
+        onOvertaken: () -> Unit = {},
         preferred: suspend () -> T?,
         fallback: suspend () -> T?
-    ): Outcome<T> = coroutineScope {
+    ): Outcome<T> {
+        val racers = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        try {
+            return racers.race(fallbackHeadStartMs, patienceMs, onOvertaken, preferred, fallback)
+        } finally {
+            racers.cancel()
+        }
+    }
+
+    private suspend fun <T : Any> CoroutineScope.race(
+        fallbackHeadStartMs: Long,
+        patienceMs: Long?,
+        onOvertaken: () -> Unit,
+        preferred: suspend () -> T?,
+        fallback: suspend () -> T?
+    ): Outcome<T> {
+        val fallbackAnswered = CompletableDeferred<Unit>()
         val fallbackJob = async(start = CoroutineStart.LAZY) {
             try {
-                Result.success(fallback())
+                // Only a real answer starts the clock for the preferred lookup.
+                Result.success(fallback().also { if (it != null) fallbackAnswered.complete(Unit) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -47,20 +79,30 @@ internal object PreferredSourceRace {
             delay(fallbackHeadStartMs)
             fallbackJob.start()
         }
-        val preferredValue = try {
-            preferred()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
+        val preferredJob = async {
+            try {
+                preferred()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         }
+        val answeredFirst = patienceMs == null || select {
+            preferredJob.onJoin { true }
+            fallbackAnswered.onAwait { false }
+        }
+        val overtaken = !answeredFirst && withTimeoutOrNull(patienceMs) { preferredJob.join() } == null
+        if (overtaken) onOvertaken()
+        val preferredValue = if (overtaken) null else preferredJob.await()
+        preferredJob.cancel()
         starter.cancel()
         if (preferredValue != null) {
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
             val spare = if (fallbackJob.isCompleted && !fallbackJob.isCancelled) fallbackJob.getCompleted().getOrNull() else null
             fallbackJob.cancel()
-            return@coroutineScope Outcome(preferredValue, fromPreferred = true, spareFallback = spare)
+            return Outcome(preferredValue, fromPreferred = true, spareFallback = spare)
         }
-        Outcome(fallbackJob.await().getOrThrow(), fromPreferred = false)
+        return Outcome(fallbackJob.await().getOrThrow(), fromPreferred = false)
     }
 }

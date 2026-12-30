@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,8 +21,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -30,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AllInclusive
@@ -138,6 +142,10 @@ private const val SECTION_TITLE_LINE = 26f
 private const val SECTION_TITLE_TRACKING = -0.3f
 private const val SECTION_TITLE_WEIGHT = 650f
 
+/** The entry cards' titles: as they are drawn when there is room, condensed before anything is cut off. */
+private val HeroTitlePolicy = FlexFitPolicy(minWidth = 50f, maxWidth = 125f, multiLineMaxWidth = 100f, maxLines = 2)
+private val EndlessTitlePolicy = FlexFitPolicy(minWidth = 60f, maxWidth = 112f, multiLineMaxWidth = 100f, maxLines = 2)
+
 /** Line one of the greeting: as wide as the font allows (125), condensed to stay on the line, two lines at most. */
 private val GreetingWidePolicy = FlexFitPolicy(minWidth = 50f, maxWidth = 125f, multiLineMaxWidth = 100f, maxLines = 2)
 
@@ -150,6 +158,7 @@ private val GreetingNarrowBase = TextStyle(fontSize = 38.sp, lineHeight = 34.sp,
 private val ChipShape = RoundedCornerShape(14.dp)
 private val HeroShape = RoundedCornerShape(32.dp)
 private val HeroPlayShape = RoundedCornerShape(22.dp)
+private val EndlessLineSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 13.sp, stepSize = 0.25.sp)
 private val EndlessShape = RoundedCornerShape(36.dp)
 private val MixSquareShape = RoundedCornerShape(28.dp)
 private val RewindShape = RoundedCornerShape(16.dp)
@@ -498,32 +507,58 @@ fun HomeYourMixHero(onOpen: () -> Unit, onPlay: (() -> Unit)?, modifier: Modifie
     val scheme = MaterialTheme.colorScheme
     val clover = MaterialShapes.Clover4Leaf.toShape()
     val cookie = MaterialShapes.Cookie9Sided.toShape()
-    val titleStyle = flexStyle(HeroTitleBase, WideSpec)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .padding(horizontal = Redesign.Gutter)
             .fillMaxWidth()
-            .height(164.dp)
+            .heightIn(min = 164.dp)
             .clip(HeroShape)
             .background(scheme.primaryContainer)
             .clickable(role = Role.Button, onClick = onOpen),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).offset(x = 46.dp, y = (-50).dp).size(230.dp).clip(clover).background(scheme.primary))
-        Box(Modifier.align(Alignment.TopEnd).offset(x = (-92).dp, y = 84.dp).size(104.dp).clip(cookie).background(scheme.tertiary))
+        // Never a shape under a line of text: on a narrow phone or with large text only a corner of the clover is left.
+        val roomy = maxWidth / LocalDensity.current.fontScale >= HeroRoomyWidth
+        // In a layer of the card's own size: the clover is bigger than the card and must not make it grow.
+        Box(Modifier.matchParentSize()) {
+            if (roomy) {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 60.dp, y = (-82).dp).requiredSize(230.dp).clip(clover).background(scheme.primary))
+                Box(Modifier.align(Alignment.TopEnd).offset(x = (-82).dp, y = 16.dp).size(62.dp).clip(cookie).background(scheme.tertiary))
+            } else {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 96.dp, y = (-172).dp).requiredSize(230.dp).clip(clover).background(scheme.primary))
+            }
+        }
         Text(
             text = stringResource(R.string.home_your_mix_tag),
             style = TagText,
             color = scheme.onPrimaryContainer,
             modifier = Modifier
                 .padding(16.dp)
-                .height(26.dp)
+                .heightIn(min = 26.dp)
                 .clip(TagShape)
                 .background(scheme.onPrimary)
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         )
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.home_your_mix_name), style = titleStyle, color = scheme.onPrimaryContainer, maxLines = 1)
-            Text(stringResource(R.string.home_your_mix_line), style = SubText, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 60.dp, bottom = 16.dp, end = if (onPlay != null) 92.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            FlexFitText(
+                text = stringResource(R.string.home_your_mix_name),
+                style = HeroTitleBase,
+                color = flexColor(scheme.onPrimaryContainer),
+                spec = WideSpec,
+                policy = HeroTitlePolicy,
+            )
+            Text(
+                stringResource(R.string.home_your_mix_line),
+                style = SubText,
+                color = scheme.onPrimaryContainer,
+                maxLines = if (roomy) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (onPlay != null) {
             Box(
@@ -542,30 +577,47 @@ fun HomeYourMixHero(onOpen: () -> Unit, onPlay: (() -> Unit)?, modifier: Modifie
     }
 }
 
+/** The card's width at normal text size below which its title would reach the shapes. */
+private val HeroRoomyWidth = 340.dp
+
 /** The Endless Listening entry pill; a long press replays the introduction. */
 @Composable
 fun HomeEndlessEntry(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val titleStyle = flexStyle(EndlessTitleBase, EndlessTitleSpec)
     val howCd = stringResource(R.string.home_endless_how_cd)
+    val largeText = LocalDensity.current.fontScale > 1.15f
     Row(
         modifier = modifier
             .padding(horizontal = Redesign.Gutter)
             .fillMaxWidth()
-            .height(72.dp)
+            .heightIn(min = 72.dp)
             .clip(EndlessShape)
             .background(scheme.tertiaryContainer)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = howCd)
-            .padding(start = 10.dp, end = 14.dp),
+            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(52.dp).clip(CircleShape).background(scheme.onTertiaryContainer), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = scheme.tertiaryContainer, modifier = Modifier.size(30.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.endless_title), style = titleStyle, color = scheme.onTertiaryContainer, maxLines = 1)
-            Text(stringResource(R.string.home_endless_line), style = RedesignType.RowSubtitle, color = scheme.onTertiaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FlexFitText(
+                text = stringResource(R.string.endless_title),
+                style = EndlessTitleBase,
+                color = flexColor(scheme.onTertiaryContainer),
+                spec = EndlessTitleSpec,
+                policy = EndlessTitlePolicy,
+            )
+            Text(
+                stringResource(R.string.home_endless_line),
+                style = RedesignType.RowSubtitle,
+                color = scheme.onTertiaryContainer,
+                maxLines = if (largeText) 3 else 1,
+                overflow = TextOverflow.Ellipsis,
+                // The line just fits a common phone; a hair smaller is better than losing its last word.
+                autoSize = if (largeText) null else EndlessLineSize,
+            )
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(24.dp))
     }

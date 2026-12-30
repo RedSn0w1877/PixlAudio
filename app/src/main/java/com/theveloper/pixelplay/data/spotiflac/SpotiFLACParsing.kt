@@ -146,7 +146,8 @@ object SpotiFLACParsing {
                 durationMs = millisFrom(item.longOrZero("duration")),
                 isrc = isrc,
                 playable = playable,
-                quality = quality
+                quality = quality,
+                explicit = item.booleanOrDefault("explicit", false)
             )
         }
     }

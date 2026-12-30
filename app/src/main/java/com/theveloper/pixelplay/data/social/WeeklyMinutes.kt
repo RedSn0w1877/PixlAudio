@@ -5,10 +5,12 @@ package com.theveloper.pixelplay.data.social
  * recorded (the Spotify app on any device, and the silent "Show what I play on Spotify" player),
  * each moment counted once.
  *
- * A Spotify play is dropped when it overlaps a PixlAudio play (with [slackMs] either side): the
- * silent player plays at the same time as PixlAudio, so those are the same listening. Spotify's
- * recently-played gives a track's end time and length, not how much of it was heard, so a
- * Spotify play counts its whole length.
+ * Spotify's recently-played says when a track ended and how long the track is, not how much of it
+ * was heard. So:
+ * - A Spotify play that ended during a PixlAudio play (with [SLACK_MS] either side) is the silent
+ *   player following along: the same listening, dropped.
+ * - Any other Spotify play counts from its end back to its length, but never past the end of
+ *   whatever was playing before it: ten songs skipped through in five minutes are five minutes.
  */
 object WeeklyMinutes {
     /** One PixlAudio play: when it sounded, and how much of that was listened. */
@@ -35,13 +37,16 @@ object WeeklyMinutes {
             spans += longArrayOf(play.startMs - slackMs, play.endMs + slackMs)
         }
         spans.sortBy { it[0] }
-        for (play in spotify) {
-            val duration = play.durationMs.coerceAtLeast(0L)
+        var previousEnd = Long.MIN_VALUE
+        for (play in spotify.sortedBy { it.playedAtMs }) {
             val end = play.playedAtMs
-            val start = end - duration
-            if (end < weekStartMs || start > nowMs) continue
-            if (overlapsAny(spans, start, end)) continue
-            total += (end.coerceAtMost(nowMs) - start.coerceAtLeast(weekStartMs)).coerceAtLeast(0L)
+            val before = previousEnd
+            previousEnd = end
+            if (end < weekStartMs) continue
+            if (overlapsAny(spans, end, end)) continue
+            val localEnd = local.maxOfOrNull { if (it.endMs <= end) it.endMs else Long.MIN_VALUE } ?: Long.MIN_VALUE
+            val start = maxOf(end - play.durationMs.coerceAtLeast(0L), before, localEnd, weekStartMs)
+            total += (end.coerceAtMost(nowMs) - start).coerceAtLeast(0L)
         }
         return total
     }

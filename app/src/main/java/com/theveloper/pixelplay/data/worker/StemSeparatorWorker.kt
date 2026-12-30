@@ -66,6 +66,11 @@ class StemSeparatorWorker @AssistedInject constructor(
         // memory-heavy job off the tight background-process heap clamp. See
         // TaisForegroundNotifications doc for why this matters, not just for UX.
         try {
+            // While it is made, a song takes 1.06 MB a second. Better said now than after minutes of work.
+            val neededBytes = (song?.duration ?: 0L) * 1_060L
+            if (!automatic && applicationContext.filesDir.usableSpace < neededBytes) {
+                return@withContext songFailure("There isn't enough free space on this phone. This song needs about ${neededBytes / 1_000_000} MB.")
+            }
             reportProgress(0, "Separating ${song?.title ?: "this song"}…", indeterminate = true)
             // Spotify-matched/cloud-resolved songs stream from a local proxy that only exists
             // while MusicService is actively playing them — nothing is there for a background
@@ -86,7 +91,7 @@ class StemSeparatorWorker @AssistedInject constructor(
             }
 
             val stemsDir = TaisInstrumentalIndex.stemsDirectory(applicationContext).apply { mkdirs() }
-            val result = stemSeparator.separate(songId, sourceAudioPath, stemsDir) { done, total ->
+            val result = stemSeparator.separate(songId, sourceAudioPath, stemsDir, keepModel = !automatic) { done, total ->
                 val percent = if (total > 0) (done * 100 / total).coerceIn(0, 100) else 0
                 reportProgress(percent, "Rendering the instrumental — $percent% through the track…")
             }

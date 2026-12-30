@@ -17,9 +17,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
@@ -77,23 +80,30 @@ class TaisAiEngine @Inject constructor(
     private val idleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var idleReleaseJob: Job? = null
 
-    suspend fun <T> runExclusive(block: suspend () -> T): T {
+    /** [keepModel]: it stays [IDLE_RELEASE_MS] for the next job. Otherwise, and after a job that was stopped, its half gigabyte goes at once. */
+    suspend fun <T> runExclusive(keepModel: Boolean = true, block: suspend () -> T): T {
         idleReleaseJob?.cancel()
+        var finished = false
         try {
-            return executionLock.withLock { block() }
+            return executionLock.withLock { block().also { finished = true } }
         } finally {
-            scheduleIdleRelease()
+            releaseAfter(if (keepModel && finished) IDLE_RELEASE_MS else 0L)
         }
+    }
+
+    /** For when the app goes off screen. A running job keeps its model. */
+    fun releaseIfIdle() {
+        if (!executionLock.isLocked) releaseAfter(0L)
     }
 
     /**
      * The stem model (67 MB) plus its XNNPACK/NNAPI buffers would otherwise stay resident for the
-     * whole process life. Release them [IDLE_RELEASE_MS] after the last job; the next job reloads.
+     * whole process life. The next job reloads them.
      */
-    private fun scheduleIdleRelease() {
+    private fun releaseAfter(waitMs: Long) {
         idleReleaseJob?.cancel()
         idleReleaseJob = idleScope.launch {
-            delay(IDLE_RELEASE_MS)
+            delay(waitMs)
             releaseAll()
         }
     }
@@ -125,6 +135,7 @@ class TaisAiEngine @Inject constructor(
         Interpreter(model, Interpreter.Options().apply {
             setNumThreads(4)
             setUseXNNPACK(true)
+            setCancellable(true)
         })
     }
 
@@ -224,11 +235,24 @@ class TaisAiEngine @Inject constructor(
         _runtimeStatus.update { it.copy(lastInferenceMs = SystemClock.elapsedRealtime() - started, inferenceCount = it.inferenceCount + 1) }
     }
 
-    private fun runCpu(assetPath: String, input: ByteBuffer, output: ByteBuffer) {
-        input.rewind()
-        output.clear()
-        cpuModel(assetPath).run(input, output)
-        output.rewind()
+    private suspend fun runCpu(assetPath: String, input: ByteBuffer, output: ByteBuffer) = coroutineScope {
+        val interpreter = cpuModel(assetPath)
+        interpreter.setCancelled(false)
+        // run() sits in native code for seconds: a stopped job ends it between two steps of the model.
+        val stopper = launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { runCatching { interpreter.setCancelled(true) } }
+        }
+        try {
+            input.rewind()
+            output.clear()
+            interpreter.run(input, output)
+            output.rewind()
+        } catch (error: Exception) {
+            ensureActive()
+            throw error
+        } finally {
+            stopper.cancel()
+        }
         if (assetPath == STEM_ASSET) TaisNpuModelContract.validateOutput(output)
     }
 

@@ -4,8 +4,10 @@ import android.content.Context
 import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.CompletableDeferred
@@ -63,6 +65,17 @@ class PoTokenWebView private constructor(
         settings.blockNetworkLoads = true
 
         webView.addJavascriptInterface(this, JS_INTERFACE)
+
+        // Todos los WebView de la app comparten un proceso de renderizado, también el del reproductor
+        // silencioso de Spotify. Si ese proceso muere y un solo WebView no responde aquí, Android cierra la
+        // app entera, con la música.
+        webView.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Timber.w("PoTokenWebView: el proceso de renderizado murió (crash=%b)", detail.didCrash())
+                onRendererGone()
+                return true
+            }
+        }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
@@ -167,6 +180,11 @@ class PoTokenWebView private constructor(
         synchronized(poTokenDeferreds) { poTokenDeferreds[identifier] = deferred }
 
         withContext(Dispatchers.Main) {
+            // It may have died on the way to this thread.
+            if (closed) {
+                popPoTokenDeferred(identifier)
+                throw PoTokenException("PoToken generator is closed")
+            }
             val u8Identifier = stringToU8(identifier)
             webView.evaluateJavascript(
                 """try {
@@ -248,6 +266,17 @@ class PoTokenWebView private constructor(
             initDeferred.completeExceptionally(error)
             popAllPoTokenDeferreds().forEach { it.completeExceptionally(error) }
         }
+    }
+
+    /** Hilo principal. Quien espere un token recibe el error ya; el proveedor crea otro generador la próxima vez. */
+    private fun onRendererGone() {
+        if (closed) return
+        closed = true
+        scope.cancel()
+        webView.destroy()
+        val error = PoTokenException("The WebView renderer is gone")
+        initDeferred.completeExceptionally(error)
+        popAllPoTokenDeferreds().forEach { it.completeExceptionally(error) }
     }
 
     fun close() {

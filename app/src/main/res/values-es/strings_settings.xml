@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">Próximamente</string>
     <string name="accounts_action_open_service">Abrir servicio</string>
     <string name="accounts_logging_out_status">Cerrando sesión…</string>
+    <string name="accounts_log_out_of_service">Cerrar sesión en %1$s</string>
+    <string name="accounts_log_out_ask_title">¿Cerrar sesión en %1$s?</string>
+    <string name="accounts_log_out_ask_body">Las canciones y listas que importaste se quitan de PixlAudio, junto con sus me gusta y sus letras. Tu cuenta de %1$s se queda como está.</string>
     <string name="accounts_no_linked_title">Aún no hay cuentas vinculadas</string>
     <string name="accounts_no_linked_subtitle">Conecta un proveedor para gestionarlo desde esta pantalla.</string>
     <string name="accounts_connect_service">Conectar %1$s</string>

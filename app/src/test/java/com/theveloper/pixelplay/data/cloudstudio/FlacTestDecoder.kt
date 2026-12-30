@@ -3,10 +3,10 @@ package com.theveloper.pixelplay.data.cloudstudio
 import java.security.MessageDigest
 
 /**
- * A strict FLAC reader for the subset [FlacEncoder] writes (STREAMINFO, fixed-size frames, CONSTANT / VERBATIM /
- * FIXED subframes, Rice residuals, the four stereo modes). Written from the format specification, independently of
- * the encoder's code paths, so a round trip proves the bitstream rather than the encoder agreeing with itself. Every
- * CRC-8, CRC-16 and the STREAMINFO MD5 are checked.
+ * A strict FLAC reader for the subset [FlacEncoder] writes (STREAMINFO, 16-bit and 24-bit fixed-size frames,
+ * CONSTANT / VERBATIM / FIXED subframes, 4-bit Rice and 5-bit Rice2 residuals, the four stereo modes). Written
+ * from RFC 9639 independently of the encoder's code paths, so a round trip proves the bitstream rather than the
+ * encoder agreeing with itself. Every CRC-8, CRC-16 and the STREAMINFO MD5 are checked.
  */
 internal class FlacTestDecoder(private val data: ByteArray) {
     class Decoded(
@@ -19,12 +19,16 @@ internal class FlacTestDecoder(private val data: ByteArray) {
         val minFrameSize: Int,
         val maxFrameSize: Int,
         val md5: ByteArray,
-        /** Interleaved samples. */
+        /** Interleaved 16-bit samples (for 16-bit streams). */
         val samples: ShortArray,
+        /** Interleaved full-precision signed samples (16-bit or 24-bit). */
+        val intSamples: IntArray,
         val frameCount: Int,
+        val usedRice2: Boolean,
     )
 
     private var pos = 0 // bit position
+    private var sawRice2 = false
 
     fun decode(): Decoded {
         require(data.size >= 42 && String(data, 0, 4, Charsets.US_ASCII) == "fLaC") { "no fLaC marker" }
@@ -55,7 +59,9 @@ internal class FlacTestDecoder(private val data: ByteArray) {
         }
         val info = requireNotNull(streamInfo) { "no STREAMINFO" }
         val channels = info[5]
-        val out = ShortArrayBuilder()
+        val bps = info[6]
+        require(bps == 16 || bps == 24) { "unsupported bitsPerSample $bps" }
+        val out = IntArrayBuilder()
         var frames = 0
         var expectedFrameNumber = 0L
         while (pos / 8 < data.size) {
@@ -85,15 +91,22 @@ internal class FlacTestDecoder(private val data: ByteArray) {
                 13, 14 -> bits(16)
                 15 -> error("invalid sample rate code")
             }
-            require(sizeCode == 4 || sizeCode == 0) { "expected 16-bit samples" }
+            val frameBps = when (sizeCode) {
+                0 -> bps
+                4 -> 16
+                6 -> 24
+                else -> error("unexpected sample size code $sizeCode")
+            }
+            require(frameBps == bps) { "frame bps $frameBps != STREAMINFO bps $bps" }
             val headerEnd = pos / 8
             val crc8 = bits(8).toInt()
             require(crc8 == crc8(data, frameStart, headerEnd)) { "header CRC-8 mismatch" }
+            val sideBps = bps + 1
             val subframes = when (assignment) {
-                in 0..7 -> List(assignment + 1) { subframe(blockSize, 16) }
-                8 -> listOf(subframe(blockSize, 16), subframe(blockSize, 17))
-                9 -> listOf(subframe(blockSize, 17), subframe(blockSize, 16))
-                10 -> listOf(subframe(blockSize, 16), subframe(blockSize, 17))
+                in 0..7 -> List(assignment + 1) { subframe(blockSize, bps) }
+                8 -> listOf(subframe(blockSize, bps), subframe(blockSize, sideBps))
+                9 -> listOf(subframe(blockSize, sideBps), subframe(blockSize, bps))
+                10 -> listOf(subframe(blockSize, bps), subframe(blockSize, sideBps))
                 else -> error("reserved channel assignment")
             }
             require(subframes.size == channels) { "channel count mismatch" }
@@ -112,21 +125,45 @@ internal class FlacTestDecoder(private val data: ByteArray) {
                     }
                     else -> subframes[0][i] to (if (channels > 1) subframes[1][i] else 0)
                 }
-                out.add(l.toShort())
-                if (channels > 1) out.add(r.toShort())
+                out.add(l)
+                if (channels > 1) out.add(r)
             }
             frames++
         }
-        val samples = out.toArray()
+        val intSamples = out.toArray()
         val digest = MessageDigest.getInstance("MD5")
-        val bytes = ByteArray(samples.size * 2)
-        samples.forEachIndexed { i, s ->
-            bytes[2 * i] = s.toInt().toByte()
-            bytes[2 * i + 1] = (s.toInt() shr 8).toByte()
+        val bytesPerSample = bps / 8
+        val bytes = ByteArray(intSamples.size * bytesPerSample)
+        if (bps == 24) {
+            intSamples.forEachIndexed { i, s ->
+                bytes[3 * i] = s.toByte()
+                bytes[3 * i + 1] = (s shr 8).toByte()
+                bytes[3 * i + 2] = (s shr 16).toByte()
+            }
+        } else {
+            intSamples.forEachIndexed { i, s ->
+                bytes[2 * i] = s.toByte()
+                bytes[2 * i + 1] = (s shr 8).toByte()
+            }
         }
         val actualMd5 = digest.digest(bytes)
         require(actualMd5.contentEquals(md5)) { "MD5 mismatch" }
-        return Decoded(info[4], channels, info[6], total, info[0], info[1], info[2], info[3], md5, samples, frames)
+        val shortSamples = if (bps == 16) ShortArray(intSamples.size) { intSamples[it].toShort() } else ShortArray(0)
+        return Decoded(
+            sampleRate = info[4],
+            channels = channels,
+            bitsPerSample = bps,
+            totalSamples = total,
+            minBlockSize = info[0],
+            maxBlockSize = info[1],
+            minFrameSize = info[2],
+            maxFrameSize = info[3],
+            md5 = md5,
+            samples = shortSamples,
+            intSamples = intSamples,
+            frameCount = frames,
+            usedRice2 = sawRice2,
+        )
     }
 
     private fun subframe(n: Int, bps: Int): IntArray {
@@ -162,15 +199,18 @@ internal class FlacTestDecoder(private val data: ByteArray) {
 
     private fun residual(n: Int, order: Int): IntArray {
         val method = bits(2).toInt()
-        require(method == 0) { "expected 4-bit Rice parameters" }
+        require(method == 0 || method == 1) { "expected RICE (0) or RICE2 (1), got $method" }
+        if (method == 1) sawRice2 = true
+        val paramBits = if (method == 1) 5 else 4
+        val escapeCode = if (method == 1) 31 else 15
         val partitionOrder = bits(4).toInt()
         val partitions = 1 shl partitionOrder
         val out = IntArray(n - order)
         var index = 0
         for (p in 0 until partitions) {
             val count = (n shr partitionOrder) - if (p == 0) order else 0
-            val k = bits(4).toInt()
-            require(k != 15) { "escape partitions not expected" }
+            val k = bits(paramBits).toInt()
+            require(k != escapeCode) { "escape partitions not expected" }
             repeat(count) {
                 var q = 0L
                 while (bits(1) == 0L) q++
@@ -217,14 +257,14 @@ internal class FlacTestDecoder(private val data: ByteArray) {
         return value
     }
 
-    private class ShortArrayBuilder {
-        private var array = ShortArray(1 shl 16)
+    private class IntArrayBuilder {
+        private var array = IntArray(1 shl 16)
         private var size = 0
-        fun add(value: Short) {
+        fun add(value: Int) {
             if (size == array.size) array = array.copyOf(size * 2)
             array[size++] = value
         }
-        fun toArray(): ShortArray = array.copyOf(size)
+        fun toArray(): IntArray = array.copyOf(size)
     }
 
     companion object {

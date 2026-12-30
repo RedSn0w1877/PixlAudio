@@ -29,7 +29,9 @@ import com.theveloper.pixelplay.utils.MediaMetadataRetrieverPool
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -95,7 +97,13 @@ class PixelPlayApplication : Application(), ImageLoaderFactory, Configuration.Pr
     @Inject
     lateinit var wav2Vec2Aligner: dagger.Lazy<com.theveloper.pixelplay.data.tais.lyrics.TaisWav2Vec2Aligner>
 
+    @Inject
+    lateinit var taisAiEngine: dagger.Lazy<com.theveloper.pixelplay.data.tais.TaisAiEngine>
+
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Main thread only. */
+    private var uiMemoryJob: Job? = null
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val appVisibilityDispatcher = Dispatchers.Default.limitedParallelism(1)
@@ -109,6 +117,7 @@ class PixelPlayApplication : Application(), ImageLoaderFactory, Configuration.Pr
 
     private val appLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
+            uiMemoryJob?.cancel()
             libraryStateHolder.get().restoreAfterTrimIfNeeded()
             // Off the main thread (its graph is built on first use), on one serial lane so
             // visible/hidden calls keep their order.
@@ -125,10 +134,33 @@ class PixelPlayApplication : Application(), ImageLoaderFactory, Configuration.Pr
             }
         }
         override fun onStop(owner: LifecycleOwner) {
+            releaseUiMemory()
             startupScope.launch(appVisibilityDispatcher) {
                 automaticStudioManager.get().setAppVisible(false)
                 cloudStudioEngine.get().setAppVisible(false)
             }
+        }
+    }
+
+    /**
+     * The last screen is gone. Android's own word for that (onTrimMemory UI_HIDDEN) never comes while music plays: it is not
+     * sent to a process with a running foreground service. A Pixel 10 Pro with Android 17 held such a process to 550 MB: over
+     * that everything in it stood still, the music too.
+     */
+    private fun releaseUiMemory() {
+        uiMemoryJob?.cancel()
+        uiMemoryJob = startupScope.launch(Dispatchers.Default) {
+            // Covers come back from disk.
+            imageLoader.get().memoryCache?.clear()
+            artistImageRepository.get().trimMemory()
+            gemmaEngine.get().release()
+            taisAiEngine.get().releaseIfIdle()
+            launch { wav2Vec2Aligner.get().releaseSession() }
+            // Not System.gc(): on Android that often only takes a note.
+            Runtime.getRuntime().gc()
+            // Pictures and players hand their native memory back only once they were collected: a second round gets it.
+            delay(1_000L)
+            Runtime.getRuntime().gc()
         }
     }
 

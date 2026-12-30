@@ -57,6 +57,9 @@ class SpatialStageProcessor internal constructor(
     /** This stream is already a spatial render: the stage stays dry for it. */
     private var renderItem = false
 
+    /** This stream is native hardware-decoded Dolby Atmos: bypass custom stereo HRTF completely. */
+    private var nativeAtmosItem = false
+
     /** The period [renderItem] was decided for (null: none yet). */
     private var decidedPeriodUid: Any? = null
 
@@ -141,6 +144,7 @@ class SpatialStageProcessor internal constructor(
         if (identified) {
             val render = link.renditionOf(uri)
             renderItem = render != null
+            nativeAtmosItem = link.isNativeAtmosBypassed(uri)
             link.onStreamStarted(mediaId, render, supported)
         }
         if (!supported) {
@@ -164,13 +168,14 @@ class SpatialStageProcessor internal constructor(
 
     private fun applyState(state: SpatialStageState, rate: Int) {
         lastState = state
+        val atmosBypassed = nativeAtmosItem || state.nativeAtmosBypass
         val tables = state.tables
         val profile = state.profile
-        val preset = if (tables != null && profile != null) tables.preset(profile, rate) else null
+        val preset = if (!atmosBypassed && tables != null && profile != null) tables.preset(profile, rate) else null
         // The rings are sized for the whole table before the first preset is used: the kernel is idle then, so the one
         // allocation is never heard, and a later profile change never swaps out a ring the old preset still reads.
         if (tables != null && preset != null) kernel.ensureCapacity(tables)
-        kernel.setTarget(preset, state.wet && !renderItem)
+        kernel.setTarget(preset, state.wet && !renderItem && !atmosBypassed)
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -184,8 +189,9 @@ class SpatialStageProcessor internal constructor(
         val output = replaceOutputBuffer(frames * bytesPerFrame)
         val state = link.state
         if (state !== lastState) applyState(state, format.sampleRate)
-        if (kernel.isIdle) {
-            // Nobody has selected a profile: a plain copy, the cheapest thing a processor in the chain can do.
+        if (kernel.isIdle || nativeAtmosItem || state.nativeAtmosBypass) {
+            // Nobody has selected a profile, or native hardware Dolby Atmos is bypassing custom HRTF:
+            // pass frames through bit-identically with zero delay or DSP processing.
             val limit = inputBuffer.limit()
             inputBuffer.limit(inputBuffer.position() + frames * bytesPerFrame)
             output.put(inputBuffer)
@@ -265,6 +271,7 @@ class SpatialStageProcessor internal constructor(
         configuredSinceFlush = false
         activeRate = 0
         renderItem = false
+        nativeAtmosItem = false
         decidedPeriodUid = null
         lastState = null
         framesSinceFlush = 0
@@ -321,6 +328,9 @@ interface SpatialStageLink {
     /** The render a stream plays, by its item's URI (`spotify://<id>` or a baked `file://`), or null for the stream. */
     fun renditionOf(uri: String?): SpatialRender?
 
+    /** True when the item plays native hardware Dolby Atmos and must bypass custom stereo HRTF/spatial DSP. */
+    fun isNativeAtmosBypassed(uri: String?): Boolean = false
+
     /** A new stream reached the stage (playback thread): its item, the render it is (or null), and whether the stage takes its format. */
     fun onStreamStarted(mediaId: String?, render: SpatialRender?, formatSupported: Boolean)
 }
@@ -333,8 +343,10 @@ class SpatialStageState(
     val profile: com.theveloper.pixelplay.data.spatial.SpatialProfile?,
     /** Spatial audio is active (§6.3: a profile, the route rule, not Sing, this phone): the stage is heard. */
     val wet: Boolean,
+    /** Native hardware Dolby Atmos is active: custom stereo HRTF stays bypassed so the built-in Atmos renderer plays unmodified. */
+    val nativeAtmosBypass: Boolean = false,
 ) {
     companion object {
-        val OFF = SpatialStageState(tables = null, profile = null, wet = false)
+        val OFF = SpatialStageState(tables = null, profile = null, wet = false, nativeAtmosBypass = false)
     }
 }

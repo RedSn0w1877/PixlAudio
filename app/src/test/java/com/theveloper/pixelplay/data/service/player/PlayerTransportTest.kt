@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.service.player
 
+import org.junit.jupiter.api.Assertions.assertNull
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import io.mockk.every
@@ -212,84 +213,166 @@ class PlayerTransportTest {
 }
 
 class PlaybackErrorSkipPolicyTest {
+    private val retry = PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT
+    private val skip = PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT
+    private val stop = PlaybackErrorSkipPolicy.Decision.STOP
+    private val leave = PlaybackErrorSkipPolicy.Decision.LEAVE
 
     @Test
     fun `a song that never started is skipped`() {
-        val policy = PlaybackErrorSkipPolicy()
-
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT,
-            policy.onError(nowMs = 1_000L, hasNext = true, mediaId = "a", positionMs = 0L)
-        )
+        assertEquals(skip, PlaybackErrorSkipPolicy().onError(nowMs = 1_000L, hasNext = true, mediaId = "a", positionMs = 0L))
     }
 
     @Test
     fun `the last song of the queue stops instead of skipping`() {
         val policy = PlaybackErrorSkipPolicy()
-
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.STOP,
-            policy.onError(nowMs = 1_000L, hasNext = false, mediaId = "a")
-        )
+        assertEquals(stop, policy.onError(nowMs = 1_000L, hasNext = false, mediaId = "a"))
+        assertFalse(policy.isGeneralTrouble)
     }
 
     @Test
-    fun `three failures in a row are skipped and the fourth stops`() {
-        val policy = PlaybackErrorSkipPolicy(maxConsecutiveSkips = 3)
+    fun `when the next song can't be had either, playback stops on the one the trouble began with`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(skip, policy.onError(1_000L, true, "a", 0L, index = 4))
+        policy.onSkipped("b")
+        assertEquals(stop, policy.onError(9_000L, true, "b", 0L, index = 5))
+        assertTrue(policy.isGeneralTrouble)
+        assertEquals(PlaybackErrorSkipPolicy.Spot("a", 4, 0L), policy.takeWayBack())
+        assertNull(policy.takeWayBack())
 
-        repeat(3) { index ->
-            assertEquals(
-                PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT,
-                policy.onError(nowMs = 1_000L + index, hasNext = true, mediaId = "s$index")
-            )
+        // Play again, and still nothing: the queue stays where it is.
+        assertEquals(stop, policy.onError(20_000L, true, "a", 0L, index = 4))
+        assertNull(policy.takeWayBack())
+    }
+
+    /** 23 December 2026, on the phone: every song broke off after 58 s, and the queue ran on for minutes. */
+    @Test
+    fun `songs that each break off after a minute stop the queue as well`() {
+        val policy = PlaybackErrorSkipPolicy()
+        policy.onPlaybackStarted(0L)
+        assertEquals(retry, policy.onError(58_000L, true, "a", 58_000L, index = 0))
+        assertEquals(skip, policy.onError(60_000L, true, "a", 58_000L, index = 0))
+        policy.onSkipped("b")
+        policy.onPlaybackStarted(61_000L)
+        assertEquals(retry, policy.onError(119_000L, true, "b", 58_000L, index = 1))
+        assertEquals(stop, policy.onError(121_000L, true, "b", 58_000L, index = 1))
+        assertEquals(PlaybackErrorSkipPolicy.Spot("a", 0, 58_000L), policy.takeWayBack())
+    }
+
+    @Test
+    fun `a song that plays on ends the count`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(skip, policy.onError(1_000L, true, "a"))
+        policy.onSkipped("b")
+        policy.onPlaybackStarted(2_000L)
+        // Paused and resumed in between: it is still the same stretch without trouble.
+        policy.onPlaybackStarted(80_000L)
+        assertEquals(skip, policy.onError(200_000L, true, "c"))
+        assertFalse(policy.isGeneralTrouble)
+    }
+
+    @Test
+    fun `where the listener went meanwhile is where they stay`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(skip, policy.onError(1_000L, true, "a", 0L, index = 4))
+        policy.onSkipped("b")
+        assertEquals(stop, policy.onError(9_000L, true, "their own pick", 0L, index = 11))
+        assertNull(policy.takeWayBack())
+    }
+
+    @Test
+    fun `offline a song that was playing waits where it is`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(stop, policy.onError(1_000L, true, "a", 50_000L, index = 2, online = false))
+        assertNull(policy.takeWayBack())
+    }
+
+    @Test
+    fun `also when the song before it had been skipped`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(skip, policy.onError(1_000L, true, "a", 0L, index = 1, online = false))
+        policy.onSkipped("b")
+        policy.onPlaybackStarted(2_000L)
+        assertEquals(stop, policy.onError(52_000L, true, "b", 50_000L, index = 2, online = false))
+        assertNull(policy.takeWayBack())
+    }
+
+    @Test
+    fun `one song tried twice says nothing about the others`() {
+        val policy = PlaybackErrorSkipPolicy()
+        repeat(2) { assertEquals(stop, policy.onError(1_000L + it * 20_000L, false, "a", 0L)) }
+        assertFalse(policy.isGeneralTrouble)
+    }
+
+    @Test
+    fun `offline the next few songs get a chance, one of them may be on the phone`() {
+        val policy = PlaybackErrorSkipPolicy()
+        for (song in 0 until 5) {
+            assertEquals(skip, policy.onError(1_000L + song, true, "s$song", 0L, index = song, online = false))
+            policy.onSkipped("s${song + 1}")
         }
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.STOP,
-            policy.onError(nowMs = 1_010L, hasNext = true, mediaId = "s3")
-        )
+        assertEquals(stop, policy.onError(2_000L, true, "s5", 0L, index = 5, online = false))
+        assertEquals(PlaybackErrorSkipPolicy.Spot("s0", 0, 0L), policy.takeWayBack())
     }
 
     @Test
-    fun `audio playing again resets the count`() {
-        val policy = PlaybackErrorSkipPolicy(maxConsecutiveSkips = 1)
-        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(1_000L, true, "a"))
-
-        policy.onPlaybackStarted()
-
-        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(2_000L, true, "b"))
+    fun `while nobody waits for sound nothing moves, and it doesn't count`() {
+        val policy = PlaybackErrorSkipPolicy()
+        repeat(3) { assertEquals(leave, policy.onError(1_000L * it, true, "a", 50_000L, wanted = false)) }
+        assertEquals(skip, policy.onError(5_000L, true, "a", 0L))
     }
 
     @Test
     fun `old failures fall out of the window`() {
         val policy = PlaybackErrorSkipPolicy(maxConsecutiveSkips = 1, windowMs = 60_000L)
-        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(0L, true, "a"))
+        assertEquals(skip, policy.onError(0L, true, "a"))
+        assertEquals(skip, policy.onError(120_000L, true, "b"))
+    }
 
-        assertEquals(PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT, policy.onError(120_000L, true, "b"))
+    @Test
+    fun `failures that each took minutes still add up`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(listOf(skip, stop, stop), List(3) { policy.onError(it * 130_000L, true, "s$it") })
+    }
+
+    @Test
+    fun `a song whose sources all take minutes to fail is not prepared for ever`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(retry, policy.onError(0L, true, "a", 0L, newSource = true))
+        assertEquals(skip, policy.onError(130_000L, true, "a", 0L, newSource = true))
+    }
+
+    @Test
+    fun `a song whose address failed is prepared again at once, but not over and over`() {
+        val policy = PlaybackErrorSkipPolicy()
+        assertEquals(retry, policy.onError(0L, true, "a", 0L, newSource = true))
+        assertEquals(skip, policy.onError(5_000L, true, "a", 0L, newSource = true))
+        assertEquals(retry, policy.onError(6_000L, true, "b", 0L, newSource = true))
+        // Paused for hours: the addresses lapsed once more.
+        assertEquals(retry, policy.onError(7_200_000L, false, "a", 0L, newSource = true))
     }
 
     @Test
     fun `a song that played for a while is retried in place once, then skipped`() {
         val policy = PlaybackErrorSkipPolicy()
+        assertEquals(retry, policy.onError(nowMs = 1_000L, hasNext = true, mediaId = "a", positionMs = 47_000L))
+        assertEquals(skip, policy.onError(nowMs = 2_000L, hasNext = true, mediaId = "a", positionMs = 48_000L))
+    }
 
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT,
-            policy.onError(nowMs = 1_000L, hasNext = true, mediaId = "a", positionMs = 47_000L)
-        )
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT,
-            policy.onError(nowMs = 2_000L, hasNext = true, mediaId = "a", positionMs = 48_000L)
-        )
+    @Test
+    fun `a long song may lose its stream more than once`() {
+        val policy = PlaybackErrorSkipPolicy()
+        policy.onPlaybackStarted(0L)
+        assertEquals(retry, policy.onError(300_000L, true, "a", 300_000L))
+        policy.onPlaybackStarted(301_000L)
+        assertEquals(retry, policy.onError(600_000L, true, "a", 598_000L))
     }
 
     @Test
     fun `a different song gets its own in-place retry`() {
         val policy = PlaybackErrorSkipPolicy()
         policy.onError(1_000L, true, "a", 47_000L)
-
-        assertEquals(
-            PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT,
-            policy.onError(2_000L, true, "b", 30_000L)
-        )
+        assertEquals(retry, policy.onError(2_000L, true, "b", 30_000L))
     }
 }
 

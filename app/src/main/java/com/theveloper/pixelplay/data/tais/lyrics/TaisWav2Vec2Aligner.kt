@@ -47,6 +47,12 @@ class TaisWav2Vec2Aligner @Inject constructor(
     private val vocab: Map<Char, Int> by lazy { loadVocab() }
     private val blankId = 0 // "<pad>" doubles as the CTC blank token, per the model's config (pad_token_id = 0).
 
+    /** Says so when this build has no acoustic model, before a whole song is decoded for nothing. */
+    fun requireModel() {
+        val bundled = runCatching { context.assets.openFd(MODEL_ASSET).close() }.isSuccess
+        check(bundled) { "Word timing isn't available in this version of PixlAudio." }
+    }
+
     /** Infer audio in windows, then align every known word across the complete timeline. */
     suspend fun align(
         samples: FloatArray,

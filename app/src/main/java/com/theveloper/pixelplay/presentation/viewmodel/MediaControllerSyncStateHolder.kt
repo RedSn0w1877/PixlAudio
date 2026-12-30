@@ -2,6 +2,7 @@ package com.theveloper.pixelplay.presentation.viewmodel
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.os.Trace
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -20,7 +21,9 @@ import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.data.repository.MusicRepository
 import com.theveloper.pixelplay.data.service.player.DualPlayerEngine
 import com.theveloper.pixelplay.data.service.player.SeekPositionPolicy
+import com.theveloper.pixelplay.data.spotiflac.AudioFileFacts
 import com.theveloper.pixelplay.utils.MediaItemBuilder
+import java.io.File
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ViewModelScoped
 import javax.inject.Inject
@@ -32,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,9 +106,29 @@ class MediaControllerSyncStateHolder @Inject constructor(
 ) {
 
     private lateinit var cb: ControllerSyncCallbacks
+    private var activeFormatObserverJob: Job? = null
 
     fun initialize(callbacks: ControllerSyncCallbacks) {
         cb = callbacks
+        activeFormatObserverJob?.cancel()
+        activeFormatObserverJob = cb.scope.launch {
+            dualPlayerEngine.activeAudioFormat
+                .filterNotNull()
+                .collect { snapshot ->
+                    val activeMediaId = snapshot.mediaId ?: cb.getController()?.currentMediaItem?.mediaId ?: return@collect
+                _playbackAudioMetadata.update { current ->
+                    if (current.mediaId != null && current.mediaId != activeMediaId) return@update current
+                    current.copy(
+                        mediaId = activeMediaId,
+                        mimeType = snapshot.sampleMimeType ?: current.mimeType,
+                        bitrate = snapshot.bitrate.takeIf { it > 0 } ?: current.bitrate,
+                        sampleRate = snapshot.sampleRate.takeIf { it > 0 } ?: current.sampleRate,
+                        channelCount = snapshot.channelCount.takeIf { it > 0 } ?: current.channelCount,
+                        bitDepth = snapshot.bitDepth ?: current.bitDepth,
+                    )
+                }
+            }
+        }
     }
 
     // All Player.Listener instances registered by the decomposed setup*Listeners()
@@ -283,16 +307,16 @@ class MediaControllerSyncStateHolder @Inject constructor(
         return when (pcmEncoding) {
             C.ENCODING_PCM_8BIT -> 8
             C.ENCODING_PCM_16BIT -> 16
-            C.ENCODING_PCM_24BIT -> 24
-            C.ENCODING_PCM_32BIT -> 32
-            C.ENCODING_PCM_FLOAT -> 32
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 32
             else -> null
         }
     }
 
     private fun refreshPlaybackAudioMetadata(player: Player, tracks: Tracks = player.currentTracks) {
         runCatching {
-            val mediaId = player.currentMediaItem?.mediaId
+            val mediaItem = player.currentMediaItem
+            val mediaId = mediaItem?.mediaId
             if (mediaId == null) {
                 resetPlaybackAudioMetadata()
                 return@runCatching
@@ -309,18 +333,38 @@ class MediaControllerSyncStateHolder @Inject constructor(
                 }
                 .firstOrNull()
 
+            val flacInitFacts = selectedAudioFormat?.initializationData
+                ?.firstNotNullOfOrNull { AudioFileFacts.parseFlacStreamInfo(it) }
+            val liveFormat = dualPlayerEngine.activeAudioFormat.value
+                ?.takeIf { it.mediaId == null || it.mediaId == mediaId }
+            val streamFacts = dualPlayerEngine.activeStreamFactsForMedia(mediaItem)
+
             val current = _playbackAudioMetadata.value.takeIf { it.mediaId == mediaId }
             val metadata = PlaybackAudioMetadata(
                 mediaId = mediaId,
                 mimeType = selectedAudioFormat?.sampleMimeType
                     ?: selectedAudioFormat?.containerMimeType
+                    ?: liveFormat?.sampleMimeType
+                    ?: streamFacts?.format?.mimeType
                     ?: current?.mimeType,
                 bitrate = selectedAudioFormat?.bitrate?.takeIf { it > 0 }
+                    ?: liveFormat?.bitrate?.takeIf { it > 0 }
                     ?: current?.bitrate,
-                sampleRate = selectedAudioFormat?.sampleRate?.takeIf { it > 0 }
+                sampleRate = flacInitFacts?.sampleRateHz
+                    ?: selectedAudioFormat?.sampleRate?.takeIf { it > 0 }
+                    ?: liveFormat?.sampleRate?.takeIf { it > 0 }
+                    ?: streamFacts?.sampleRateHz
                     ?: current?.sampleRate,
-                channelCount = selectedAudioFormat?.channelCount?.takeIf { it > 0 } ?: current?.channelCount,
-                bitDepth = selectedAudioFormat?.pcmEncoding?.let(::extractBitDepthFromPcmEncoding) ?: current?.bitDepth
+                channelCount = flacInitFacts?.channels
+                    ?: selectedAudioFormat?.channelCount?.takeIf { it > 0 }
+                    ?: liveFormat?.channelCount?.takeIf { it > 0 }
+                    ?: streamFacts?.channels
+                    ?: current?.channelCount,
+                bitDepth = flacInitFacts?.bitDepth
+                    ?: streamFacts?.bitDepth
+                    ?: liveFormat?.bitDepth
+                    ?: selectedAudioFormat?.pcmEncoding?.let(::extractBitDepthFromPcmEncoding)
+                    ?: current?.bitDepth
             )
 
             _playbackAudioMetadata.value = metadata
@@ -334,12 +378,16 @@ class MediaControllerSyncStateHolder @Inject constructor(
         player: Player,
         metadata: PlaybackAudioMetadata
     ) {
-        val shouldProbe = metadata.mimeType.isNullOrBlank() || metadata.bitrate == null || metadata.sampleRate == null
-        if (!shouldProbe) return
-
         val mediaItem = player.currentMediaItem ?: return
         val mediaId = mediaItem.mediaId
         val uri = mediaItem.localConfiguration?.uri ?: return
+        val isLocalUri = uri.scheme == null || uri.scheme.equals("file", ignoreCase = true) ||
+            uri.scheme.equals("content", ignoreCase = true)
+        val shouldProbe = metadata.mimeType.isNullOrBlank() ||
+            metadata.bitrate == null ||
+            metadata.sampleRate == null ||
+            (isLocalUri && metadata.bitDepth == null)
+        if (!shouldProbe) return
 
         if (metadataProbeMediaId == mediaId && metadataProbeJob?.isActive == true) return
 
@@ -347,19 +395,26 @@ class MediaControllerSyncStateHolder @Inject constructor(
         metadataProbeMediaId = mediaId
         metadataProbeJob = cb.scope.launch(Dispatchers.IO) {
             val probedMetadata = runCatching {
+                val headerFacts = if (isLocalUri) probeHeaderFacts(uri) else null
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(context, uri)
-                    val mimeType = retriever
-                        .extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
-                        ?.takeIf { it.isNotBlank() }
+                    val mimeType = headerFacts?.format?.mimeType
+                        ?: retriever
+                            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
+                            ?.takeIf { it.isNotBlank() }
                         ?: context.contentResolver.getType(uri)
                     val bitrate = retriever
                         .extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
                         ?.toIntOrNull()
                         ?.takeIf { it > 0 }
-                    val sampleRate = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    val sampleRate = headerFacts?.sampleRateHz ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
+                            ?.toIntOrNull()
+                            ?.takeIf { it > 0 }
+                    } else null
+                    val bitDepth = headerFacts?.bitDepth ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE)
                             ?.toIntOrNull()
                             ?.takeIf { it > 0 }
                     } else null
@@ -367,7 +422,9 @@ class MediaControllerSyncStateHolder @Inject constructor(
                         mediaId = mediaId,
                         mimeType = mimeType,
                         bitrate = bitrate,
-                        sampleRate = sampleRate
+                        sampleRate = sampleRate,
+                        channelCount = headerFacts?.channels,
+                        bitDepth = bitDepth,
                     )
                 } finally {
                     retriever.release()
@@ -380,11 +437,26 @@ class MediaControllerSyncStateHolder @Inject constructor(
                 current.copy(
                     mimeType = current.mimeType ?: probedMetadata.mimeType,
                     bitrate = current.bitrate ?: probedMetadata.bitrate,
-                    sampleRate = current.sampleRate ?: probedMetadata.sampleRate
+                    sampleRate = current.sampleRate ?: probedMetadata.sampleRate,
+                    channelCount = current.channelCount ?: probedMetadata.channelCount,
+                    bitDepth = current.bitDepth ?: probedMetadata.bitDepth,
                 )
             }
         }
     }
+
+    private fun probeHeaderFacts(uri: android.net.Uri): AudioFileFacts? = runCatching {
+        val stream = when (uri.scheme?.lowercase()) {
+            null, "file" -> uri.path?.let { File(it).takeIf(File::isFile)?.inputStream() }
+            "content" -> context.contentResolver.openInputStream(uri)
+            else -> null
+        } ?: return@runCatching null
+        stream.use { input ->
+            val head = ByteArray(AudioFileFacts.HEAD_BYTES)
+            val read = input.read(head)
+            if (read < 4) null else AudioFileFacts.parse(if (read == head.size) head else head.copyOf(read))
+        }
+    }.getOrNull()?.takeIf { it.format != AudioFileFacts.Format.UNKNOWN }
 
     private fun isRemoteSessionControllingPlayback(): Boolean {
         val remoteClient = castStateHolder.castSession.value?.remoteMediaClient

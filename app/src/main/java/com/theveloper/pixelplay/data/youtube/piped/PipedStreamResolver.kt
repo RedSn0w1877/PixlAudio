@@ -2,10 +2,11 @@ package com.theveloper.pixelplay.data.youtube.piped
 
 import com.theveloper.pixelplay.data.youtube.ResolvedStream
 import com.theveloper.pixelplay.di.YouTubeOkHttpClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,9 +69,15 @@ class PipedStreamResolver @Inject constructor(
         get() = INSTANCES.toSet() + discoveredInstances.keys
     private val discoveredInstances = ConcurrentHashMap<String, Boolean>()
 
-    private val instancesListMutex = Mutex()
-    private var cachedLiveInstances: List<String>? = null
-    private var liveInstancesFetchedAtMs: Long = 0L
+    @Volatile
+    private var liveInstances: List<String>? = null
+    @Volatile
+    private var askRegistryAtMs = 0L
+    private val askingRegistry = AtomicBoolean()
+    private val sideScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Runs the question to the registry out of the way of the song that waits. For the tests: in place. */
+    internal var onTheSide: (() -> Unit) -> Unit = { ask -> sideScope.launch { ask() } }
 
     // Cuando las tres instancias fallan, no tiene sentido volver a intentarlas en el
     // refresco siguiente 10 segundos después — sobre todo dentro de una misma canción, donde
@@ -81,8 +89,11 @@ class PipedStreamResolver @Inject constructor(
     @Volatile
     private var unavailableUntilMs: Long = 0L
 
+    /** For the tests. */
+    internal var clock: () -> Long = System::currentTimeMillis
+
     suspend fun resolve(videoId: String): ResolvedStream? = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+        val now = clock()
         if (now < unavailableUntilMs) {
             lastDetail = "en enfriamiento tras fallos recientes, ${(unavailableUntilMs - now) / 1000}s restantes"
             return@withContext null
@@ -102,7 +113,7 @@ class PipedStreamResolver @Inject constructor(
             }
         }
         lastDetail = "ninguna instancia de Piped resolvió $videoId"
-        unavailableUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+        unavailableUntilMs = clock() + COOLDOWN_MS
         null
     }
 
@@ -111,27 +122,34 @@ class PipedStreamResolver @Inject constructor(
      * disponibilidad pública de Piped cambia más rápido de lo que conviene tener grabado a
      * fuego en el código. El registro oficial del proyecto lleva la cuenta de qué instancias
      * están vivas en cada momento; se consulta una vez cada [LIVE_LIST_TTL_MS] y se combina con
-     * la lista fija como último recurso si el propio registro no responde.
+     * la lista fija.
+     *
+     * What is known now, at once: the registry has been gone since December 2026, and nobody's song waits for it.
      */
-    private suspend fun candidateInstances(): List<String> = instancesListMutex.withLock {
-        val now = System.currentTimeMillis()
-        val cached = cachedLiveInstances
-        if (cached != null && now - liveInstancesFetchedAtMs < LIVE_LIST_TTL_MS) {
-            return@withLock cached
+    private fun candidateInstances(): List<String> {
+        if (clock() >= askRegistryAtMs && askingRegistry.compareAndSet(false, true)) {
+            onTheSide {
+                try {
+                    refreshInstances()
+                } finally {
+                    askingRegistry.set(false)
+                }
+            }
         }
+        return liveInstances ?: INSTANCES
+    }
+
+    private fun refreshInstances() {
         val fetched = runCatching { fetchLiveInstances() }
             .onFailure { Timber.d("PipedStreamResolver: no se pudo consultar el registro de instancias: ${it.message}") }
             .getOrNull()
         if (fetched.isNullOrEmpty()) {
-            // Sin registro disponible, la lista fija es lo único que queda — puede que también
-            // esté caída, pero no hay más de dónde tirar.
-            return@withLock INSTANCES
+            askRegistryAtMs = clock() + REGISTRY_RETRY_MS
+            return
         }
         fetched.forEach { discoveredInstances[it] = true }
-        val combined = (fetched + INSTANCES).distinct().take(MAX_INSTANCES_TO_TRY)
-        cachedLiveInstances = combined
-        liveInstancesFetchedAtMs = now
-        combined
+        liveInstances = (fetched + INSTANCES).distinct().take(MAX_INSTANCES_TO_TRY)
+        askRegistryAtMs = clock() + LIVE_LIST_TTL_MS
     }
 
     private fun fetchLiveInstances(): List<String> {
@@ -258,8 +276,10 @@ class PipedStreamResolver @Inject constructor(
     companion object {
         const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
-        private const val COOLDOWN_MS = 20 * 1000L
-        private const val LIVE_LIST_TTL_MS = 60 * 60 * 1000L
+        // Was 20 s. When every instance fails it is not about one song, and nothing changes within a song or two.
+        internal const val COOLDOWN_MS = 3 * 60 * 1000L
+        internal const val LIVE_LIST_TTL_MS = 60 * 60 * 1000L
+        internal const val REGISTRY_RETRY_MS = 30 * 60 * 1000L
         private const val MAX_INSTANCES_TO_TRY = 8
 
         // Última red de seguridad si el registro oficial (ver fetchLiveInstances) no responde.

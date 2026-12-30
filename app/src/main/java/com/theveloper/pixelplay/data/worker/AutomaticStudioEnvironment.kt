@@ -10,17 +10,20 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.work.Constraints
 import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
 import androidx.work.workDataOf
 import com.theveloper.pixelplay.data.cache.AudioCacheManager
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.data.service.PlaybackActivityTracker
+import com.theveloper.pixelplay.data.service.http.MediaFileHttpServerService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,19 +37,30 @@ internal const val OUTPUT_AUTOMATIC_DEFERRED = "automatic_studio_deferred"
 /** Set (with [OUTPUT_AUTOMATIC_DEFERRED]) when a job was cut at its time budget, so it is not retried within minutes. */
 internal const val OUTPUT_AUTOMATIC_TIMED_OUT = "automatic_studio_timed_out"
 
+/** What there is to tell the listener: their own jobs, and of the app's quiet ones only what they made. */
+internal fun List<WorkInfo>.worthTelling(): List<WorkInfo> = filter {
+    AUTO_STUDIO_WORK_TAG !in it.tags ||
+        (it.state == WorkInfo.State.SUCCEEDED && !it.outputData.getBoolean(OUTPUT_AUTOMATIC_DEFERRED, false))
+}
+
 /**
- * Constraints of every unattended job. Stem separation and forced alignment keep several cores busy
- * for minutes, so they only start on a charger (the sweep that finds them has the same constraint).
+ * Constraints of every unattended job. Stem separation and forced alignment keep several cores and hundreds of MB busy for
+ * minutes. Work that needs an idle phone is only ever started by the system's own scheduler: it keeps the process from being
+ * frozen halfway, with all of that memory held, and stops the job when the screen goes on.
  */
 internal fun automaticStudioConstraints(): Constraints = Constraints.Builder()
     .setRequiresCharging(true)
+    .setRequiresDeviceIdle(true)
     .setRequiresBatteryNotLow(true)
     .setRequiresStorageNotLow(true)
     .build()
 
 /** Shared by the coordinator and workers, so a restarted background process defaults to idle. */
 @Singleton
-class AutomaticStudioEnvironment @Inject constructor(@ApplicationContext private val context: Context) {
+class AutomaticStudioEnvironment @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val preferences: UserPreferencesRepository,
+) {
     @Volatile private var appVisible = false
     @Volatile private var lyricsEnabled = false
     @Volatile private var instrumentalsEnabled = false
@@ -57,10 +71,12 @@ class AutomaticStudioEnvironment @Inject constructor(@ApplicationContext private
         instrumentalsEnabled = instrumentals
     }
 
-    internal fun blockedReason(kind: AutomaticStudioKind): String? {
-        // WorkManager may recreate this process while PixelPlay is not visible. Eligibility is
-        // therefore based on persisted feature flags and device conditions, never UI visibility.
-        if (PlaybackActivityTracker.isPlaybackActive) return "Waiting until playback is idle"
+    /** [running]: what a job writes itself (up to 0.4 GB for the longest song) must not be what ends it. */
+    internal fun blockedReason(kind: AutomaticStudioKind, running: Boolean = false): String? {
+        // WorkManager may recreate this process while PixelPlay is not visible: until told otherwise the app counts as hidden.
+        // Casting: the phone's own player is paused, but this process feeds the speaker.
+        if (PlaybackActivityTracker.isPlaybackWanted || MediaFileHttpServerService.isServerRunning) return "Waiting until playback is idle"
+        if (kind == AutomaticStudioKind.INSTRUMENTAL && PlaybackActivityTracker.wasPlaybackWantedLately) return "Waiting until playback is idle"
         if (kind == AutomaticStudioKind.LYRICS && !lyricsEnabled) return "Automatic lyrics are off"
         if (kind == AutomaticStudioKind.INSTRUMENTAL && !instrumentalsEnabled) return "Automatic instrumentals are off"
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -79,7 +95,7 @@ class AutomaticStudioEnvironment @Inject constructor(@ApplicationContext private
             if (level >= 0 && scale > 0) (level * 100 / scale) else -1,
             status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
             power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_MODERATE,
-            context.filesDir.usableSpace,
+            context.filesDir.usableSpace + if (running) AutomaticStudioPolicy.MIN_FREE_BYTES / 2 else 0L,
             networkAvailable
         ), kind)
     }
@@ -88,12 +104,15 @@ class AutomaticStudioEnvironment @Inject constructor(@ApplicationContext private
         return try {
             withTimeoutOrNull(AutomaticStudioPolicy.MAX_WORK_DURATION_MS) {
                 coroutineScope {
+                    // The system may start a job in a new process, where nobody has read the two switches yet.
+                    setEnabled(preferences.automaticLyricsEnabledFlow.first(), preferences.automaticInstrumentalsEnabledFlow.first())
                     blockedReason(kind)?.let { throw Deferred(it) }
                     val task = async { block() }
                     val watchdog = launch {
                         while (isActive) {
-                            delay(3_000)
-                            blockedReason(kind)?.let { throw Deferred(it) }
+                            // A press on play ends the wait at once: the music needs the memory and the cores.
+                            withTimeoutOrNull(3_000) { PlaybackActivityTracker.awaitPlaybackWanted() }
+                            blockedReason(kind, running = true)?.let { throw Deferred(it) }
                         }
                     }
                     try {

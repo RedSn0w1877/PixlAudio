@@ -33,8 +33,8 @@ fun AutomaticStudioSettingsCard(viewModel: AutomaticStudioSettingsViewModel = hi
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ready when you play", style = MaterialTheme.typography.headlineSmall)
-            Text("Prepare instrumentals quietly while PixlAudio is open.", style = MaterialTheme.typography.bodyMedium)
-            AutomaticStudioToggle("Automatic instrumentals", "Makes instrumentals in the background while the app is open, one song at a time.", instrumentals, viewModel::setInstrumentals)
+            Text("Prepares instrumentals quietly while your phone charges and nobody uses it.", style = MaterialTheme.typography.bodyMedium)
+            AutomaticStudioToggle("Automatic instrumentals", "Makes instrumentals while the phone charges and you're not using it, one song at a time.", instrumentals, viewModel::setInstrumentals)
             Text("You can also make one yourself from a song's menu.", style = MaterialTheme.typography.bodySmall)
             if (developerMode) {
                 Text(

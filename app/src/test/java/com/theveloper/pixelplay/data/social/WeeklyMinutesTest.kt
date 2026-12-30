@@ -46,6 +46,36 @@ class WeeklyMinutesTest {
     }
 
     @Test
+    fun `songs skipped through on Spotify count the time they took, not their length`() {
+        // Five 4-minute songs ending a minute apart.
+        val spotify = (1..5).map { SpotifyPlay(week + 60 * min + it * min, 4 * min) }
+        assertThat(WeeklyMinutes.totalMs(emptyList(), spotify.shuffled(), week, now)).isEqualTo(8 * min)
+    }
+
+    @Test
+    fun `carrying on in the Spotify app right after PixlAudio counts`() {
+        val local = listOf(LocalPlay(week + 10 * min, week + 14 * min, 4 * min))
+        val spotify = listOf(SpotifyPlay(playedAtMs = week + 19 * min, durationMs = 6 * min))
+        // 6 minutes back from 19 would be 13, but until 14 PixlAudio was playing.
+        assertThat(WeeklyMinutes.totalMs(local, spotify, week, now)).isEqualTo(9 * min)
+    }
+
+    @Test
+    fun `a long mirrored song skipped early adds nothing`() {
+        val local = listOf(LocalPlay(week + 60 * min, week + 61 * min, 1 * min))
+        val spotify = listOf(SpotifyPlay(playedAtMs = week + 61 * min, durationMs = 20 * min))
+        assertThat(WeeklyMinutes.totalMs(local, spotify, week, now)).isEqualTo(1 * min)
+    }
+
+    @Test
+    fun `the play log survives, also one a release build had scrambled`() {
+        val log = SpotifyPlayLog("me", listOf(SpotifyPlayLog.Play("t1", now, 200_000L)))
+        assertThat(SpotifyPlayLog.decode(log.encode())).isEqualTo(log)
+        assertThat(SpotifyPlayLog.decode("[{\"a\":\"t1\",\"b\":$now,\"c\":200000},{\"a\":\"x\"}]")).isEqualTo(log.copy(owner = null))
+        for (broken in listOf(null, "", "7", "{}")) assertThat(SpotifyPlayLog.decode(broken)).isEqualTo(SpotifyPlayLog())
+    }
+
+    @Test
     fun `minutes round down`() {
         assertThat(WeeklyMinutes.minutes(119_999)).isEqualTo(1)
     }

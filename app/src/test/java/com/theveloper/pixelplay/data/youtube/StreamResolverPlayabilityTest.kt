@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.youtube
 
+import com.theveloper.pixelplay.data.stream.SameFile
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -70,6 +71,29 @@ class StreamResolverPlayabilityTest {
 
         assertEquals("https://rr.googlevideo.com/a", resolver.resolve("vid"))
         assertEquals("OK", resolver.lastPlayabilityStatus)
+    }
+
+    @Test fun `an outdated client says nothing about the video`() = runTest {
+        val client = mockk<InnerTubeClient>()
+        coEvery { client.fetchPlayer("vid", InnerTubeContexts.TVHTML5) } returns
+            YouTubePlayerResponse("UNPLAYABLE", "The page needs to be reloaded.", emptyList())
+        val resolver = CipheredStreamResolver(client, mockk(), InnerTubeContexts.TVHTML5)
+
+        assertNull(resolver.resolve("vid"))
+        val said = resolver.lastPlayabilityStatus!!
+        assertFalse(isVideoUnavailable(listOf(said, said, "UNPLAYABLE")))
+    }
+
+    @Test fun `in the middle of a file only the same file is taken`() {
+        fun format(itag: Int, kbps: Int, length: Long) =
+            YouTubeAudioFormat(itag, "audio/webm", kbps * 1000, "https://rr.googlevideo.com/$itag/$length", null, length, null)
+        val offers = listOf(format(251, 142, 2_644_734), format(251, 140, 2_600_000), format(140, 130, 2_501_784))
+        assertEquals(2_644_734L, offers.pickBestAudio(null)?.contentLength)
+        assertEquals(2_600_000L, offers.pickBestAudio(null, SameFile(251, 2_600_000L))?.contentLength)
+        // Even below what the quality setting would take now.
+        assertEquals(140, offers.pickBestAudio(96, SameFile(140, 2_501_784L))?.itag)
+        assertNull(offers.pickBestAudio(null, SameFile(250, null)))
+        assertNull(offers.pickBestAudio(null, SameFile(140, 1L)))
     }
 
     // --- player script cache ---

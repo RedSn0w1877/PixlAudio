@@ -21,5 +21,16 @@ object FriendsFormat {
         }
     }
 
+    /** The line under a friend's name: the song, or that there is one while its details are on the way. */
+    fun song(title: String?, artist: String?, isLive: Boolean): String = when {
+        !title.isNullOrBlank() -> listOfNotNull(title, artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
+        isLive -> "Listening on Spotify"
+        else -> "Listened on Spotify"
+    }
+
+    /** "Updated 5 min ago"; empty while it is as good as new. */
+    fun updated(nowMs: Long, atMs: Long): String =
+        if (atMs <= 0L || nowMs - atMs < 3 * 60_000L) "" else "Updated ${ago(nowMs, atMs)}"
+
     fun initial(name: String): String = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 }

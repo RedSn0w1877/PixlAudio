@@ -3,7 +3,7 @@ package com.theveloper.pixelplay.data.youtube
 import org.json.JSONObject
 
 /**
- * YouTube client identities. Checked against yt-dlp's current _base.py on 2026-09-07.
+ * YouTube client identities. Checked against yt-dlp's current _base.py on 2026-12-23.
  * VISIONOS is the preferred direct-audio path; clients requiring streaming attestation
  * are restricted to eligible fallback formats. Version/policy changes belong here.
  */
@@ -122,6 +122,25 @@ object InnerTubeContexts {
         requiresStreamingPoToken = true
     )
 
+    /**
+     * YouTube's app for channel owners, new in yt-dlp since 2026-11-23. Like [VISIONOS] it needs neither a PoToken nor
+     * base.js, and it is not affected when YouTube cuts an anonymous session off after the first MiB (checked with such
+     * sessions on 2026-12-23; see [AnonymousSessions]). It only offers AAC, so it comes second.
+     */
+    val IOS_PRODUCER = ClientProfile(
+        name = "IOS_PRODUCER",
+        clientName = "IOS_PRODUCER",
+        clientVersion = "0.147.945",
+        userAgent = "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+        clientNameId = 92,
+        baseUrl = BASE_URL,
+        deviceMake = "Apple",
+        deviceModel = "iPhone16,2",
+        osName = "iPhone",
+        osVersion = "18.3.2.22D82",
+        expectsPreSignedUrls = true
+    )
+
     val ANDROID_MUSIC = ClientProfile(
         name = "ANDROID_MUSIC",
         clientName = "ANDROID_MUSIC",
@@ -195,12 +214,13 @@ object InnerTubeContexts {
 
     /**
      * Orden en que se intenta resolver el audio, copiado de las preferencias de yt-dlp:
-     * [VISIONOS] primero porque es el único sin PoToken ni descifrado, luego el resto de los
-     * que devuelven URL ya firmada, y por último los que obligan a pasar por base.js.
+     * [VISIONOS] primero y luego [IOS_PRODUCER], los dos sin PoToken ni descifrado, y por
+     * último los que obligan a pasar por base.js.
      */
-    // yt-dlp _base.py, checked 2026-09-07: VR 1.65.10 returns 403 for ALL formats
-    // since August 17. Retain its definition for diagnostics, but do not delay playback.
-    val PLAYER_PROFILES = listOf(VISIONOS, IOS, TVHTML5, WEB_REMIX)
+    // yt-dlp _base.py, checked 2026-12-23: VR 1.65.10 returns 403 for ALL formats since
+    // August 17, and IOS only answers with formats that need an attestation nobody can make.
+    // Retain their definitions for diagnostics, but do not delay playback.
+    val PLAYER_PROFILES = listOf(VISIONOS, IOS_PRODUCER, TVHTML5, WEB_REMIX)
 
     /** El buscador siempre va por YouTube Music: es el que devuelve resultados tipo canción. */
     val SEARCH_PROFILE = WEB_REMIX

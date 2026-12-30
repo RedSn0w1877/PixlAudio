@@ -6,13 +6,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import kotlin.math.round
 
 /**
- * A small streaming FLAC encoder for Cloud Studio uploads: 16-bit PCM, one or two channels, any sample rate, fixed
- * 4096-frame blocks, FIXED predictors (orders 0–4) with partitioned Rice coding, CONSTANT subframes for digital
- * silence, VERBATIM when nothing smaller exists, and the four stereo decorrelation modes. The STREAMINFO block
- * (total samples, frame sizes, MD5 of the PCM) is rewritten once the last frame is out, so ffprobe on the worker
- * sees the real duration.
+ * A small streaming FLAC encoder for Cloud Studio uploads: 16-bit or 24-bit PCM, one or two channels, any sample
+ * rate, fixed 4096-frame blocks, FIXED predictors (orders 0–4) with partitioned Rice / Rice2 coding (4-bit or 5-bit
+ * parameters per RFC 9639 §9.2.7), CONSTANT subframes for digital silence, VERBATIM when nothing smaller exists, and
+ * the four stereo decorrelation modes. The STREAMINFO block (total samples, frame sizes, MD5 of the PCM) is rewritten
+ * once the last frame is out, so ffprobe on the worker sees the real duration and bit depth.
  *
  * Why our own and not `MediaCodec`'s `audio/flac` encoder: every song the phone sends goes up as FLAC of the samples
  * its own decoder produced (design §7.1, owner decision for streamed songs), and the import's length check compares the
@@ -27,15 +28,22 @@ class FlacEncoder(
     private val file: File,
     val sampleRate: Int,
     val channels: Int = 2,
+    val bitsPerSample: Int = 16,
 ) : Closeable {
     init {
         require(channels in 1..2) { "1 or 2 channels" }
         require(sampleRate in 1..655_350) { "Unsupported sample rate" }
+        require(bitsPerSample == 16 || bitsPerSample == 24) { "16 or 24 bits per sample" }
     }
+
+    private val bytesPerSample = bitsPerSample / 8
+    private val minSample = -(1 shl (bitsPerSample - 1))
+    private val maxSample = (1 shl (bitsPerSample - 1)) - 1
+    private val floatFullScale = (1 shl (bitsPerSample - 1)).toDouble()
 
     private val output = BufferedOutputStream(FileOutputStream(file), 1 shl 16)
     private val md5 = MessageDigest.getInstance("MD5")
-    private val md5Buffer = ByteArray(BLOCK_SIZE * 4)
+    private val md5Buffer = ByteArray(BLOCK_SIZE * channels * bytesPerSample)
     private val block = Array(channels) { IntArray(BLOCK_SIZE) }
     private var filled = 0
     private var frameNumber = 0L
@@ -43,13 +51,19 @@ class FlacEncoder(
     private var minFrameBytes = Int.MAX_VALUE
     private var maxFrameBytes = 0
     private var finished = false
-    private val bits = BitWriter(BLOCK_SIZE * channels * 3 + 64)
+    private val bits = BitWriter(BLOCK_SIZE * channels * (bytesPerSample + 1) + 128)
 
     // Scratch, reused for every block (no per-block allocation).
     private val mid = IntArray(BLOCK_SIZE)
     private val side = IntArray(BLOCK_SIZE)
     private val residual = IntArray(BLOCK_SIZE)
     private val folded = LongArray(BLOCK_SIZE)
+
+    private data class PartitionPlan(
+        val codingMethod: Int,
+        val partitionOrder: Int,
+        val totalBits: Long,
+    )
 
     init {
         output.write(byteArrayOf(0x66, 0x4C, 0x61, 0x43)) // "fLaC"
@@ -60,9 +74,10 @@ class FlacEncoder(
     /** Frames written so far (per channel). */
     val framesWritten: Long get() = totalFrames + filled
 
-    /** Adds [frames] interleaved frames from [samples] (`channels` shorts per frame). */
+    /** Adds [frames] interleaved 16-bit frames from [samples] (`channels` shorts per frame). */
     fun write(samples: ShortArray, frames: Int) {
         check(!finished) { "Encoder already finished" }
+        require(bitsPerSample == 16) { "Use write(IntArray, Int), writePcm24, or writeFloat for $bitsPerSample-bit PCM" }
         require(frames >= 0 && frames * channels <= samples.size) { "Not enough samples" }
         var index = 0
         var remaining = frames
@@ -70,6 +85,84 @@ class FlacEncoder(
             val take = minOf(remaining, BLOCK_SIZE - filled)
             for (f in 0 until take) {
                 for (c in 0 until channels) block[c][filled + f] = samples[index++].toInt()
+            }
+            filled += take
+            remaining -= take
+            if (filled == BLOCK_SIZE) flushBlock()
+        }
+    }
+
+    /**
+     * Adds [frames] interleaved signed PCM frames from [samples] (`channels` ints per frame).
+     * Keeps full 24-bit signed range (`[-8_388_608, 8_388_607]`) intact when [bitsPerSample] is 24.
+     */
+    fun write(samples: IntArray, frames: Int) {
+        check(!finished) { "Encoder already finished" }
+        require(frames >= 0 && frames * channels <= samples.size) { "Not enough samples" }
+        var index = 0
+        var remaining = frames
+        while (remaining > 0) {
+            val take = minOf(remaining, BLOCK_SIZE - filled)
+            for (f in 0 until take) {
+                for (c in 0 until channels) {
+                    block[c][filled + f] = samples[index++].coerceIn(minSample, maxSample)
+                }
+            }
+            filled += take
+            remaining -= take
+            if (filled == BLOCK_SIZE) flushBlock()
+        }
+    }
+
+    /**
+     * Adds [frames] interleaved packed 24-bit PCM frames (3 bytes per sample, little-endian by default
+     * matching `AudioFormat.ENCODING_PCM_24BIT_PACKED`) without down-converting to 16-bit.
+     */
+    fun writePcm24(bytes: ByteArray, frames: Int, offset: Int = 0, bigEndian: Boolean = false) {
+        check(!finished) { "Encoder already finished" }
+        require(bitsPerSample == 24) { "writePcm24 requires bitsPerSample == 24" }
+        val neededBytes = frames * channels * 3
+        require(frames >= 0 && offset >= 0 && offset + neededBytes <= bytes.size) { "Not enough PCM bytes" }
+        var p = offset
+        var remaining = frames
+        while (remaining > 0) {
+            val take = minOf(remaining, BLOCK_SIZE - filled)
+            for (f in 0 until take) {
+                for (c in 0 until channels) {
+                    val b0 = bytes[p++].toInt()
+                    val b1 = bytes[p++].toInt()
+                    val b2 = bytes[p++].toInt()
+                    // Shifting the signed MSB into bit 23..16 sign-extends bit 23 across bits 24..31.
+                    block[c][filled + f] = if (bigEndian) {
+                        (b0 shl 16) or ((b1 and 0xFF) shl 8) or (b2 and 0xFF)
+                    } else {
+                        (b0 and 0xFF) or ((b1 and 0xFF) shl 8) or (b2 shl 16)
+                    }
+                }
+            }
+            filled += take
+            remaining -= take
+            if (filled == BLOCK_SIZE) flushBlock()
+        }
+    }
+
+    /**
+     * Adds [frames] interleaved IEEE 754 float frames (`[-1f, 1f]`), scaling directly to the configured
+     * [bitsPerSample] (bit-exact for 24-bit integers carried in 32-bit float).
+     */
+    fun writeFloat(samples: FloatArray, frames: Int) {
+        check(!finished) { "Encoder already finished" }
+        require(frames >= 0 && frames * channels <= samples.size) { "Not enough samples" }
+        var index = 0
+        var remaining = frames
+        while (remaining > 0) {
+            val take = minOf(remaining, BLOCK_SIZE - filled)
+            for (f in 0 until take) {
+                for (c in 0 until channels) {
+                    val v = samples[index++]
+                    val scaled = if (v.isNaN()) 0 else round(v.toDouble() * floatFullScale).toInt()
+                    block[c][filled + f] = scaled.coerceIn(minSample, maxSample)
+                }
             }
             filled += take
             remaining -= take
@@ -107,7 +200,7 @@ class FlacEncoder(
         w.write(maxFrameBytes.toLong(), 24)
         w.write(sampleRate.toLong(), 20)
         w.write((channels - 1).toLong(), 3)
-        w.write(15, 5) // 16 bits per sample
+        w.write((bitsPerSample - 1).toLong(), 5)
         w.write(totalFrames ushr 32, 4)
         w.write(totalFrames and 0xFFFF_FFFFL, 32)
         for (b in md5) w.write((b.toInt() and 0xFF).toLong(), 8)
@@ -116,11 +209,22 @@ class FlacEncoder(
 
     private fun updateMd5(n: Int) {
         var p = 0
-        for (i in 0 until n) {
-            for (c in 0 until channels) {
-                val s = block[c][i]
-                md5Buffer[p++] = s.toByte()
-                md5Buffer[p++] = (s shr 8).toByte()
+        if (bitsPerSample == 24) {
+            for (i in 0 until n) {
+                for (c in 0 until channels) {
+                    val s = block[c][i]
+                    md5Buffer[p++] = s.toByte()
+                    md5Buffer[p++] = (s shr 8).toByte()
+                    md5Buffer[p++] = (s shr 16).toByte()
+                }
+            }
+        } else {
+            for (i in 0 until n) {
+                for (c in 0 until channels) {
+                    val s = block[c][i]
+                    md5Buffer[p++] = s.toByte()
+                    md5Buffer[p++] = (s shr 8).toByte()
+                }
             }
         }
         md5.update(md5Buffer, 0, p)
@@ -130,6 +234,8 @@ class FlacEncoder(
         val n = filled
         updateMd5(n)
         bits.reset()
+        val bps = bitsPerSample
+        val sideBps = bps + 1
         // Channel assignment: independent, left/side, right/side or mid/side, whichever is estimated smallest.
         var assignment = if (channels == 1) 0 else 1
         if (channels == 2) {
@@ -139,10 +245,10 @@ class FlacEncoder(
                 side[i] = left[i] - right[i]
                 mid[i] = (left[i] + right[i]) shr 1
             }
-            val l = estimateBits(left, n, 16)
-            val r = estimateBits(right, n, 16)
-            val s = estimateBits(side, n, 17)
-            val m = estimateBits(mid, n, 16)
+            val l = estimateBits(left, n, bps)
+            val r = estimateBits(right, n, bps)
+            val s = estimateBits(side, n, sideBps)
+            val m = estimateBits(mid, n, bps)
             val independent = l + r
             val leftSide = l + s
             val rightSide = s + r
@@ -157,11 +263,11 @@ class FlacEncoder(
         }
         writeFrameHeader(n, assignment)
         when (assignment) {
-            0 -> writeSubframe(block[0], n, 16)
-            1 -> { writeSubframe(block[0], n, 16); writeSubframe(block[1], n, 16) }
-            8 -> { writeSubframe(block[0], n, 16); writeSubframe(side, n, 17) }
-            9 -> { writeSubframe(side, n, 17); writeSubframe(block[1], n, 16) }
-            else -> { writeSubframe(mid, n, 16); writeSubframe(side, n, 17) }
+            0 -> writeSubframe(block[0], n, bps)
+            1 -> { writeSubframe(block[0], n, bps); writeSubframe(block[1], n, bps) }
+            8 -> { writeSubframe(block[0], n, bps); writeSubframe(side, n, sideBps) }
+            9 -> { writeSubframe(side, n, sideBps); writeSubframe(block[1], n, bps) }
+            else -> { writeSubframe(mid, n, bps); writeSubframe(side, n, sideBps) }
         }
         bits.padToByte()
         val crc16 = crc16(bits.buffer, bits.length)
@@ -182,10 +288,11 @@ class FlacEncoder(
             else -> 7 // 16-bit (n − 1) follows
         }
         val rateCode = SAMPLE_RATE_CODES[sampleRate] ?: 0 // 0 = "from STREAMINFO"
+        val sizeCode = if (bitsPerSample == 24) 6 else 4 // RFC 9639: 4 = 16-bit, 6 = 24-bit
         bits.write(blockCode.toLong(), 4)
         bits.write(rateCode.toLong(), 4)
         bits.write(assignment.toLong(), 4)
-        bits.write(4, 3) // 16 bits per sample
+        bits.write(sizeCode.toLong(), 3)
         bits.write(0, 1)
         writeCodedNumber(frameNumber)
         if (blockCode == 6) bits.write((n - 1).toLong(), 8)
@@ -218,13 +325,14 @@ class FlacEncoder(
     /** Bits a channel would take with its best FIXED order (or VERBATIM), for the stereo-mode choice. */
     private fun estimateBits(x: IntArray, n: Int, bps: Int): Long {
         if (isConstant(x, n)) return bps.toLong()
+        val maxK = if (bps > 16) MAX_RICE2_PARAMETER else MAX_RICE_PARAMETER
         var best = n.toLong() * bps
         for (order in 0..minOf(MAX_FIXED_ORDER, n - 1)) {
             fixedResidual(x, n, order)
             val count = n - order
             var sum = 0L
             for (i in 0 until count) sum += fold(residual[i])
-            val k = riceParameter(sum, count)
+            val k = riceParameter(sum, count, maxK)
             val estimate = order.toLong() * bps + count.toLong() * (k + 1) + (sum ushr k) + 6
             if (estimate < best) best = estimate
         }
@@ -252,8 +360,8 @@ class FlacEncoder(
         fixedResidual(x, n, bestOrder)
         val count = n - bestOrder
         for (i in 0 until count) folded[i] = fold(residual[i])
-        val (partitionOrder, riceBits) = bestPartitioning(n, bestOrder)
-        val fixedBits = bestOrder.toLong() * bps + 6 + riceBits
+        val plan = bestPartitioning(n, bestOrder)
+        val fixedBits = bestOrder.toLong() * bps + 6 + plan.totalBits
         val verbatimBits = n.toLong() * bps
         if (fixedBits >= verbatimBits) {
             bits.write(0b0000_0010, 8) // pad 0, type VERBATIM (000001), no wasted bits
@@ -264,55 +372,63 @@ class FlacEncoder(
         bits.write((0b001000 or bestOrder).toLong(), 6) // FIXED, order in the low 3 bits
         bits.write(0, 1)
         for (i in 0 until bestOrder) bits.writeSigned(x[i], bps)
-        bits.write(0, 2) // residual coding: Rice, 4-bit parameters
-        bits.write(partitionOrder.toLong(), 4)
-        val partitions = 1 shl partitionOrder
-        val perPartition = n shr partitionOrder
+        val paramBits = if (plan.codingMethod == CODING_METHOD_RICE2) 5 else 4
+        val maxK = if (plan.codingMethod == CODING_METHOD_RICE2) MAX_RICE2_PARAMETER else MAX_RICE_PARAMETER
+        bits.write(plan.codingMethod.toLong(), 2) // 0 = RICE (4-bit k), 1 = RICE2 (5-bit k, for 24-bit PCM)
+        bits.write(plan.partitionOrder.toLong(), 4)
+        val partitions = 1 shl plan.partitionOrder
+        val perPartition = n shr plan.partitionOrder
         var offset = 0
         for (p in 0 until partitions) {
-            val count = if (p == 0) perPartition - bestOrder else perPartition
+            val partCount = if (p == 0) perPartition - bestOrder else perPartition
             var sum = 0L
-            for (i in offset until offset + count) sum += folded[i]
-            val k = riceParameter(sum, count)
-            bits.write(k.toLong(), 4)
-            for (i in offset until offset + count) {
+            for (i in offset until offset + partCount) sum += folded[i]
+            val k = riceParameter(sum, partCount, maxK)
+            bits.write(k.toLong(), paramBits)
+            for (i in offset until offset + partCount) {
                 val u = folded[i]
                 bits.writeZeros((u ushr k).toInt())
                 bits.write(1, 1)
                 if (k > 0) bits.write(u and ((1L shl k) - 1), k)
             }
-            offset += count
+            offset += partCount
         }
     }
 
-    /** The partition order (0–6) with the smallest Rice size, and that size in bits. */
-    private fun bestPartitioning(n: Int, order: Int): Pair<Int, Long> {
-        var bestOrder = 0
-        var bestBits = Long.MAX_VALUE
-        for (partitionOrder in 0..MAX_PARTITION_ORDER) {
-            val partitions = 1 shl partitionOrder
-            if (n % partitions != 0) break
-            val perPartition = n shr partitionOrder
-            if (perPartition <= order) break
-            var total = 0L
-            var offset = 0
-            for (p in 0 until partitions) {
-                val count = if (p == 0) perPartition - order else perPartition
-                var sum = 0L
-                for (i in offset until offset + count) sum += folded[i]
-                val k = riceParameter(sum, count)
-                var size = 4L + count // parameter + one stop bit per value
-                if (k > 0) size += count.toLong() * k
-                for (i in offset until offset + count) size += folded[i] ushr k
-                total += size
-                offset += count
-            }
-            if (total < bestBits) {
-                bestBits = total
-                bestOrder = partitionOrder
+    /**
+     * Picks the smallest residual coding (`RICE` 4-bit vs `RICE2` 5-bit) and partition order (0–6).
+     * 16-bit audio almost always wins with 4-bit `RICE`; 24-bit audio uses 5-bit `RICE2` whenever
+     * optimal Rice parameters exceed 14.
+     */
+    private fun bestPartitioning(n: Int, order: Int): PartitionPlan {
+        var best = PartitionPlan(CODING_METHOD_RICE, 0, Long.MAX_VALUE)
+        for (codingMethod in CODING_METHOD_RICE..CODING_METHOD_RICE2) {
+            val paramBits = if (codingMethod == CODING_METHOD_RICE2) 5L else 4L
+            val maxK = if (codingMethod == CODING_METHOD_RICE2) MAX_RICE2_PARAMETER else MAX_RICE_PARAMETER
+            for (partitionOrder in 0..MAX_PARTITION_ORDER) {
+                val partitions = 1 shl partitionOrder
+                if (n % partitions != 0) break
+                val perPartition = n shr partitionOrder
+                if (perPartition <= order) break
+                var total = 0L
+                var offset = 0
+                for (p in 0 until partitions) {
+                    val count = if (p == 0) perPartition - order else perPartition
+                    var sum = 0L
+                    for (i in offset until offset + count) sum += folded[i]
+                    val k = riceParameter(sum, count, maxK)
+                    var size = paramBits + count // parameter + one stop bit per value
+                    if (k > 0) size += count.toLong() * k
+                    for (i in offset until offset + count) size += folded[i] ushr k
+                    total += size
+                    offset += count
+                }
+                if (total < best.totalBits) {
+                    best = PartitionPlan(codingMethod, partitionOrder, total)
+                }
             }
         }
-        return bestOrder to bestBits
+        return best
     }
 
     private fun fixedResidual(x: IntArray, n: Int, order: Int) {
@@ -336,8 +452,12 @@ class FlacEncoder(
         private const val STREAMINFO_LENGTH = 34
         private const val MAX_FIXED_ORDER = 4
         private const val MAX_PARTITION_ORDER = 6
+        private const val CODING_METHOD_RICE = 0
+        private const val CODING_METHOD_RICE2 = 1
         /** The largest parameter a 4-bit Rice field holds (15 is the escape code). */
         private const val MAX_RICE_PARAMETER = 14
+        /** The largest parameter a 5-bit Rice2 field holds (31 is the escape code, RFC 9639 §9.2.7). */
+        private const val MAX_RICE2_PARAMETER = 30
 
         private val SAMPLE_RATE_CODES = mapOf(
             88_200 to 1, 176_400 to 2, 192_000 to 3, 8_000 to 4, 16_000 to 5, 22_050 to 6, 24_000 to 7,
@@ -348,10 +468,10 @@ class FlacEncoder(
         internal fun fold(value: Int): Long = if (value >= 0) value.toLong() shl 1 else ((-value.toLong()) shl 1) - 1
 
         /** The Rice parameter for values whose sum is [sum] over [count] values. */
-        internal fun riceParameter(sum: Long, count: Int): Int {
+        internal fun riceParameter(sum: Long, count: Int, maxK: Int = MAX_RICE_PARAMETER): Int {
             if (count <= 0 || sum <= 0) return 0
             var k = 0
-            while (k < MAX_RICE_PARAMETER && (count.toLong() shl (k + 1)) < sum) k++
+            while (k < maxK && (count.toLong() shl (k + 1)) < sum) k++
             return k
         }
 

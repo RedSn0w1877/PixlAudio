@@ -58,6 +58,10 @@ class SpatialStage @Inject constructor(
     // file:// URI of a render handed out by the resolver (baked into crossfade and restored items).
     private val renderByUri = ConcurrentHashMap<String, SpatialRender>()
 
+    // Native hardware Dolby Atmos bypass flags keyed by Spotify track ID or resolved stream URI.
+    private val nativeAtmosBySpotifyId = ConcurrentHashMap<String, Boolean>()
+    private val nativeAtmosByUri = ConcurrentHashMap<String, Boolean>()
+
     /** Main thread: a stream reached a stage. */
     @Volatile
     var reportListener: ((SpatialStreamReport) -> Unit)? = null
@@ -75,7 +79,37 @@ class SpatialStage @Inject constructor(
         val current = state
         val tables = tables
         if (current.profile == profile && current.wet == wet && current.tables === tables) return
-        state = SpatialStageState(tables, profile, wet)
+        state = SpatialStageState(tables, profile, wet, nativeAtmosBypass = current.nativeAtmosBypass)
+    }
+
+    /**
+     * Enables or disables custom stereo spatial DSP bypass when native hardware-decoded Dolby Atmos
+     * (`audio/eac3-joc` / `audio/ac4`) is active in [DualPlayerEngine]. Safe to call from any thread.
+     */
+    fun setNativeAtmosBypass(bypassed: Boolean) {
+        val current = state
+        if (current.nativeAtmosBypass == bypassed) return
+        state = SpatialStageState(current.tables, current.profile, current.wet, nativeAtmosBypass = bypassed)
+    }
+
+    /** Records whether [spotifyId] plays native hardware Dolby Atmos (bypassed from sample 0). */
+    fun recordNativeAtmos(spotifyId: String, bypassed: Boolean) {
+        if (!bypassed) {
+            nativeAtmosBySpotifyId.remove(spotifyId)
+        } else {
+            if (nativeAtmosBySpotifyId.size >= MAX_REMEMBERED) nativeAtmosBySpotifyId.clear()
+            nativeAtmosBySpotifyId[spotifyId] = true
+        }
+    }
+
+    /** Records whether a resolved stream [uri] (e.g. local DASH MPD) plays native hardware Dolby Atmos. */
+    fun recordNativeAtmosUri(uri: String, bypassed: Boolean) {
+        if (!bypassed) {
+            nativeAtmosByUri.remove(uri)
+        } else {
+            if (nativeAtmosByUri.size >= MAX_REMEMBERED) nativeAtmosByUri.clear()
+            nativeAtmosByUri[uri] = true
+        }
     }
 
     private fun ensureTables() {
@@ -93,7 +127,7 @@ class SpatialStage @Inject constructor(
                 tables = parsed
                 mainHandler.post {
                     val current = state
-                    state = SpatialStageState(parsed, current.profile, current.wet)
+                    state = SpatialStageState(parsed, current.profile, current.wet, nativeAtmosBypass = current.nativeAtmosBypass)
                     tablesListener?.invoke()
                 }
             }
@@ -120,6 +154,21 @@ class SpatialStage @Inject constructor(
 
     override fun renditionOf(uri: String?): SpatialRender? =
         SpatialItemRendition.of(uri, renderBySpotifyId, renderByUri)
+
+    override fun isNativeAtmosBypassed(uri: String?): Boolean {
+        if (state.nativeAtmosBypass) return true
+        if (uri == null) return false
+        if (nativeAtmosByUri[uri] == true) return true
+        if (uri.startsWith("spotify://")) {
+            return SpatialItemRendition.spotifyIdOf(uri)?.let { nativeAtmosBySpotifyId[it] } == true
+        }
+        val proxyPathIdx = uri.indexOf("/spotify/")
+        if (proxyPathIdx >= 0) {
+            val id = uri.substring(proxyPathIdx + "/spotify/".length).substringBefore('/').substringBefore('?')
+            if (id.isNotBlank() && nativeAtmosBySpotifyId[id] == true) return true
+        }
+        return false
+    }
 
     override fun onStreamStarted(mediaId: String?, render: SpatialRender?, formatSupported: Boolean) {
         if (reportListener == null) return

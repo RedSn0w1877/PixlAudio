@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">敬请期待</string>
     <string name="accounts_action_open_service">打开服务</string>
     <string name="accounts_logging_out_status">正在登出…</string>
+    <string name="accounts_log_out_of_service">登出 %1$s</string>
+    <string name="accounts_log_out_ask_title">要登出 %1$s 吗？</string>
+    <string name="accounts_log_out_ask_body">您导入的歌曲和播放列表及其喜欢标记和歌词将从 PixlAudio 中移除。您的 %1$s 账号不受影响。</string>
     <string name="accounts_no_linked_title">尚未关联任何账户</string>
     <string name="accounts_no_linked_subtitle">连接一个提供商即可在此界面对其进行管理。</string>
     <string name="accounts_connect_service">连接 %1$s</string>

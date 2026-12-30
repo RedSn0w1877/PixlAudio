@@ -636,6 +636,7 @@ fun FullPlayerContent(
             playbackMetadataMimeType = playbackAudioMetadata.mimeType,
             playbackMetadataBitrate = playbackAudioMetadata.bitrate,
             playbackMetadataSampleRate = playbackAudioMetadata.sampleRate,
+            playbackMetadataBitDepth = playbackAudioMetadata.bitDepth,
             audioQualityTierLabel = audioQuality.youTubeLabel,
             positionSource = progressPositionSource,
             totalDurationProvider = totalDurationProvider,
@@ -1325,6 +1326,7 @@ private fun FullPlayerProgressSection(
     playbackMetadataMimeType: String?,
     playbackMetadataBitrate: Int?,
     playbackMetadataSampleRate: Int?,
+    playbackMetadataBitDepth: Int?,
     audioQualityTierLabel: String,
     positionSource: com.theveloper.pixelplay.presentation.lyrics.LongSource,
     totalDurationProvider: () -> Long,
@@ -1356,6 +1358,7 @@ private fun FullPlayerProgressSection(
     } else {
         song.sampleRate
     }
+    val audioBitDepth = if (isMetadataForCurrentSong) playbackMetadataBitDepth else null
 
     PlayerProgressBarSection(
         songId = song.id,
@@ -1365,6 +1368,7 @@ private fun FullPlayerProgressSection(
         audioMimeType = audioMimeType,
         audioBitrate = audioBitrate,
         audioSampleRate = audioSampleRate,
+        audioBitDepth = audioBitDepth,
         audioQualityTierLabel = audioQualityTierLabel,
         // Codec, bitrate and sample rate are jargon: only shown when the setting is on AND
         // Developer mode is on (the setting itself is in Appearance › Advanced).
@@ -1949,28 +1953,51 @@ private fun streamQualityTierLabel(mimeType: String?, bitrateKbps: Int?, sampleR
     else -> "High"
 }
 
-private fun formatAudioMetaLabel(
+internal fun formatSampleRateKhz(sampleRateHz: Int): String {
+    return if (sampleRateHz % 1000 == 0) {
+        "${sampleRateHz / 1000} kHz"
+    } else {
+        String.format(Locale.US, "%.1f kHz", sampleRateHz / 1000.0)
+    }
+}
+
+internal fun formatBitDepthAndSampleRate(bitDepth: Int?, sampleRate: Int?): String? {
+    val validDepth = bitDepth?.takeIf { it > 0 }
+    val validRate = sampleRate?.takeIf { it > 0 }?.let(::formatSampleRateKhz)
+    return when {
+        validDepth != null && validRate != null -> "${validDepth}-bit/$validRate"
+        validRate != null -> validRate
+        validDepth != null -> "${validDepth}-bit"
+        else -> null
+    }
+}
+
+internal fun formatNowPlayingAudioBadge(
+    showAudioFileInfo: Boolean,
     mimeType: String?,
     bitrate: Int?,
     sampleRate: Int?,
-    fallbackTierLabel: String
+    bitDepth: Int?,
+    fallbackTierLabel: String,
+    spatialFileInfo: String? = null,
 ): String? {
-    val formatLabel = mimeTypeToFormat(mimeType)
-        .takeIf { it != "-" }
-        ?.uppercase(Locale.getDefault())
-
-    // ExoPlayer doesn't always report a bitrate for every track/format \u2014 falling back to the
-    // user's configured quality tier keeps the label present instead of silently dropping it.
-    val tierLabel = streamQualityTierLabel(mimeType, bitrate?.takeIf { it > 0 }?.let { it / 1000 }, sampleRate)
-        ?: fallbackTierLabel
-
-    val parts = buildList {
-        sampleRate?.takeIf { it > 0 }?.let { add(String.format(Locale.US, "%.1f kHz", it / 1000.0)) }
-        if (formatLabel != null) {
-            add("$tierLabel \u2022 $formatLabel")
-        } else {
-            add(tierLabel)
+    val resolution = formatBitDepthAndSampleRate(bitDepth, sampleRate)
+    val streamTier = streamQualityTierLabel(mimeType, bitrate?.takeIf { it > 0 }?.let { it / 1000 }, sampleRate)
+    if (showAudioFileInfo) {
+        val formatLabel = mimeTypeToFormat(mimeType)
+            .takeIf { it != "-" }
+            ?.uppercase(Locale.getDefault())
+        val tierLabel = streamTier ?: fallbackTierLabel
+        val parts = buildList {
+            resolution?.let(::add)
+            if (formatLabel != null) add("$tierLabel \u2022 $formatLabel") else add(tierLabel)
+            spatialFileInfo?.takeIf { it.isNotBlank() }?.let(::add)
         }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" \u2022 ")
+    }
+    val parts = buildList {
+        streamTier?.let(::add)
+        resolution?.let(::add)
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" \u2022 ")
 }
@@ -1984,6 +2011,7 @@ private fun PlayerProgressBarSection(
     audioMimeType: String?,
     audioBitrate: Int?,
     audioSampleRate: Int?,
+    audioBitDepth: Int?,
     audioQualityTierLabel: String,
     showAudioFileInfo: Boolean,
     onSeek: (Long) -> Unit,
@@ -2018,25 +2046,24 @@ private fun PlayerProgressBarSection(
     // Developer mode: say when Spatial audio is what plays (a cloud render is a FLAC the label would
     // otherwise only call "FLAC"). Collected only while the label is shown.
     val spatialFileInfo = if (showAudioFileInfo) rememberSpatialFileInfoLabel() else null
-    val audioMetaLabel = remember(showAudioFileInfo, audioMimeType, audioBitrate, audioSampleRate, audioQualityTierLabel, spatialFileInfo) {
-        if (showAudioFileInfo) {
-            val base = formatAudioMetaLabel(
-                mimeType = audioMimeType,
-                bitrate = audioBitrate,
-                sampleRate = audioSampleRate,
-                fallbackTierLabel = audioQualityTierLabel
-            )
-            when {
-                spatialFileInfo == null -> base
-                base == null -> spatialFileInfo
-                else -> "$base • $spatialFileInfo"
-            }
-        } else {
-            // The tier alone ("Pro", "Studio Pro", "High") is for everyone (Hoa, 2026-11-11); rate, codec and
-            // Spatial stay behind "Show player file info" in developer mode. Only what the stream says, never the
-            // setting's guess.
-            streamQualityTierLabel(audioMimeType, audioBitrate?.takeIf { it > 0 }?.let { it / 1000 }, audioSampleRate)
-        }
+    val audioMetaLabel = remember(
+        showAudioFileInfo,
+        audioMimeType,
+        audioBitrate,
+        audioSampleRate,
+        audioBitDepth,
+        audioQualityTierLabel,
+        spatialFileInfo
+    ) {
+        formatNowPlayingAudioBadge(
+            showAudioFileInfo = showAudioFileInfo,
+            mimeType = audioMimeType,
+            bitrate = audioBitrate,
+            sampleRate = audioSampleRate,
+            bitDepth = audioBitDepth,
+            fallbackTierLabel = audioQualityTierLabel,
+            spatialFileInfo = spatialFileInfo,
+        )
     }
     var displayAudioMetaLabel by remember(songId) { mutableStateOf<String?>(null) }
     LaunchedEffect(songId, audioMetaLabel) {

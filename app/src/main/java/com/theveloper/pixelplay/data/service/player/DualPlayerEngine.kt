@@ -3,10 +3,14 @@ package com.theveloper.pixelplay.data.service.player
 import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -14,6 +18,7 @@ import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -32,7 +37,9 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioOffloadSupportProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.theveloper.pixelplay.data.spotiflac.AudioFileFacts
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -265,9 +272,9 @@ internal suspend fun withBakedStream(
 @Singleton
 class DualPlayerEngine @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val connectivityStateHolder: com.theveloper.pixelplay.presentation.viewmodel.ConnectivityStateHolder,
     private val spotifyStreamProxy: com.theveloper.pixelplay.data.spotify.SpotifyStreamProxy,
     private val audioCacheManager: com.theveloper.pixelplay.data.cache.AudioCacheManager,
+    private val losslessStreamCache: com.theveloper.pixelplay.data.cache.LosslessStreamCache,
     private val musicHaptics: com.theveloper.pixelplay.data.haptics.MusicHapticsEngine,
     // Spatial audio (cloud-audio-spec §6.3, §7): the on-device stage in every sink, and the render a song starts on.
     private val spatialStage: com.theveloper.pixelplay.data.spatial.playback.SpatialStage,
@@ -292,6 +299,16 @@ class DualPlayerEngine @Inject constructor(
         // Margen para resolver un stream desde el hilo de carga: consultar YouTube,
         // comprobar el enlace y levantar el proxy si aún no estaba en marcha.
         private const val CLOUD_RESOLVE_TIMEOUT_MS = 25_000L
+
+        // How long a song may buffer on its lossless source before YouTube takes over. The source must have had
+        // STREAM_STALL_MIN_AGE_MS of that for itself: a slow lookup is not its host's fault.
+        private const val STREAM_STALL_MS = 12_000L
+        private const val STREAM_STALL_MIN_AGE_MS = 8_000L
+        private const val STREAM_STALL_RECHECK_MS = 2_000L
+        // Media3 tells of a song's old failure in the same moment it moves on to that song.
+        private const val FAILED_AHEAD_MS = 1_000L
+        // Longer than any lookup with all its fallbacks.
+        private const val STUCK_BUFFERING_MS = 30_000
         // SpotifyStreamProxy's route prefix as seen in the resolved loopback URL.
         private const val PROXY_SPOTIFY_PATH = "/spotify/"
         // How much of the next item the master preloads: 10 s of audio. ProgressiveMediaPeriod
@@ -307,7 +324,7 @@ class DualPlayerEngine @Inject constructor(
     )
 
     private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    var hiFiModeEnabled: Boolean = false
+    var hiFiModeEnabled: Boolean = true
         private set
     // TAIS Engine 2 DSP fallback — read by every MidSideVocalProcessor instance on the audio
     // thread, so this must stay a plain @Volatile field rather than a StateFlow/Compose state.
@@ -344,6 +361,26 @@ class DualPlayerEngine @Inject constructor(
     private val _activeDecoderInfo = MutableStateFlow<ActiveDecoderInfo?>(null)
     val activeDecoderInfo: StateFlow<ActiveDecoderInfo?> = _activeDecoderInfo.asStateFlow()
 
+    private val _activeAudioFormat = MutableStateFlow<AudioFormatSnapshot?>(null)
+    val activeAudioFormat: StateFlow<AudioFormatSnapshot?> = _activeAudioFormat.asStateFlow()
+
+    private val _preferredUsbDacName = MutableStateFlow<String?>(null)
+    val preferredUsbDacName: StateFlow<String?> = _preferredUsbDacName.asStateFlow()
+
+    /**
+     * True while the active track is native Dolby Atmos (`audio/eac3-joc` or `audio/ac4`) and the
+     * device exposes a hardware/vendor Atmos decoder. When active, custom stereo HRTF/spatial DSP
+     * and surround downmix are bypassed so Media3's built-in Atmos renderer plays unmodified.
+     */
+    @Volatile
+    private var nativeDolbyAtmosActive: Boolean = false
+    private val _nativeDolbyAtmosActive = MutableStateFlow(false)
+    val nativeDolbyAtmosActiveFlow: StateFlow<Boolean> = _nativeDolbyAtmosActive.asStateFlow()
+    private val hardwareAtmosDecoderCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private var usbAudioDeviceCallback: AudioDeviceCallback? = null
+
     // Audio Focus Management
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -376,32 +413,60 @@ class DualPlayerEngine @Inject constructor(
     val isAudioOffloadEnabled: Boolean
         get() = audioOffloadEnabled
 
-    /** Lightweight, allocation-cheap snapshot of the live audio format, for diagnostics. */
+    /** Lightweight, allocation-cheap snapshot of the live audio format, for diagnostics and the Now Playing badge. */
     data class AudioFormatSnapshot(
         val sampleMimeType: String?,
         val sampleRate: Int,
         val channelCount: Int,
         val pcmEncoding: Int,
-        val bitrate: Int
+        val bitrate: Int,
+        val mediaId: String? = null,
+        val bitDepth: Int? = null,
     )
 
     /** Returns the current master-player audio format, or null when nothing is decoding. */
     fun currentAudioFormatSnapshot(): AudioFormatSnapshot? {
         if (!::playerA.isInitialized) return null
         val format = playerA.audioFormat ?: return null
+        return buildAudioFormatSnapshot(format, playerA.currentMediaItem?.mediaId)
+    }
+
+    /** Sniffed/broker FLAC facts for a streamed `spotify://` item, if any. */
+    fun activeStreamFactsForMedia(mediaItem: MediaItem?): AudioFileFacts? {
+        val uri = mediaItem?.localConfiguration?.uri ?: return null
+        val id = spotifyIdOf(uri) ?: proxySpotifyIdOf(uri) ?: return null
+        return spotifyStreamProxy.activeStreamFactsFor(id)
+    }
+
+    private fun buildAudioFormatSnapshot(format: Format, mediaId: String?): AudioFormatSnapshot {
         fun Int.orZero() = if (this == Format.NO_VALUE) 0 else this
+        val flacFacts = format.initializationData.firstNotNullOfOrNull { AudioFileFacts.parseFlacStreamInfo(it) }
         val bitrate = when {
             format.averageBitrate != Format.NO_VALUE -> format.averageBitrate
             format.peakBitrate != Format.NO_VALUE -> format.peakBitrate
+            format.bitrate != Format.NO_VALUE -> format.bitrate
             else -> 0
         }
+        val sampleRate = flacFacts?.sampleRateHz ?: format.sampleRate.orZero()
+        val channelCount = flacFacts?.channels ?: format.channelCount.orZero()
+        val bitDepth = flacFacts?.bitDepth ?: extractBitDepthFromPcmEncoding(format.pcmEncoding)
         return AudioFormatSnapshot(
-            sampleMimeType = format.sampleMimeType,
-            sampleRate = format.sampleRate.orZero(),
-            channelCount = format.channelCount.orZero(),
+            sampleMimeType = format.sampleMimeType ?: format.containerMimeType,
+            sampleRate = sampleRate,
+            channelCount = channelCount,
             pcmEncoding = format.pcmEncoding.orZero(),
-            bitrate = bitrate
+            bitrate = bitrate,
+            mediaId = mediaId,
+            bitDepth = bitDepth,
         )
+    }
+
+    private fun extractBitDepthFromPcmEncoding(pcmEncoding: Int): Int? = when (pcmEncoding) {
+        C.ENCODING_PCM_8BIT -> 8
+        C.ENCODING_PCM_16BIT -> 16
+        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+        C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 32
+        else -> null
     }
 
     /**
@@ -471,7 +536,9 @@ class DualPlayerEngine @Inject constructor(
                 StreamStartTimings.playRequested()
                 requestAudioFocus()
                 scheduleAudioOffloadFallbackIfNeeded(playerA)
-            } else {
+            }
+            watchForStall()
+            if (!playWhenReady) {
                 cancelAudioOffloadFallback()
                 // Keep focus across user pauses so a quick resume doesn't have to re-acquire it.
                 // Focus is abandoned explicitly on AUDIOFOCUS_LOSS and on release(); anything in
@@ -485,7 +552,28 @@ class DualPlayerEngine @Inject constructor(
                 lastPlayingAtMs = SystemClock.elapsedRealtime()
                 cancelAudioOffloadFallback()
                 StreamStartTimings.playing()
+                playerA.currentMediaItem?.localConfiguration?.uri
+                    ?.let { spotifyIdOf(it) ?: proxySpotifyIdOf(it) }
+                    ?.let(spotifyStreamProxy::onSongPlays)
             }
+        }
+
+        override fun onLoadError(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+            mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
+            error: java.io.IOException,
+            wasCanceled: Boolean
+        ) {
+            if (wasCanceled) return
+            // Media3 retries in silence. The host and the kind of failure are all that is kept: addresses are signed.
+            val causes = generateSequence<Throwable>(error) { it.cause }.take(4).joinToString(" < ") { it.javaClass.simpleName }
+            val status = (error as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+            com.theveloper.pixelplay.data.diagnostics.DiagnosticsLog.event(
+                "Stream",
+                "load failed at ${loadEventInfo.uri.host ?: loadEventInfo.uri.scheme} after ${loadEventInfo.loadDurationMs}ms: " +
+                    causes + (status?.let { " (HTTP $it)" } ?: "")
+            )
         }
 
         /**
@@ -558,6 +646,13 @@ class DualPlayerEngine @Inject constructor(
             format: Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
         ) {
+            val mediaId = if (::playerA.isInitialized) playerA.currentMediaItem?.mediaId else null
+            _activeAudioFormat.value = buildAudioFormatSnapshot(format, mediaId)
+            updateNativeDolbyAtmosRouting(
+                mimeType = format.sampleMimeType ?: format.containerMimeType,
+                codecs = format.codecs,
+                reason = "onAudioInputFormatChanged",
+            )
             // Record the live format (channels, sample rate, bit depth) as the report's
             // source of multichannel / bit-depth data — these aren't stored in the library DB.
             PerformanceMetrics.recordPlaybackFormat(
@@ -594,6 +689,18 @@ class DualPlayerEngine @Inject constructor(
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             lastMediaItemTransitionAtMs = SystemClock.elapsedRealtime()
+            val liveAudioFormat = if (::playerA.isInitialized) playerA.audioFormat else null
+            _activeAudioFormat.value = liveAudioFormat?.let { buildAudioFormatSnapshot(it, mediaItem?.mediaId) }
+            val transitionUri = mediaItem?.localConfiguration?.uri
+            val transitionSpotifyId = transitionUri?.let { spotifyIdOf(it) ?: proxySpotifyIdOf(it) }
+            val resolvedCodec = transitionSpotifyId?.let { spotifyStreamProxy.activeStreamCodecFor(it) }
+            updateNativeDolbyAtmosRouting(
+                mimeType = liveAudioFormat?.sampleMimeType
+                    ?: resolvedCodec?.first
+                    ?: mediaItem?.localConfiguration?.mimeType,
+                codecs = liveAudioFormat?.codecs ?: resolvedCodec?.second,
+                reason = "onMediaItemTransition",
+            )
             cancelAudioOffloadFallback()
             AdvancedPerformanceDiagnostics.recordEventIfEnabled(
                 type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
@@ -628,6 +735,9 @@ class DualPlayerEngine @Inject constructor(
             }
 
             applyWakeModeForCurrentItem()
+            watchForStall()
+            // A preloaded song goes on without a change of state.
+            if (playerA.isPlaying) transitionSpotifyId?.let(spotifyStreamProxy::onSongPlays)
 
             // --- Pre-resolve the next track with a debounce to prevent flooding ---
             // Cheap since the streaming-speed batch: resolveCloudUri is now a local-copy lookup
@@ -661,6 +771,7 @@ class DualPlayerEngine @Inject constructor(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            watchForStall()
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
                     val now = SystemClock.elapsedRealtime()
@@ -731,6 +842,7 @@ class DualPlayerEngine @Inject constructor(
                 reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
             ) {
                 lastSeekAtMs = SystemClock.elapsedRealtime()
+                watchForStall()
             }
         }
     }
@@ -980,6 +1092,8 @@ class DualPlayerEngine @Inject constructor(
 
         playerA = buildPlayer()
         applyNextItemPreload(playerA, nextItemPreloadEnabled)
+        registerUsbDacMonitor()
+        applyPreferredUsbDacRouting()
 
         addMasterPlayerListeners(playerA)
 
@@ -1108,9 +1222,9 @@ class DualPlayerEngine @Inject constructor(
         if (!audioOffloadEnabled) return
         // Offload is already off during an exact-timing session; a rebuild would drop its state.
         if (exactTimingSessions > 0) return
-        // Offload is not in use while a Spatial audio profile is selected: a stall then is not the HAL's, and a
-        // rebuild would only cut the song.
-        if (spatialProfileSelected) return
+        // Offload is not in use while a Spatial audio profile is selected (unless native hardware
+        // Dolby Atmos is bypassing custom spatial DSP): a stall then is not the HAL's.
+        if (spatialProfileSelected && !nativeDolbyAtmosActive) return
         if (transitionRunning) {
             Timber.tag("DualPlayerEngine").w("Skipping offload fallback during active transition. %s", reason)
             return
@@ -1175,6 +1289,8 @@ class DualPlayerEngine @Inject constructor(
 
         playerA = buildPlayer()
         applyNextItemPreload(playerA, nextItemPreloadEnabled)
+        registerUsbDacMonitor()
+        applyPreferredUsbDacRouting()
 
         addMasterPlayerListeners(playerA)
         playerA.volume = volume
@@ -1255,22 +1371,27 @@ class DualPlayerEngine @Inject constructor(
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean
             ): AudioSink {
-                return DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(floatOutputEnabled)
+                val sink = DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioOffloadSupportProvider(DefaultAudioOffloadSupportProvider(context))
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             HiResSampleRateCapAudioProcessor(),
-                            SurroundDownmixProcessor(),
+                            SurroundDownmixProcessor { nativeDolbyAtmosActive },
                             MidSideVocalProcessor { vocalAttenuation },
                             // Analysis only (music haptics): passes the audio through unchanged.
                             androidx.media3.exoplayer.audio.TeeAudioProcessor(musicHaptics.createPcmSink()),
                             // Spatial audio's on-device stage (§7), last so haptics analyse the dry signal. A plain
-                            // copy until a profile is first selected; bypasses items that are already renders.
+                            // copy until a profile is first selected; bypasses items that are already renders or native hardware Atmos.
                             spatialStage.newProcessor()
                         )
                     )
                     .build()
+                UsbAudioRoutingPolicy.findPreferredUsbDac(audioManager)?.let { usbDac ->
+                    sink.setPreferredDevice(usbDac)
+                }
+                return sink
             }
 
             override fun buildVideoRenderers(
@@ -1320,12 +1441,44 @@ class DualPlayerEngine @Inject constructor(
         // trap 1). A render that arrives later is the mid-song swap's business, not this one's.
         fun newItemResolver() = object : ResolvingDataSource.Resolver {
             private var pinnedRender: Uri? = null
+
+            /** The copy on this phone the item began with: a stream's bytes in the middle of it would be another file's. */
+            private var pinnedCopy: Uri? = null
             private var decided = false
 
             override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
                 val uri = dataSpec.uri
-                if (uri.scheme !in CLOUD_PROXY_SCHEMES) return dataSpec
+                if (uri.scheme !in CLOUD_PROXY_SCHEMES) {
+                    // The manifest is read afresh every time: the signed addresses in it lapse.
+                    val proxyId = if (dataSpec.key == null && !isManifestUri(uri)) proxySpotifyIdOf(uri) else null
+                    if (proxyId != null) {
+                        val key = com.theveloper.pixelplay.data.cache.LosslessStreamCache.losslessKeyFor(proxyId)
+                        // All of it is on this phone: nobody is asked, as in [localTarget].
+                        if (losslessStreamCache.isFullyCached(key)) {
+                            if (dataSpec.position == 0L) spotifyStreamProxy.forgetBeginning(proxyId)
+                            return dataSpec.buildUpon().setKey(key).build()
+                        }
+                        // Baked in earlier (a restored queue, a crossfade). By now the song may come in segments, see [resolvePlaybackTarget].
+                        if (dataSpec.position == 0L && comesInSegments(proxyId)) {
+                            throw com.theveloper.pixelplay.data.cache.SourceChangedException("The song now comes in segments")
+                        }
+                        if (spotifyStreamProxy.isLosslessStreamCached(proxyId)) {
+                            spotifyStreamProxy.cachedSourceTag(proxyId)?.let { losslessStreamCache.claim(key, it) }
+                            return dataSpec.buildUpon().setKey(key).build()
+                        }
+                    }
+                    // Media3 gives a segment its own address as key, signature and all; ours outlives the signature.
+                    spotifyStreamProxy.segmentCacheKey(uri.toString())?.let { return dataSpec.buildUpon().setKey(it).build() }
+                    return dataSpec
+                }
                 pinnedRender?.let { return dataSpec.buildUpon().setUri(it).build() }
+                pinnedCopy?.let { copy ->
+                    // Downloaded or cleared while it played. Prepared again, the song is read from where it is now ([canRecoverSource]).
+                    if (copy.path?.let { java.io.File(it).exists() } != true) {
+                        throw com.theveloper.pixelplay.data.cache.SourceChangedException("The copy on this phone has moved")
+                    }
+                    return dataSpec.buildUpon().setUri(copy).setKey(null).build()
+                }
                 val firstOpen = !decided
                 decided = true
 
@@ -1350,7 +1503,7 @@ class DualPlayerEngine @Inject constructor(
                 // ExoPlayer, no en el principal, y ocurre antes de abrir la conexión, así
                 // que no consume el timeout HTTP.
                 val resolveStartedAtMs = SystemClock.elapsedRealtime()
-                val resolved = runBlocking {
+                val resolvedTarget = runBlocking {
                     withTimeoutOrNull(CLOUD_RESOLVE_TIMEOUT_MS) {
                         val spotifyId = spotifyIdOf(uri)
                         if (firstOpen && spotifyId != null) {
@@ -1359,25 +1512,36 @@ class DualPlayerEngine @Inject constructor(
                             spatialStage.recordItem(spotifyId, render?.second)
                             if (render != null) {
                                 pinnedRender = render.first
-                                return@withTimeoutOrNull render.first
+                                return@withTimeoutOrNull ResolvedDataSpecTarget(render.first, cacheKey = null)
                             }
                         }
-                        resolveStreamUri(uri)
+                        // Asked for its very first byte again: the stream brought nothing. The copy on this phone beats silence.
+                        if (!firstOpen && dataSpec.position == 0L && spotifyId != null) {
+                            audioCacheManager.getPlayableFileEntry(spotifyId)?.let {
+                                return@withTimeoutOrNull ResolvedDataSpecTarget(Uri.fromFile(it.file))
+                            }
+                        }
+                        resolvePlaybackTarget(uri, starts = firstOpen)
                     }
                 }
+                val resolved = resolvedTarget?.uri
+                if ((firstOpen || dataSpec.position == 0L) && resolved?.scheme == "file") pinnedCopy = resolved
                 spotifyIdOf(uri)?.let { id ->
                     StreamStartTimings.dataSpecResolved(
                         id = id,
                         durationMs = SystemClock.elapsedRealtime() - resolveStartedAtMs,
-                        localCopy = resolved?.scheme == "file"
+                        localCopy = resolved?.scheme == "file" || resolvedTarget?.servedFromStreamCache == true
                     )
                 }
 
                 if (resolved == null || resolved == uri) {
                     Timber.tag("DualPlayerEngine").w("No se pudo resolver %s", originalUri)
-                    return dataSpec
+                    throw StreamNotFoundException("No source answered for $originalUri")
                 }
-                return dataSpec.buildUpon().setUri(resolved).build()
+                return dataSpec.buildUpon()
+                    .setUri(resolved)
+                    .setKey(resolvedTarget.cacheKey)
+                    .build()
             }
         }
         
@@ -1393,7 +1557,24 @@ class DualPlayerEngine @Inject constructor(
             .setConnectTimeoutMs(30_000)
             .setReadTimeoutMs(30_000)
             .setTransferListener(streamTransferListener)
-        val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        // Only for this app's own proxy. A song's segments come straight from their host, which has no reason to be slow.
+        val streamDataSourceFactory = DataSource.Factory {
+            ByHostDataSource(
+                own = httpDataSourceFactory.createDataSource(),
+                remote = RemoteAudioDataSource(
+                    calls = { spotifyStreamProxy.audioHostClient },
+                    userAgent = com.theveloper.pixelplay.data.lossless.ResolvedLosslessAudio.DEFAULT_USER_AGENT,
+                ).apply { addTransferListener(streamTransferListener) },
+            )
+        }
+        val baseDataSourceFactory = DefaultDataSource.Factory(context, streamDataSourceFactory)
+        // Streamed lossless tracks (tagged with `lossless:` DataSpec.key) read/write through the
+        // dedicated Media3 SimpleCache + LeastRecentlyUsedCacheEvictor; permanent offline downloads
+        // (`file://`) and local library files bypass the LRU stream cache completely.
+        val dataSourceFactory = losslessStreamCache.createRoutingDataSourceFactory(
+            defaultDataSourceFactory = baseDataSourceFactory,
+            httpUpstreamFactory = streamDataSourceFactory,
+        )
         val resolvingFactory = DataSource.Factory {
             ResolvingDataSource(dataSourceFactory.createDataSource(), newItemResolver())
         }
@@ -1408,10 +1589,36 @@ class DualPlayerEngine @Inject constructor(
             .setFlacExtractorFlags(FlacExtractor.FLAG_DISABLE_ID3_METADATA)
 
         val loadControl = buildAdaptiveLoadControl()
+        val defaultMediaSourceFactory = DefaultMediaSourceFactory(resolvingFactory, extractorsFactory)
+            .setLoadErrorHandlingPolicy(StreamLoadErrorPolicy(::hasNetwork))
+        val dashAwareMediaSourceFactory = object : androidx.media3.exoplayer.source.MediaSource.Factory {
+            override fun setDrmSessionManagerProvider(
+                drmSessionManagerProvider: androidx.media3.exoplayer.drm.DrmSessionManagerProvider
+            ) = apply { defaultMediaSourceFactory.setDrmSessionManagerProvider(drmSessionManagerProvider) }
+
+            override fun setLoadErrorHandlingPolicy(
+                loadErrorHandlingPolicy: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+            ) = apply { defaultMediaSourceFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy) }
+
+            override fun getSupportedTypes(): IntArray = defaultMediaSourceFactory.supportedTypes
+
+            override fun createMediaSource(mediaItem: MediaItem): androidx.media3.exoplayer.source.MediaSource {
+                val uri = mediaItem.localConfiguration?.uri
+                val streamed = uri != null && (spotifyIdOf(uri) ?: proxySpotifyIdOf(uri)) != null
+                if (!streamed) return defaultMediaSourceFactory.createMediaSource(mediaItem)
+                return LateDecidedMediaSource(
+                    item = mediaItem,
+                    decide = { segmentedItemFor(it) ?: it },
+                    sourceFor = defaultMediaSourceFactory::createMediaSource,
+                )
+            }
+        }
 
         return ExoPlayer.Builder(context, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory, extractorsFactory))
+            .setMediaSourceFactory(dashAwareMediaSourceFactory)
             .setLoadControl(loadControl)
+            // Media3 waits ten minutes before it calls a player that buffers nothing stuck.
+            .setStuckBufferingDetectionTimeoutMs(STUCK_BUFFERING_MS)
             .build().apply {
             setAudioAttributes(audioAttributes, false)
             val offloadPreferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
@@ -1431,8 +1638,43 @@ class DualPlayerEngine @Inject constructor(
                 .build()
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
+            UsbAudioRoutingPolicy.findPreferredUsbDac(audioManager)?.let { usbDac ->
+                runCatching { setPreferredAudioDevice(usbDac) }
+            }
             playWhenReady = false
         }
+    }
+
+    private fun registerUsbDacMonitor() {
+        if (usbAudioDeviceCallback != null) return
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                applyPreferredUsbDacRouting()
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+                applyPreferredUsbDacRouting()
+            }
+        }
+        runCatching {
+            audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+            usbAudioDeviceCallback = callback
+        }.onFailure { Timber.tag("DualPlayerEngine").w(it, "Could not register USB DAC routing monitor") }
+    }
+
+    private fun unregisterUsbDacMonitor() {
+        val callback = usbAudioDeviceCallback ?: return
+        usbAudioDeviceCallback = null
+        runCatching { audioManager.unregisterAudioDeviceCallback(callback) }
+    }
+
+    private fun applyPreferredUsbDacRouting() {
+        val usbDac = UsbAudioRoutingPolicy.findPreferredUsbDac(audioManager)
+        _preferredUsbDacName.value = usbDac?.productName?.toString()?.takeIf { it.isNotBlank() }
+        runCatching {
+            if (::playerA.isInitialized) playerA.setPreferredAudioDevice(usbDac)
+            playerB?.setPreferredAudioDevice(usbDac)
+        }.onFailure { Timber.tag("DualPlayerEngine").w(it, "Failed to update preferred USB DAC routing") }
     }
 
     private fun getOrCreateAuxiliaryPlayer(): ExoPlayer {
@@ -1468,10 +1710,59 @@ class DualPlayerEngine @Inject constructor(
     private var spatialProfileSelected = false
 
     private val offloadAllowed: Boolean
-        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive && !spatialProfileSelected
+        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive &&
+            (!spatialProfileSelected || nativeDolbyAtmosActive)
 
-    /** Hi-Fi float output, unless Spatial audio needs the processor chain ("Spatial wins", §6.3). */
-    private val floatOutputEnabled: Boolean get() = hiFiModeEnabled && !spatialProfileSelected
+    private fun hasHardwareAtmosDecoderFor(mimeType: String?, codecs: String?): Boolean {
+        val atmosMime = DolbyAtmosRoutingPolicy.canonicalAtmosMimeType(mimeType, codecs) ?: return false
+        return hardwareAtmosDecoderCache.getOrPut(atmosMime) {
+            DolbyAtmosRoutingPolicy.hasHardwareAtmosDecoder(atmosMime)
+        }
+    }
+
+    private fun shouldBypassSpatialForFormat(mimeType: String?, codecs: String?): Boolean =
+        DolbyAtmosRoutingPolicy.shouldBypassCustomSpatialDsp(
+            mimeType = mimeType,
+            codecs = codecs,
+            hasHardwareAtmosDecoder = hasHardwareAtmosDecoderFor(mimeType, codecs),
+        )
+
+    private fun updateNativeDolbyAtmosRouting(
+        mimeType: String?,
+        codecs: String?,
+        reason: String,
+    ) {
+        val bypass = shouldBypassSpatialForFormat(mimeType, codecs)
+        val changed = nativeDolbyAtmosActive != bypass
+        nativeDolbyAtmosActive = bypass
+        if (_nativeDolbyAtmosActive.value != bypass) {
+            _nativeDolbyAtmosActive.value = bypass
+        }
+        spatialStage.setNativeAtmosBypass(bypass)
+        if (!changed) return
+        Timber.tag("DualPlayerEngine").d(
+            "Native Dolby Atmos routing updated: bypassCustomSpatial=%b (mime=%s, codecs=%s, reason=%s)",
+            bypass,
+            mimeType,
+            codecs,
+            reason,
+        )
+        val applyOffload = {
+            if (!isReleased && ::playerA.isInitialized && exactTimingSessions == 0) {
+                applyOffloadMode(playerA, enabled = offloadAllowed)
+                playerB?.let { applyOffloadMode(it, enabled = offloadAllowed) }
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            applyOffload()
+        } else {
+            mainHandler.post(applyOffload)
+        }
+    }
+
+    /** Hi-Fi float output (24-bit lossless in 32-bit float), unless Spatial audio needs the processor chain (§6.3). */
+    private val floatOutputEnabled: Boolean
+        get() = hiFiModeEnabled && !spatialProfileSelected && HiFiCapabilityChecker.isSupported()
 
     /** Main thread. A profile was selected or Spatial audio switched off (the service follows the setting). */
     fun setSpatialProfileSelected(selected: Boolean) {
@@ -1558,7 +1849,9 @@ class DualPlayerEngine @Inject constructor(
         val floatBefore = floatOutputEnabled
         hiFiModeEnabled = enabled
         // With a Spatial audio profile selected float output stays off, so the players need no rebuild.
-        if (floatOutputEnabled != floatBefore) rebuildPlayersPreservingMasterState("Hi-Fi mode set to $enabled")
+        if (!isReleased && ::playerA.isInitialized && floatOutputEnabled != floatBefore) {
+            rebuildPlayersPreservingMasterState("Hi-Fi mode set to $enabled")
+        }
     }
 
     /**
@@ -1635,43 +1928,265 @@ class DualPlayerEngine @Inject constructor(
         resolveStreamUri(uri)
     }
 
+    private fun isManifestUri(uri: Uri): Boolean = uri.path?.endsWith("/manifest.mpd") == true
+
+    /**
+     * What to read for [mediaItem] when its song comes in segments (Tidal's Atmos and largest editions): the manifest,
+     * so that seeking works from the first tap. Null when it is read as one file: a render, a copy on this phone, or
+     * any other stream.
+     */
+    private suspend fun segmentedItemFor(mediaItem: MediaItem): MediaItem? {
+        val uri = mediaItem.localConfiguration?.uri ?: return null
+        val spotifyId = spotifyIdOf(uri) ?: proxySpotifyIdOf(uri) ?: return null
+        if (!spotifyStreamProxy.mayComeInSegments(spotifyId)) return null
+        if (uri.scheme == "spotify") {
+            if (spatialStartResolver.get().renderAtStart(spotifyId) != null) return null
+            if (localTarget(spotifyId) != null) return null
+        } else if (losslessStreamCache.isFullyCached(com.theveloper.pixelplay.data.cache.LosslessStreamCache.losslessKeyFor(spotifyId))) {
+            // All of it is on this phone: nobody is asked, as in the item's own reading.
+            return null
+        }
+        val prepared = withTimeoutOrNull(CLOUD_RESOLVE_TIMEOUT_MS) {
+            spotifyStreamProxy.prepareStreamForPlayback(spotifyId, newStart = true)
+        }
+        val manifestUrl = prepared?.dashManifestUrl ?: return null
+        // The stage must not take this for the render the song may have started on earlier.
+        spatialStage.recordItem(spotifyId, null)
+        noteAtmosRouting(spotifyId, prepared)
+        return mediaItem.buildUpon()
+            .setUri(Uri.parse(manifestUrl))
+            .setMimeType(MimeTypes.APPLICATION_MPD)
+            .setCustomCacheKey(null)
+            .build()
+    }
+
+    /** Asked on a loader thread, right before the song is read as one file. Its lookup is normally at hand by then. */
+    private fun comesInSegments(spotifyId: String): Boolean = runBlocking {
+        spotifyStreamProxy.mayComeInSegments(spotifyId) &&
+            withTimeoutOrNull(CLOUD_RESOLVE_TIMEOUT_MS) { spotifyStreamProxy.prepareStreamForPlayback(spotifyId) }?.dashManifestUrl != null
+    }
+
+    /** Tells the Spatial stage and, for the song playing now, the routing whether [prepared] is native Dolby Atmos. */
+    private fun noteAtmosRouting(spotifyId: String, prepared: com.theveloper.pixelplay.data.spotify.SpotifyStreamProxy.PreparedPlaybackStream) {
+        val atmosBypass = shouldBypassSpatialForFormat(prepared.audioCodecMimeType, prepared.codecs)
+        spatialStage.recordNativeAtmos(spotifyId, atmosBypass)
+        spatialStage.recordNativeAtmosUri(prepared.proxyUrl, atmosBypass)
+        prepared.dashManifestUrl?.let { spatialStage.recordNativeAtmosUri(it, atmosBypass) }
+        // If this track is already the active item on masterPlayer, apply live bypass immediately
+        // without disturbing the currently playing track when preloading the next item in the queue.
+        mainHandler.post {
+            if (!isReleased && ::playerA.isInitialized) {
+                val activeUri = playerA.currentMediaItem?.localConfiguration?.uri
+                val activeId = activeUri?.let { spotifyIdOf(it) ?: proxySpotifyIdOf(it) }
+                if (activeId == spotifyId) {
+                    updateNativeDolbyAtmosRouting(
+                        mimeType = prepared.audioCodecMimeType,
+                        codecs = prepared.codecs,
+                        reason = "stream resolved",
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * After a player error: true when the song's address is what failed and another one can be had, so preparing the
+     * same song again is worth it. Segments are read straight from the source, so only this error tells of a refusal.
+     */
+    fun canRecoverSource(error: Throwable): Boolean {
+        // A song that failed while it was loaded ahead says so only now that its turn has come. By now it may well be there.
+        val failedAhead = SystemClock.elapsedRealtime() - lastMediaItemTransitionAtMs < FAILED_AHEAD_MS && hasNetwork()
+        val causes = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
+        if (causes.any { it is com.theveloper.pixelplay.data.cache.SourceChangedException }) return true
+        val failed = causes.firstNotNullOfOrNull { it as? androidx.media3.datasource.HttpDataSource.HttpDataSourceException }
+            ?: return failedAhead
+        val status = (failed as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        // Without a network no source can be blamed for its silence.
+        if (status == null && !hasNetwork()) return false
+        val uri = failed.dataSpec.uri
+        if (status != null) {
+            if (spotifyStreamProxy.onSegmentRefused(uri.toString())) return true
+        } else if (spotifyStreamProxy.onSegmentUnreachable(uri.toString())) {
+            return true
+        }
+        val proxyId = proxySpotifyIdOf(uri) ?: return false
+        if (isManifestUri(uri)) {
+            spotifyStreamProxy.onManifestRefused(proxyId)
+            return true
+        }
+        return failedAhead || status in StreamLoadErrorPolicy.MOVED_ON
+    }
+
+    /**
+     * Asked of the system at that moment. What the app's UI knows about the network is only current while it is open, and
+     * songs also start from the car, a headset or a tile. "Validated" is not asked for: a VPN may keep Android's own probe from getting through.
+     */
+    fun hasNetwork(): Boolean {
+        val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    /**
+     * For a song that is on the phone anyway: only a network known to lead somewhere is worth asking for something better.
+     * On the Wi-Fi of a hotel or a plane before the sign-in every question takes its full time.
+     */
+    private fun hasWorkingNetwork(): Boolean {
+        val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+
+    init {
+        spotifyStreamProxy.hasNetwork = ::hasNetwork
+    }
+
+    private var stallWatchJob: Job? = null
+
+    /**
+     * A song that keeps buffering while its lossless source is up but silent, or too slow to be listened to, moves to
+     * YouTube, from the same spot. Errors take care of the sources that say no; this is for those that say nothing.
+     */
+    private fun watchForStall() {
+        stallWatchJob?.cancel()
+        stallWatchJob = null
+        if (stalledStreamId() == null) return
+        val watched = playerA.currentMediaItem?.mediaId
+        stallWatchJob = scope.launch {
+            delay(STREAM_STALL_MS)
+            while (true) {
+                val id = stalledStreamId() ?: return@launch
+                if (playerA.currentMediaItem?.mediaId != watched) return@launch
+                if (hasNetwork() && spotifyStreamProxy.giveUpOnLossless(id, STREAM_STALL_MIN_AGE_MS)) {
+                    com.theveloper.pixelplay.data.diagnostics.DiagnosticsLog.event("Stream", "no audio in time; the song moves to its next source")
+                    // stop() keeps the queue and the position; prepare() asks for the source anew.
+                    playerA.stop()
+                    playerA.prepare()
+                    return@launch
+                }
+                delay(STREAM_STALL_RECHECK_MS)
+            }
+        }
+    }
+
+    /** The streamed song the listener is waiting for right now, or null when nobody waits. */
+    private fun stalledStreamId(): String? {
+        if (isReleased || !::playerA.isInitialized || transitionRunning) return null
+        if (!playerA.playWhenReady || playerA.playbackState != Player.STATE_BUFFERING) return null
+        val uri = playerA.currentMediaItem?.localConfiguration?.uri ?: return null
+        return spotifyIdOf(uri) ?: proxySpotifyIdOf(uri)
+    }
+
+    private data class ResolvedDataSpecTarget(
+        val uri: Uri,
+        val cacheKey: String? = null,
+        val servedFromStreamCache: Boolean = false,
+    )
+
+    /**
+     * Resolves a `spotify://<id>` URI into the exact target + optional Media3 LRU stream cache key:
+     * 1. Explicit permanent Offline Downloads (`filesDir/downloads`) always win and bypass LRU cache.
+     * 2. Fully cached lossless streams in Media3 `SimpleCache` play directly off disk (even offline).
+     * 3. Live lossless streams route through the loopback proxy with `lossless:<id>` cache key so
+     *    Media3 caches chunks bounded by the user's configured LRU storage cap (default 3 GB).
+     * 4. Non-lossless fallback streams play through the proxy without entering the lossless LRU cache.
+     * 5. When nobody has the song right now, a kept copy beats silence.
+     *
+     * [starts]: nothing of the song has been read yet, so it may come from any file.
+     */
+    private suspend fun resolvePlaybackTarget(uri: Uri, starts: Boolean): ResolvedDataSpecTarget = withContext(Dispatchers.IO) {
+        if (uri.scheme != "spotify") return@withContext ResolvedDataSpecTarget(uri)
+
+        val spotifyId = uri.toString().removePrefix("spotify://").substringBefore('/')
+        localTarget(spotifyId, starts)?.let { return@withContext it }
+
+        val prepared = spotifyStreamProxy.prepareStreamForPlayback(spotifyId, goesOn = !starts)
+        if (starts && prepared?.hasSource != true) {
+            audioCacheManager.getPlayableFileEntry(spotifyId)?.let {
+                return@withContext ResolvedDataSpecTarget(Uri.fromFile(it.file))
+            }
+        }
+        if (prepared == null) {
+            Timber.tag("DualPlayerEngine").w("El proxy de Spotify no arrancó a tiempo")
+            return@withContext ResolvedDataSpecTarget(uri)
+        }
+        // Read as one file when the queue came by here before, and now it comes in segments (Tidal was signed in again, say).
+        // Glued together they can't be seeked: prepared again, the song is read through its manifest ([canRecoverSource]).
+        if (starts && prepared.dashManifestUrl != null) {
+            throw com.theveloper.pixelplay.data.cache.SourceChangedException("The song now comes in segments")
+        }
+        noteAtmosRouting(spotifyId, prepared)
+        val key = prepared.cacheKey
+        if (key != null && prepared.sourceTag != null) losslessStreamCache.claim(key, prepared.sourceTag)
+
+        ResolvedDataSpecTarget(
+            uri = Uri.parse(prepared.proxyUrl),
+            cacheKey = key,
+        )
+    }
+
+    /** What plays [spotifyId] from this phone (cases 1 and 2 above, or a kept copy nothing better is worth asking for); null: stream it. */
+    private suspend fun localTarget(spotifyId: String, starts: Boolean = true): ResolvedDataSpecTarget? = withContext(Dispatchers.IO) {
+        // In the middle of a song only the very file it began with can go on, and from the phone it does so without a network.
+        val cachedEntry = audioCacheManager.getPlayableFileEntry(spotifyId)
+            ?.takeIf { starts || spotifyStreamProxy.isReadingFileOf(spotifyId, it.file.length()) }
+        if (cachedEntry != null && (cachedEntry.isPermanent || !starts)) {
+            return@withContext ResolvedDataSpecTarget(Uri.fromFile(cachedEntry.file))
+        }
+
+        val losslessKey = com.theveloper.pixelplay.data.cache.LosslessStreamCache.losslessKeyFor(spotifyId)
+        if (losslessStreamCache.isFullyCached(losslessKey)) {
+            if (starts) spotifyStreamProxy.forgetBeginning(spotifyId)
+            return@withContext ResolvedDataSpecTarget(
+                uri = com.theveloper.pixelplay.data.cache.LosslessStreamCache.cachedUriFor(spotifyId),
+                cacheKey = losslessKey,
+                servedFromStreamCache = true,
+            )
+        }
+
+        if (cachedEntry != null) {
+            val shouldCheckLosslessUpgrade = !cachedEntry.isFinal &&
+                hasWorkingNetwork() &&
+                spotifyStreamProxy.isLosslessResolverActive()
+            if (!shouldCheckLosslessUpgrade) {
+                return@withContext ResolvedDataSpecTarget(Uri.fromFile(cachedEntry.file))
+            }
+        }
+        null
+    }
+
     /** The song's stream: its complete local copy, else the loopback proxy. Never a Spatial audio render. */
     private suspend fun resolveStreamUri(uri: Uri): Uri = withContext(Dispatchers.IO) {
         val uriString = uri.toString()
 
-        // Ojo: aquí NO se consulta resolvedUriCache. La URL del proxy lleva dentro el
-        // puerto, y el servidor local pide uno libre distinto cada vez que arranca. Una
-        // URL guardada de un arranque anterior apunta a un puerto muerto, y el reproductor
-        // falla con "failed to connect" aunque todo lo demás funcione.
-        //
-        // No cachearla no cuesta nada: construirla es concatenar texto. Lo caro —resolver
-        // el stream en YouTube— ya lo cachea CloudStreamProxy por dentro, con una clave
-        // que no depende del puerto.
         if (uri.scheme != "spotify") return@withContext uri
 
-        // Copia local (caché automática o descarga) primero: si ya está, reproducir es leer
-        // un archivo del teléfono — nada de resolver en YouTube ni de pelearse con el tope de
-        // bytes por enlace. `spotifyId` es lo mismo que usa SpotifyStreamProxy internamente.
         val spotifyId = uriString.removePrefix("spotify://").substringBefore('/')
-        audioCacheManager.getPlayableFile(spotifyId)?.let { localFile ->
-            return@withContext Uri.fromFile(localFile)
+        val cachedEntry = audioCacheManager.getPlayableFileEntry(spotifyId)
+        if (cachedEntry != null) {
+            val shouldCheckLosslessUpgrade = !cachedEntry.isFinal &&
+                hasWorkingNetwork() &&
+                spotifyStreamProxy.isLosslessResolverActive()
+            if (!shouldCheckLosslessUpgrade) {
+                return@withContext Uri.fromFile(cachedEntry.file)
+            }
         }
 
-        // No full-song download from here any more (streaming speed): this runs for the UI's
-        // pre-play call, every ExoPlayer open and re-open, the neighbour pre-resolution and
-        // ExoPlayer's next-item preload, so the listening cache competed with the very first
-        // bytes and downloaded songs nobody played. MusicService now adds the song that is
-        // actually playing, 5 s in, never under Data Saver.
-
-        // El proxy arranca perezosamente: la primera pista de Spotify de la sesión es la
-        // que levanta el servidor local.
-        if (!spotifyStreamProxy.ensureReady()) {
-            Timber.tag("DualPlayerEngine").w("El proxy de Spotify no arrancó a tiempo")
+        // If the track lives in the bounded Media3 LRU lossless stream cache, keep `spotify://`
+        // so `newItemResolver()` attaches the `lossless:<id>` cache key (and gracefully re-resolves
+        // if LRU eviction removes it before playback starts).
+        val losslessKey = com.theveloper.pixelplay.data.cache.LosslessStreamCache.losslessKeyFor(spotifyId)
+        if (losslessStreamCache.isFullyCached(losslessKey)) {
             return@withContext uri
         }
 
+        if (!spotifyStreamProxy.ensureReady()) {
+            Timber.tag("DualPlayerEngine").w("El proxy de Spotify no arrancó a tiempo")
+            return@withContext cachedEntry?.let { Uri.fromFile(it.file) } ?: uri
+        }
+
         val proxyUrl = spotifyStreamProxy.resolveUri(uriString)
-        if (proxyUrl.isNullOrBlank()) return@withContext uri
+        if (proxyUrl.isNullOrBlank()) return@withContext cachedEntry?.let { Uri.fromFile(it.file) } ?: uri
 
         Uri.parse(proxyUrl)
     }
@@ -1686,15 +2201,31 @@ class DualPlayerEngine @Inject constructor(
         // Use CLOUD_PROXY_SCHEMES: http/https resolve directly via ExoPlayer and never
         // reach resolveCloudUri, so checking them wastes an IO dispatch.
         if (scheme !in CLOUD_PROXY_SCHEMES) return mediaItem
+        val startsOnSpatial = withContext(Dispatchers.IO) {
+            spotifyIdOf(uri)?.let { id -> spatialStartResolver.get().renderAtStart(id) } != null
+        }
+        if (startsOnSpatial) return mediaItem
+
+        val spotifyId = spotifyIdOf(uri)
+        if (spotifyId != null) {
+            // A copy on this phone stays out of the item, which may outlive it: moved or removed, the song would fail. The
+            // item's data source finds it at its first open ([localTarget]), and again wherever it is by then.
+            val kept = audioCacheManager.getPlayableFileEntry(spotifyId)
+            if (kept?.isPermanent == true) return mediaItem
+            val prepared = withContext(Dispatchers.IO) {
+                spotifyStreamProxy.prepareStreamForPlayback(spotifyId, newStart = true)
+            }
+            // Nobody has the song right now: the copy on this phone beats silence.
+            if (kept != null && prepared?.hasSource != true) return mediaItem
+            // Looked up ahead, so it starts at once; how to read it is decided when it is needed ([segmentedItemFor]).
+            if (prepared?.dashManifestUrl != null) return mediaItem
+        }
+
         return withBakedStream(
             mediaItem = mediaItem,
             uri = uri,
-            startsOnRender = {
-                withContext(Dispatchers.IO) {
-                    spotifyIdOf(uri)?.let { id -> spatialStartResolver.get().renderAtStart(id) } != null
-                }
-            },
-            streamUri = { resolveStreamUri(uri) },
+            startsOnRender = { false },
+            streamUri = { resolveStreamUri(uri).takeIf { it.scheme != "file" } ?: uri },
         )
     }
 
@@ -1793,6 +2324,8 @@ class DualPlayerEngine @Inject constructor(
                 playerB?.stop()
             } finally {
                 transitionRunning = false
+                // The new master may be waiting already, and doesn't say so again.
+                watchForStall()
                 lastTransitionFinishedAtMs = SystemClock.elapsedRealtime()
                 if (transitionStartedAtMs > 0L) {
                     PerformanceMetrics.recordTiming(
@@ -1825,7 +2358,9 @@ class DualPlayerEngine @Inject constructor(
 
         if (auxiliaryPlayer.playbackState == Player.STATE_IDLE) auxiliaryPlayer.prepare()
         if (auxiliaryPlayer.playbackState == Player.STATE_BUFFERING) {
-            if (!awaitPlayerReady(auxiliaryPlayer, 3000L)) {
+            // Not beyond the end of the song that plays: there it pauses itself, and nothing would go on.
+            val leftMs = ((playerA.duration - playerA.currentPosition) / playerA.playbackParameters.speed).toLong() - 200L
+            if (!awaitPlayerReady(auxiliaryPlayer, minOf(3000L, leftMs))) {
                 playerA.volume = 1f
                 setPauseAtEndOfMediaItems(false)
                 return
@@ -2009,9 +2544,16 @@ class DualPlayerEngine @Inject constructor(
 
     fun release() {
         hostDuck.abort("release")
+        unregisterUsbDacMonitor()
+        _activeAudioFormat.value = null
+        _preferredUsbDacName.value = null
+        nativeDolbyAtmosActive = false
+        _nativeDolbyAtmosActive.value = false
+        spatialStage.setNativeAtmosBypass(false)
         transitionJob?.cancel()
         preResolutionJob?.cancel()
         cancelAudioOffloadFallback()
+        stallWatchJob?.cancel()
         scope.coroutineContext[Job]?.cancel()
         abandonAudioFocus()
         if (::playerA.isInitialized) {

@@ -454,6 +454,7 @@ internal class SpatialStageKernel(
             r[j] = gain * (sj - dj + r[j] + lowR[lq])
         }
         val fuller = fuller
+        var ranFuller = false
         if (fuller != null && p.profile == SpatialProfile.SURROUND) {
             // The dry input lined up with the wet (delayed by lowDelay), into accS / accD (free now).
             for (j in 0 until n) {
@@ -465,16 +466,20 @@ internal class SpatialStageKernel(
             if (!fullerWarm) fuller.reset()
             fuller.process(l, r, s, d, n)
             fullerWarm = true
+            ranFuller = true
         } else {
             fullerWarm = false
         }
+        // SurroundFullness already handles transparent soft saturation and true-peak protection up to its ceiling;
+        // skipping the stage's -1 dBFS softLimit avoids double-shaping and keeps Surround punchy and loud.
+        val applySoftLimit = limit && !ranFuller
         var m = mix
         val target = mixTarget
         val step = mixStep
         for (j in 0 until n) {
             var wl = l[j]
             var wr = r[j]
-            if (limit) {
+            if (applySoftLimit) {
                 wl = softLimit(wl)
                 wr = softLimit(wr)
             }
