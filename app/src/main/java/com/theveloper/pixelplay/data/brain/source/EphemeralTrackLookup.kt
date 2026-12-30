@@ -1,5 +1,8 @@
 package com.theveloper.pixelplay.data.brain.source
 
+/** What is known about a track from outside the library: enough to look the recording up elsewhere. */
+data class OutsideTrack(val title: String, val artist: String, val album: String?, val durationMs: Long)
+
 /**
  * How `SpotifyStreamProxy` finds the audio of a track that has no `spotify_songs` row
  * (docs/brain-spec.md, 7.2): the brain's `playable` table maps the track's synthetic 22-character id
@@ -9,4 +12,7 @@ package com.theveloper.pixelplay.data.brain.source
 interface EphemeralTrackLookup {
     /** The video id registered for [synthId], or null. Must be safe to call from any thread. */
     suspend fun videoIdFor(synthId: String): String?
+
+    /** The names registered for [synthId], or null. */
+    suspend fun trackFor(synthId: String): OutsideTrack? = null
 }

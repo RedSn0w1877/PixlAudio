@@ -79,7 +79,7 @@ data class SettingsUiState(
     val isCrossfadeEnabled: Boolean = false,
     val audioQuality: AudioQuality = AudioQuality.DEFAULT,
     val playerAmbientStyle: PlayerAmbientStyle = PlayerAmbientStyle.BLENDED_COVER,
-    val hiFiModeEnabled: Boolean = false,
+    val hiFiModeEnabled: Boolean = true,
     val hiFiModeDeviceSupported: Boolean = true,
     val crossfadeDuration: Int = 2000,
     val persistentShuffleEnabled: Boolean = false,
@@ -1146,7 +1146,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setAudioQuality(quality: AudioQuality) {
         viewModelScope.launch {
+            val before = userPreferencesRepository.audioQualityFlow.first()
             userPreferencesRepository.setAudioQuality(quality)
+            if (quality == AudioQuality.STUDIO_PRO && before != quality) audioCacheManager.forgetOwnFlacCopies()
         }
     }
 

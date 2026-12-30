@@ -102,6 +102,13 @@ class SpotiFLACTest {
 
         val best = SpotiFLACMatcher.selectBestCandidate(listOf(metadataOnly, exactIsrc, liveMismatch), query)
         assertEquals("track_isrc", best?.trackId)
+
+        // Named alike, one of them censored: it doesn't matter which one the source lists first.
+        val clean = candidate("clean", "Blinding Lights", null)
+        val original = candidate("original", "Blinding Lights", null).copy(explicit = true)
+        assertEquals("original", SpotiFLACMatcher.selectBestCandidate(listOf(clean, original), query)?.trackId)
+        assertEquals("original", SpotiFLACMatcher.selectBestCandidate(listOf(original, clean), query)?.trackId)
+        assertEquals("track_isrc", SpotiFLACMatcher.selectBestCandidate(listOf(original, exactIsrc), query)?.trackId)
     }
 
     @Test

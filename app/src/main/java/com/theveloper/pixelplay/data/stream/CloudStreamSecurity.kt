@@ -28,6 +28,7 @@ object CloudStreamSecurity {
         "application/octet-stream",
         "binary/octet-stream",
         "application/mp4",
+        "application/dash+xml",
         "video/mp4"
     )
 

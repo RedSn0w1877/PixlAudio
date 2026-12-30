@@ -7,6 +7,7 @@ import com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistOwner
 import com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistTrackItem
 import com.theveloper.pixelplay.data.network.spotify.SpotifyPlaylistsPage
 import com.theveloper.pixelplay.data.network.spotify.SpotifyTrack
+import com.theveloper.pixelplay.data.network.spotify.SpotifyTracksListPage
 import com.theveloper.pixelplay.data.network.spotify.SpotifyTracksPage
 import com.theveloper.pixelplay.data.network.spotify.SpotifyUserProfile
 import io.mockk.coEvery
@@ -65,6 +66,18 @@ class SpotifyImportTest {
         assertEquals(SkipReason.NOT_OWNED, skipped["C"]?.reason)
         // Someone else's playlist is never requested: Spotify would answer 403 for sure.
         coVerify(exactly = 0) { f.api.getPlaylistTracks(any(), "C", any(), any(), any()) }
+    }
+
+    @Test fun `an album with more songs than one answer holds comes whole`() = runTest {
+        val f = SpotifyFixture()
+        coEvery { f.api.getAlbum(any(), "box") } returns errorResponse(404)
+        coEvery { f.api.getAlbumTracks(any(), "box", any(), 0) } returns
+            Response.success(SpotifyTracksListPage(items = List(50) { track("a$it") }, next = "more"))
+        coEvery { f.api.getAlbumTracks(any(), "box", any(), 50) } returns
+            Response.success(SpotifyTracksListPage(items = List(30) { track("b$it") }, next = null))
+        val tracks = f.repository().getAlbumTracks("box")
+        assertEquals(80, tracks.size)
+        assertEquals("b29", tracks.last().id)
     }
 
     @Test fun `a refused playlist does not raise the reconnect banner when every scope is granted`() = runTest {

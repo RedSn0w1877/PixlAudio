@@ -210,6 +210,12 @@
         </receiver>
 
         <!-- *** AÑADE ESTE BLOQUE PARA DESHABILITAR EL INICIALIZADOR POR DEFECTO *** -->
+        <!-- Usage reports to Microsoft: loads a 33 MB library on the main thread at every process start and reads the phone's id. -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -311,6 +317,24 @@
                     android:host="*"
                     android:pathPrefix="/watch_library_state" />
             </intent-filter>
+        </service>
+
+        <!-- "Hide Spotify's duplicate player" (Friends): off until the listener grants it notification access.
+             Looks only at Spotify's own media card, and only while the silent player shares a song. -->
+        <service
+            android:name=".data.spotify.mirror.SpotifyDuplicatePlayerService"
+            android:exported="false"
+            android:label="@string/spotify_duplicate_player_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <!-- Messages and alerts (mail, bank, sign-in codes) are never delivered to it: only quiet and ongoing
+                 notifications, which is what a media card is. Android reads this when access is granted; a phone that
+                 granted it to an earlier version has to switch it off and on once. -->
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting" />
         </service>
 
         <!-- Quick Settings Tiles -->

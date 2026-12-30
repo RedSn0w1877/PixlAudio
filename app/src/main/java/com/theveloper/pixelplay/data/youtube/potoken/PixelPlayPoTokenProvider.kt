@@ -1,8 +1,16 @@
 package com.theveloper.pixelplay.data.youtube.potoken
 
 import android.content.Context
+import com.theveloper.pixelplay.data.diagnostics.DiagnosticsLog
+import com.theveloper.pixelplay.data.youtube.AnonymousSessions
+import com.theveloper.pixelplay.data.youtube.InnerTubeContexts
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.services.youtube.InnertubeClientRequestInfo
 import org.schabi.newpipe.extractor.services.youtube.PoTokenProvider
@@ -43,49 +51,64 @@ class PixelPlayPoTokenProvider @Inject constructor(
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenWebView? = null
 
-    @Volatile
-    private var cachedAnonymousVisitorData: String? = null
-
     /**
-     * Un `visitorData` recién emitido por InnerTube, para las peticiones SIN cookie.
+     * Las identidades anónimas (`visitorData`) para las peticiones SIN cookie; ver [AnonymousSessions].
      *
-     * Hace falta porque el guardado en [com.theveloper.pixelplay.data.youtube.auth.YouTubeAuthManager]
+     * Hacen falta porque el valor guardado en [com.theveloper.pixelplay.data.youtube.auth.YouTubeAuthManager]
      * puede ser todavía el placeholder heredado de InnerTune, que YouTube ya no acepta: sin
      * un visitorData válido responde "LOGIN_REQUIRED — Sign in to confirm you're not a bot"
-     * incluso a vídeos públicos. Se pide una sola vez por proceso y se guarda en memoria, así
-     * que no añade latencia salvo en la primera canción.
+     * incluso a vídeos públicos.
      */
-    fun anonymousVisitorData(): String? {
-        cachedAnonymousVisitorData?.let { return it }
-        // A failed fetch is not retried by every request for 30 s: each search and player call asks,
-        // and each would wait out the same dead request (under this lock, one after another).
-        if (System.currentTimeMillis() - visitorDataFailedAtMs < VISITOR_DATA_RETRY_MS) return null
-        return synchronized(lock) {
-            cachedAnonymousVisitorData?.let { return@synchronized it }
-            if (System.currentTimeMillis() - visitorDataFailedAtMs < VISITOR_DATA_RETRY_MS) return@synchronized null
-            runCatching {
-                ensureNewPipeInitialized()
-                val requestInfo = InnertubeClientRequestInfo.ofWebClient().apply {
-                    clientInfo.clientVersion = YoutubeParsingHelper.getClientVersion()
-                }
-                YoutubeParsingHelper.getVisitorDataFromInnertube(
-                    requestInfo,
-                    NewPipe.getPreferredLocalization(),
-                    NewPipe.getPreferredContentCountry(),
-                    YoutubeParsingHelper.getYouTubeHeaders(),
-                    YoutubeParsingHelper.YOUTUBEI_V1_URL,
-                    null,
-                    false
-                )
-            }.onFailure {
-                Timber.w(it, "No se pudo pedir un visitorData fresco")
-            }.getOrNull()?.also { cachedAnonymousVisitorData = it }
-                ?: run { visitorDataFailedAtMs = System.currentTimeMillis(); null }
+    private val anonymousSessions = AnonymousSessions(
+        fetch = { askForVisitorData() ?: visitorDataViaNewPipe() },
+        log = { DiagnosticsLog.event("YouTube", it) },
+    )
+
+    private val sessionClient by lazy {
+        okHttpClient.newBuilder().callTimeout(SESSION_CALL_TIMEOUT_SEC, TimeUnit.SECONDS).build()
+    }
+
+    fun anonymousSession(): AnonymousSessions.Session? = anonymousSessions.current()
+
+    fun anonymousVisitorData(): String? = anonymousSessions.current()?.visitorData
+
+    /** See [AnonymousSessions.replace]. Blocks while a new one is asked for. */
+    fun replaceAnonymousSession(number: Int): Boolean = anonymousSessions.replace(number)
+
+    fun isCurrentAnonymousSession(number: Int): Boolean = anonymousSessions.isCurrent(number)
+
+    /** One small request to the endpoint YouTube's own pages use. Null when the answer holds none. */
+    private fun askForVisitorData(): String? {
+        val profile = InnerTubeContexts.WEB
+        val request = Request.Builder()
+            .url(InnerTubeContexts.endpoint(profile, "visitor_id", includeKey = false))
+            .post(InnerTubeContexts.buildContext(profile).toString().toRequestBody("application/json".toMediaType()))
+            .apply { InnerTubeContexts.headers(profile).forEach { (name, value) -> header(name, value) } }
+            .build()
+        return sessionClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            runCatching { JSONObject(response.body.string()) }.getOrNull()
+                ?.optJSONObject("responseContext")
+                ?.optString("visitorData")
+                ?.takeIf { it.isNotBlank() }
         }
     }
 
-    @Volatile
-    private var visitorDataFailedAtMs = 0L
+    private fun visitorDataViaNewPipe(): String? {
+        ensureNewPipeInitialized()
+        val requestInfo = InnertubeClientRequestInfo.ofWebClient().apply {
+            clientInfo.clientVersion = YoutubeParsingHelper.getClientVersion()
+        }
+        return YoutubeParsingHelper.getVisitorDataFromInnertube(
+            requestInfo,
+            NewPipe.getPreferredLocalization(),
+            NewPipe.getPreferredContentCountry(),
+            YoutubeParsingHelper.getYouTubeHeaders(),
+            YoutubeParsingHelper.YOUTUBEI_V1_URL,
+            null,
+            false
+        )
+    }
 
     /**
      * Fetches the anonymous visitorData ahead of the first song (MusicService calls it in the
@@ -97,7 +120,8 @@ class PixelPlayPoTokenProvider @Inject constructor(
     }
 
     private companion object {
-        const val VISITOR_DATA_RETRY_MS = 30_000L
+        /** The first song waits for this answer. */
+        const val SESSION_CALL_TIMEOUT_SEC = 6L
     }
 
     override fun getWebClientPoToken(videoId: String): PoTokenResult? = try {

@@ -1,0 +1,6 @@
+# Local runtime data (SQLite DB + WAL files)
+data/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/

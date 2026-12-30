@@ -37,6 +37,7 @@ import com.theveloper.pixelplay.data.spotify.mirror.MirrorTestReport
 import com.theveloper.pixelplay.data.spotify.mirror.SpotifyMirror
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,11 +67,12 @@ class SpotifySharingDiagnosticsViewModel @Inject constructor(
 
     fun mirrorSummary(): String = mirror.diagnosticSummary()
 
-    fun test() {
+    /** [hidden]: the "hidden from Spotify Connect" experiment; when it passes it stays on until the app restarts. */
+    fun test(hidden: Boolean = false) {
         if (_running.value) return
         viewModelScope.launch {
             _running.value = true
-            _report.value = runCatching { mirror.runSelfTest() }.getOrNull()
+            _report.value = runCatching { mirror.runSelfTest(hidden) }.getOrNull()
             _running.value = false
         }
     }
@@ -79,18 +81,21 @@ class SpotifySharingDiagnosticsViewModel @Inject constructor(
         if (_feedRunning.value) return
         viewModelScope.launch {
             _feedRunning.value = true
-            val stages = runCatching { friendsRepository.diagnoseFeed() }
-                .getOrElse { listOf(FriendFeedDiagnosticStage("Friend feed", false, it.message ?: it.javaClass.simpleName)) }
-            _feedStages.value = stages
-            if (stages.lastOrNull()?.ok == true) {
-                runCatching { friendsRepository.refreshFeed() }
+            _feedStages.value = try {
+                friendsRepository.diagnoseFeed()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The type only: a message could quote an address with a token in it.
+                listOf(FriendFeedDiagnosticStage("Friend feed", false, e.javaClass.simpleName))
             }
+            friendsRepository.retryFeed()
             _feedRunning.value = false
         }
     }
 
     fun secretSummary(): String {
-        val s = webSession.secret()
+        val s = webSession.secrets().first()
         val source = when {
             webSession.manualSecret() != null -> "manual"
             s == WebPlayerSecret.BUNDLED -> "bundled"
@@ -130,7 +135,8 @@ fun SpotifySharingDiagnosticsCard(viewModel: SpotifySharingDiagnosticsViewModel 
                 fontFamily = FontFamily.Monospace
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onClick = viewModel::test, enabled = !running) { Text("Test Spotify sharing") }
+                FilledTonalButton(onClick = { viewModel.test() }, enabled = !running) { Text("Test Spotify sharing") }
+                TextButton(onClick = { viewModel.test(hidden = true) }, enabled = !running) { Text("Test hidden sharing") }
                 if (running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             report?.let { r ->

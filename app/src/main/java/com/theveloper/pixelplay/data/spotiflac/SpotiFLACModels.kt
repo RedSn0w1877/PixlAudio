@@ -61,7 +61,8 @@ data class SpotiFLACCandidate(
     val durationMs: Long,
     val isrc: String? = null,
     val playable: Boolean = true,
-    val quality: String? = null
+    val quality: String? = null,
+    val explicit: Boolean = false
 )
 
 /**

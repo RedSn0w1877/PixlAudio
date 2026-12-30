@@ -131,6 +131,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -200,6 +201,9 @@ import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Notes
 
+/** Playback: the queue, the sound, then Tidal. */
+private const val TIDAL_ITEM = 2
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -208,6 +212,8 @@ fun SettingsCategoryScreen(
     navController: NavController,
     playerViewModel: PlayerViewModel,
     settingsViewModel: SettingsViewModel = hiltViewModel(),
+    /** Opened by the notice that Tidal needs a new sign-in: its tile is what the listener came for. */
+    toTidal: Boolean = false,
     onBackClick: () -> Unit
 ) {
     val category = SettingsCategory.fromId(categoryId) ?: return
@@ -368,6 +374,12 @@ fun SettingsCategoryScreen(
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
+    var goToTidal by rememberSaveable(toTidal) { mutableStateOf(toTidal) }
+    LaunchedEffect(goToTidal) {
+        if (!goToTidal) return@LaunchedEffect
+        lazyListState.scrollToItem(TIDAL_ITEM)
+        goToTidal = false
+    }
     
     val categoryTitle = stringResource(category.titleRes)
     val isLongTitle = categoryTitle.length > 13
@@ -505,6 +517,7 @@ fun SettingsCategoryScreen(
                                     },
                                     enabled = reclaimable > 0L
                                 )
+                                LosslessStreamCacheSettingsCard()
                             }
                         }
                     }
@@ -863,6 +876,11 @@ fun SettingsCategoryScreen(
                                 // Spatial audio (cloud-audio-spec §6.5): profile, cloud renders, prepare ahead, songs ready.
                                 SpatialAudioSettingsRows(navController = navController)
                             }
+                        }
+                    }
+                    item(key = "playback_remote_lossless", contentType = "settings_subsection") {
+                        Column {
+                            RemoteLosslessCatalogSettingsSection(onSignIn = { navController.navigateSafely(Screen.TidalLogin.route) })
                         }
                     }
                     item(key = "playback_headphones_volume", contentType = "settings_subsection") {

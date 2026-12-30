@@ -61,9 +61,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.theveloper.pixelplay.data.social.FriendFeedState
 import com.theveloper.pixelplay.data.social.FriendRow
 import com.theveloper.pixelplay.data.social.LeaderboardEntry
+import com.theveloper.pixelplay.data.social.web.FriendFeedState
 import com.theveloper.pixelplay.presentation.components.SmartImage
 import com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
@@ -82,7 +82,8 @@ import kotlinx.coroutines.delay
  *               playing-bars icon and "Live". The friend's 40 dp avatar overlaps the art's bottom-left by 14 dp, inside a 3 dp ring of
  *               the surface. Under it, 10 dp: name 14/20 medium, song 13/18 onSurfaceVariant, the time for a song that is not live.
  *   tiles       Same footprint: "See friends' Spotify" (tertiaryContainer, Clover4 decoration) when the feed is not connected, and
- *               "Invite a friend" (secondaryContainer, Cookie9) at the end of the row.
+ *               "Invite a friend" (secondaryContainer, Cookie9) at the end of the row. An outlined note tile says why nobody from
+ *               Spotify is there: still looking, nobody sharing, or no connection; each opens Friends, which says what to do.
  *   race card   28 dp corners, surfaceContainer, 16 dp padding. Alone: the week's total as a 40 sp wide-cut number in primary and the
  *               invite pill. With friends: up to [maxRows] rows; rank in the narrow cut (1st in primary), 36 dp avatar, name, minutes,
  *               then an 8 dp bar; bars grow from 0 with a soft spring, 60 ms apart.
@@ -107,7 +108,8 @@ val FriendCardWidth: Dp = 136.dp
 
 /**
  * Home's Friends block: the row of what friends play, then the week's race. [onSeeAll] opens the full Friends screen (settings,
- * everyone). Nothing is drawn for a listener who isn't signed in to Spotify.
+ * everyone). Nothing is drawn for a listener without any Spotify sign-in; with only the friend feed's, friends show and
+ * what needs the library's sign-in (the race, inviting) is replaced by one line.
  */
 @Composable
 fun FriendsHomeSection(
@@ -120,7 +122,7 @@ fun FriendsHomeSection(
     onInvite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.loaded || !state.signedIn) return
+    if (!state.loaded || !state.hasFriends) return
     val anyLive = state.friends.any { it.isLive }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HomeSectionHeader(
@@ -136,9 +138,10 @@ fun FriendsHomeSection(
             onOpenRow = onOpenRow,
             onOpenInSpotify = onOpenInSpotify,
             onConnectFeed = onConnectFeed,
-            onInvite = onInvite,
+            onInvite = onInvite.takeIf { state.signedIn },
+            onSeeAll = onSeeAll,
         )
-        WeekRaceCard(
+        if (!state.signedIn) SignInForRaceLine() else WeekRaceCard(
             entries = state.leaderboard,
             hasFriends = state.hasPixlFriends,
             maxRows = 3,
@@ -147,6 +150,17 @@ fun FriendsHomeSection(
             modifier = Modifier.padding(horizontal = Redesign.Gutter),
         )
     }
+}
+
+/** In the race's place while only the friend feed is signed in. */
+@Composable
+fun SignInForRaceLine(modifier: Modifier = Modifier) {
+    Text(
+        "Sign in to Spotify on the Spotify page to race your week and share what you play.",
+        style = RedesignType.Label,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = Redesign.Gutter),
+    )
 }
 
 /** Friends sideways, live ones first (the merge already orders them), then the connect and invite tiles. */
@@ -158,7 +172,9 @@ fun FriendsNowRow(
     onOpenRow: (FriendRow) -> Unit,
     onOpenInSpotify: (FriendRow) -> Unit,
     onConnectFeed: () -> Unit,
-    onInvite: () -> Unit,
+    /** Null: inviting isn't possible right now. */
+    onInvite: (() -> Unit)?,
+    onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -175,20 +191,30 @@ fun FriendsNowRow(
                 modifier = Modifier.animateItem(),
             )
         }
-        if (feed != FriendFeedState.CONNECTED) {
-            item(key = "connect", contentType = "friend_tile") {
+        when (feed) {
+            FriendFeedState.NOT_CONNECTED, FriendFeedState.EXPIRED -> item(key = "connect", contentType = "friend_tile") {
                 FriendsActionTile(
-                    title = if (feed == FriendFeedState.EXPIRED) "Sign in to Spotify again" else "See friends' Spotify",
-                    line = if (feed == FriendFeedState.EXPIRED) "to keep seeing them" else "what they play, live",
+                    title = if (feed == FriendFeedState.EXPIRED) "Sign in again" else "See friends' Spotify",
+                    line = if (feed == FriendFeedState.EXPIRED) "to see new songs" else "what they play, live",
                     icon = Icons.Rounded.GroupAdd,
                     tertiary = true,
                     onClick = onConnectFeed,
                 )
             }
-        } else if (friends.isEmpty()) {
-            item(key = "quiet", contentType = "friend_tile") { QuietTile() }
+            FriendFeedState.LOADING -> item(key = "note", contentType = "friend_tile") {
+                NoteTile("One moment", "Finding your friends.", onSeeAll)
+            }
+            FriendFeedState.NOBODY -> item(key = "note", contentType = "friend_tile") {
+                NoteTile("No Spotify friends yet", "Tap to see why.", onSeeAll)
+            }
+            FriendFeedState.UNREACHABLE -> item(key = "note", contentType = "friend_tile") {
+                NoteTile("Can't reach Spotify", "Trying again.", onSeeAll)
+            }
+            FriendFeedState.CONNECTED -> if (friends.isEmpty()) item(key = "note", contentType = "friend_tile") {
+                NoteTile("All quiet", "Friends show up here as they listen.", onSeeAll)
+            }
         }
-        item(key = "invite", contentType = "friend_tile") {
+        if (onInvite != null) item(key = "invite", contentType = "friend_tile") {
             FriendsActionTile(
                 title = "Invite a friend",
                 line = "race your minutes",
@@ -213,17 +239,18 @@ fun FriendNowCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    val song = listOfNotNull(row.title, row.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val song = FriendsFormat.song(row.title, row.artist, row.isLive)
     val description = buildString {
         append(row.name)
-        append(if (row.isLive) " is listening to " else " listened to ")
+        if (row.title == null) append(", ") else append(if (row.isLive) " is listening to " else " listened to ")
         append(song)
     }
     Box(modifier.width(width)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
+                // Small corners at the bottom: the last line of text reaches both edges, and a bigger radius cuts its first letter.
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                 .combinedClickable(
                     role = Role.Button,
                     onClick = onOpen,
@@ -339,7 +366,8 @@ private fun FriendsActionTile(
             .background(container)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).offset(x = 34.dp, y = (-30).dp).size(112.dp).clip(shape).background(deco))
+        // Ends above the title (two lines of it start 58 dp down), which has the same dark colour.
+        Box(Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = (-36).dp).size(92.dp).clip(shape).background(deco))
         Box(
             Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).clip(CircleShape).background(content),
             contentAlignment = Alignment.Center,
@@ -353,9 +381,9 @@ private fun FriendsActionTile(
     }
 }
 
-/** The feed is connected and nobody has played anything lately. */
+/** Says in a few words why nobody from Spotify is in the row; a tap opens Friends, where there is room for the rest. */
 @Composable
-private fun QuietTile() {
+private fun NoteTile(title: String, line: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val sunny = MaterialShapes.Sunny.toShape()
     Column(
@@ -364,13 +392,14 @@ private fun QuietTile() {
             .aspectRatio(1f)
             .clip(CardShape)
             .border(1.dp, scheme.outlineVariant, CardShape)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(Modifier.size(32.dp).clip(sunny).background(scheme.surfaceContainerHighest))
+        Box(Modifier.size(28.dp).clip(sunny).background(scheme.surfaceContainerHighest))
         Column {
-            Text("All quiet", style = NameText, color = scheme.onSurface)
-            Text("Friends show up here as they listen.", style = SongText, color = scheme.onSurfaceVariant, maxLines = 3)
+            Text(title, style = NameText, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(line, style = SongText, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }

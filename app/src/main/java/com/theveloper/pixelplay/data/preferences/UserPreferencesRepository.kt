@@ -246,6 +246,7 @@ class UserPreferencesRepository @Inject constructor(
         val KEEP_PLAYING_IN_BACKGROUND = booleanPreferencesKey("keep_playing_in_background")
         val IS_CROSSFADE_ENABLED = booleanPreferencesKey("is_crossfade_enabled")
         val HI_FI_MODE_ENABLED = booleanPreferencesKey("hi_fi_mode_enabled")
+        val LOSSLESS_STREAM_CACHE_CAP_GB = intPreferencesKey("lossless_stream_cache_cap_gb")
         val TAIS_VOCAL_ATTENUATION = floatPreferencesKey("tais_vocal_attenuation")
         val TAIS_ROFORMER_BASE_URL = stringPreferencesKey("tais_roformer_base_url")
         val TAIS_ROFORMER_API_NAME = stringPreferencesKey("tais_roformer_api_name")
@@ -552,7 +553,7 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     val hiFiModeEnabledFlow: Flow<Boolean> =
-        pref { it[PreferencesKeys.HI_FI_MODE_ENABLED] ?: false }
+        pref { it[PreferencesKeys.HI_FI_MODE_ENABLED] ?: true }
 
     suspend fun setHiFiModeEnabled(enabled: Boolean) {
         dataStore.edit { it[PreferencesKeys.HI_FI_MODE_ENABLED] = enabled }
@@ -1850,6 +1851,18 @@ suspend fun markDirectoryRulesVersionApplied(version: Int) {
 
     suspend fun setAlbumArtCacheLimitMb(limitMb: Int) {
         dataStore.edit { it[PreferencesKeys.ALBUM_ART_CACHE_LIMIT_MB] = limitMb.coerceIn(50, 1500) }
+    }
+
+    val losslessStreamCacheCapGbFlow: Flow<Int> =
+        pref {
+            com.theveloper.pixelplay.data.cache.LosslessStreamCacheCap
+                .fromGigabytes(it[PreferencesKeys.LOSSLESS_STREAM_CACHE_CAP_GB])
+                .gigabytes
+        }
+
+    suspend fun setLosslessStreamCacheCapGb(gigabytes: Int) {
+        val valid = com.theveloper.pixelplay.data.cache.LosslessStreamCacheCap.fromGigabytes(gigabytes)
+        dataStore.edit { it[PreferencesKeys.LOSSLESS_STREAM_CACHE_CAP_GB] = valid.gigabytes }
     }
 
     /** Whether tapping the player sheet background closes it. Defaults to false to avoid accidental dismissal. */

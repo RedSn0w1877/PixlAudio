@@ -19,11 +19,17 @@ object CloudStreamUris {
         """^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/([a-z]+)/([^/?#]+)"""
     )
 
+    /** Una canción guardada en este teléfono por `AudioCacheManager`: `<id de Spotify>.<extensión>`. */
+    private val LOCAL_COPY = Regex(
+        """^file://.*/(?:files/downloads|cache/audio_cache)/([A-Za-z0-9]{22})\.[A-Za-z0-9]+$"""
+    )
+
     /**
-     * Devuelve la URI canónica (`spotify://<id>`) si [uri] es una URL del proxy local;
-     * si no, la deja intacta.
+     * Devuelve la URI canónica (`spotify://<id>`) si [uri] es una URL del proxy local o el archivo de
+     * una canción guardada, que puede cambiar de nombre o de carpeta; si no, la deja intacta.
      */
     fun canonicalize(uri: String): String {
+        LOCAL_COPY.find(uri)?.let { return "spotify://${it.groupValues[1]}" }
         val match = LOOPBACK_PROXY_URL.find(uri) ?: return uri
         val scheme = match.groupValues[1]
         val id = match.groupValues[2]

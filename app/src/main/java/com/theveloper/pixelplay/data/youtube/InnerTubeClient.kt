@@ -63,7 +63,9 @@ data class YouTubePlayerResponse(
      * [InnerTubeClient.fetchPlayer], caso WEB_REMIX con cookie). Sin él, un enlace que
      * necesitó poToken para conseguirse puede seguir sirviendo un 403 al descargarlo.
      */
-    val streamingPoToken: String? = null
+    val streamingPoToken: String? = null,
+    /** Which anonymous identity asked ([AnonymousSessions.Session.number]); null for a request with an account. */
+    val session: Int? = null
 ) {
     val isPlayable: Boolean get() = status.equals("OK", ignoreCase = true)
 }
@@ -196,8 +198,9 @@ class InnerTubeClient @Inject constructor(
         // es que faltara la cuenta, es que sin visitorData la petición parece un robot.
         // Justo eso tiraba a VISIONOS, que es el único cliente cuyo audio no necesita
         // PoToken (y por tanto el único que no llega recortado a ~53 s).
+        val session = if (poToken == null) poTokenProvider.anonymousSession() else null
         val visitorData = poToken?.visitorData
-            ?: poTokenProvider.anonymousVisitorData()
+            ?: session?.visitorData
             ?: authManager.currentVisitorData()
 
         val body = InnerTubeContexts.buildContext(profile, visitorData).apply {
@@ -263,9 +266,15 @@ class InnerTubeClient @Inject constructor(
             status = status,
             reason = reason,
             formats = formats,
-            streamingPoToken = poToken?.streamingDataPoToken
+            streamingPoToken = poToken?.streamingDataPoToken,
+            session = session?.number?.takeIf { cookie == null }
         )
     }
+
+    /** Audio asked for with identity [session] was turned down: see [AnonymousSessions.replace]. Blocks. */
+    fun replaceAnonymousSession(session: Int): Boolean = poTokenProvider.replaceAnonymousSession(session)
+
+    fun isCurrentAnonymousSession(session: Int): Boolean = poTokenProvider.isCurrentAnonymousSession(session)
 
     // ─── Historial de YouTube Music ────────────────────────────────────
 

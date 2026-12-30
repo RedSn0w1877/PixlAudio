@@ -33,7 +33,9 @@ import androidx.work.WorkManager
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.tais.TaisInstrumentalIndex
 import com.theveloper.pixelplay.data.worker.StemSeparatorWorker
+import com.theveloper.pixelplay.data.worker.worthTelling
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Lyrics availability is independent of stem separation, including its offline playback action. */
@@ -50,7 +52,7 @@ fun InstrumentalRenderAction(
     val context = LocalContext.current
     val workManager = remember(context) { WorkManager.getInstance(context) }
     val workFlow = remember(song.id) {
-        workManager.getWorkInfosByTagFlow(StemSeparatorWorker.uniqueWorkName(song.id))
+        workManager.getWorkInfosByTagFlow(StemSeparatorWorker.uniqueWorkName(song.id)).map { it.worthTelling() }
     }
     val jobs by workFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeJob = jobs.firstOrNull { !it.state.isFinished }

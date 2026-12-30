@@ -592,6 +592,9 @@
     <string name="accounts_action_coming_soon">Segera hadir</string>
     <string name="accounts_action_open_service">Buka Layanan</string>
     <string name="accounts_logging_out_status">Keluar…</string>
+    <string name="accounts_log_out_of_service">Keluar dari %1$s</string>
+    <string name="accounts_log_out_ask_title">Keluar dari %1$s?</string>
+    <string name="accounts_log_out_ask_body">Lagu dan playlist yang Anda impor akan dihapus dari PixlAudio, termasuk tanda suka dan liriknya. Akun %1$s Anda tidak berubah.</string>
     <string name="accounts_no_linked_title">Belum ada akun tertaut</string>
     <string name="accounts_no_linked_subtitle">Hubungkan penyedia untuk mengelolanya dari layar ini.</string>
     <string name="accounts_connect_service">Hubungkan %1$s</string>

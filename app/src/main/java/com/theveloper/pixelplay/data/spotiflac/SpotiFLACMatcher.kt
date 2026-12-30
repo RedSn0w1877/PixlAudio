@@ -20,11 +20,10 @@ object SpotiFLACMatcher {
     /** Maximum allowed duration difference (ms) when ISRCs match. */
     const val MAX_ISRC_DURATION_DELTA_MS = 20_000L
 
-    private val VARIANT_MARKERS = listOf(
-        "live", "remix", "karaoke", "instrumental", "acoustic",
-        "sped up", "slowed", "nightcore", "demo", "commentary"
-    )
+    /** Duration difference (ms) allowed where the evidence is thinner: both ISRCs known and different, or an Atmos edition. */
+    const val MAX_STRICT_DURATION_DELTA_MS = 3_000L
 
+    private val ARTIST_SEPARATORS = Regex("""\s*(?:[,;&/+]|\b(?:feat|ft|featuring|with|and|x)\b\.?)\s*""", RegexOption.IGNORE_CASE)
     private val NON_ALPHANUMERIC_REGEX = Regex("[^a-z0-9\\s]+")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
@@ -75,18 +74,16 @@ object SpotiFLACMatcher {
         val cTitle = cleanString(candidate.title)
         if (qTitle.isEmpty() || cTitle.isEmpty()) return null
 
-        // Guard against unwanted variant mismatches (e.g. Live/Remix/Instrumental when original isn't).
-        for (marker in VARIANT_MARKERS) {
-            val queryHas = containsWordSequence(qTitle, marker)
-            val candHas = containsWordSequence(cTitle, marker)
-            if (queryHas != candHas) return null
-        }
+        // Another recording (live, remix, a re-recording, a song whose title merely contains this one) is no match.
+        if (!RecordingTitle.sameRecording(query.title, candidate.title)) return null
 
         // Duration guard for metadata-only matches.
         var durationScore = 10
         if (query.durationMs > 0 && candidate.durationMs > 0) {
             val delta = abs(query.durationMs - candidate.durationMs)
-            if (delta > MAX_METADATA_DURATION_DELTA_MS) return null
+            // Two different ISRCs can still be one recording (a reissue), but then the lengths agree.
+            val allowed = if (queryIsrc != null && candidateIsrc != null) MAX_STRICT_DURATION_DELTA_MS else MAX_METADATA_DURATION_DELTA_MS
+            if (delta > allowed) return null
             durationScore = when {
                 delta <= 1_500L -> 30
                 delta <= 3_000L -> 24
@@ -95,9 +92,9 @@ object SpotiFLACMatcher {
             }
         }
 
-        val titleScore = similarityScore(qTitle, cTitle, maxPoints = 45)
-        if (titleScore < 25) return null
+        val titleScore = if (qTitle == cTitle) 45 else 43
 
+        if (!shareAnArtist(query.artist, candidate.artist)) return null
         val qArtist = cleanString(query.artist)
         val cArtist = cleanString(candidate.artist)
         val artistScore = similarityScore(qArtist, cArtist, maxPoints = 35)
@@ -123,7 +120,7 @@ object SpotiFLACMatcher {
     }
 
     /**
-     * Picks the highest-scoring acceptable candidate from [candidates].
+     * Picks the highest-scoring acceptable candidate from [candidates]. Of two that score the same, the uncensored one.
      */
     fun selectBestCandidate(
         candidates: List<SpotiFLACCandidate>,
@@ -133,7 +130,7 @@ object SpotiFLACMatcher {
         var bestScore = Int.MIN_VALUE
         for (candidate in candidates) {
             val score = scoreCandidate(candidate, query) ?: continue
-            if (score > bestScore) {
+            if (score > bestScore || (score == bestScore && candidate.explicit && best?.explicit != true)) {
                 bestScore = score
                 best = candidate
             }
@@ -141,11 +138,36 @@ object SpotiFLACMatcher {
         return best
     }
 
-    private fun containsWordSequence(haystack: String, needle: String): Boolean {
-        val paddedHaystack = " $haystack "
-        val paddedNeedle = " $needle "
-        return paddedHaystack.contains(paddedNeedle)
+    /**
+     * [selectBestCandidate] for an Atmos edition. Catalogues give those their own ISRC, so they are often found by name
+     * only: it must be the very recording asked for, not one that merely scores well.
+     */
+    fun selectSameRecording(
+        candidates: List<SpotiFLACCandidate>,
+        query: SpotiFLACTrackQuery,
+        fallbackDurationMs: Long = 0L,
+    ): SpotiFLACCandidate? {
+        val lengthMs = query.durationMs.takeIf { it > 0L } ?: fallbackDurationMs
+        return selectBestCandidate(
+            candidates.filter { candidate ->
+                scoreCandidate(candidate, query) == EXACT_ISRC_SCORE ||
+                    lengthMs <= 0L || candidate.durationMs <= 0L ||
+                    abs(lengthMs - candidate.durationMs) <= MAX_STRICT_DURATION_DELTA_MS
+            },
+            query,
+        )
     }
+
+    /** At least one credited name is on both sides ("Drake Tribute Band" is not Drake). */
+    private fun shareAnArtist(a: String, b: String): Boolean {
+        val names = artistNames(a)
+        return artistNames(b).any { it in names }
+    }
+
+    private fun artistNames(credit: String): Set<String> =
+        (credit.split(ARTIST_SEPARATORS) + credit)
+            .map { cleanString(it).removePrefix("the ").replace(" ", "") }
+            .filterTo(HashSet()) { it.isNotEmpty() }
 
     private fun similarityScore(lhs: String, rhs: String, maxPoints: Int): Int {
         if (lhs.isEmpty() || rhs.isEmpty()) return 0

@@ -220,6 +220,17 @@ interface SpotifyApiService {
     ): Response<ResponseBody>
 
     /**
+     * Saves something to the signed-in user's library by its URI (`PUT /me/library`; for a playlist
+     * `playlist-modify-public` is enough). Spotify has no "delete playlist": one its owner deleted has only left their
+     * library, and saving it again brings the same one back.
+     */
+    @PUT("v1/me/library")
+    suspend fun saveToLibrary(
+        @Header("Authorization") authorization: String,
+        @Query("uris") uris: String
+    ): Response<ResponseBody>
+
+    /**
      * Any playlist's metadata. Since February 2026 another user's playlist returns metadata only
      * (no items), which is all a status needs.
      */

@@ -24,6 +24,10 @@
     <exclude domain="sharedpref" path="cloud_studio_secrets.xml"/>
     <exclude domain="sharedpref" path="cloud_studio_settings.xml"/>
 
+    <!-- Private Remote Lossless Catalog: broker endpoint and encrypted invite token stay on this phone only. -->
+    <exclude domain="sharedpref" path="remote_lossless_catalog_secrets.xml"/>
+    <exclude domain="sharedpref" path="remote_lossless_catalog_settings.xml"/>
+
     <!-- Spatial audio: the downloaded renders (gigabytes of FLAC, fetched again from the shared library when wanted)
          and the library's own bookkeeping stay on this phone only. -->
     <exclude domain="file" path="cloud_audio/"/>
@@ -35,6 +39,12 @@
     <exclude domain="sharedpref" path="spotify_prefs_plain.xml"/>
     <exclude domain="sharedpref" path="youtube_auth_prefs.xml"/>
     <exclude domain="sharedpref" path="youtube_auth_prefs_plain.xml"/>
+
+    <!-- Friends: the Spotify web sign-in (same rule as the sessions above), and what friends played last. -->
+    <exclude domain="sharedpref" path="spotify_web_session.xml"/>
+    <exclude domain="sharedpref" path="spotify_web_session_plain.xml"/>
+    <exclude domain="file" path="friends_feed.json"/>
+    <exclude domain="file" path="friends_feed_details.json"/>
 
     <!-- The music brain (docs/brain-spec.md, 12.2): the saved Home plan and the Home rows are caches that a plan made on this phone replaces, so
          they are not backed up. The brain's database (brain.db, the plays and the salt) is the listener's own and goes with the app's data;

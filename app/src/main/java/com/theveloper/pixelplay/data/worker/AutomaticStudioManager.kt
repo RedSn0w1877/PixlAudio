@@ -133,7 +133,7 @@ class AutomaticStudioManager @Inject constructor(
                 // Recheck battery/thermal/cache availability while the process is alive, but only when
                 // a scan could actually start something (not while music plays, the app is on screen or
                 // both switches are off).
-                if (AutomaticStudioPolicy.shouldPoll(anyEnabled.value, PlaybackActivityTracker.isPlaybackActive, visible)) {
+                if (AutomaticStudioPolicy.shouldPoll(anyEnabled.value, PlaybackActivityTracker.isPlaybackWanted, visible)) {
                     requestScan()
                 }
             }
@@ -227,7 +227,7 @@ class AutomaticStudioManager @Inject constructor(
 
     private suspend fun scan() {
         val enabled = lyricsEnabled || instrumentalsEnabled
-        val playbackActive = PlaybackActivityTracker.isPlaybackActive
+        val playbackActive = PlaybackActivityTracker.isPlaybackWanted
         if (!AutomaticStudioPolicy.scanNeedsWorkQuery(enabled, playbackActive, visible, automaticMayBeRunning)) {
             // Nothing to schedule and no automatic job to clean up: don't touch WorkManager at all.
             _status.value = when {
@@ -381,6 +381,8 @@ class AutomaticStudioManager @Inject constructor(
         val songId = info.tags.firstOrNull { it.startsWith(AUTO_SONG_TAG_PREFIX) }?.removePrefix(AUTO_SONG_TAG_PREFIX) ?: return
         val deferred = info.state == WorkInfo.State.CANCELLED || info.outputData.getBoolean(OUTPUT_AUTOMATIC_DEFERRED, false)
         val timedOut = info.outputData.getBoolean(OUTPUT_AUTOMATIC_TIMED_OUT, false)
+        // Not for heat or battery: there the budget is the brake.
+        if (deferred && !timedOut && (visible || PlaybackActivityTracker.isPlaybackWanted)) budget.giveBack(System.currentTimeMillis())
         val failed = info.state == WorkInfo.State.FAILED || info.outputData.getString(TaisStudioWorker.OUTPUT_OUTCOME) == TaisStudioWorker.OUTCOME_FAILED
         val delay = when {
             timedOut -> AutomaticStudioPolicy.TIMEOUT_COOLDOWN_MS

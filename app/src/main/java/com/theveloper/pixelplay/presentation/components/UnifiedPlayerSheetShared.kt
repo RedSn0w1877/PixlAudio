@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.size.Size
+import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.ui.util.fastCoerceIn
@@ -186,7 +188,7 @@ internal fun MiniPlayerContentInternal(
             key(song.id) {
                 SmartImage(
                     model = albumArtModel,
-                    contentDescription = "Carátula de ${song.title}",
+                    contentDescription = stringResource(R.string.common_album_art_for_title, song.title),
                     shape = artShape,
                     targetSize = Size(150, 150),
                     modifier = Modifier.size(48.dp),
@@ -277,7 +279,7 @@ internal fun MiniPlayerContentInternal(
         ) {
             Icon(
                 imageVector = Icons.Rounded.SkipPrevious,
-                contentDescription = "Anterior",
+                contentDescription = stringResource(R.string.common_previous_track),
                 tint = scheme.onPrimaryContainer,
                 modifier = Modifier.size(24.dp)
             )
@@ -314,7 +316,7 @@ internal fun MiniPlayerContentInternal(
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                    contentDescription = stringResource(if (isPlaying) R.string.common_pause else R.string.common_play),
                     tint = scheme.onPrimary,
                     modifier = Modifier.size(22.dp)
                 )
@@ -337,7 +339,7 @@ internal fun MiniPlayerContentInternal(
         ) {
             Icon(
                 imageVector = Icons.Rounded.SkipNext,
-                contentDescription = "Siguiente",
+                contentDescription = stringResource(R.string.common_next_track),
                 tint = scheme.onPrimaryContainer,
                 modifier = Modifier.size(26.dp)
             )

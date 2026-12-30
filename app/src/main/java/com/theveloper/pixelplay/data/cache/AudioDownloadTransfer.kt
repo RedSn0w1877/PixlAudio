@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.cache
 
+import com.theveloper.pixelplay.data.stream.PROXY_PURPOSE_ASKED
 import com.theveloper.pixelplay.data.stream.PROXY_PURPOSE_DOWNLOAD
 import com.theveloper.pixelplay.data.stream.PROXY_PURPOSE_HEADER
 import java.io.File
@@ -10,6 +11,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -90,12 +92,16 @@ internal object AudioDownloadTransfer {
      * [resumable]: [pending] is a stable path for this song, kept when the transfer fails, so the
      * next attempt (the worker retries up to four times) asks only for the bytes still missing
      * instead of the whole song again. Without it, a failure deletes [pending] as before.
+     *
+     * [asked]: somebody waits for this one, so the local proxy doesn't put it off.
      */
     suspend fun fetch(
         client: OkHttpClient,
         url: String,
         pending: File,
         resumable: Boolean = false,
+        headers: Map<String, String> = emptyMap(),
+        asked: Boolean = false,
         onProgress: (percent: Int) -> Unit = {}
     ): String? {
         if (resumable) {
@@ -103,14 +109,14 @@ internal object AudioDownloadTransfer {
             val part = info.takeIf { it.isFile }?.let { runCatching { PartInfo.decode(it.readText()) }.getOrNull() }
             val have = if (pending.isFile) pending.length() else 0L
             if (part != null && have > 0L && have < part.totalBytes) {
-                transfer(client, url, pending, resume = part to have, onProgress = onProgress)?.let { return it.contentType }
+                transfer(client, url, pending, resume = part to have, headers = headers, asked = asked, onProgress = onProgress)?.let { return it.contentType }
                 // The server answered with another file: start over, once, from the first byte.
                 discardPart(pending)
             } else if (part == null || have >= part.totalBytes) {
                 discardPart(pending)
             }
         }
-        return transfer(client, url, pending, resume = null, resumable = resumable, onProgress = onProgress)?.contentType
+        return transfer(client, url, pending, resume = null, resumable = resumable, headers = headers, asked = asked, onProgress = onProgress)?.contentType
     }
 
     private class Done(val contentType: String?)
@@ -122,15 +128,21 @@ internal object AudioDownloadTransfer {
         pending: File,
         resume: Pair<PartInfo, Long>?,
         resumable: Boolean = true,
+        headers: Map<String, String> = emptyMap(),
+        asked: Boolean = false,
         onProgress: (percent: Int) -> Unit
     ): Done? =
         suspendCancellableCoroutine { continuation ->
-            // The purpose header lets the proxy's stream-start timings count this as a
-            // download, not as the player; the proxy never forwards it upstream.
+            val isLoopback = url.toHttpUrlOrNull()?.host == "127.0.0.1"
+            // The purpose header lets the local proxy's stream-start timings count this as a
+            // download, not as the player; never send it to external CDNs/storage hosts.
             val call = client.newCall(
                 Request.Builder().url(url)
-                    .header(PROXY_PURPOSE_HEADER, PROXY_PURPOSE_DOWNLOAD)
-                    .apply { resume?.let { (_, have) -> header("Range", "bytes=$have-") } }
+                    .apply {
+                        if (isLoopback) header(PROXY_PURPOSE_HEADER, if (asked) PROXY_PURPOSE_ASKED else PROXY_PURPOSE_DOWNLOAD)
+                        headers.forEach { (name, value) -> header(name, value) }
+                        resume?.let { (_, have) -> header("Range", "bytes=$have-") }
+                    }
                     .build()
             )
             continuation.invokeOnCancellation { call.cancel() }

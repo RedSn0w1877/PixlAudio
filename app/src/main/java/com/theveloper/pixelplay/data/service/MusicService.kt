@@ -583,6 +583,8 @@ class MusicService : MediaLibraryService() {
             oldPlayer.removeListener(playerListener)
             session.player = player
             player.addListener(playerListener)
+            // The new player only reports changes; what it does already has to be asked.
+            PlaybackActivityTracker.setPlaybackWanted(player.hasForegroundPlaybackIntent())
             nextStreamWarmupJob?.cancel()
             nextStreamWarmupJob = null
             nextStreamWarmupKey = null
@@ -1775,8 +1777,11 @@ class MusicService : MediaLibraryService() {
                     isConnectSession = connectSessionPlayer != null
                 )
                 engine.setNextItemPreload(depth >= 1)
-                val candidates = upcoming.take(depth).filterNotNull()
-                    .filter { audioCacheManager.getPlayableFile(it) == null }
+                val candidates = upcoming.take(depth).filterNotNull().filter { id ->
+                    // A kept copy only spares the lookup when it is what will play.
+                    val copy = audioCacheManager.getPlayableFileEntry(id)
+                    copy == null || (!copy.isFinal && spotifyStreamProxy.isLosslessResolverActive())
+                }
                 spotifyStreamProxy.prefetchStreamUrls(candidates)
                 // Re-check during long songs: the network may change, and an expired URL is
                 // resolved again before the actual transition; cache hits do no network IO.
@@ -1821,8 +1826,13 @@ class MusicService : MediaLibraryService() {
             }
             val conditions = withContext(Dispatchers.IO) { streamNetworkConditions.current() }
             if (!com.theveloper.pixelplay.data.stream.StreamPrefetchPolicy.allowsListeningCache(conditions)) return@launch
-            audioCacheManager.maybeAutoCache(songId)
+            // Lossless streams are cached automatically in the bounded Media3 LRU LosslessStreamCache;
+            // skip duplicating them into the legacy AudioCacheManager auto-cache folder.
+            if (!spotifyStreamProxy.isLosslessStreamCached(songId)) {
+                audioCacheManager.maybeAutoCache(songId)
+            }
             if (nextId != null &&
+                !spotifyStreamProxy.isLosslessStreamCached(nextId) &&
                 com.theveloper.pixelplay.data.stream.StreamPrefetchPolicy.allowsFullNextSongCache(conditions)
             ) {
                 audioCacheManager.maybeAutoCache(nextId)
@@ -1840,37 +1850,53 @@ class MusicService : MediaLibraryService() {
         PlayerTransport.ensurePrepared(engine.masterPlayer)
     }
 
-    /** A song failed: move on to the next one (a few times at most), or stop with the player pausable. */
-    private fun recoverFromPlaybackError(): Boolean {
-        if (isPlaybackUnloadInProgress || connectSessionPlayer != null) return false
+    /**
+     * A song failed: prepare it again when that can help, move on to the next one (a few times at most), or stop with
+     * the player pausable. Null when this phone's player isn't what plays.
+     */
+    private fun recoverFromPlaybackError(error: PlaybackException): PlaybackErrorSkipPolicy.Decision? {
+        // Asked first and always: a refused address must be forgotten whatever happens next.
+        val newSource = engine.canRecoverSource(error)
+        if (isPlaybackUnloadInProgress || connectSessionPlayer != null) return null
         val player = engine.masterPlayer
         val decision = playbackErrorSkipPolicy.onError(
             nowMs = SystemClock.elapsedRealtime(),
             hasNext = player.hasNextMediaItem(),
             mediaId = player.currentMediaItem?.mediaId,
-            positionMs = player.currentPosition
+            positionMs = player.currentPosition,
+            newSource = newSource,
+            index = player.currentMediaItemIndex,
+            wanted = player.playWhenReady,
+            // A file on the phone doesn't need one.
+            online = engine.hasNetwork() || spotifyIdOf(player.currentMediaItem) == null,
         )
-        return when (decision) {
+        when (decision) {
             PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT -> {
-                // Lost the stream mid-song: prepare again, playback resumes from the same spot.
-                Timber.tag(TAG).w("Playback error mid-song: retrying in place")
+                // Lost the stream: prepare again, playback resumes from the same spot.
+                Timber.tag(TAG).w("Playback error: retrying in place (new source: %s)", newSource)
                 player.prepare()
-                false
             }
             PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT -> {
                 Timber.tag(TAG).w("Playback error: skipping to the next song")
                 player.seekToNextMediaItem()
                 player.prepare()
-                true
+                playbackErrorSkipPolicy.onSkipped(player.currentMediaItem?.mediaId)
             }
             PlaybackErrorSkipPolicy.Decision.STOP -> {
                 Timber.tag(TAG).w("Playback error: stopping; the play button retries")
                 // Not "wants to play" any more, so play in the app, the notification or on a
                 // watch is a real state change that re-prepares the song.
                 player.playWhenReady = false
-                false
+                // The queue ran on because of the failures, not because anybody wanted it to.
+                playbackErrorSkipPolicy.takeWayBack()?.let { spot ->
+                    if (spot.index in 0 until player.mediaItemCount && player.getMediaItemAt(spot.index).mediaId == spot.mediaId) {
+                        player.seekTo(spot.index, spot.positionMs)
+                    }
+                }
             }
+            PlaybackErrorSkipPolicy.Decision.LEAVE -> Timber.tag(TAG).w("Playback error while nobody waits; the play button retries")
         }
+        return decision
     }
 
     private val blockedSkipGuard = com.theveloper.pixelplay.data.blocking.BlockedSkipGuard()
@@ -1961,7 +1987,7 @@ class MusicService : MediaLibraryService() {
             PlaybackActivityTracker.setPlaybackActive(isPlaying)
             if (isPlaying) {
                 automaticStudioManager.onSongChanged(player.currentMediaItem?.mediaId)
-                playbackErrorSkipPolicy.onPlaybackStarted()
+                playbackErrorSkipPolicy.onPlaybackStarted(SystemClock.elapsedRealtime())
             }
             updateNextStreamPrefetch()
             syncLocalListeningStatsFromPlayer(player)
@@ -1986,9 +2012,12 @@ class MusicService : MediaLibraryService() {
         override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
             instrumentalCrossfadeController.onPlaybackParametersChanged(playbackParameters)
             spatialSwap.onPlaybackParametersChanged(playbackParameters)
+            listeningShare.onPlayer(mediaSession?.player ?: engine.masterPlayer)
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Also while the saved queue is still being read: whoever holds a lot of memory lets go now.
+            PlaybackActivityTracker.setPlaybackWanted((mediaSession?.player ?: engine.masterPlayer).shouldKeepServiceForPlayback())
             // While a Spotify Connect device plays, the reported playWhenReady is the device's: the
             // local instrumental shadow must not start playing on the phone.
             instrumentalCrossfadeController.onPlayWhenReadyChanged(playWhenReady && connectSessionPlayer == null)
@@ -2024,6 +2053,7 @@ class MusicService : MediaLibraryService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            PlaybackActivityTracker.setPlaybackWanted((mediaSession?.player ?: engine.masterPlayer).hasForegroundPlaybackIntent())
             updateNextStreamPrefetch()
             // Stage 5: the audio measurement never competes with a stall of the listener's playback.
             audioMeasurer.onStall(playbackState == Player.STATE_BUFFERING && (mediaSession?.player ?: engine.masterPlayer).playWhenReady)
@@ -2240,7 +2270,12 @@ class MusicService : MediaLibraryService() {
             if (failedEnginePick) currentMediaItem?.mediaId?.let(autoplayController::onItemFailed)
             // A failed stream used to leave a silent IDLE player behind (and a mini player with
             // dead buttons). Move on to the next song, or stop in a state the play button restarts.
-            val skippedToNext = recoverFromPlaybackError()
+            val recovery = recoverFromPlaybackError(error)
+            val skippedToNext = recovery == PlaybackErrorSkipPolicy.Decision.SKIP_TO_NEXT
+            // Still the same play.
+            if (recovery == PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT) brainPendingErrorEnd = false
+            val isGeneralTrouble = playbackErrorSkipPolicy.isGeneralTrouble
+            val isOnline = engine.hasNetwork()
             serviceScope.launch {
                 val trackTitle = currentMediaItem?.mediaMetadata?.title?.toString()
                     ?: currentMediaItem?.mediaId
@@ -2262,11 +2297,17 @@ class MusicService : MediaLibraryService() {
                 // The listener did not ask for this track: when the engine's pick fails and the next one
                 // plays, nothing is said. A player that stopped still says why.
                 if (failedEnginePick && skippedToNext) return@launch
-                val errorMessage = error.localizedMessage ?: error.message ?: "Unknown error"
-                val toastMessage = if (skippedToNext) {
-                    getString(R.string.player_playback_error_skipping, trackTitle)
-                } else {
-                    getString(R.string.player_playback_error, "$trackTitle ($errorMessage)")
+                // The same song is being fetched again; should that fail too, it is said then.
+                if (recovery == PlaybackErrorSkipPolicy.Decision.RETRY_CURRENT) return@launch
+                // Nobody was waiting for sound.
+                if (recovery == PlaybackErrorSkipPolicy.Decision.LEAVE) return@launch
+                // On the way to a song that is on the phone: said once, if there is none.
+                if (skippedToNext && !isOnline) return@launch
+                val toastMessage = when {
+                    skippedToNext -> getString(R.string.player_playback_error_skipping, trackTitle)
+                    !isOnline -> getString(R.string.player_playback_error_offline)
+                    isGeneralTrouble -> getString(R.string.player_playback_error_general)
+                    else -> getString(R.string.player_playback_error_stopped, trackTitle)
                 }
                 android.widget.Toast.makeText(this@MusicService, toastMessage, android.widget.Toast.LENGTH_LONG).show()
             }
@@ -2320,6 +2361,7 @@ class MusicService : MediaLibraryService() {
         stopStreamPreparation()
         listeningCacheJob?.cancel()
         PlaybackActivityTracker.setPlaybackActive(false)
+        PlaybackActivityTracker.setPlaybackWanted(false)
         musicHaptics.release()
         // release() drops the haptics callback without telling the engine, which is a singleton:
         // a stale "PCM wanted" would keep audio offload off in the next service instance even

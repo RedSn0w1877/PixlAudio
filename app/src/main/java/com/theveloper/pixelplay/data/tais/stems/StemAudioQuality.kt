@@ -1,6 +1,5 @@
 package com.theveloper.pixelplay.data.tais.stems
 
-import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -19,12 +18,7 @@ internal object StemAudioQuality {
         return (1f - vocalFraction * smoothBlend).coerceIn(0f, 1f)
     }
 
-    fun peakSafeGain(left: FloatArray, right: FloatArray, desiredGain: Float): Float {
-        var peak = 0f
-        for (index in left.indices) {
-            require(left[index].isFinite() && right[index].isFinite()) { "Non-finite rendered audio" }
-            peak = maxOf(peak, abs(left[index]), abs(right[index]))
-        }
-        return if (peak <= 1e-8f) 1f else min(desiredGain.coerceIn(0.5f, 2f), 0.98f / peak)
-    }
+    /** [desiredGain], as far as the song's highest [peak] leaves room for it. */
+    fun peakSafeGain(peak: Float, desiredGain: Float): Float =
+        if (peak <= 1e-8f) 1f else min(desiredGain.coerceIn(0.5f, 2f), 0.98f / peak)
 }

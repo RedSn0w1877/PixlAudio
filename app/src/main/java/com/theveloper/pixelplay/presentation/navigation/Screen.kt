@@ -12,8 +12,8 @@ sealed class Screen(val route: String) {
     object Plus : Screen("plus")
     object PlusLicenseDebug : Screen("plus_license_debug")
     object Accounts : Screen("settings_accounts")
-    object SettingsCategory : Screen("settings_category/{categoryId}") {
-        fun createRoute(categoryId: String) = "settings_category/$categoryId"
+    object SettingsCategory : Screen("settings_category/{categoryId}?toTidal={toTidal}") {
+        fun createRoute(categoryId: String, toTidal: Boolean = false) = "settings_category/$categoryId?toTidal=$toTidal"
     }
     object PaletteStyle : Screen("palette_style_settings")
     object Experimental : Screen("experimental_settings")
@@ -104,5 +104,7 @@ sealed class Screen(val route: String) {
     object SpotifyFriends : Screen("spotify_friends")
     /** Friends: Spotify's web sign-in, for the friend feed. */
     object SpotifyWebLogin : Screen("spotify_web_login")
+    /** Settings, Playback, Tidal: Tidal's own sign-in page. */
+    object TidalLogin : Screen("tidal_login")
 
 }

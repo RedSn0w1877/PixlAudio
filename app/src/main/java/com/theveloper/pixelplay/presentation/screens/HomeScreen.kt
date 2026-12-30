@@ -580,8 +580,8 @@ fun HomeScreen(
                 }
 
                 // Friends: what they play right now and the week's race (presentation/social/FriendsHome.kt). Draws nothing until
-                // the listener is signed in to Spotify.
-                if (friendsState.loaded && friendsState.signedIn) {
+                // the listener is signed in to Spotify, for the library or for the friend feed.
+                if (friendsState.loaded && friendsState.hasFriends) {
                     item(key = "home_friends", contentType = "home_friends") {
                         com.theveloper.pixelplay.presentation.social.FriendsHomeSection(
                             state = friendsState,

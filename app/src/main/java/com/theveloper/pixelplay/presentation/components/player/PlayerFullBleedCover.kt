@@ -62,6 +62,9 @@ private const val VIDEO_FADE_IN_MS = 450
 /** A paused cover player is released after this long (collapsed player, lyrics open, backgrounded). */
 private const val RELEASE_AFTER_MS = 15_000L
 
+/** With the app off screen it goes almost at once: Android allows a hidden process far less memory. */
+private const val RELEASE_HIDDEN_AFTER_MS = 500L
+
 /** No first frame this long after the video was asked to play: Developer mode says so. */
 private const val FIRST_FRAME_WATCHDOG_MS = 8_000L
 
@@ -230,12 +233,12 @@ private fun AnimatedCoverVideo(
     LaunchedEffect(songId, deviceBlock) { holder.onDeviceBlock(songId, deviceBlock) }
 
     var keepPlayer by remember { mutableStateOf(false) }
-    LaunchedEffect(shouldPlay, environmentOk) {
+    LaunchedEffect(shouldPlay, environmentOk, started) {
         when {
             shouldPlay -> keepPlayer = true
             !environmentOk -> keepPlayer = false
             else -> {
-                delay(RELEASE_AFTER_MS)
+                delay(if (started) RELEASE_AFTER_MS else RELEASE_HIDDEN_AFTER_MS)
                 keepPlayer = false
             }
         }

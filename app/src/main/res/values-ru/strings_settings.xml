@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">Скоро</string>
     <string name="accounts_action_open_service">Открыть сервис</string>
     <string name="accounts_logging_out_status">Выход…</string>
+    <string name="accounts_log_out_of_service">Выйти из %1$s</string>
+    <string name="accounts_log_out_ask_title">Выйти из %1$s?</string>
+    <string name="accounts_log_out_ask_body">Импортированные песни и плейлисты будут удалены из PixlAudio вместе с отметками «Нравится» и текстами. Ваш аккаунт %1$s не изменится.</string>
     <string name="accounts_no_linked_title">Пока нет подключённых аккаунтов</string>
     <string name="accounts_no_linked_subtitle">Подключите сервис, чтобы управлять им с этого экрана.</string>
     <string name="accounts_connect_service">Подключить %1$s</string>

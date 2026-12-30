@@ -408,14 +408,15 @@ class SpotifyAuthManager @Inject constructor(
          *
          * `streaming` and `user-read-email` are what Spotify's Web Playback SDK needs for the silent
          * "Show what I play on Spotify" player; `playlist-modify-public` lets PixlAudio keep the
-         * public status playlist friends read. Added with the Friends screen: reconnect once.
+         * public status playlist friends read, `playlist-modify-private` the same one once it is off the
+         * listener's profile. Added with the Friends screen: reconnect once.
          */
         private const val SCOPES =
             "user-library-read playlist-read-private playlist-read-collaborative " +
                 "user-read-private user-top-read " +
                 "user-read-playback-state user-modify-playback-state " +
                 "user-read-recently-played user-follow-read " +
-                "streaming user-read-email playlist-modify-public"
+                "streaming user-read-email playlist-modify-public playlist-modify-private"
 
         /** The scopes the library import reads with; without one of them playlists/likes answer 403. */
         val IMPORT_SCOPES: Set<String> =

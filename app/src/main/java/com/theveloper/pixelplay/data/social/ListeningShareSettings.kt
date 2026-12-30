@@ -57,11 +57,45 @@ class ListeningShareSettings @Inject constructor(
         _statusPlaylistId.value = value
     }
 
-    /** Spotify was signed out: the status playlist belongs to that account. */
-    fun onSignedOut() {
-        setStatusPlaylistId(null)
-        setMirrorVerified(false)
-    }
+    /** Other status playlists in the listener's Spotify library: a friend may hold one of those links, so they are kept current too. */
+    var otherStatusPlaylists: List<String>
+        get() = playlistIds(KEY_OTHER_PLAYLISTS)
+        set(value) = putPlaylistIds(KEY_OTHER_PLAYLISTS, value)
+
+    /** Status playlists whose link friends hold and that Spotify no longer had; tried again now and then. */
+    var lostStatusPlaylists: List<String>
+        get() = playlistIds(KEY_LOST_PLAYLISTS)
+        set(value) = putPlaylistIds(KEY_LOST_PLAYLISTS, value)
+
+    /**
+     * Rounds in a row in which Spotify had nothing behind [statusPlaylistId]. Kept over a restart: a playlist that was gone
+     * needs more than a new text once it is back ([StatusPublisher]).
+     */
+    var statusPlaylistRefusals: Int
+        get() = prefs.getInt(KEY_REFUSALS, 0)
+        set(value) = prefs.edit().putInt(KEY_REFUSALS, value).apply()
+
+    /** When the library was last searched for [otherStatusPlaylists]. */
+    var othersCheckedAtMs: Long
+        get() = prefs.getLong(KEY_OTHERS_CHECKED_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_OTHERS_CHECKED_AT, value).apply()
+
+    private val _inviteAgain = MutableStateFlow(prefs.getBoolean(KEY_INVITE_AGAIN, false))
+
+    /** The invite link is not the one friends were sent, and hasn't been sent since. */
+    val inviteAgain: StateFlow<Boolean> = _inviteAgain.asStateFlow()
+
+    fun setInviteAgain(value: Boolean) = put(KEY_INVITE_AGAIN, value) { _inviteAgain.value = it }
+
+    private fun playlistIds(key: String): List<String> = prefs.getString(key, null).orEmpty().split(',').filter { it.isNotEmpty() }
+
+    private fun putPlaylistIds(key: String, ids: List<String>) =
+        prefs.edit().putString(key, ids.distinct().takeLast(MAX_KEPT_PLAYLISTS).joinToString(",")).apply()
+
+    /** The status friends read last ([StatusCodec] text), kept so a restart carries on from it. */
+    fun lastStatus(): String? = prefs.getString(KEY_LAST_STATUS, null)
+
+    fun setLastStatus(text: String) = prefs.edit().putString(KEY_LAST_STATUS, text).apply()
 
     private fun put(key: String, value: Boolean, publish: (Boolean) -> Unit) {
         prefs.edit().putBoolean(key, value).apply()
@@ -75,5 +109,12 @@ class ListeningShareSettings @Inject constructor(
         const val KEY_MIRROR_VERIFIED = "mirror_verified"
         const val KEY_SHARE_STATUS = "share_status"
         const val KEY_STATUS_PLAYLIST = "status_playlist_id"
+        const val KEY_LAST_STATUS = "last_status"
+        const val KEY_OTHER_PLAYLISTS = "other_status_playlists"
+        const val KEY_LOST_PLAYLISTS = "lost_status_playlists"
+        const val KEY_REFUSALS = "status_playlist_refusals"
+        const val KEY_OTHERS_CHECKED_AT = "other_status_playlists_checked_at"
+        const val KEY_INVITE_AGAIN = "invite_again"
+        const val MAX_KEPT_PLAYLISTS = 5
     }
 }

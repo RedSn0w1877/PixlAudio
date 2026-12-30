@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown by Android on its notification-access screen. -->
+    <string name="spotify_duplicate_player_label">Hide Spotify\'s duplicate player</string>
+</resources>

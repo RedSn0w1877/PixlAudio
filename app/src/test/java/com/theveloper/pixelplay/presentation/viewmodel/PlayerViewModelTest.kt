@@ -74,7 +74,9 @@ class PlayerViewModelTest {
 
     // New Mocks
     private val mockSyncManager: SyncManager = mockk(relaxed = true)
-    private val mockDualPlayerEngine: DualPlayerEngine = mockk(relaxed = true)
+    private val mockDualPlayerEngine: DualPlayerEngine = mockk(relaxed = true) {
+        every { activeAudioFormat } returns MutableStateFlow(null)
+    }
     private val mockAppShortcutManager: AppShortcutManager = mockk(relaxed = true)
     private val mockListeningStatsTracker: ListeningStatsTracker = mockk(relaxed = true)
     private val mockDailyMixStateHolder: DailyMixStateHolder = mockk(relaxed = true)

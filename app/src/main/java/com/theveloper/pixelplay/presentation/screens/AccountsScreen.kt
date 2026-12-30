@@ -1,94 +1,99 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.theveloper.pixelplay.presentation.screens
 
-import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
-import com.theveloper.pixelplay.presentation.components.ScreenChrome
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
-import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
-import com.theveloper.pixelplay.presentation.components.rememberCollapsingHeaderContentPadding
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.subcomps.TightWrapText
+import com.theveloper.pixelplay.presentation.components.redesign.BadgeShape
+import com.theveloper.pixelplay.presentation.components.redesign.Redesign
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignActionButton
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignGroupedRow
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignScreenHeader
+import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
+import com.theveloper.pixelplay.presentation.components.redesign.ShapeBadge
+import com.theveloper.pixelplay.presentation.components.redesign.groupedRowShape
+import com.theveloper.pixelplay.presentation.spotify.auth.SpotifyLoginActivity
+import com.theveloper.pixelplay.presentation.viewmodel.AccountsUiState
 import com.theveloper.pixelplay.presentation.viewmodel.AccountsViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.ExternalAccountUiModel
 import com.theveloper.pixelplay.presentation.viewmodel.ExternalServiceAccount
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
+import com.theveloper.pixelplay.ui.theme.FlexSpec
+import com.theveloper.pixelplay.ui.theme.flexStyle
+
+/*
+ * Accounts, in the language of Home and Friends (components/redesign). One loud card and nothing that competes with it:
+ *
+ *   card       28 dp corners, primaryContainer. The top 148 dp belong to the shapes: a 176 dp one in primary with the note,
+ *              28 dp past the top and the end edge, and a 72 dp one in tertiary overlapping its lower corner. The words start
+ *              at 164 dp, below both, so no text ever sits on a shape, at any width or font size.
+ *   connected  "Spotify is connected" 26/30, the account 18/24, what it brought 14/20, and the way to its page. The whole card
+ *              is that way in; Log out is a grouped row 12 dp under it and asks first.
+ *   connect    What connecting gives, in three lines, and the button.
+ */
+
+private val CardShape = RoundedCornerShape(28.dp)
+private val ArtHeight = 164.dp
+
+private val CardTitleBase = TextStyle(fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.4).sp)
+private val CardTitleSpec = FlexSpec(weight = 750f, width = 112f)
+private val AccountNameStyle = RedesignType.RowTitle.copy(fontSize = 18.sp, lineHeight = 24.sp)
 
 @Composable
 fun AccountsScreen(
@@ -99,508 +104,280 @@ fun AccountsScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val density = LocalDensity.current
-    val coroutineScope = rememberCoroutineScope()
-    val lazyListState = rememberLazyListState()
-
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val minTopBarHeight = 64.dp + statusBarHeight
-    val maxTopBarHeight = 180.dp
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
-    val topBarHeight = remember { CollapsingHeaderHeight(maxTopBarHeightPx) }
-    // Derived, and read only by the top bar below: the per-frame header height never recomposes
-    // this screen body.
-    val collapseFraction by rememberCollapseFraction(topBarHeight, minTopBarHeightPx, maxTopBarHeightPx)
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val isScrollingDown = delta < 0
-
-                if (!isScrollingDown &&
-                    (
-                        lazyListState.firstVisibleItemIndex > 0 ||
-                            lazyListState.firstVisibleItemScrollOffset > 0
-                        )
-                ) {
-                    return Offset.Zero
-                }
-
-                val previousHeight = topBarHeight.value
-                val newHeight = (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val consumed = newHeight - previousHeight
-
-                if (consumed.roundToInt() != 0) {
-                    topBarHeight.snapTo(newHeight)
-                }
-
-                val canConsumeScroll = !(isScrollingDown && newHeight == minTopBarHeightPx)
-                return if (canConsumeScroll) Offset(0f, consumed) else Offset.Zero
+    AccountsContent(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onOpenService = { service ->
+            when (service) {
+                ExternalServiceAccount.SPOTIFY -> onManageSpotify()
             }
-        }
-    }
-
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            val shouldExpand = topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-            val canExpand =
-                lazyListState.firstVisibleItemIndex == 0 &&
-                    lazyListState.firstVisibleItemScrollOffset == 0
-            val targetValue = if (shouldExpand && canExpand) maxTopBarHeightPx else minTopBarHeightPx
-            if (topBarHeight.value != targetValue) {
-                coroutineScope.launch {
-                    topBarHeight.animateTo(targetValue, spring(stiffness = Spring.StiffnessMedium))
-                }
+        },
+        onConnect = { service ->
+            when (service) {
+                ExternalServiceAccount.SPOTIFY -> SpotifyLoginActivity.start(context)
             }
-        }
-    }
-
-    Box(modifier = Modifier.nestedScroll(nestedScrollConnection).fillMaxSize()) {
-        // Top padding follows the header height, read by the list's measure pass (layout only).
-        val listContentPadding = rememberCollapsingHeaderContentPadding(
-            height = topBarHeight,
-            extraTop = 8.dp,
-            start = 16.dp,
-            end = 16.dp,
-            bottom = MiniPlayerHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
-        )
-
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = listContentPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                AccountsHeroSection(
-                    connectedCount = uiState.connectedAccounts.size,
-                    disconnectedCount = uiState.disconnectedServices.size
-                )
-            }
-
-            if (uiState.connectedAccounts.isNotEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.accounts_linked_services),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                    )
-                }
-
-                items(
-                    items = uiState.connectedAccounts,
-                    key = { it.service.name }
-                ) { account ->
-                    ConnectedAccountCard(
-                        account = account,
-                        onManage = onManageSpotify,
-                        onLogout = { viewModel.logout(account.service) },
-                        painter = null
-                    )
-                }
-            } else {
-                item {
-                    EmptyAccountsCard(
-                        disconnectedServices = uiState.disconnectedServices,
-                        onConnect = { service ->
-                            if (service == ExternalServiceAccount.SPOTIFY) {
-                                com.theveloper.pixelplay.presentation.spotify.auth.SpotifyLoginActivity
-                                    .start(context)
-                            }
-                        }
-                    )
-                }
-            }
-        }
-
-        ScreenChrome {
-            CollapsibleCommonTopBar(
-                title = stringResource(R.string.settings_category_accounts_title),
-                collapseFraction = collapseFraction,
-                headerHeight = with(density) { topBarHeight.value.toDp() },
-                onBackClick = onBackClick,
-                expandedTitleStartPadding = 20.dp,
-                collapsedTitleStartPadding = 68.dp
-            )
-        }
-    }
+        },
+        onLogout = viewModel::logout,
+    )
 }
 
+/** The page itself. A state with no account and nothing to connect is the moment before the first answer. */
 @Composable
-private fun AccountsHeroSection(
-    connectedCount: Int,
-    disconnectedCount: Int
+internal fun AccountsContent(
+    uiState: AccountsUiState,
+    onBackClick: () -> Unit,
+    onOpenService: (ExternalServiceAccount) -> Unit,
+    onConnect: (ExternalServiceAccount) -> Unit,
+    onLogout: (ExternalServiceAccount) -> Unit,
 ) {
-    val connectedHeroTitle = stringResource(R.string.accounts_connected_title)
-    val connectedHeroBody = stringResource(R.string.accounts_connected_subtitle)
-    val statActive = stringResource(R.string.accounts_stat_active)
-    val statAvailable = stringResource(R.string.accounts_stat_available)
-    val sectionShape = AbsoluteSmoothCornerShape(30.dp, 60)
-    Card(
-        shape = sectionShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    var askingToLogOut by rememberSaveable { mutableStateOf<ExternalServiceAccount?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        contentPadding = PaddingValues(bottom = 160.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = connectedHeroTitle,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+        item(key = "header") {
+            RedesignScreenHeader(
+                wide = stringResource(R.string.accounts_title_wide) + " ",
+                accent = stringResource(R.string.accounts_title_accent),
+                onBack = onBackClick,
             )
-            Text(
-                text = connectedHeroBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        }
+
+        if (uiState.connectedAccounts.isEmpty() && uiState.disconnectedServices.isEmpty()) {
+            item(key = "loading") { LoadingCard(fadeOnChange()) }
+        }
+
+        items(uiState.connectedAccounts, key = { "connected-" + it.service.name }) { account ->
+            Column(
+                modifier = fadeOnChange().padding(horizontal = Redesign.Gutter),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                HeroStatTile(
-                    title = statActive,
-                    value = connectedCount.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-                HeroStatTile(
-                    title = statAvailable,
-                    value = (connectedCount + disconnectedCount).toString(),
-                    modifier = Modifier.weight(1f)
-                )
+                ConnectedCard(account, onOpen = { onOpenService(account.service) })
+                LogOutRow(account, onClick = { askingToLogOut = account.service })
             }
         }
-    }
-}
 
-@Composable
-private fun HeroStatTile(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = AbsoluteSmoothCornerShape(18.dp, 60),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
+        items(uiState.disconnectedServices, key = { "connect-" + it.name }) { service ->
+            ConnectCard(
+                serviceName = serviceDisplayName(service),
+                onConnect = { onConnect(service) },
+                modifier = fadeOnChange().padding(horizontal = Redesign.Gutter),
             )
         }
     }
-}
 
-@Composable
-private fun ConnectedAccountCard(
-    account: ExternalAccountUiModel,
-    onManage: () -> Unit,
-    onLogout: () -> Unit,
-    painter: androidx.compose.ui.graphics.painter.Painter? = null
-) {
-    val statusSoon = stringResource(R.string.accounts_status_soon)
-    val statusConnected = stringResource(R.string.accounts_status_connected)
-    val openService = stringResource(R.string.accounts_action_open_service)
-    val comingSoonShort = stringResource(R.string.accounts_action_coming_soon)
-    val loggingOut = stringResource(R.string.accounts_logging_out_status)
-    val logOut = stringResource(R.string.cloud_cd_logout)
-    val palette = servicePalette(account.service)
-    val isComingSoon = false
-    val cardShape = AbsoluteSmoothCornerShape(28.dp, 60)
-
-    Card(
-        shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-    modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    run {
-        Surface(
-            shape = AbsoluteSmoothCornerShape(16.dp, 60),
-            color = palette.iconContainer
-        ) {
-            if (painter != null) {
-                Icon(
-                    painter = painter,
-                    contentDescription = null,
-                    tint = palette.iconTint,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(20.dp)
-                )
-            } else {
-                ServiceIcon(
-                    service = account.service,
-                    tint = palette.iconTint,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(20.dp)
-                )
-            }
-        }
-    }
-
-    Spacer(Modifier.size(12.dp))
-
-    Column(modifier = Modifier.weight(1f)) {
-        Text(
-            text = account.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+    // Looked up again on every state: an account that is gone by now has nothing left to ask about.
+    uiState.connectedAccounts.firstOrNull { it.service == askingToLogOut }?.let { account ->
+        LogOutDialog(
+            serviceName = account.title,
+            onConfirm = {
+                askingToLogOut = null
+                onLogout(account.service)
+            },
+            onDismiss = { askingToLogOut = null },
         )
+    }
+}
+
+/** Loading, connected and connect trade places with a short fade. */
+private fun LazyItemScope.fadeOnChange(): Modifier =
+    Modifier.animateItem(fadeInSpec = tween(200), placementSpec = null, fadeOutSpec = tween(150))
+
+@Composable
+private fun ConnectedCard(account: ExternalAccountUiModel, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val openPage = stringResource(R.string.accounts_action_open_page, account.title)
+    AccountCard(
+        shape = BadgeShape.Cookie9,
+        smallShape = BadgeShape.Flower,
+        smallIcon = Icons.Rounded.Check,
+        onClick = onOpen,
+        onClickLabel = openPage,
+        enabled = !account.isLoggingOut,
+    ) {
+        Text(
+            text = stringResource(R.string.accounts_service_is_connected, account.title),
+            style = flexStyle(CardTitleBase, CardTitleSpec),
+            color = scheme.onPrimaryContainer,
+        )
+        Spacer(Modifier.height(6.dp))
         Text(
             text = account.accountLabel,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = AccountNameStyle,
+            color = scheme.onPrimaryContainer,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(text = account.syncedContentLabel, style = RedesignType.Label, color = scheme.onPrimaryContainer)
+        Spacer(Modifier.height(20.dp))
+        // Says where the card leads. A screen reader already hears it from the card, so it isn't a second stop there.
+        RedesignActionButton(
+            label = openPage,
+            onClick = onOpen,
+            enabled = !account.isLoggingOut,
+            modifier = Modifier.clearAndSetSemantics { },
         )
     }
+}
 
-    Surface(
-        shape = AbsoluteSmoothCornerShape(12.dp, 60),
-        color = if (isComingSoon) {
-            MaterialTheme.colorScheme.secondaryContainer
+@Composable
+private fun LogOutRow(account: ExternalAccountUiModel, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    RedesignGroupedRow(
+        title = if (account.isLoggingOut) {
+            stringResource(R.string.accounts_logging_out_status)
         } else {
-            palette.statusContainer
-        }
-    ) {
-        Text(
-            text = if (isComingSoon) statusSoon else statusConnected,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isComingSoon) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                palette.statusTint
-            },
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
-    }
-}
-
-            Surface(
-                shape = AbsoluteSmoothCornerShape(14.dp, 60),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Sync,
-                        contentDescription = null,
-                        tint = palette.iconTint,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = account.syncedContentLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
-
-            FilledTonalButton(
-                onClick = onManage,
-                enabled = !account.isLoggingOut && !isComingSoon,
-                shape = AbsoluteSmoothCornerShape(18.dp, 60),
-                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                    containerColor = palette.primaryActionContainer,
-                    contentColor = palette.primaryActionTint,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) {
-                Icon(
-                    imageVector = if (isComingSoon) Icons.Rounded.Link else Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = if (isComingSoon) comingSoonShort else openService,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            OutlinedButton(
-                onClick = onLogout,
-                enabled = !account.isLoggingOut,
-                shape = AbsoluteSmoothCornerShape(18.dp, 60),
-                border = BorderStroke(1.dp, palette.primaryActionTint.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) {
-                if (account.isLoggingOut) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = null
-                    )
-                }
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = if (account.isLoggingOut) loggingOut else logOut,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyAccountsCard(
-    disconnectedServices: List<ExternalServiceAccount>,
-    onConnect: (ExternalServiceAccount) -> Unit
-) {
-    val noLinkedTitle = stringResource(R.string.accounts_no_linked_title)
-    val noLinkedBody = stringResource(R.string.accounts_no_linked_subtitle)
-    val connectTemplate = stringResource(R.string.accounts_connect_service)
-    val serviceSoonTemplate = stringResource(R.string.accounts_service_coming_soon)
-    Card(
-        shape = AbsoluteSmoothCornerShape(28.dp, 60),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            stringResource(R.string.accounts_log_out_of_service, account.title)
+        },
+        shape = groupedRowShape(0, 1),
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = noLinkedTitle,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+        leading = {
+            ShapeBadge(
+                icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Logout),
+                shape = BadgeShape.Cookie6,
+                containerColor = scheme.surfaceContainerHighest,
+                iconTint = scheme.onSurfaceVariant,
             )
-            Text(
-                text = noLinkedBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            disconnectedServices.forEach { service ->
-                val isComingSoon = false
-                FilledTonalButton(
-                    onClick = { if (!isComingSoon) onConnect(service) },
-                    enabled = !isComingSoon,
-                    shape = AbsoluteSmoothCornerShape(18.dp, 60),
-                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    ServiceIcon(
-                        service = service,
-                        tint = androidx.compose.material3.LocalContentColor.current,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    TightWrapText(
-                        text = if (isComingSoon) {
-                            serviceSoonTemplate.format(serviceDisplayName(service))
-                        } else {
-                            connectTemplate.format(serviceDisplayName(service))
-                        },
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 2,
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class ServicePalette(
-    val iconContainer: Color,
-    val iconTint: Color,
-    val statusContainer: Color,
-    val statusTint: Color,
-    val primaryActionContainer: Color,
-    val primaryActionTint: Color
-)
-
-@Composable
-private fun servicePalette(service: ExternalServiceAccount): ServicePalette {
-    return when (service) {
-        ExternalServiceAccount.SPOTIFY -> ServicePalette(
-            iconContainer = Color(0xFF1DB954),
-            iconTint = Color.White,
-            statusContainer = Color(0xFFC9F8E6),
-            statusTint = Color(0xFF035C43),
-            primaryActionContainer = MaterialTheme.colorScheme.primaryContainer,
-            primaryActionTint = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    }
-}
-
-private fun accountIcon(service: ExternalServiceAccount): ImageVector {
-    return when (service) {
-        ExternalServiceAccount.SPOTIFY -> Icons.Rounded.MusicNote
-    }
-}
-
-@Composable
-private fun ServiceIcon(service: ExternalServiceAccount, tint: Color, modifier: Modifier = Modifier) {
-    Icon(
-        imageVector = accountIcon(service),
-        contentDescription = null,
-        tint = tint,
-        modifier = modifier
+        },
+        trailing = {
+            if (account.isLoggingOut) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        },
+        onClick = onClick,
+        enabled = !account.isLoggingOut,
+        minHeight = 60.dp,
     )
 }
 
 @Composable
-private fun serviceDisplayName(service: ExternalServiceAccount): String {
-    return when (service) {
-        ExternalServiceAccount.SPOTIFY -> "Spotify"
+private fun ConnectCard(serviceName: String, onConnect: () -> Unit, modifier: Modifier = Modifier) {
+    AccountCard(
+        shape = BadgeShape.Sunny,
+        smallShape = BadgeShape.Clover4,
+        smallIcon = Icons.Rounded.Add,
+        modifier = modifier,
+    ) {
+        Text(
+            text = stringResource(R.string.accounts_connect_title, serviceName),
+            style = flexStyle(CardTitleBase, CardTitleSpec),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GainLine(Icons.Rounded.Favorite, stringResource(R.string.accounts_connect_gain_library))
+            GainLine(Icons.Rounded.AutoAwesome, stringResource(R.string.accounts_connect_gain_mixes))
+            GainLine(Icons.Rounded.Group, stringResource(R.string.accounts_connect_gain_friends))
+        }
+        Spacer(Modifier.height(20.dp))
+        RedesignActionButton(
+            label = stringResource(R.string.accounts_connect_service, serviceName),
+            onClick = onConnect,
+            icon = Icons.Rounded.Link,
+        )
     }
 }
 
+/** One thing connecting gives. */
+@Composable
+private fun GainLine(icon: ImageVector, text: String) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        Text(text, style = RedesignType.RowTitle, color = content, modifier = Modifier.weight(1f))
+    }
+}
 
-private fun safeStartActivity(
-    context: Context,
-    intent: Intent
+/** The loud card (see the file comment): the shapes on top, [content] below them. With [onClick] all of it is one target. */
+@Composable
+private fun AccountCard(
+    shape: BadgeShape,
+    smallShape: BadgeShape,
+    smallIcon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    enabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    runCatching { context.startActivity(intent) }
-        .onFailure {
-            Toast.makeText(context, context.getString(R.string.accounts_unable_open_screen), Toast.LENGTH_SHORT).show()
-        }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(scheme.primaryContainer)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        ShapeBadge(
+            icon = rememberVectorPainter(Icons.Rounded.MusicNote),
+            shape = shape,
+            containerColor = scheme.primary,
+            iconTint = scheme.onPrimary,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 28.dp, y = (-28).dp),
+            size = 176.dp,
+            iconSize = 60.dp,
+        )
+        ShapeBadge(
+            icon = rememberVectorPainter(smallIcon),
+            shape = smallShape,
+            containerColor = scheme.tertiary,
+            iconTint = scheme.onTertiary,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-106).dp, y = 76.dp),
+            size = 72.dp,
+            iconSize = 28.dp,
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = ArtHeight, end = 20.dp, bottom = 20.dp),
+            content = content,
+        )
+    }
+}
+
+/** Holds the card's place while the first state is on its way. */
+@Composable
+private fun LoadingCard(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val label = stringResource(R.string.accounts_loading)
+    Box(
+        modifier = modifier
+            .padding(horizontal = Redesign.Gutter)
+            .fillMaxWidth()
+            .heightIn(min = 320.dp)
+            .clip(CardShape)
+            .background(scheme.surfaceContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = label }, strokeWidth = 3.dp)
+    }
+}
+
+/** Says what SpotifyRepository.logout does: it drops the imported library with its likes and lyrics, and touches nothing on Spotify. */
+@Composable
+private fun LogOutDialog(serviceName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.accounts_log_out_ask_title, serviceName)) },
+        text = { Text(stringResource(R.string.accounts_log_out_ask_body, serviceName)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.cloud_cd_logout))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+private fun serviceDisplayName(service: ExternalServiceAccount): String = when (service) {
+    ExternalServiceAccount.SPOTIFY -> "Spotify"
 }

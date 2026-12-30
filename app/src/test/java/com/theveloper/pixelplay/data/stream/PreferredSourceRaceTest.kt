@@ -56,6 +56,37 @@ class PreferredSourceRaceTest {
     }
 
     @Test
+    fun `the winner does not wait for a loser that is stuck in a blocking call`() = kotlinx.coroutines.runBlocking {
+        val stuck = java.util.concurrent.CountDownLatch(1)
+        val startedAt = System.nanoTime()
+        val outcome = PreferredSourceRace.run(
+            fallbackHeadStartMs = 0,
+            preferred = { delay(200); "flac" },
+            fallback = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { stuck.await(10, java.util.concurrent.TimeUnit.SECONDS); "youtube" } }
+        )
+        val tookMs = (System.nanoTime() - startedAt) / 1_000_000
+        stuck.countDown()
+        assertEquals("flac", outcome.value)
+        assertTrue(tookMs < 5_000, "took $tookMs ms")
+    }
+
+    @Test
+    fun `whoever gives up on the race ends both lookups`() = runTest {
+        var ended = 0
+        val result = kotlinx.coroutines.withTimeoutOrNull(1_000) {
+            PreferredSourceRace.run<String>(
+                fallbackHeadStartMs = 0,
+                preferred = { try { delay(60_000); null } finally { ended++ } },
+                fallback = { try { delay(60_000); null } finally { ended++ } }
+            )
+        }
+        testScheduler.runCurrent()
+        assertNull(result)
+        assertEquals(2, ended)
+        assertEquals(1_000, currentTime)
+    }
+
+    @Test
     fun `a preferred miss uses the fallback that ran alongside`() = runTest {
         val outcome = PreferredSourceRace.run(
             fallbackHeadStartMs = 300,
@@ -120,5 +151,64 @@ class PreferredSourceRaceTest {
         )
         assertNull(outcome.value)
         assertFalse(outcome.fromPreferred)
+    }
+
+    @Test
+    fun `a tapped song waits only a moment once the fallback has its answer`() = runTest {
+        var cancelled = false
+        val outcome = PreferredSourceRace.run(
+            fallbackHeadStartMs = 800,
+            patienceMs = 1_000,
+            preferred = { try { delay(6_000); "flac" } finally { cancelled = true } },
+            fallback = { delay(400); "youtube" }
+        )
+        assertEquals("youtube", outcome.value)
+        assertFalse(outcome.fromPreferred)
+        assertEquals(800 + 400 + 1_000, currentTime)
+        // Not waited for, but told at once.
+        testScheduler.runCurrent()
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun `within that moment the preferred answer still wins`() = runTest {
+        val outcome = PreferredSourceRace.run(
+            fallbackHeadStartMs = 800,
+            patienceMs = 1_000,
+            preferred = { delay(2_000); "flac" },
+            fallback = { delay(400); "youtube" }
+        )
+        assertEquals("flac", outcome.value)
+        assertEquals("youtube", outcome.spareFallback)
+        assertEquals(2_000, currentTime)
+    }
+
+    @Test
+    fun `a fallback without an answer starts no clock`() = runTest {
+        for (nothing in listOf<suspend () -> String?>({ null }, { throw IOException("down") })) {
+            val outcome = PreferredSourceRace.run(
+                fallbackHeadStartMs = 0,
+                patienceMs = 1_000,
+                preferred = { delay(5_000); "flac" },
+                fallback = nothing
+            )
+            assertEquals("flac", outcome.value)
+        }
+    }
+
+    @Test
+    fun `only a preferred lookup that is overtaken is reported`() = runTest {
+        var overtaken = 0
+        suspend fun race(preferredMs: Long, patienceMs: Long?) = PreferredSourceRace.run(
+            fallbackHeadStartMs = 100, patienceMs = patienceMs, onOvertaken = { overtaken++ },
+            preferred = { delay(preferredMs); "flac" }, fallback = { delay(100); "youtube" }
+        ).value
+        assertEquals("flac", race(preferredMs = 50, patienceMs = 1_000))
+        assertEquals("flac", race(preferredMs = 1_150, patienceMs = 1_000))
+        // Nobody waits for this song yet: the better source gets all the time it needs.
+        assertEquals("flac", race(preferredMs = 9_000, patienceMs = null))
+        assertEquals(0, overtaken)
+        assertEquals("youtube", race(preferredMs = 1_300, patienceMs = 1_000))
+        assertEquals(1, overtaken)
     }
 }

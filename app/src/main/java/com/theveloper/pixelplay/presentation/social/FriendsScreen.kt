@@ -66,8 +66,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.social.FriendFeedState
 import com.theveloper.pixelplay.data.social.FriendRow
+import com.theveloper.pixelplay.data.social.web.FriendFeedState
 import com.theveloper.pixelplay.presentation.components.redesign.BadgeShape
 import com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
@@ -128,7 +128,7 @@ fun FriendsScreen(
                 )
             }
 
-            if (!state.signedIn && state.loaded) {
+            if (!state.hasFriends && state.loaded) {
                 item(key = "signed-out") {
                     Text(
                         "Sign in to Spotify on the Spotify page to see friends and race your week.",
@@ -141,7 +141,7 @@ fun FriendsScreen(
             }
 
             item(key = "week") {
-                WeekRaceCard(
+                if (!state.signedIn && state.loaded) SignInForRaceLine() else WeekRaceCard(
                     entries = state.leaderboard,
                     hasFriends = state.hasPixlFriends,
                     maxRows = null,
@@ -154,26 +154,7 @@ fun FriendsScreen(
             item(key = "now") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     HomeSectionHeader(wide = "Listening ", accent = "now")
-                    when (state.feed) {
-                        FriendFeedState.NOT_CONNECTED -> ConnectFeedPill(
-                            title = "See friends' Spotify",
-                            line = "What your Spotify friends play, right here",
-                            onClick = onConnectFeed,
-                        )
-                        FriendFeedState.EXPIRED -> ConnectFeedPill(
-                            title = "Sign in to Spotify again",
-                            line = "To keep seeing what friends play",
-                            onClick = onConnectFeed,
-                        )
-                        FriendFeedState.CONNECTED -> if (state.friends.isEmpty()) {
-                            Text(
-                                "All quiet. Friends show up here as they listen.",
-                                style = RedesignType.Label,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = Redesign.Gutter),
-                            )
-                        }
-                    }
+                    FeedNote(state, now, onConnect = onConnectFeed, onRetry = viewModel::retryFeed)
                     FriendsGrid(
                         friends = state.friends,
                         nowMs = now,
@@ -184,20 +165,21 @@ fun FriendsScreen(
                 }
             }
 
-            item(key = "sharing") {
+            if (state.signedIn || !state.loaded) item(key = "sharing") {
                 SharingSettings(
                     state = state,
                     onSpotifySharing = viewModel::setSpotifySharing,
                     onMobileData = viewModel::setMirrorOnMobileData,
                     onShareStatus = viewModel::setShareStatus,
                     onReconnect = viewModel::reconnectSpotify,
+                    onInviteAgain = { viewModel.invite(context, again = true) },
                 )
             }
 
             item(key = "people") {
                 PeopleSettings(
-                    onInvite = { viewModel.invite(context) },
-                    onAddFriend = { showAddFriend = true },
+                    onInvite = { viewModel.invite(context) }.takeIf { state.signedIn || !state.loaded },
+                    onAddFriend = { showAddFriend = true }.takeIf { state.signedIn || !state.loaded },
                     onDisconnectFeed = if (state.feed != FriendFeedState.NOT_CONNECTED) viewModel::disconnectFeed else null,
                 )
             }
@@ -253,6 +235,7 @@ fun openFriendRow(scope: CoroutineScope, viewModel: FriendsViewModel, row: Frien
     scope.launch {
         val song = viewModel.librarySongFor(row)
         if (song != null) onPlaySong(song)
+        else if (row.title == null) viewModel.songNotKnownYet()
         else onSearch(listOfNotNull(row.title, row.artist).joinToString(" "))
     }
 }
@@ -297,6 +280,59 @@ private fun FriendsHeader(live: Boolean, onBack: () -> Unit, onAddFriend: () -> 
             letterSpacing = -1f,
             weight = 750f,
         )
+    }
+}
+
+/** Where Spotify's friend feed stands, and what the listener can do about it. Nothing when friends are simply there. */
+@Composable
+private fun FeedNote(state: FriendsUiState, nowMs: Long, onConnect: () -> Unit, onRetry: () -> Unit) {
+    val updated = FriendsFormat.updated(nowMs, state.feedUpdatedAtMs)
+    when (state.feed) {
+        FriendFeedState.NOT_CONNECTED -> ConnectFeedPill("See friends' Spotify", "What your Spotify friends play, right here", onConnect)
+        FriendFeedState.EXPIRED -> ConnectFeedPill("Sign in to Spotify again", "To keep seeing what friends play", onConnect)
+        FriendFeedState.LOADING -> NoteCard("Finding your Spotify friends", null, busy = true)
+        FriendFeedState.NOBODY -> NoteCard(
+            "Connected, but nobody is sharing yet",
+            "Follow friends on Spotify, and ask them to turn on listening activity in Spotify's privacy settings. " +
+                "They show up here the next time they play something.",
+            action = "Check again", busy = state.feedUpdating, onAction = onRetry,
+        )
+        FriendFeedState.UNREACHABLE -> NoteCard(
+            "Can't reach Spotify right now",
+            listOf("PixlAudio keeps trying on its own.", updated.takeIf { it.isNotEmpty() }?.let { "$it." }).filterNotNull().joinToString(" "),
+            action = "Try again", busy = state.feedUpdating, onAction = onRetry,
+        )
+        FriendFeedState.CONNECTED -> {
+            val line = if (state.friends.isEmpty()) "All quiet. Friends show up here as they listen." else updated
+            if (line.isNotEmpty()) Text(
+                line,
+                style = RedesignType.Label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Redesign.Gutter),
+            )
+        }
+    }
+}
+
+/** A calm explanation in the race card's surface, with one thing to do at most. */
+@Composable
+private fun NoteCard(title: String, text: String?, action: String? = null, busy: Boolean = false, onAction: () -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .padding(horizontal = Redesign.Gutter)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(scheme.surfaceContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = RedesignType.RowTitle, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+        if (text != null) Text(text, style = RedesignType.RowSubtitle, color = scheme.onSurfaceVariant)
+        if (action != null) TextButton(onClick = onAction, enabled = !busy, contentPadding = PaddingValues(horizontal = 0.dp)) { Text(action) }
     }
 }
 
@@ -368,6 +404,7 @@ private fun SharingSettings(
     onMobileData: (Boolean) -> Unit,
     onShareStatus: (Boolean) -> Unit,
     onReconnect: () -> Unit,
+    onInviteAgain: () -> Unit,
 ) {
     val tones = badgeTones()
     val sharingOn = state.sharing != SpotifySharing.OFF && state.sharing != SpotifySharing.UNAVAILABLE
@@ -407,14 +444,26 @@ private fun SharingSettings(
                 minHeight = 72.dp,
             )
         }
+        if (sharingOn) add { shape -> SpotifyDuplicateRow(shape, tones[2]) }
         add { shape ->
             RedesignGroupedRow(
                 title = "Share with PixlAudio friends",
-                subtitle = "Your song and this week's minutes, for friends you invite.",
+                subtitle = "Your song and this week's minutes, for friends you invite. PixlAudio keeps them in a playlist on your Spotify profile, so leave that one there.",
+                subtitleMaxLines = 8,
                 shape = shape,
                 leading = { Badge(Icons.Rounded.Group, BadgeShape.Flower, tones[1]) },
                 trailing = { Switch(checked = state.shareStatus, onCheckedChange = onShareStatus) },
                 minHeight = 72.dp,
+            )
+        }
+        if (state.shareStatus && state.inviteAgain) add { shape ->
+            RedesignGroupedRow(
+                title = "Your invite link has changed",
+                subtitle = "Friends who have the old one may not see what you play. Tap to send them the new one.",
+                shape = shape,
+                leading = { Badge(Icons.Rounded.Share, BadgeShape.SoftBurst, tones[0]) },
+                onClick = onInviteAgain,
+                subtitleMaxLines = 3,
             )
         }
         if (needsReconnect) add { shape ->
@@ -435,35 +484,43 @@ private fun SharingSettings(
     }
 }
 
+/** Only what can be done right now: inviting and adding need the library's Spotify sign-in, the last row the friend feed's. */
 @Composable
-private fun PeopleSettings(onInvite: () -> Unit, onAddFriend: () -> Unit, onDisconnectFeed: (() -> Unit)?) {
+private fun PeopleSettings(onInvite: (() -> Unit)?, onAddFriend: (() -> Unit)?, onDisconnectFeed: (() -> Unit)?) {
     val tones = badgeTones()
-    val count = if (onDisconnectFeed != null) 3 else 2
-    Column(Modifier.padding(horizontal = Redesign.Gutter)) {
-        RedesignSectionLabel("Friends")
-        Column(verticalArrangement = Arrangement.spacedBy(Redesign.GroupGap)) {
+    val rows = buildList<@Composable (androidx.compose.ui.graphics.Shape) -> Unit> {
+        if (onInvite != null) add { shape ->
             RedesignGroupedRow(
                 title = "Invite a friend",
                 subtitle = "Send your link. Once they add it, you race each week.",
-                shape = groupedRowShape(0, count),
+                shape = shape,
                 leading = { Badge(Icons.Rounded.Share, BadgeShape.SoftBurst, tones[0]) },
                 onClick = onInvite,
             )
+        }
+        if (onAddFriend != null) add { shape ->
             RedesignGroupedRow(
                 title = "Add a friend",
                 subtitle = "Paste the link a friend sent you.",
-                shape = groupedRowShape(1, count),
+                shape = shape,
                 leading = { Badge(Icons.Rounded.PersonAdd, BadgeShape.Cookie6, tones[2]) },
                 onClick = onAddFriend,
             )
-            if (onDisconnectFeed != null) {
-                RedesignGroupedRow(
-                    title = "Stop showing Spotify friends",
-                    shape = groupedRowShape(2, count),
-                    leading = { Badge(Icons.Rounded.LinkOff, BadgeShape.Circle, tones[3]) },
-                    onClick = onDisconnectFeed,
-                )
-            }
+        }
+        if (onDisconnectFeed != null) add { shape ->
+            RedesignGroupedRow(
+                title = "Stop showing Spotify friends",
+                shape = shape,
+                leading = { Badge(Icons.Rounded.LinkOff, BadgeShape.Circle, tones[3]) },
+                onClick = onDisconnectFeed,
+            )
+        }
+    }
+    if (rows.isEmpty()) return
+    Column(Modifier.padding(horizontal = Redesign.Gutter)) {
+        RedesignSectionLabel("Friends")
+        Column(verticalArrangement = Arrangement.spacedBy(Redesign.GroupGap)) {
+            rows.forEachIndexed { i, row -> row(groupedRowShape(i, rows.size)) }
         }
     }
 }

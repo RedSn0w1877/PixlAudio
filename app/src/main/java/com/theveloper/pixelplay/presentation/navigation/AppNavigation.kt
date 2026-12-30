@@ -315,6 +315,14 @@ fun AppNavigation(
                     )
                 }
             }
+            composable(Screen.TidalLogin.route) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    // By name: asked a second time while the page slides out, it must not close Settings as well.
+                    com.theveloper.pixelplay.presentation.screens.TidalLoginScreen(
+                        onDone = { navController.popBackStack(Screen.TidalLogin.route, inclusive = true) }
+                    )
+                }
+            }
             composable(
                 Screen.YouTubeLogin.route,
             ) {
@@ -343,13 +351,17 @@ fun AppNavigation(
             }
             composable(
                 route = Screen.SettingsCategory.route,
-                arguments = listOf(navArgument("categoryId") { type = NavType.StringType }),
+                arguments = listOf(
+                    navArgument("categoryId") { type = NavType.StringType },
+                    navArgument("toTidal") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { backStackEntry ->
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
                     val categoryId = backStackEntry.arguments?.getString("categoryId")
                     if (categoryId != null) {
                         SettingsCategoryScreen(
                             categoryId = categoryId,
+                            toTidal = backStackEntry.arguments?.getBoolean("toTidal") == true,
                             navController = navController,
                             playerViewModel = playerViewModel,
                             onBackClick = { navController.popBackStack() }

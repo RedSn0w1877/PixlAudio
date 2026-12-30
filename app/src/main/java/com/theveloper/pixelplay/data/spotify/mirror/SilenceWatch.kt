@@ -1,14 +1,14 @@
 package com.theveloper.pixelplay.data.spotify.mirror
 
 /**
- * The proof that the silent Spotify player is silent. Every frame of its page reports, every
- * 2 s and on every play, how many media elements it holds, how many play, and how many are not
- * muted at volume 0 (assets/spotify_mirror/silence.js).
+ * The proof that the silent Spotify player is silent. The frames of its page report, every few
+ * seconds and whenever something starts, how many media elements they hold, how many play, and
+ * how many are not muted at volume 0 (assets/spotify_mirror/silence.js).
  *
- * It is a violation when:
- * - any report counts a loud element, or
+ * Two things can go wrong, and [MirrorEngine] treats them differently:
+ * - a report counts a loud element ([onReport] returns true): proven, the mirror is off for good;
  * - Spotify says the mirror plays but no frame has confirmed a playing, silent element for
- *   [confirmWindowMs] (the playing element would then sit somewhere the guard does not reach).
+ *   [confirmWindowMs] ([check]): unproven, so the page goes at once and is tried again later.
  *
  * Pure; the caller serialises calls.
  */
@@ -42,6 +42,7 @@ class SilenceWatch(private val confirmWindowMs: Long = CONFIRM_WINDOW_MS) {
     }
 
     companion object {
-        const val CONFIRM_WINDOW_MS = 6_000L
+        /** Two missed answers in a row (the app asks every [MirrorEngine.BEAT_MS]). */
+        const val CONFIRM_WINDOW_MS = 12_000L
     }
 }

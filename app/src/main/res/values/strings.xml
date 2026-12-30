@@ -72,6 +72,9 @@
     <string name="service_processing_action">Processing playback action…</string>
     <string name="player_playback_error">Playback error: %1$s</string>
     <string name="player_playback_error_skipping">Can’t play %1$s. Skipping to the next song.</string>
+    <string name="player_playback_error_stopped">Can’t play %1$s right now. Tap play to try again.</string>
+    <string name="player_playback_error_general">Songs aren’t loading right now. Tap play to try again.</string>
+    <string name="player_playback_error_offline">You’re offline. Tap play when you’re back.</string>
 
     <!-- Streaming speed: stream-start timings in the Spotify dashboard's Playback test -->
     <string name="stream_start_timings_title">Recent stream starts</string>

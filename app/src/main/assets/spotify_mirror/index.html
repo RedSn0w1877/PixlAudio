@@ -8,7 +8,7 @@
   "Show what I play on Spotify": a muted Spotify Web Playback SDK player that follows what
   PixlAudio plays, so Spotify records a genuine play. silence.js is injected into every frame at
   document start by the app (before this page's scripts and before the SDK's iframe loads); this
-  page only drives the SDK.
+  page only drives the SDK. It decides nothing: the rules live in MirrorEngine.kt.
 -->
 <script>
 (function () {
@@ -16,15 +16,12 @@
   function emit(obj) {
     try { obj.frame = 'main'; window.PixlMirror.postMessage(JSON.stringify(obj)); } catch (e) {}
   }
-  function pingSubframes() {
+  function silenceNow() {
     try {
       for (var i = 0; i < window.frames.length; i++) {
         try { window.frames[i].postMessage('__pxSilencePing', '*'); } catch (e) {}
       }
     } catch (e) {}
-  }
-  function silenceNow() {
-    pingSubframes();
     return window.__pxSilenceReport ? window.__pxSilenceReport() : -1;
   }
 
@@ -32,8 +29,8 @@
   var tokenSeq = 0;
   var player = null;
 
-  // The app answers a token request with window.__pxToken(id, token). Passing an empty token lets
-  // the SDK fail fast with authentication_error instead of hanging forever.
+  // The app answers a token request with window.__pxToken(id, token). An empty or refused one
+  // makes the SDK ask three times in all, then report authentication_error (about 6 s). It must get an answer each time.
   window.__pxToken = function (id, token) {
     var cb = tokenWaiters[id];
     delete tokenWaiters[id];
@@ -41,15 +38,21 @@
   };
 
   // player_state_changed only fires on changes (play, pause, seek, track), never as the song
-  // plays on, so the position is also read on demand through window.px.poll(). Emit both the
-  // playback URI and linked_from URI so relinked tracks match even when getCurrentState() omits
-  // linked_from later in the song.
+  // plays on, so the position is also read on demand through window.px.beat(true). Both the playback
+  // URI and the linked_from URI go out: relinked tracks must match even when getCurrentState()
+  // omits linked_from later in the song.
   function emitState(s) {
     if (!s) { emit({ type: 'gone' }); return; }
     var t = s.track_window && s.track_window.current_track;
-    var uri = t ? t.uri : null;
-    var linkedUri = (t && t.linked_from && t.linked_from.uri) || null;
-    emit({ type: 'state', uri: uri, linkedUri: linkedUri, paused: !!s.paused, position: s.position || 0 });
+    emit({
+      type: 'state',
+      uri: t ? t.uri : null,
+      linkedUri: (t && t.linked_from && t.linked_from.uri) || null,
+      title: (t && t.name) || null,
+      paused: !!s.paused,
+      position: s.position || 0,
+      duration: s.duration || (t && t.duration_ms) || 0
+    });
   }
 
   if (!window.__pxGuard) emit({ type: 'error', kind: 'guard', message: 'silence guard missing' });
@@ -69,6 +72,7 @@
       player = new Spotify.Player({
         name: 'PixlAudio',
         volume: 0,
+        enableMediaSession: false,
         getOAuthToken: function (cb) {
           var id = ++tokenSeq;
           tokenWaiters[id] = cb;
@@ -78,8 +82,7 @@
       player.addListener('ready', function (e) { player.setVolume(0); emit({ type: 'ready', deviceId: e.device_id }); });
       player.addListener('not_ready', function (e) { emit({ type: 'notReady', deviceId: e.device_id }); });
       player.addListener('player_state_changed', function (s) {
-        player.setVolume(0);
-        silenceNow();
+        if (s && !s.paused) silenceNow();
         emitState(s);
       });
       ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed']
@@ -90,39 +93,39 @@
     });
   };
 
-  // Commands from the app. Each one re-asserts volume 0 first.
+  // Commands from the app. Starting ones re-assert volume 0 first.
   window.px = {
-    pause: function () { if (player) { player.setVolume(0); player.pause().catch(function () {}); } },
+    pause: function () { if (player) player.pause().catch(function () {}); },
     resume: function (ms) {
       if (!player) return;
       player.setVolume(0);
       silenceNow();
       player.getCurrentState().then(function (s) {
         if (!s) {
-          // Device is no longer active on Spotify: tell Kotlin so it re-starts via the Web API.
+          // No longer the active player on Spotify: the app starts the song again instead.
           emit({ type: 'gone' });
           return;
         }
         return player.resume().then(function () {
-          player.setVolume(0);
           silenceNow();
           if (typeof ms === 'number' && ms >= 0) return player.seek(ms);
         });
       }).catch(function () { emit({ type: 'gone' }); });
     },
-    seek: function (ms) { if (player) { player.setVolume(0); player.seek(ms).catch(function () {}); } },
-    activate: function () { if (player && player.activateElement) player.activateElement(); },
-    silence: function () { if (player) player.setVolume(0); return silenceNow(); },
-    poll: function () {
-      pingSubframes();
-      if (!player) return;
-      player.getCurrentState().then(function (s) { emitState(s); }).catch(function () {});
+    seek: function (ms) { if (player) player.seek(ms).catch(function () {}); },
+    // Right before a start through the Web API: volume 0, and the media element is unlocked.
+    prepare: function () { if (player) { player.setVolume(0); player.activateElement(); } silenceNow(); },
+    // Silence reports from every frame and, when asked, where the song is.
+    beat: function (poll) {
+      silenceNow();
+      if (poll && player) player.getCurrentState().then(emitState).catch(function () {});
     },
-    disconnect: function () { if (player) { player.pause(); player.disconnect(); player = null; } }
+    disconnect: function () { if (player) { var p = player; player = null; p.pause().catch(function () {}); p.disconnect(); } }
   };
 })();
 </script>
-<script src="https://sdk.scdn.co/spotify-player.js"></script>
+<script src="https://sdk.scdn.co/spotify-player.js"
+        onerror="window.PixlMirror &amp;&amp; window.PixlMirror.postMessage(JSON.stringify({type:'error',kind:'load',message:'player script not loaded',frame:'main'}))"></script>
 </head>
 <body></body>
 </html>

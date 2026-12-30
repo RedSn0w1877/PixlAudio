@@ -20,10 +20,12 @@ class StemAudioQualityTest {
         assertTrue(lower - upper < 0.01f)
     }
 
-    @Test fun `linear gain preserves stereo balance and headroom`() {
-        val gain = StemAudioQuality.peakSafeGain(floatArrayOf(0.9f, -0.2f), floatArrayOf(0.45f, 0.4f), 2f)
-        assertTrue(0.9f * gain <= 0.980001f)
-        assertEquals(2f, (0.9f * gain) / (0.45f * gain), 0.00001f)
+    @Test fun `the gain never clips and stays within reason`() {
+        assertTrue(0.9f * StemAudioQuality.peakSafeGain(0.9f, 2f) <= 0.980001f)
+        assertEquals(1.5f, StemAudioQuality.peakSafeGain(0.1f, 1.5f))
+        assertEquals(2f, StemAudioQuality.peakSafeGain(0.1f, 9f))
+        assertEquals(0.5f, StemAudioQuality.peakSafeGain(0.1f, 0.1f))
+        assertEquals(1f, StemAudioQuality.peakSafeGain(0f, 2f))
     }
 
     @Test fun `non finite model output fails instead of publishing corrupt audio`() {

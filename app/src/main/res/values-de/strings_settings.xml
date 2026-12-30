@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">Bald verfügbar</string>
     <string name="accounts_action_open_service">Dienst öffnen</string>
     <string name="accounts_logging_out_status">Abmelden…</string>
+    <string name="accounts_log_out_of_service">Von %1$s abmelden</string>
+    <string name="accounts_log_out_ask_title">Von %1$s abmelden?</string>
+    <string name="accounts_log_out_ask_body">Die importierten Songs und Playlists werden aus PixlAudio entfernt, zusammen mit ihren Likes und Songtexten. Dein %1$s-Konto bleibt, wie es ist.</string>
     <string name="accounts_no_linked_title">Noch keine Accounts verknüpft</string>
     <string name="accounts_no_linked_subtitle">Einen Anbieter verbinden, um ihn hier zu verwalten.</string>
     <string name="accounts_connect_service">Connect %1$s</string>

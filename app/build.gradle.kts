@@ -255,7 +255,11 @@ android {
         unitTests.isReturnDefaultValues = true
         // Robolectric render tests (LyricsRenderShotsTest) load the real resources: the lyrics font, strings.
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // All tests share one process, and Gradle's 512 MB no longer hold them.
+            it.maxHeapSize = "1g"
+        }
     }
 
     lint {
@@ -392,6 +396,7 @@ dependencies {
 
     // Media & Files
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.dash)
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.session)
@@ -415,6 +420,8 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
 

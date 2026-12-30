@@ -14,6 +14,8 @@ data class AudioFileFacts(
 ) {
     enum class Format(val mimeType: String?) {
         FLAC("audio/flac"),
+        EAC3_JOC("audio/eac3-joc"),
+        AC4("audio/ac4"),
         MP4("audio/mp4"),
         MP3("audio/mpeg"),
         AAC("audio/aac"),
@@ -40,6 +42,8 @@ data class AudioFileFacts(
                 ascii(0, "ID3") -> AudioFileFacts(Format.MP3)
                 ascii(0, "OggS") -> AudioFileFacts(Format.OGG)
                 u(0) == 0x1A && u(1) == 0x45 && u(2) == 0xDF && u(3) == 0xA3 -> AudioFileFacts(Format.WEBM)
+                u(0) == 0x0B && u(1) == 0x77 -> AudioFileFacts(Format.EAC3_JOC) // Raw E-AC-3 / Atmos JOC sync word
+                u(0) == 0xAC && (u(1) == 0x40 || u(1) == 0x41) -> AudioFileFacts(Format.AC4) // Raw AC-4 sync word
                 u(0) == 0xFF && (u(1) and 0xF6) == 0xF0 -> AudioFileFacts(Format.AAC) // ADTS
                 u(0) == 0xFF && u(1) >= 0 && (u(1) and 0xE0) == 0xE0 -> AudioFileFacts(Format.MP3) // frame sync
                 else -> AudioFileFacts(Format.UNKNOWN)
@@ -53,15 +57,41 @@ data class AudioFileFacts(
          */
         private fun flac(head: ByteArray): AudioFileFacts {
             if (head.size < 22 || (head[4].toInt() and 0x7F) != 0) return AudioFileFacts(Format.FLAC)
-            fun u(i: Int) = head[i].toInt() and 0xFF
-            val sampleRate = (u(18) shl 12) or (u(19) shl 4) or (u(20) shr 4)
-            val channels = ((u(20) shr 1) and 0x07) + 1
-            val bitDepth = (((u(20) and 0x01) shl 4) or (u(21) shr 4)) + 1
+            return parseFlacStreamInfoPayload(head, offset = 8) ?: AudioFileFacts(Format.FLAC)
+        }
+
+        /**
+         * Extracts sample rate, channels and bit depth from either a full FLAC header (`fLaC` +
+         * STREAMINFO, 42+ bytes) or a bare 34-byte STREAMINFO payload (as Media3's `FlacExtractor`
+         * places in `Format.initializationData`).
+         */
+        fun parseFlacStreamInfo(bytes: ByteArray): AudioFileFacts? {
+            if (bytes.size >= 22 &&
+                bytes[0] == 'f'.code.toByte() &&
+                bytes[1] == 'L'.code.toByte() &&
+                bytes[2] == 'a'.code.toByte() &&
+                bytes[3] == 'C'.code.toByte() &&
+                (bytes[4].toInt() and 0x7F) == 0
+            ) {
+                return parseFlacStreamInfoPayload(bytes, offset = 8)
+            }
+            if (bytes.size == 34) {
+                return parseFlacStreamInfoPayload(bytes, offset = 0)
+            }
+            return null
+        }
+
+        private fun parseFlacStreamInfoPayload(bytes: ByteArray, offset: Int): AudioFileFacts? {
+            if (bytes.size < offset + 14) return null
+            fun u(i: Int) = bytes[offset + i].toInt() and 0xFF
+            val sampleRate = (u(10) shl 12) or (u(11) shl 4) or (u(12) shr 4)
+            val channels = ((u(12) shr 1) and 0x07) + 1
+            val bitDepth = (((u(12) and 0x01) shl 4) or (u(13) shr 4)) + 1
             return AudioFileFacts(
                 format = Format.FLAC,
                 sampleRateHz = sampleRate.takeIf { it in 1..655_350 },
-                bitDepth = bitDepth,
-                channels = channels
+                bitDepth = bitDepth.takeIf { it in 4..32 },
+                channels = channels.takeIf { it in 1..8 }
             )
         }
     }

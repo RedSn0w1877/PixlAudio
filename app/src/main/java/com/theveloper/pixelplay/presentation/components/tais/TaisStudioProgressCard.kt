@@ -44,6 +44,7 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.worker.BsRoformerRenderWorker
 import com.theveloper.pixelplay.data.worker.StemSeparatorWorker
 import com.theveloper.pixelplay.data.worker.TaisStudioWorker
+import com.theveloper.pixelplay.data.worker.worthTelling
 import com.theveloper.pixelplay.presentation.screens.cloudstudio.CloudSongButton
 import com.theveloper.pixelplay.presentation.screens.cloudstudio.CloudSongStatus
 import com.theveloper.pixelplay.presentation.screens.cloudstudio.CloudStudioCopy
@@ -213,7 +214,8 @@ private fun rememberTaisJob(
         val songId = song?.id ?: return@LaunchedEffect
         WorkManager.getInstance(context)
             .getWorkInfosByTagFlow(uniqueWorkName(songId))
-            .collect { infos ->
+            .collect { all ->
+                val infos = all.worthTelling()
                 val info = infos.firstOrNull { !it.state.isFinished }
                     ?: infos.maxByOrNull { item ->
                         item.tags.firstOrNull { it.startsWith(TaisStudioWorker.REQUEST_CREATED_TAG) }

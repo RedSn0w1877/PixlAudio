@@ -596,6 +596,9 @@
     <string name="accounts_action_coming_soon">In arrivo</string>
     <string name="accounts_action_open_service">Apri servizio</string>
     <string name="accounts_logging_out_status">Disconnessione in corso…</string>
+    <string name="accounts_log_out_of_service">Disconnetti %1$s</string>
+    <string name="accounts_log_out_ask_title">Disconnettere %1$s?</string>
+    <string name="accounts_log_out_ask_body">I brani e le playlist importati vengono rimossi da PixlAudio, insieme ai Mi piace e ai testi. Il tuo account %1$s resta com\'è.</string>
     <string name="accounts_no_linked_title">Nessun account collegato</string>
     <string name="accounts_no_linked_subtitle">Connetti un provider per gestirlo da questa schermata.</string>
     <string name="accounts_connect_service">Connetti %1$s</string>

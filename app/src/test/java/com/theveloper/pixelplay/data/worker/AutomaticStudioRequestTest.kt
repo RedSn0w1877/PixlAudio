@@ -28,11 +28,13 @@ class AutomaticStudioRequestTest {
         }
     }
 
-    @Test fun `unattended DSP jobs only start on a charger`() {
+    @Test fun `unattended DSP jobs only start on an idle phone on a charger`() {
         val lyrics = TaisStudioWorker.buildRequest("song", "content://media/song", automatic = true)
         val stems = StemSeparatorWorker.buildRequest("song", "content://media/song", automatic = true)
         for (request in listOf(lyrics, stems)) {
             assertTrue(request.workSpec.constraints.requiresCharging())
+            // Nobody but the system's scheduler starts those, so the process isn't frozen in the middle.
+            assertTrue(request.workSpec.constraints.requiresDeviceIdle())
         }
     }
 
@@ -41,12 +43,14 @@ class AutomaticStudioRequestTest {
         val stems = StemSeparatorWorker.buildRequest("song", "content://media/song")
         for (request in listOf(lyrics, stems)) {
             assertFalse(request.workSpec.constraints.requiresCharging())
+            assertFalse(request.workSpec.constraints.requiresDeviceIdle())
         }
     }
 
     @Test fun `the background sweep wakes the process rarely and only on a charger`() {
         val sweep = AutomaticStudioManager.buildSweepRequest()
         assertTrue(sweep.workSpec.constraints.requiresCharging())
+        assertTrue(sweep.workSpec.constraints.requiresDeviceIdle())
         assertTrue(sweep.workSpec.constraints.requiresBatteryNotLow())
         assertTrue(sweep.workSpec.constraints.requiresStorageNotLow())
         assertTrue(sweep.workSpec.intervalDuration >= 2 * 60 * 60_000L, "interval ${sweep.workSpec.intervalDuration} ms")

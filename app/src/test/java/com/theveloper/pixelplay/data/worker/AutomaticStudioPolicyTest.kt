@@ -4,7 +4,12 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class AutomaticStudioPolicyTest {
-    private val healthy = AutomaticStudioPolicy.Conditions(true, true, true, 75, false, 0, 2_147_483_648)
+    private val healthy = AutomaticStudioPolicy.Conditions(false, true, true, 75, false, 0, 2_147_483_648)
+
+    @Test fun `an instrumental is never rendered beside the screens, lyrics may be timed`() {
+        assertNotNull(AutomaticStudioPolicy.blockedReason(healthy.copy(appVisible = true), AutomaticStudioKind.INSTRUMENTAL))
+        assertNull(AutomaticStudioPolicy.blockedReason(healthy.copy(appVisible = true), AutomaticStudioKind.LYRICS))
+    }
 
     @Test fun `background work is allowed and each disabled feature is independently blocked`() {
         assertNull(AutomaticStudioPolicy.blockedReason(healthy.copy(appVisible = false), AutomaticStudioKind.LYRICS))
@@ -112,6 +117,17 @@ class AutomaticStudioPolicyTest {
         assertEquals(2, secondProcess.jobsInWindow(4_000))
         secondProcess.recordJob(5_000)
         assertEquals(3, AutomaticStudioBudget(store).jobsInWindow(6_000))
+    }
+
+    @Test fun `a job that gave way to the listener does not count`() {
+        val store = FakeBudgetStore()
+        val budget = AutomaticStudioBudget(store)
+        budget.giveBack(500)
+        assertEquals(0, budget.jobsInWindow(500))
+        budget.recordJob(1_000)
+        budget.recordJob(2_000)
+        budget.giveBack(3_000)
+        assertEquals(1, AutomaticStudioBudget(store).jobsInWindow(4_000))
     }
 
     @Test fun `the budget window rolls over after six hours or when the clock goes backwards`() {

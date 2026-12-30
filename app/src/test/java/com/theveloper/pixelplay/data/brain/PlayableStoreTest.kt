@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.brain
 
+import com.theveloper.pixelplay.data.brain.source.OutsideTrack
 import com.theveloper.pixelplay.data.brain.source.EphemeralTrackLookup
 import com.theveloper.pixelplay.data.brain.store.PlayableDao
 import com.theveloper.pixelplay.data.brain.store.PlayableEntity
@@ -118,6 +119,15 @@ class PlayableStoreTest {
         assertEquals("bbbbbbbbbbb", afterRestart.videoIdFor(track.synthId))
         assertEquals(1, dao.videoIdReads)
         assertNull(afterRestart.videoIdFor("0000000000000000000000"))
+    }
+
+    @Test
+    fun `the names of a track are known too, so that another source can be asked for it`() = runTest {
+        val dao = FakePlayableDao()
+        val track = EngineTrack.from(row("ccccccccccc", title = "Kill Shot", artist = "Magdalena Bay"), rid = 3L)
+        PlayableStore(dao).register(listOf(track))
+        assertEquals(OutsideTrack("Kill Shot", "Magdalena Bay", "Album", 215_000L), PlayableStore(dao).trackFor(track.synthId))
+        assertNull(PlayableStore(dao).trackFor("0000000000000000000000"))
     }
 
     @Test

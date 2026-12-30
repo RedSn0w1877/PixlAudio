@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity() {
     // For handling shortcut navigation - using StateFlow so composables can observe changes
     private val _pendingPlaylistNavigation = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val _pendingShuffleAll = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val _pendingTidalSettings = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     private val requestAllFilesAccessLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
         // Handle the result in onResume
@@ -252,6 +253,10 @@ class MainActivity : ComponentActivity() {
                 listOf(FlexPresets.NavLabel.atSize(15f), FlexPresets.NavLabelSelected.atSize(15f))
             )
         }
+
+        // While music plays on this phone, the volume keys are its own in this window. Otherwise Android gives them to
+        // whichever app last said it plays: the Spotify app does so for the silent player of "Show what I play on Spotify".
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
 
         // Spotify Connect volume keys (owner decision 2026-10-07): while a speaker that takes them
         // plays, this window's volume keys go straight to the MediaSession, whose remote volume
@@ -466,7 +471,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        handleIntent(intent)
+        // Brought back by Android: the first intent comes along again, and what it asked for was done long ago.
+        if (savedInstanceState == null) handleIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -497,6 +503,12 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra(MainActivityIntentContract.EXTRA_PLAYLIST_ID)?.let { playlistId ->
                     _pendingPlaylistNavigation.value = playlistId
                 }
+                intent.action = null
+            }
+
+            // Tapped "Sign in to Tidal again"
+            intent.action == MainActivityIntentContract.ACTION_OPEN_TIDAL -> {
+                _pendingTidalSettings.value = true
                 intent.action = null
             }
 
@@ -681,6 +693,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val tidalSettingsWanted by _pendingTidalSettings.collectAsStateWithLifecycle()
+        LaunchedEffect(tidalSettingsWanted) {
+            if (!tidalSettingsWanted) return@LaunchedEffect
+            // The open player would lie over the page.
+            playerViewModel.collapsePlayerSheet()
+            // Right after a cold start the navigation graph may not be there yet.
+            var attempts = 0
+            while (attempts++ < 50 && !runCatching {
+                    navController.navigateSafely(Screen.SettingsCategory.createRoute("playback", toTidal = true))
+                }.getOrDefault(false)
+            ) {
+                delay(100)
+            }
+            _pendingTidalSettings.value = false
+        }
+
         // Estado para controlar si el indicador de carga puede mostrarse después de un delay
         var canShowLoadingIndicator by remember { mutableStateOf(false) }
         // Track when the loading indicator was first shown for minimum display time
@@ -781,7 +809,11 @@ class MainActivity : ComponentActivity() {
                 Screen.CoverFlow.route,
                 Screen.WordDelimiterConfig.route,
                 Screen.SpotifyDashboard.route,
-                Screen.SpotifyBrowse.route
+                Screen.SpotifyBrowse.route,
+                // Sign-in pages of other sites: the floating nav would lie over their buttons.
+                Screen.SpotifyWebLogin.route,
+                Screen.TidalLogin.route,
+                Screen.YouTubeLogin.route
             )
         }
         val shouldHideNavigationBar by remember(currentRouteProvider) {
