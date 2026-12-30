@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.PhonelinkRing
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.spatial.SpatialButtonUi
+import com.theveloper.pixelplay.data.listenparty.PartyMode
+import com.theveloper.pixelplay.presentation.viewmodel.ListenPartyViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.SingPhase
 import com.theveloper.pixelplay.presentation.viewmodel.SingUi
 import com.theveloper.pixelplay.presentation.viewmodel.SongTapSettingsViewModel
@@ -50,6 +53,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.SpatialAudioViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
 private val ListenRowOuter = 24.dp
@@ -79,11 +83,15 @@ internal fun PlayerMenuListenRows(
     onSpatialClick: () -> Unit,
     onSingClick: () -> Unit,
     onSongTapClick: () -> Unit,
+    onListenPartyClick: () -> Unit,
     modifier: Modifier = Modifier,
     onAskHostClick: (() -> Unit)? = null,
     spatialViewModel: SpatialAudioViewModel = hiltViewModel(),
     songTapSettings: SongTapSettingsViewModel = hiltViewModel(),
+    listenParty: ListenPartyViewModel = hiltViewModel(),
 ) {
+    val partyOn by remember(listenParty) { listenParty.ui.map { it.mode != PartyMode.IDLE }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = listenParty.ui.value.mode != PartyMode.IDLE)
     val songTapOn by songTapSettings.allowed.collectAsStateWithLifecycle()
     val holder = spatialViewModel.spatial
     val spatialUi by remember(holder) {
@@ -131,7 +139,7 @@ internal fun PlayerMenuListenRows(
             onClick = onSingClick
         )
         ListenRow(
-            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
+            shape = RoundedCornerShape(ListenRowInner),
             badgeShape = MaterialShapes.Cookie6Sided.toShape(),
             icon = rememberVectorPainter(Icons.Rounded.PhonelinkRing),
             title = stringResource(R.string.songtap_title),
@@ -139,6 +147,16 @@ internal fun PlayerMenuListenRows(
             trailingLabel = stringResource(if (songTapOn) R.string.songtap_menu_on else R.string.songtap_menu_off),
             trailingEmphasized = songTapOn,
             onClick = onSongTapClick
+        )
+        ListenRow(
+            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
+            badgeShape = MaterialShapes.Clover4Leaf.toShape(),
+            icon = rememberVectorPainter(Icons.Rounded.SpeakerGroup),
+            title = stringResource(R.string.listenparty_title),
+            supporting = stringResource(R.string.listenparty_menu_supporting),
+            trailingLabel = stringResource(if (partyOn) R.string.listenparty_menu_on else R.string.listenparty_menu_off),
+            trailingEmphasized = partyOn,
+            onClick = onListenPartyClick
         )
         if (onAskHostClick != null) {
             ListenRow(

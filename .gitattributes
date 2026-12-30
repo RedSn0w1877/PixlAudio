@@ -23,3 +23,6 @@ app/src/test/resources/knowledge/* text eol=lf
 
 # Song Tap's golden vectors are compared byte for byte, here and in the iOS repo (Fixtures/songtap). Always LF.
 songtap/src/test/resources/songtap-golden/* text eol=lf
+
+# Listen Party's golden vectors are compared byte for byte, here and in the iOS repo (Fixtures/listenparty). Always LF.
+listenparty/src/test/resources/listenparty-golden/* text eol=lf

@@ -26,7 +26,8 @@ internal data class SheetActionHandlers(
     val onNavigateToAlbum: (Song) -> Unit,
     val onNavigateToArtist: (Song) -> Unit,
     val onNavigateToGenre: (Song) -> Unit,
-    val onOpenSongTap: () -> Unit
+    val onOpenSongTap: () -> Unit,
+    val onOpenListenParty: () -> Unit
 )
 
 @OptIn(UnstableApi::class)
@@ -125,18 +126,21 @@ internal fun rememberSheetActionHandlers(
         }
     }
 
-    val onOpenSongTap = remember(scope, navController) {
-        {
+    // The full player sits over every screen: it goes down first.
+    val openScreen: (String) -> Unit = remember(scope, navController) {
+        { route ->
             scope.launch {
                 sheetMotionControllerState.value.snapCollapsed(sheetCollapsedTargetYState.value())
             }
             playerViewModelState.value.collapsePlayerSheet()
             queueSheetControllerState.value.animate(false)
             sheetModalOverlayControllerState.value.updateSelectedSongForInfo(null)
-            navController.navigateSafely(Screen.SongTap.route)
+            navController.navigateSafely(route)
             Unit
         }
     }
+    val onOpenSongTap = remember(openScreen) { { openScreen(Screen.SongTap.route) } }
+    val onOpenListenParty = remember(openScreen) { { openScreen(Screen.ListenParty.route) } }
 
     return SheetActionHandlers(
         openQueueSheet = openQueueSheet,
@@ -149,6 +153,7 @@ internal fun rememberSheetActionHandlers(
         onNavigateToAlbum = onNavigateToAlbum,
         onNavigateToArtist = onNavigateToArtist,
         onNavigateToGenre = onNavigateToGenre,
-        onOpenSongTap = onOpenSongTap
+        onOpenSongTap = onOpenSongTap,
+        onOpenListenParty = onOpenListenParty
     )
 }
