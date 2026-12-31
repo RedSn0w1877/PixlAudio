@@ -57,8 +57,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
@@ -183,6 +181,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.layout.onSizeChanged
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
@@ -1329,6 +1330,7 @@ private fun LyricsPlayPauseButton(
         )
     }
     val shapes = remember { QuantizedCornerShapeCache() }
+    val icon = rememberIconMotion()
     Box(
         modifier = Modifier
             .size(78.dp)
@@ -1337,20 +1339,18 @@ private fun LyricsPlayPauseButton(
                 clip = true
             }
             .background(container)
-            .clickable(onClick = onClick),
+            .clickable {
+                icon.play()
+                onClick()
+            },
         contentAlignment = Alignment.Center
     ) {
-        AnimatedContent(
-            targetState = isPlaying,
-            label = "playPauseIconAnimation"
-        ) { playing ->
-            Icon(
-                modifier = Modifier.size(32.dp),
-                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (playing) "Pause" else stringResource(R.string.common_play),
-                tint = content
-            )
-        }
+        Icon(
+            modifier = Modifier.size(32.dp),
+            painter = movingIcon(playIcon(isPlaying), icon),
+            contentDescription = stringResource(if (isPlaying) R.string.common_pause else R.string.common_play),
+            tint = content
+        )
     }
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
@@ -56,7 +55,7 @@ enum class SettingsCategory(
         id = "lyrics",
         titleRes = R.string.settings_category_lyrics_title,
         subtitleRes = R.string.settings_category_lyrics_subtitle,
-        iconRes = R.drawable.rounded_lyrics_24
+        iconRes = R.drawable.player_lyrics_24
     ),
     SING(
         id = "sing",
@@ -92,7 +91,7 @@ enum class SettingsCategory(
         id = "library",
         titleRes = R.string.settings_category_music_management_title,
         subtitleRes = R.string.settings_category_music_management_subtitle,
-        icon = Icons.Rounded.LibraryMusic
+        iconRes = R.drawable.symbol_library_music_24
     ),
     AI_INTEGRATION(
         id = "ai",

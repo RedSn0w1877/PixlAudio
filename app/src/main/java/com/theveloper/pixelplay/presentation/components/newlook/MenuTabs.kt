@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -44,6 +43,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.player.newlook.everyFrame
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -111,8 +112,10 @@ internal fun MenuTabs(
 
     val style = PageText.tab()
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    val icons = tabs.map { painterResource(it.icon) }
-    val iconsOn = tabs.map { painterResource(it.iconOn) }
+    // The plain icon on the track and the filled one inside the pill move as one.
+    val motions = tabs.map { rememberIconMotion() }
+    val icons = tabs.mapIndexed { i, tab -> movingIcon(tab.icon, motions[i]) }
+    val iconsOn = tabs.mapIndexed { i, tab -> movingIcon(tab.iconOn, motions[i]) }
     Box(modifier.selectableGroup()) {
         Spacer(
             Modifier.matchParentSize().drawWithCache {
@@ -139,7 +142,10 @@ internal fun MenuTabs(
                 }
             }
         )
-        MenuTouches(tabs, selected, colors, enabled, onTap)
+        MenuTouches(tabs, selected, colors, enabled, onTap = { i ->
+            motions[i].play()
+            onTap(i)
+        })
     }
 }
 

@@ -1,7 +1,6 @@
 package com.theveloper.pixelplay.presentation.screens.songs
 
 import com.theveloper.pixelplay.presentation.components.newlook.HeadShape
-import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.WideTitleMath
 import kotlin.math.max
 import kotlin.math.min
@@ -13,9 +12,6 @@ internal object SongsHeadMath {
 
     /** Of the window: on a low or wide one the songs need their room too. */
     private const val MAX_COVER = 0.52f
-
-    /** Whole down to here, most of it here; the page's ground takes over from there. */
-    val MELT = PlayerGroundMath.MeltShape(start = 0.62f, knee = 0.78f)
 
     /** The name stands on this line, below the end of the cover, however many lines it has. */
     const val NAME_UNDER_COVER = 20f

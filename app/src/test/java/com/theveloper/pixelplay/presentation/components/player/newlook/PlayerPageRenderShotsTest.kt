@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -49,6 +51,16 @@ class PlayerPageRenderShotsTest {
 
     @Test fun `short name, dark`() = still("kill-bill-dark", KILL_BILL, dark = true)
     @Test fun `short name, light`() = still("kill-bill-light", KILL_BILL, dark = false)
+    @Test fun `very short name, dark`() = still("505-dark", FIVE_O_FIVE, dark = true)
+    @Test fun `very short name, light`() = still("505-light", FIVE_O_FIVE, dark = false)
+    @Test fun `three thin letters, dark`() = still("ivy-dark", IVY, dark = true)
+    @Test fun `three thin letters, light`() = still("ivy-light", IVY, dark = false)
+    @Test fun `from a very short name to a long one`() = roll("roll-short-long-light", FIVE_O_FIVE, KILL_BILL, dark = false)
+    @Test fun `from two lines to a very short name`() = roll("roll-long-short-dark", FEELS_LIKE, IVY, dark = true)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w390dp-h844dp-xxhdpi")
+    fun `very short name, right to left`() = still("505-rtl-light", FIVE_O_FIVE, dark = false)
+
     @Test fun `middle name, dark`() = still("borderline-dark", BORDERLINE, dark = true)
     @Test fun `middle name, light`() = still("borderline-light", BORDERLINE, dark = false)
     @Test fun `long name, dark`() = still("feels-like-dark", FEELS_LIKE, dark = true)
@@ -93,6 +105,29 @@ class PlayerPageRenderShotsTest {
         compose.onNodeWithContentDescription("Pause").performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(180)
         capture("play-pressed-light")
+    }
+
+    /** What a tap does to the icons: the skip, the lyrics, the queue, the heart, one after the other. */
+    @Test fun `the icons move, light`() = icons("icons-light", FIVE_O_FIVE, dark = false)
+    @Test fun `the icons move, dark`() = icons("icons-dark", IVY, dark = true)
+
+    private fun icons(name: String, index: Int, dark: Boolean) {
+        val stage = PlayerPageStage(index).apply {
+            liked = false
+            playing = false
+        }
+        stage.actions = PlayerPageActions({}, {}, {}, {}, { stage.liked = !stage.liked }, {}, {}, { stage.playing = !stage.playing }, {}, {})
+        show(stage, dark)
+        for (button in listOf("Next track", "Open Queue", "Sound", "Playing on this phone", "Favorite", "Play")) {
+            compose.onNodeWithContentDescription(button).performTouchInput { click(center) }
+        }
+        compose.onNodeWithText("Lyrics").performTouchInput { click(center) }
+        var at = 0L
+        for ((i, ms) in longArrayOf(96, 176, 288, 448, 1_200).withIndex()) {
+            compose.mainClock.advanceTimeBy(ms - at)
+            at = ms
+            capture("$name-${i + 1}")
+        }
     }
 
     @Test fun `the roll to the next song, dark`() = roll("roll-next-dark", KILL_BILL, BORDERLINE, dark = true)

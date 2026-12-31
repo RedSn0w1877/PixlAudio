@@ -113,6 +113,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.data.preferences.LaunchTab
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 
 // SettingsTopBar removed, replaced by CollapsibleCommonTopBar
 
@@ -319,15 +321,19 @@ private fun SettingsCategoryRow(
     shape: androidx.compose.ui.graphics.Shape,
     onClick: () -> Unit,
 ) {
+    val motion = rememberIconMotion()
     val painter = when {
         category.icon != null -> rememberVectorPainter(category.icon)
-        category.iconRes != null -> painterResource(category.iconRes)
+        category.iconRes != null -> movingIcon(category.iconRes, motion)
         else -> rememberVectorPainter(Icons.Rounded.ChevronRight)
     }
     RedesignGroupedRow(
         title = stringResource(category.titleRes),
         shape = shape,
-        onClick = onClick,
+        onClick = {
+            motion.play()
+            onClick()
+        },
         leading = {
             ShapeBadge(icon = painter, shape = badge, containerColor = colors.first, iconTint = colors.second)
         },

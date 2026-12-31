@@ -94,7 +94,7 @@ class SongsPartsTest {
             val cover = sizes(width, height).cover
             val stands = cover + SongsHeadMath.NAME_UNDER_COVER
             val top = stands - 48f * lines
-            val melt = PlayerGroundMath.melt(cover, top, stands + 8f, 1f, dark, SongsHeadMath.MELT)
+            val melt = PlayerGroundMath.melt(cover, top, stands + 8f, 1f, dark)
             val most = if (dark) PlayerGroundMath.DARK_MOST else PlayerGroundMath.LIGHT_MOST
             assertTrue(melt.cover(top) <= most.title + 0.001f, "$width x $height, $lines lines, dark $dark: ${melt.cover(top)}")
             assertTrue(melt.cover(stands + 8f) <= most.artist + 0.001f)

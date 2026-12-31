@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
 import com.theveloper.pixelplay.R
@@ -59,6 +58,7 @@ internal class QueueRowTools(
     val order: QueueOrder,
     val selection: QueueSelection,
     val reorder: ReorderableLazyListState,
+    val glide: QueueGlide,
     val colors: PageColors,
     val actions: QueueActions,
     val onAskBlocked: (Song, Long) -> Unit,
@@ -109,8 +109,13 @@ internal fun LazyItemScope.QueueRow(
     ReorderableItem(
         state = tools.reorder,
         key = rowKey,
+        modifier = Modifier.glides(tools.glide, rowKey),
         enabled = place == QueuePlace.UPCOMING && chosen == null,
-        animateItemModifier = Modifier.animateItem(fadeInSpec = FadeIn, fadeOutSpec = FadeOut, placementSpec = Placement),
+        animateItemModifier = Modifier.animateItem(
+            fadeInSpec = FadeIn,
+            fadeOutSpec = FadeOut,
+            placementSpec = remember(tools.glide, rowKey) { QueuePlacement(tools.glide, rowKey) },
+        ),
     ) { carried ->
         Column {
             over?.invoke()
@@ -268,5 +273,4 @@ private fun Reason(text: String, colors: PageColors, onClick: (() -> Unit)?) {
 
 private val FadeIn = tween<Float>(durationMillis = 140)
 private val FadeOut = tween<Float>(durationMillis = 120)
-private val Placement = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntOffset(1, 1))
 private val Lift = spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)

@@ -98,6 +98,8 @@ import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.sp
 import androidx.core.view.HapticFeedbackConstantsCompat
+import com.theveloper.pixelplay.presentation.components.newlook.icons.MovedBy
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.subcomps.TightWrapText
 import com.theveloper.pixelplay.presentation.utils.LocalAppHapticsConfig
 import com.theveloper.pixelplay.presentation.utils.performAppCompatHapticFeedback
@@ -129,12 +131,16 @@ fun SettingsItem(
         trailingIcon: @Composable () -> Unit = {},
         onClick: () -> Unit
 ) {
+    val icon = rememberIconMotion()
     Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier =
                     Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(4.dp))
-                            .clickable(onClick = onClick)
+                            .clickable {
+                                icon.play()
+                                onClick()
+                            }
     ) {
         Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -143,7 +149,7 @@ fun SettingsItem(
             Box(
                     modifier = Modifier.padding(end = 16.dp).size(24.dp),
                     contentAlignment = Alignment.Center
-            ) { leadingIcon() }
+            ) { MovedBy(icon, leadingIcon) }
 
             Column(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
@@ -179,7 +185,7 @@ fun SwitchSettingItem(
 ) {
     val view = LocalView.current
     val appHapticsConfig = LocalAppHapticsConfig.current
-
+    val icon = rememberIconMotion()
 
     Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -194,7 +200,7 @@ fun SwitchSettingItem(
                 Box(
                         modifier = Modifier.padding(end = 4.dp).size(24.dp),
                         contentAlignment = Alignment.Center
-                ) { leadingIcon() }
+                ) { MovedBy(icon, leadingIcon) }
             }
 
             Column(
@@ -226,6 +232,7 @@ fun SwitchSettingItem(
                             appHapticsConfig,
                             HapticFeedbackConstantsCompat.GESTURE_START
                         )
+                        icon.play()
                         onCheckedChange(newValue)
                     }
                 },
@@ -249,13 +256,17 @@ fun ThemeSelectorItem(
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val selectedOption = options[selectedKey] ?: selectedKey
+    val icon = rememberIconMotion()
 
     Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier =
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
                         .then(
-                            if (lockedNote == null) Modifier.clickable { showSheet = true }
+                            if (lockedNote == null) Modifier.clickable {
+                                icon.play()
+                                showSheet = true
+                            }
                             else Modifier.alpha(0.55f)
                         )
     ) {
@@ -267,7 +278,7 @@ fun ThemeSelectorItem(
                 Box(
                     modifier = Modifier.padding(end = 16.dp).size(24.dp),
                         contentAlignment = Alignment.Center
-                ) { leadingIcon() }
+                ) { MovedBy(icon, leadingIcon) }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

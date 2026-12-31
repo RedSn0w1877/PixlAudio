@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 
 /** Height of the bottom row; a placeholder for it must be exactly as high. */
@@ -65,7 +65,7 @@ internal fun LyricsPill(
         Layout(
             content = {
                 Icon(
-                    painter = painterResource(R.drawable.player_lyrics_24),
+                    painter = movingIcon(R.drawable.player_lyrics_24),
                     tint = content,
                     contentDescription = null,
                 )

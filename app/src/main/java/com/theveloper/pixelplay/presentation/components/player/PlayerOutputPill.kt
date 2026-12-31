@@ -5,10 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.spotify.connect.SpotifyDeviceKind
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.spotifyDeviceIcon
 import com.theveloper.pixelplay.presentation.viewmodel.AudioOutputCategory
 import com.theveloper.pixelplay.presentation.viewmodel.LocalAudioOutput
@@ -110,5 +110,5 @@ internal fun PlayerOutputUi.iconPainter(): Painter =
     if (kind == PlayerOutputKind.SPOTIFY_CONNECT) {
         rememberVectorPainter(spotifyDeviceIcon(connectKind ?: SpotifyDeviceKind.UNKNOWN))
     } else {
-        painterResource(iconResFor(kind))
+        movingIcon(iconResFor(kind))
     }

@@ -23,12 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.PushRowMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.inked
@@ -73,7 +73,7 @@ internal fun PlayButtons(
             modifier = Modifier.weight(1f).height(ButtonHeight).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         ) {
             Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.player_play_24), tint = colors.onAccent, contentDescription = null, modifier = Modifier.size(30.dp))
+                Icon(movingIcon(R.drawable.player_play_24), tint = colors.onAccent, contentDescription = null, modifier = Modifier.size(30.dp))
                 BasicText(
                     text = stringResource(R.string.common_play),
                     style = PageText.PlayingTitle,
@@ -128,6 +128,6 @@ internal fun SideButton(
         modifier = modifier.width(SideWidth).height(ButtonHeight).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
     ) {
         if (busy) LoadingIndicator(color = Color.White, modifier = Modifier.size(32.dp).inked(ink))
-        else Icon(painterResource(if (on == true) iconOn else icon), tint = ink, contentDescription = null, modifier = Modifier.size(26.dp))
+        else Icon(movingIcon(if (on == true) iconOn else icon), tint = ink, contentDescription = null, modifier = Modifier.size(26.dp))
     }
 }

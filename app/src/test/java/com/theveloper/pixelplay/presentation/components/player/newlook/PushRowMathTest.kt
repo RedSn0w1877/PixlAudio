@@ -1,15 +1,10 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
-import androidx.compose.animation.core.TargetBasedAnimation
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.sin
 
 class PushRowMathTest {
 
@@ -105,26 +100,6 @@ class PushRowMathTest {
     fun `in a low row playing still looks different from paused`() {
         assertEquals(32f, PushRowMath.playCorner(64f, playing = 0f, pressed = 0f), 0.001f)
         assertEquals(18.667f, PushRowMath.playCorner(64f, playing = 1f, pressed = 0f), 0.001f)
-    }
-
-    @Test
-    fun `the kick spring draws 9 e^(-9t) sin(27t)`() {
-        val kick = TargetBasedAnimation(
-            animationSpec = spring(PushRowMath.KICK_DAMPING, PushRowMath.KICK_STIFFNESS, visibilityThreshold = 0.001f),
-            typeConverter = Float.VectorConverter,
-            initialValue = 0f,
-            targetValue = 0f,
-            initialVelocity = PushRowMath.KICK_VELOCITY,
-        )
-        var peak = 0f
-        for (ms in 0..600 step 10) {
-            val t = ms / 1000f
-            val expected = 9f * exp(-9f * t) * sin(27f * t)
-            val actual = kick.getValueFromNanos(ms * 1_000_000L)
-            assertEquals(expected, actual, 0.02f, "at $ms ms")
-            peak = maxOf(peak, abs(actual))
-        }
-        assertTrue(peak in 5f..6f, "peak $peak")
     }
 
     @Test

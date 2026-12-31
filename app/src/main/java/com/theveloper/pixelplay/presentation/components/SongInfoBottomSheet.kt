@@ -41,19 +41,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -114,6 +108,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import dagger.hilt.android.EntryPointAccessors
 
 
@@ -1346,6 +1342,7 @@ private fun Row1Actions(
             cornerRadiusBL = favoriteButtonCornerRadius, smoothnessAsPercentTR = 60
         )
     }
+    val heart = rememberIconMotion()
 
     Row(
         modifier = Modifier
@@ -1408,6 +1405,7 @@ private fun Row1Actions(
                         if (!clickPending) {
                             clickPending = true
                             favoriteVisualPressed = true
+                            heart.play()
                             android.util.Log.d("PixelPlayerDebug", "Row1Actions: Favorite clicked")
                             coroutineScope.launch {
                                 kotlinx.coroutines.delay(180)
@@ -1425,7 +1423,7 @@ private fun Row1Actions(
         ) {
             Icon(
                 modifier = Modifier.size(FloatingActionButtonDefaults.LargeIconSize),
-                imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                painter = movingIcon(if (isFavorite) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24, heart),
                 contentDescription = stringResource(
                     if (isFavorite) R.string.song_info_cd_remove_from_favorites else R.string.song_info_cd_add_to_favorites
                 ),
@@ -1549,6 +1547,8 @@ private fun Row2Actions(
 
     val weightQueue = (0.6f + 0.08f * pressFractionQueue - 0.08f * pressFractionNext).coerceAtLeast(0.1f)
     val weightNext = (0.4f + 0.08f * pressFractionNext - 0.08f * pressFractionQueue).coerceAtLeast(0.1f)
+    val queue = rememberIconMotion()
+    val next = rememberIconMotion()
 
     Row(
         modifier = Modifier
@@ -1567,6 +1567,7 @@ private fun Row2Actions(
                         if (!clickPending) {
                             clickPending = true
                             queueVisualPressed = true
+                            queue.play()
                             android.util.Log.d("PixelPlayerDebug", "Row2Actions: AddToQueue clicked")
                             coroutineScope.launch {
                                 kotlinx.coroutines.delay(180)
@@ -1586,7 +1587,7 @@ private fun Row2Actions(
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onTertiaryContainer) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.QueueMusic,
+                    movingIcon(R.drawable.player_queue_music_24, queue),
                     contentDescription = stringResource(R.string.song_info_cd_add_to_queue),
                 )
                 Spacer(Modifier.width(6.dp))
@@ -1610,6 +1611,7 @@ private fun Row2Actions(
                         if (!clickPending) {
                             clickPending = true
                             nextVisualPressed = true
+                            next.play()
                             android.util.Log.d("PixelPlayerDebug", "Row2Actions: AddNextToQueue clicked")
                             coroutineScope.launch {
                                 kotlinx.coroutines.delay(180)
@@ -1629,7 +1631,7 @@ private fun Row2Actions(
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onTertiary) {
                 Icon(
-                    Icons.AutoMirrored.Filled.QueueMusic,
+                    movingIcon(R.drawable.player_queue_music_24, next),
                     contentDescription = stringResource(R.string.song_info_cd_queue_next)
                 )
                 Spacer(Modifier.width(6.dp))
@@ -1695,6 +1697,7 @@ private fun Row3Actions(
 
     val weightPlaylist = (0.5f + 0.08f * pressFractionPlaylist - 0.08f * pressFractionDelete).coerceAtLeast(0.1f)
     val weightDelete = (0.5f + 0.08f * pressFractionDelete - 0.08f * pressFractionPlaylist).coerceAtLeast(0.1f)
+    val add = rememberIconMotion()
 
     Row(
         modifier = Modifier
@@ -1713,6 +1716,7 @@ private fun Row3Actions(
                         if (!clickPending) {
                             clickPending = true
                             playlistVisualPressed = true
+                            add.play()
                             android.util.Log.d("PixelPlayerDebug", "Row3Actions: AddToPlaylist clicked")
                             coroutineScope.launch {
                                 kotlinx.coroutines.delay(180)
@@ -1732,7 +1736,7 @@ private fun Row3Actions(
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    movingIcon(R.drawable.symbol_playlist_add_24, add),
                     contentDescription = stringResource(R.string.song_info_cd_add_to_playlist)
                 )
                 Spacer(Modifier.width(6.dp))

@@ -1,7 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * The numbers of the new player's buttons, without Compose, so they can be tested.
@@ -31,17 +30,6 @@ internal object PushRowMath {
     const val PRESSED_CORNER = 16f
     const val PLAYING_CORNER = 28f
     private const val FULL_HEIGHT = 96f
-
-    /**
-     * The icon kick 9 e^(-9t) sin(27t) in dp, written as the spring it is: at rest, target 0, hit
-     * with a speed. A spring can be hit again while it still moves, so quick taps add up.
-     */
-    private const val KICK_SIZE = 9f
-    private const val KICK_DECAY = 9f
-    private const val KICK_TURN = 27f
-    const val KICK_STIFFNESS = KICK_DECAY * KICK_DECAY + KICK_TURN * KICK_TURN
-    val KICK_DAMPING = KICK_DECAY / sqrt(KICK_STIFFNESS)
-    const val KICK_VELOCITY = KICK_SIZE * KICK_TURN
 
     /**
      * Widths at rest of previous, play and next for [room] (the row without its gaps). A skip never

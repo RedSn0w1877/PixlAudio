@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -47,12 +46,13 @@ import com.theveloper.pixelplay.presentation.components.LocalMiniArtDrag
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import com.theveloper.pixelplay.presentation.components.miniArtLean
 import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
-import com.theveloper.pixelplay.presentation.components.player.newlook.GlyphSpring
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayGlyph
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressSpring
 import com.theveloper.pixelplay.presentation.components.player.newlook.PushRowMath
+import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 
@@ -144,7 +144,7 @@ internal fun MiniPlayer(
                 enabled = enabled,
                 modifier = Modifier.padding(start = 4.dp).size(MinButtonSize),
             ) {
-                Icon(painterResource(R.drawable.player_skip_next_24), tint = colors.title, contentDescription = null, modifier = Modifier.size(IconSize))
+                Icon(movingIcon(R.drawable.player_skip_next_24), tint = colors.title, contentDescription = null, modifier = Modifier.size(IconSize))
             }
         }
         ProgressLine(progress, colors, Modifier.align(Alignment.BottomStart), lineAlpha)
@@ -214,7 +214,6 @@ private fun MiniPlayButton(glyph: PlayGlyph, enabled: Boolean, onPlayPause: () -
     val press = rememberButtonPress()
     val corners = remember { QuantizedCornerShapeCache() }
     val open = animateFloatAsState(if (glyph.isPlaying) 1f else 0f, PressSpring, label = "mini play corner")
-    val pause = animateFloatAsState(if (glyph.isPlaying) 1f else 0f, GlyphSpring, label = "mini play icon")
     PressButton(
         press = press,
         onClick = {
@@ -232,17 +231,6 @@ private fun MiniPlayButton(glyph: PlayGlyph, enabled: Boolean, onPlayPause: () -
         enabled = enabled,
         modifier = Modifier.size(PlaySize),
     ) {
-        Icon(
-            painter = painterResource(R.drawable.player_play_24),
-            tint = colors.onAccent,
-            contentDescription = null,
-            modifier = Modifier.size(IconSize).graphicsLayer { alpha = 1f - pause.value },
-        )
-        Icon(
-            painter = painterResource(R.drawable.player_pause_24),
-            tint = colors.onAccent,
-            contentDescription = null,
-            modifier = Modifier.size(IconSize).graphicsLayer { alpha = pause.value },
-        )
+        Icon(movingIcon(playIcon(glyph.isPlaying)), tint = colors.onAccent, contentDescription = null, modifier = Modifier.size(IconSize))
     }
 }

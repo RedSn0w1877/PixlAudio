@@ -48,6 +48,8 @@ import com.theveloper.pixelplay.data.spotify.SpotifyMatchStateCache
 import com.theveloper.pixelplay.presentation.components.BlockedBadge
 import com.theveloper.pixelplay.presentation.components.PlayBlockedSongDialog
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.rememberIsCurrentSong
 import com.theveloper.pixelplay.presentation.components.rememberIsSongPlaying
 import com.theveloper.pixelplay.presentation.utils.LocalBlockedArtistsUi
@@ -219,14 +221,18 @@ private fun TrackNumber(track: Int, playing: Boolean?, chosen: Boolean?, number:
 /** An icon at the end of a row, 48 wide and high. */
 @Composable
 internal fun RowButton(@DrawableRes icon: Int, name: String, ink: ColorProducer, onClick: () -> Unit) {
+    val motion = rememberIconMotion()
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(interactionSource = null, indication = remember(ink) { ripple(color = ink) }, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = null, indication = remember(ink) { ripple(color = ink) }, role = Role.Button) {
+                motion.play()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), tint = ink, contentDescription = name)
+        Icon(movingIcon(icon, motion), tint = ink, contentDescription = name)
     }
 }
 

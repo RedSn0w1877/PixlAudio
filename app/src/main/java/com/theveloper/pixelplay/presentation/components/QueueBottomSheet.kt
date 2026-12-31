@@ -86,6 +86,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -112,6 +113,7 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGro
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPageScheme
 import com.theveloper.pixelplay.presentation.components.queue.QueueActions
 import com.theveloper.pixelplay.presentation.components.queue.QueueChosenSheet
+import com.theveloper.pixelplay.presentation.components.queue.QueueGlide
 import com.theveloper.pixelplay.presentation.components.queue.QueueHead
 import com.theveloper.pixelplay.presentation.components.queue.QueueOrder
 import com.theveloper.pixelplay.presentation.components.queue.QueuePage
@@ -120,6 +122,7 @@ import com.theveloper.pixelplay.presentation.components.queue.QueueRemoved
 import com.theveloper.pixelplay.presentation.components.queue.QueueSelection
 import com.theveloper.pixelplay.presentation.components.queue.QueueSheetPull
 import com.theveloper.pixelplay.presentation.components.queue.QueueUndoBar
+import com.theveloper.pixelplay.presentation.components.queue.firstShown
 import com.theveloper.pixelplay.presentation.components.queue.rememberQueueActions
 import com.theveloper.pixelplay.presentation.utils.LocalBlockedArtistsUi
 import com.theveloper.pixelplay.presentation.utils.LocalBrainUi
@@ -129,6 +132,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.QueueSpot
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
+import com.theveloper.pixelplay.ui.theme.readReduceMotion
 import com.theveloper.pixelplay.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -216,17 +220,21 @@ internal fun QueueBottomSheet(
         else queue.indexOfFirst { it.id == currentSong?.id }
     }
     val order = remember { QueueOrder() }
+    val showQueueHistory by viewModel.showQueueHistory.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val context = LocalContext.current.applicationContext
+    val glide = remember(context) { QueueGlide { readReduceMotion(context) } }
     // During composition on purpose: an effect would show the old rows for a frame.
-    remember(queue, playing) {
+    remember(queue, playing, showQueueHistory) {
         Snapshot.withoutReadObservation {
             order.follow(queue, playing)
             selection.follow(order.rows)
+            glide.follow(order.rows, order.firstShown(showQueueHistory), listState)
         }
     }
 
     // ---- What the app itself put in (music brain): the picks under the Autoplay line, why each is
     // there, and the notes about the next few songs.
-    val showQueueHistory by viewModel.showQueueHistory.collectAsStateWithLifecycle()
     val engineQueueIds by viewModel.brainSession.engineQueueIds.collectAsStateWithLifecycle()
     val queueWhy by viewModel.brainSession.queueWhy.collectAsStateWithLifecycle()
     val brainUi = LocalBrainUi.current
@@ -283,7 +291,10 @@ internal fun QueueBottomSheet(
             blockedArtists?.allowOnce?.invoke(song.id)
             onPlaySong(song, index)
         },
-        onShuffle = onToggleShuffle,
+        onShuffle = {
+            glide.ask()
+            onToggleShuffle()
+        },
         onRepeat = onToggleRepeat,
         onTimer = { showTimerOptions = true },
         onSave = {
@@ -304,7 +315,6 @@ internal fun QueueBottomSheet(
         },
         onMoreForChosen = { showChosenSheet = true },
     ))
-    val listState = rememberLazyListState()
     FollowPlayingSong(currentSong?.id, playing - if (showQueueHistory || playing < 0) 0 else playing, visibleNow, { order.isCarrying }, listState)
 
     // Keyed: while the queue is hidden it is given another, empty state.
@@ -334,6 +344,7 @@ internal fun QueueBottomSheet(
         ground = ground,
         actions = actions,
         listState = listState,
+        glide = glide,
         insets = bars,
         pull = pull,
         sheetOffset = { queueSheetOffset.value },

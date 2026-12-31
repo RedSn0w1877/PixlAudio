@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.ToggleSegmentButton
+import com.theveloper.pixelplay.presentation.components.player.newlook.repeatIcon
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 @Composable
@@ -83,15 +84,10 @@ fun BottomToggleRow(
                 inactiveColor = inactiveColor,
                 inactiveContentColor = inactiveContentColor,
                 onClick = onShuffleToggle,
-                iconId = R.drawable.rounded_shuffle_24,
+                iconId = R.drawable.symbol_shuffle_24,
                 contentDesc = "Shuffle"
             )
             val repeatActive = repeatMode != Player.REPEAT_MODE_OFF
-            val repeatIcon = when (repeatMode) {
-                Player.REPEAT_MODE_ONE -> R.drawable.rounded_repeat_one_24
-                Player.REPEAT_MODE_ALL -> R.drawable.rounded_repeat_24
-                else -> R.drawable.rounded_repeat_24
-            }
             ToggleSegmentButton(
                 modifier = commonModifier,
                 active = repeatActive,
@@ -101,7 +97,7 @@ fun BottomToggleRow(
                 inactiveColor = inactiveColor,
                 inactiveContentColor = inactiveContentColor,
                 onClick = onRepeatToggle,
-                iconId = repeatIcon,
+                iconId = repeatIcon(repeatMode),
                 contentDesc = "Repeat"
             )
             ToggleSegmentButton(
@@ -113,7 +109,7 @@ fun BottomToggleRow(
                 inactiveColor = inactiveColor,
                 inactiveContentColor = inactiveContentColor,
                 onClick = onFavoriteToggle,
-                iconId = if (isFavorite) R.drawable.round_favorite_24 else R.drawable.rounded_favorite_24,
+                iconId = if (isFavorite) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24,
                 contentDesc = "Favorite"
             )
         }

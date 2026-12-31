@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +54,8 @@ import com.theveloper.pixelplay.presentation.components.NavPillGap
 import com.theveloper.pixelplay.presentation.components.NavPillSideMargin
 import com.theveloper.pixelplay.presentation.components.SplitPillMath
 import com.theveloper.pixelplay.presentation.components.navPillBottomGap
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.components.resolveNavPillHeight
 import com.theveloper.pixelplay.presentation.navigation.Screen
@@ -440,6 +441,7 @@ private fun PillIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val motion = rememberIconMotion()
     Box(
         modifier = modifier
             .clickable(
@@ -447,13 +449,16 @@ private fun PillIconButton(
                 role = Role.Button,
                 interactionSource = null,
                 indication = remember(ink) { ripple(color = ink) },
-                onClick = onClick
+                onClick = {
+                    motion.play()
+                    onClick()
+                }
             )
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = movingIcon(iconRes, motion),
             contentDescription = null,
             tint = ink,
             modifier = Modifier.size(iconSize)

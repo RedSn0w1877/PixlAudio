@@ -192,6 +192,8 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import timber.log.Timber
 import com.theveloper.pixelplay.presentation.components.subcomps.EnhancedSongListItem
 import androidx.compose.ui.res.stringResource
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 
 private const val MAX_ALBUM_MULTI_SELECTION = 6
 
@@ -524,10 +526,14 @@ fun SearchScreen(
                     },
                     modifier = Modifier.weight(1f)
                 )
+                val gear = rememberIconMotion()
                 RedesignHeaderButton(
-                    icon = painterResource(R.drawable.rounded_settings_24),
+                    icon = movingIcon(R.drawable.symbol_settings_24, gear),
                     contentDescription = stringResource(R.string.library_cd_open_settings),
-                    onClick = { navController.navigateSafely(Screen.Settings.route) },
+                    onClick = {
+                        gear.play()
+                        navController.navigateSafely(Screen.Settings.route)
+                    },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 )

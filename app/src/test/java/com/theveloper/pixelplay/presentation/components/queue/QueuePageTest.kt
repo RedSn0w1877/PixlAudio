@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.player.newlook.Songs
 import com.theveloper.pixelplay.presentation.viewmodel.QueueWhy
@@ -367,6 +368,66 @@ class QueuePageTest {
         compose.waitForIdle()
         compose.onNodeWithText("Up next").assertIsDisplayed()
         assertEquals(0, stage.selection.count)
+    }
+
+    // ---- Shuffled
+
+    /** As in the approved film: the fifth song first, then the first, the seventh .. */
+    private fun mixed(songs: List<Song>) = songs.take(1) + listOf(4, 0, 6, 2, 8, 1, 5, 3, 7).map { songs[1 + it] } + songs.drop(10)
+
+    private fun top(title: String): Float = song(title).fetchSemanticsNode().boundsInRoot.top
+
+    @Test
+    fun `shuffled by a tap the songs run to their places, one after the other`() {
+        val stage = show(QueuePageStage(ApprovedQueue).apply { shuffled = mixed(queue) })
+        val first = top("Kill Bill")
+        val apart = top("Espresso") - first
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Shuffle").performClick()
+        fun row(title: String) = (top(title) - first) / apart
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertTrue(stage.glide.isRunning)
+        assertEquals("nothing jumps", 1f, row("Espresso"), 0.2f)
+        compose.mainClock.advanceTimeBy(100)
+        // The upper ones have left, the lower ones wait for their turn.
+        assertTrue("Kill Bill at ${row("Kill Bill")}", row("Kill Bill") > 0.3f)
+        assertTrue("From The Start at ${row("From The Start")}", row("From The Start") < 5.15f)
+        // Frame after frame, and nothing of it is composed or measured anew.
+        val composed = counting { repeat(20) { compose.mainClock.advanceTimeByFrame() } }
+        assertEquals(emptyMap<String, Int>(), composed)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertFalse(stage.glide.isRunning)
+        for ((place, title) in listOf("DtMF", "Kill Bill", "Blinding Lights", "Delilah", "BIRDS OF A FEATHER", "Espresso").withIndex()) {
+            assertEquals(title, place.toFloat(), row(title), 0.01f)
+        }
+    }
+
+    @Test
+    fun `scrolled down it stays there when it is shuffled`() {
+        val stage = show(QueuePageStage(ApprovedQueue).apply { shuffled = queue.take(1) + queue.drop(1).reversed() })
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { stage.listState.scrollToItem(5, 20) } }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Shuffle").performClick()
+        compose.waitForIdle()
+        assertEquals(5 to 20, stage.listState.firstVisibleItemIndex to stage.listState.firstVisibleItemScrollOffset)
+    }
+
+    @Test
+    fun `shuffled by someone else, or changed by one song, nothing glides`() {
+        val stage = show(QueuePageStage(ApprovedQueue))
+        compose.mainClock.autoAdvance = false
+        fun assertPlain() = repeat(4) {
+            compose.mainClock.advanceTimeByFrame()
+            assertFalse(stage.glide.isRunning)
+        }
+        stage.queue = mixed(stage.queue)
+        assertPlain()
+        // Tapped, but the player only lost a song from the end.
+        compose.onNodeWithContentDescription("Shuffle").performClick()
+        stage.queue = stage.queue.dropLast(1)
+        assertPlain()
+        compose.mainClock.autoAdvance = true
     }
 
     // ---- Long queues

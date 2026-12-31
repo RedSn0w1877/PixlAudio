@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -56,6 +57,7 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
     val order = QueueOrder()
     val selection = QueueSelection()
     val listState = LazyListState()
+    val glide = QueueGlide { false }
     val sheetOffset = mutableFloatStateOf(0f)
 
     /** What was asked for, in words. */
@@ -63,6 +65,9 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
 
     /** False: the player is slow, or refuses. */
     var movesSongs = true
+
+    /** What the player makes of the queue when shuffle is tapped. */
+    var shuffled: List<Song>? = null
 
     private val actions = QueueActions(
         onClose = { done += "close" },
@@ -79,7 +84,11 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
         },
         onWhy = { song, why -> done += "why ${song.id} ${why.key}" },
         onPlayBlocked = { song, index -> done += "blocked ${song.id} at $index" },
-        onShuffle = { done += "shuffle" },
+        onShuffle = {
+            done += "shuffle"
+            glide.ask()
+            shuffled?.let { queue = it }
+        },
         onRepeat = { done += "repeat" },
         onTimer = { done += "timer" },
         onSave = { done += "save" },
@@ -100,7 +109,12 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
     fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
         val song = queue.getOrNull(playing)
         PixelPlayTheme(darkTheme = dark) {
-            remember(queue, playing) { order.follow(queue, playing.coerceAtMost(queue.lastIndex)) }
+            remember(queue, playing) {
+                Snapshot.withoutReadObservation {
+                    order.follow(queue, playing.coerceAtMost(queue.lastIndex))
+                    glide.follow(order.rows, order.firstShown(showPlayed), listState)
+                }
+            }
             val change = { PlayerGroundMath.Change.ROLL }
             val scheme = rememberPageScheme(
                 key = song?.albumArtUriString to dark,
@@ -122,6 +136,7 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
                     ground = ground,
                     actions = actions,
                     listState = listState,
+                    glide = glide,
                     insets = PaddingValues(top = 46.dp, bottom = 24.dp),
                     pull = pull,
                     sheetOffset = { sheetOffset.floatValue },

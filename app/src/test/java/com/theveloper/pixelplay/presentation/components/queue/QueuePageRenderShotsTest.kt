@@ -129,6 +129,26 @@ class QueuePageRenderShotsTest {
         }
     }
 
+    /** The approved film: the songs run to their places, those that rise in front. */
+    @Test fun `it is shuffled, light`() = shuffled("queue-shuffled-light", dark = false)
+    @Test fun `it is shuffled, dark`() = shuffled("queue-shuffled-dark", dark = true)
+
+    private fun shuffled(name: String, dark: Boolean) {
+        val stage = QueuePageStage(ApprovedQueue).apply {
+            repeat = Player.REPEAT_MODE_ONE
+            shuffled = queue.take(1) + listOf(4, 0, 6, 2, 8, 1, 5, 3, 7).map { queue[1 + it] } + queue.drop(10)
+        }
+        show(stage, dark)
+        compose.onNodeWithContentDescription("Shuffle").performClick()
+        stage.shuffle = true
+        var at = 0L
+        for ((i, ms) in longArrayOf(64, 144, 224, 320, 448, 900).withIndex()) {
+            compose.mainClock.advanceTimeBy(ms - at)
+            at = ms
+            capture("$name-${i + 1}")
+        }
+    }
+
     /** A song is carried down by one, and just then it begins to play (skipped to from the notification). */
     @Test
     fun `the song changes while one is carried`() {

@@ -66,7 +66,7 @@ internal class PlayerPageStage(index: Int) {
     var playing by mutableStateOf(true)
     var loading = false
     var waiting by mutableStateOf(false)
-    var liked = true
+    var liked by mutableStateOf(true)
     var landscape = false
 
     /** Off for pictures in the middle of a skip: with the clock stopped, a carousel on the move never comes to rest. */
@@ -185,6 +185,8 @@ internal const val FEELS_LIKE = 3
 internal const val MY_EYES = 4
 internal const val WHITE_COVER = 5
 internal const val NO_COVER = 6
+internal const val FIVE_O_FIVE = 7
+internal const val IVY = 8
 
 internal val Songs = listOf(
     song("s1", "Kill Bill", "SZA", 153),
@@ -195,6 +197,9 @@ internal val Songs = listOf(
     // The worst cover for a white clock, and more names than the line can hold.
     song("s6", "Feels", "Calvin Harris, Pharrell Williams, Katy Perry, Big Sean", 223),
     song("s7", "Voice Memo", "Unknown artist", 61).copy(albumArtUriString = null),
+    // Too short to be pulled over the whole line.
+    song("s8", "505", "Arctic Monkeys", 253),
+    song("s9", "Ivy", "Frank Ocean", 249),
 )
 
 private fun song(id: String, title: String, artist: String, seconds: Long) = Song(

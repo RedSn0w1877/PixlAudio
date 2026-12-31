@@ -5,6 +5,7 @@ import com.theveloper.pixelplay.ui.theme.FlexMath
 import java.text.BreakIterator
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** One line of the player's title, ready to be set. */
@@ -17,6 +18,8 @@ internal data class WideLine(
     val weight: Float,
     /** Sideways scale on top of the axis, so the line ends exactly at the edge. */
     val stretch: Float,
+    /** Too short for the width even so: it stands at the start edge, above the artist. */
+    val short: Boolean = false,
     /** Too long even at the smallest size: the end fades out. */
     val overflows: Boolean = false,
 )
@@ -27,11 +30,12 @@ internal fun interface LineRuler {
 }
 
 /**
- * The title of the new player: every song gets the same letter height and the same full width, only
- * the letters get wider or narrower. Pure, so the rules can be tested without a font.
+ * The title of the new player: every song gets the same letter height, and as good as all of them the
+ * same full width, only the letters get wider or narrower. Pure, so the rules can be tested without a font.
  *
  * 1. The widest cut that still fits one line.
- * 2. The widest cut is too short: scaled sideways, and lighter, so the stems do not get fat.
+ * 2. The widest cut is too short: scaled sideways, and lighter, so the stems do not get fat. Not beyond
+ *    [MAX_STRETCH]: "505" or "Ivy" would only look funny, so they end before the edge.
  * 3. The narrowest cut is too long: two lines at a word gap, each filling the width.
  * 4. A line is still too long: smaller, but never under [MIN_SIZE_SP]. After that its end fades.
  */
@@ -40,8 +44,8 @@ internal object WideTitleMath {
     const val MIN_SIZE_SP = 26f
     const val WEIGHT = 830f
 
-    /** The lightest cut in the approved mockup, reached by titles of one or two letters. */
-    const val MIN_WEIGHT = 300f
+    /** "Kill Bill" (1.59) is as far as letters are pulled. */
+    const val MAX_STRETCH = 1.6f
 
     private const val WEIGHT_ROUNDS = 7
     private val Gaps = Regex("[\\s\\p{Z}]+")
@@ -60,7 +64,7 @@ internal object WideTitleMath {
 
     /** Wide letters look heavier than they are, so the weight goes down as the line is stretched. */
     fun weightFor(stretch: Float): Float =
-        FlexMath.snap(WEIGHT / sqrt(stretch.coerceAtLeast(1f)), FlexAxis.WGHT_STEP, MIN_WEIGHT, WEIGHT)
+        FlexMath.snap(WEIGHT / sqrt(stretch.coerceIn(1f, MAX_STRETCH)), FlexAxis.WGHT_STEP, FlexAxis.WGHT_STEP, WEIGHT)
 
     /** The two halves with the most equal letter counts, or null when there is no place to break. */
     fun split(text: String): List<String>? {
@@ -116,7 +120,8 @@ internal object WideTitleMath {
             weight = next
             width = ruler.width(text, SIZE_SP, FlexAxis.WDTH_MAX, weight)
         }
-        return WideLine(text, SIZE_SP, FlexAxis.WDTH_MAX, weight, available / width)
+        val needed = available / width
+        return WideLine(text, SIZE_SP, FlexAxis.WDTH_MAX, weight, min(needed, MAX_STRETCH), short = needed > MAX_STRETCH)
     }
 
     private fun shrink(text: String, available: Float, narrow: Float, ruler: LineRuler): WideLine {
@@ -128,6 +133,6 @@ internal object WideTitleMath {
             width = ruler.width(text, size, FlexAxis.WDTH_MIN, WEIGHT)
         }
         val overflows = width > available
-        return WideLine(text, size, FlexAxis.WDTH_MIN, WEIGHT, if (overflows) 1f else available / width, overflows)
+        return WideLine(text, size, FlexAxis.WDTH_MIN, WEIGHT, if (overflows) 1f else available / width, overflows = overflows)
     }
 }

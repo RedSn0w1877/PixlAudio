@@ -46,7 +46,7 @@ internal fun PlayerTools(
         scheme = scheme,
         soundName = stringResource(R.string.player_cd_sound),
         outputName = output.spokenDescription(output.label()),
-        outputIcon = output.iconPainter(),
+        outputIcon = { output.iconPainter() },
         outputBusy = output.isConnecting,
     )
 }

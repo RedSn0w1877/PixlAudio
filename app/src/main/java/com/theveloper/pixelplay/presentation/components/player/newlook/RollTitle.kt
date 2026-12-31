@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -257,9 +258,10 @@ internal fun rememberRollState(
     val context = LocalContext.current.applicationContext
     val density = LocalDensity.current
     val resolver = LocalFontFamilyResolver.current
-    val state = remember(context, density.density, density.fontScale, resolver, titleScale) {
+    val layoutDirection = LocalLayoutDirection.current
+    val state = remember(context, density.density, density.fontScale, resolver, titleScale, layoutDirection) {
         val titleDensity = if (titleScale == 1f) density else Density(density.density, density.fontScale * titleScale)
-        RollState(song, TitleSetter(context, titleDensity, resolver)) { readReduceMotion(context) }
+        RollState(song, TitleSetter(context, titleDensity, resolver, layoutDirection)) { readReduceMotion(context) }
     }
     val way by rememberUpdatedState(direction)
     // Not a coroutine: it has to happen before this frame is measured and drawn.
@@ -578,7 +580,7 @@ internal class SetLine(
     val height: Int,
     /** Where [whole] goes in that box: the letters stand on the same height for every song. */
     val top: Float,
-    /** Left edge of the text in the title. Only a right-to-left line that is too long starts left of 0. */
+    /** Left edge of the text in the title. Only a right-to-left line that is too long starts left of 0, only a short one after it. */
     val left: Float,
     val overflows: Boolean,
     val rightToLeft: Boolean,
@@ -601,11 +603,14 @@ internal class SetTitle(val width: Int, val lines: List<SetLine>) {
 /**
  * Fits titles to a width ([WideTitleMath]) and keeps the last ones. [title] may be called from
  * layout; [prepare] does the same work ahead of time on a background thread.
+ *
+ * @param layoutDirection which edge a title stands at that is too short to fill its line: the artist's.
  */
 internal class TitleSetter(
     private val context: Context,
     private val density: Density,
     resolver: FontFamily.Resolver,
+    private val layoutDirection: LayoutDirection,
 ) {
     // Without a cache the measurer holds no state, so both threads can use it.
     private val measurer = TextMeasurer(resolver, density, LayoutDirection.Ltr, cacheSize = 0)
@@ -639,8 +644,8 @@ internal class TitleSetter(
         var style = style(line.sizeSp, line.axis, line.weight, line.stretch)
         var whole = measure(line.text, style)
         val off = width / whole.naturalWidth()
-        if (!line.overflows && abs(off - 1f) * width > 1.5f) {
-            // Widths come in whole pixels. A single letter is stretched so far that this shows.
+        if (!line.overflows && !line.short && abs(off - 1f) * width > 1.5f) {
+            // Widths come in whole pixels. In a word of few letters this shows.
             style = style(line.sizeSp, line.axis, line.weight, line.stretch * off)
             whole = measure(line.text, style)
         }
@@ -651,7 +656,7 @@ internal class TitleSetter(
             whole = whole,
             height = sizePx.roundToInt(),
             top = baseline - whole.firstBaseline,
-            left = if (rightToLeft) width - whole.naturalWidth() else 0f,
+            left = if (if (line.short) layoutDirection == LayoutDirection.Rtl else rightToLeft) width - whole.naturalWidth() else 0f,
             overflows = line.overflows,
             rightToLeft = rightToLeft,
             cut = { cut(line.text, whole, style, baseline) },

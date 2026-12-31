@@ -319,8 +319,8 @@ private fun groundShader(colors: CoverColors, dark: Boolean, size: Size): Shader
 /** Black, and as opaque as the ground is over the cover. */
 private fun meltMask(at: PlayerGroundMath.Melt): Shader = LinearGradient(
     0f, at.start, 0f, at.end,
-    intArrayOf(0, (at.groundAtKnee * 255f + 0.5f).toInt() shl 24, 0xFF shl 24),
-    floatArrayOf(0f, (at.knee - at.start) / (at.end - at.start), 1f),
+    IntArray(at.stops) { i -> ((1f - at.shareAt(i)) * 255f + 0.5f).toInt() shl 24 },
+    FloatArray(at.stops) { i -> (at.stopAt(i) - at.start) / (at.end - at.start) },
     Shader.TileMode.CLAMP,
 )
 

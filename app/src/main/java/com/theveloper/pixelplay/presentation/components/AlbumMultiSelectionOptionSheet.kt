@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import coil.size.Size
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Album
+import com.theveloper.pixelplay.presentation.components.newlook.icons.MovedBy
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.subcomps.AutoSizingTextToFill
 import com.theveloper.pixelplay.presentation.components.subcomps.TightWrapText
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
@@ -166,7 +166,7 @@ fun AlbumMultiSelectionOptionSheet(
                     ),
                     icon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            painter = movingIcon(R.drawable.symbol_playlist_add_24),
                             contentDescription = stringResource(R.string.song_info_cd_add_to_playlist)
                         )
                     },
@@ -197,7 +197,7 @@ fun AlbumMultiSelectionOptionSheet(
                     ),
                     icon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            painter = movingIcon(R.drawable.player_queue_music_24),
                             contentDescription = stringResource(R.string.song_info_cd_queue_next)
                         )
                     },
@@ -218,7 +218,7 @@ fun AlbumMultiSelectionOptionSheet(
                     ),
                     icon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                            painter = movingIcon(R.drawable.player_queue_music_24),
                             contentDescription = stringResource(R.string.song_info_cd_add_to_queue)
                         )
                     },
@@ -240,14 +240,18 @@ private fun AlbumSelectionActionButton(
     icon: @Composable () -> Unit,
     text: String
 ) {
+    val motion = rememberIconMotion()
     FilledTonalButton(
-        onClick = onClick,
+        onClick = {
+            motion.play()
+            onClick()
+        },
         modifier = modifier.heightIn(min = 66.dp),
         contentPadding = PaddingValues(horizontal = 10.dp),
         colors = colors,
         shape = CircleShape
     ) {
-        icon()
+        MovedBy(motion, icon)
         Spacer(modifier = Modifier.width(6.dp))
         TightWrapText(
             text = text,

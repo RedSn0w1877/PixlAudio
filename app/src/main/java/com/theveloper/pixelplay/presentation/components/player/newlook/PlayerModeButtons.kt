@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +31,7 @@ import androidx.media3.common.Player
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedShapes
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.ui.theme.accentFill
 
 /** "On" and "Off" of a switch, as TalkBack says it. */
@@ -123,7 +123,7 @@ private fun RowScope.ModeButton(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(icon), tint = inkOf, contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(movingIcon(icon), tint = inkOf, contentDescription = null, modifier = Modifier.size(24.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(
                     text = name,

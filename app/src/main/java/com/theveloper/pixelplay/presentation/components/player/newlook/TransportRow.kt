@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -42,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.LocalIconMotion
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlinx.coroutines.CoroutineScope
@@ -118,10 +121,7 @@ internal fun TransportRow(
     val previous = rememberButtonPress()
     val play = rememberButtonPress()
     val next = rememberButtonPress()
-    val previousKick = remember(scope) { IconKick(scope) }
-    val nextKick = remember(scope) { IconKick(scope) }
     val open = animateFloatAsState(if (glyph.isPlaying) 1f else 0f, PressSpring, label = "playCorner")
-    val pauseAlpha = animateFloatAsState(if (glyph.isPlaying) 1f else 0f, GlyphSpring, label = "playGlyph")
 
     val corners = remember { QuantizedCornerShapeCache() }
     val currentScheme by rememberUpdatedState(scheme)
@@ -143,7 +143,6 @@ internal fun TransportRow(
                 press = previous,
                 onClick = {
                     glyph.onSkip()
-                    previousKick.hit()
                     onPrevious()
                 },
                 container = { currentScheme().secondaryContainer },
@@ -151,9 +150,7 @@ internal fun TransportRow(
                 shape = { corners.get(PushRowMath.skipCorner(height.value, previous.amount).dp) },
                 name = stringResource(R.string.common_previous_track),
             ) {
-                SkipIcon(R.drawable.player_skip_previous_24, skipContent, SkipIconSize * iconScale) {
-                    -previousKick.offsetDp
-                }
+                Icon(movingIcon(R.drawable.player_skip_previous_24), tint = skipContent, contentDescription = null, modifier = Modifier.size(SkipIconSize * iconScale))
             }
             PressButton(
                 press = play,
@@ -173,24 +170,12 @@ internal fun TransportRow(
                     LoadingIndicator(color = Color.White, modifier = size.inked(playContent))
                     return@PressButton
                 }
-                Icon(
-                    painter = painterResource(R.drawable.player_play_24),
-                    tint = playContent,
-                    contentDescription = null,
-                    modifier = size.graphicsLayer { alpha = 1f - pauseAlpha.value },
-                )
-                Icon(
-                    painter = painterResource(R.drawable.player_pause_24),
-                    tint = playContent,
-                    contentDescription = null,
-                    modifier = size.graphicsLayer { alpha = pauseAlpha.value },
-                )
+                Icon(movingIcon(playIcon(glyph.isPlaying)), tint = playContent, contentDescription = null, modifier = size)
             }
             PressButton(
                 press = next,
                 onClick = {
                     glyph.onSkip()
-                    nextKick.hit()
                     onNext()
                 },
                 container = { currentScheme().secondaryContainer },
@@ -198,9 +183,7 @@ internal fun TransportRow(
                 shape = { corners.get(PushRowMath.skipCorner(height.value, next.amount).dp) },
                 name = stringResource(R.string.common_next_track),
             ) {
-                SkipIcon(R.drawable.player_skip_next_24, skipContent, SkipIconSize * iconScale) {
-                    nextKick.offsetDp
-                }
+                Icon(movingIcon(R.drawable.player_skip_next_24), tint = skipContent, contentDescription = null, modifier = Modifier.size(SkipIconSize * iconScale))
             }
         },
     )
@@ -214,18 +197,9 @@ internal fun Modifier.inked(ink: ColorProducer): Modifier = graphicsLayer {
     colorFilter = ColorFilter.tint(ink())
 }
 
-/** [offsetDp] is read in the layer, so a kick only moves the icon's layer. */
-@Composable
-private fun SkipIcon(@DrawableRes icon: Int, tint: ColorProducer, size: Dp, offsetDp: () -> Float) {
-    Icon(
-        painter = painterResource(icon),
-        tint = tint,
-        contentDescription = null,
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer { translationX = offsetDp().dp.toPx() },
-    )
-}
+/** What a tap on the button does: while it plays, pause. */
+@DrawableRes
+internal fun playIcon(isPlaying: Boolean): Int = if (isPlaying) R.drawable.player_pause_24 else R.drawable.player_play_24
 
 /** Reads the presses while measuring: a push lays the row out again, it never recomposes it. */
 private fun transportMeasurePolicy(
@@ -315,21 +289,6 @@ internal class PlayGlyph(playing: Boolean, private val scope: CoroutineScope) {
     }
 }
 
-/** The small jump of a tapped skip icon, in dp towards its own side. */
-@Stable
-private class IconKick(private val scope: CoroutineScope) {
-    private val offset = Animatable(0f)
-
-    /** Read in a layer only. */
-    val offsetDp: Float get() = offset.value
-
-    fun hit() {
-        scope.launch {
-            offset.animateTo(0f, KickSpring, initialVelocity = offset.velocity + PushRowMath.KICK_VELOCITY)
-        }
-    }
-}
-
 // ---- Shared by all buttons of the new player (transport, group of three, Lyrics, top buttons).
 
 /** How far a button is pressed: 0 at rest, 1 under the finger, a little past both on the way. */
@@ -372,6 +331,8 @@ internal fun rememberButtonPress(): ButtonPress {
  * The base of every button: a filled shape that answers the finger as it lands. [container],
  * [contentColor] and [shape] are read while drawing. [name] is what TalkBack says; leave it null
  * when the content is a text that says it already.
+ *
+ * A [movingIcon] in it moves with every tap.
  */
 @Composable
 internal fun PressButton(
@@ -387,6 +348,7 @@ internal fun PressButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val icon = rememberIconMotion()
     val indication = remember(contentColor) {
         ripple(color = contentColor, bounded = true, radius = Dp.Unspecified)
     }
@@ -406,7 +368,10 @@ internal fun PressButton(
                 indication = indication,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    icon.play()
+                    onClick()
+                },
             )
             // An own look at the finger: clickable may report a press later, to tell it from a
             // scroll, but the push has to start in the next frame. Inside clickable, so it sees the
@@ -425,16 +390,11 @@ internal fun PressButton(
                 }
             },
         contentAlignment = Alignment.Center,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalIconMotion provides icon) { content() }
+    }
 }
 
 /** The threshold is small because the last bit of a push is several pixels wide. */
 internal val PressSpring: SpringSpec<Float> =
     spring(PushRowMath.PRESS_DAMPING, PushRowMath.PRESS_STIFFNESS, visibilityThreshold = 0.002f)
-
-private val KickSpring: SpringSpec<Float> =
-    spring(PushRowMath.KICK_DAMPING, PushRowMath.KICK_STIFFNESS, visibilityThreshold = 0.05f)
-
-/** Material's "fast effects" spring: icons cross over without any bounce. */
-internal val GlyphSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 3800f)

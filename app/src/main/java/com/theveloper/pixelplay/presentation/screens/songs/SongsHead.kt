@@ -121,7 +121,6 @@ internal fun SongsHeader(
                             artistTop = stands + 8f * density.density,
                             density = density.density,
                             dark = colors.dark,
-                            shape = SongsHeadMath.MELT,
                         )
                     }
                 }

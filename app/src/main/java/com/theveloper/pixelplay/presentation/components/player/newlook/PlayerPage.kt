@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
 import kotlin.math.roundToInt
 
@@ -458,7 +458,7 @@ private fun HeartButton(scheme: () -> ColorScheme, isFavorite: () -> Boolean, on
         state = stringResource(if (on) R.string.settings_label_on else R.string.settings_label_off),
     ) {
         Icon(
-            painter = painterResource(if (on) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24),
+            painter = movingIcon(if (on) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24),
             tint = tint,
             contentDescription = null,
             modifier = Modifier.size(HeartSize),

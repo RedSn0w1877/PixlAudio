@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil.size.Size
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.ui.theme.FlexFitCollapsingTitle
 import com.theveloper.pixelplay.ui.theme.FlexMath
 import com.theveloper.pixelplay.ui.theme.FlexPresets
@@ -437,6 +439,7 @@ internal fun PagePlayShuffleGroup(
         ButtonGroupDefaults.connectedTrailingButtonShape,
         ButtonGroupDefaults.connectedTrailingButtonPressShape
     )
+    val shuffle = rememberIconMotion()
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
@@ -457,7 +460,10 @@ internal fun PagePlayShuffleGroup(
             Text(text = stringResource(R.string.common_play), style = MaterialTheme.typography.titleMedium)
         }
         Button(
-            onClick = onShuffleClick,
+            onClick = {
+                shuffle.play()
+                onShuffleClick()
+            },
             shapes = trailing,
             enabled = enabled,
             colors = ButtonDefaults.buttonColors(
@@ -468,7 +474,7 @@ internal fun PagePlayShuffleGroup(
             modifier = Modifier.size(width = 64.dp, height = 56.dp)
         ) {
             Icon(
-                Icons.Rounded.Shuffle,
+                movingIcon(R.drawable.symbol_shuffle_24, shuffle),
                 contentDescription = shuffleContentDescription,
                 modifier = Modifier.size(24.dp)
             )

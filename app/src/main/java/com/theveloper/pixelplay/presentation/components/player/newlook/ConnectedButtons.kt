@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import kotlin.math.roundToInt
 
@@ -48,7 +49,8 @@ private val TopButtonsSide = 16.dp
  *
  * [outputName] is what TalkBack says for the middle button: the sentence with the device's name
  * (`PlayerOutputUi.spokenDescription`), because the button itself shows an icon only. [outputIcon]
- * can show the kind of device (`PlayerOutputUi.iconPainter`); while [outputBusy] (a device is
+ * can show the kind of device (`PlayerOutputUi.iconPainter`), and is asked for inside of its button, so
+ * that the speaker moves with a tap; while [outputBusy] (a device is
  * connecting) a small ring turns in its place. [soundState] is spoken after the name, for example "On".
  */
 @Composable
@@ -61,7 +63,7 @@ internal fun ConnectedButtons(
     outputName: String,
     modifier: Modifier = Modifier,
     soundState: String? = null,
-    outputIcon: Painter = painterResource(R.drawable.player_speaker_24),
+    outputIcon: @Composable () -> Painter = { movingIcon(R.drawable.player_speaker_24) },
     outputBusy: Boolean = false,
     queueName: String = stringResource(R.string.player_cd_open_queue),
 ) {
@@ -74,9 +76,9 @@ internal fun ConnectedButtons(
             .height(MinButtonSize),
         horizontalArrangement = Arrangement.spacedBy(SegmentGap),
     ) {
-        Segment(SegmentPlace.START, painterResource(R.drawable.player_tune_24), soundName, soundState, container, content, onSound)
+        Segment(SegmentPlace.START, { movingIcon(R.drawable.player_tune_24) }, soundName, soundState, container, content, onSound)
         Segment(SegmentPlace.MIDDLE, outputIcon, outputName, null, container, content, onOutput, outputBusy)
-        Segment(SegmentPlace.END, painterResource(R.drawable.player_queue_music_24), queueName, null, container, content, onQueue)
+        Segment(SegmentPlace.END, { movingIcon(R.drawable.player_queue_music_24) }, queueName, null, container, content, onQueue)
     }
 }
 
@@ -85,7 +87,7 @@ private enum class SegmentPlace { START, MIDDLE, END }
 @Composable
 private fun RowScope.Segment(
     place: SegmentPlace,
-    icon: Painter,
+    icon: @Composable () -> Painter,
     name: String,
     state: String?,
     container: () -> Color,
@@ -115,7 +117,7 @@ private fun RowScope.Segment(
             )
         } else {
             Icon(
-                painter = icon,
+                painter = icon(),
                 tint = content,
                 contentDescription = null,
                 modifier = Modifier.size(SegmentIconSize),

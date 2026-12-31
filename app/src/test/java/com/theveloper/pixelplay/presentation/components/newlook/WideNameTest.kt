@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.theveloper.pixelplay.presentation.components.player.newlook.SetTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,10 +32,10 @@ class WideNameTest {
     private var asked by mutableStateOf(Asked("", 0, 0, 1f))
     private var made: Pair<Asked, SetTitle?>? = null
 
-    private data class Asked(val name: String, val width: Int, val room: Int, val text: Float)
+    private data class Asked(val name: String, val width: Int, val room: Int, val text: Float, val direction: LayoutDirection = LayoutDirection.Ltr)
 
-    private fun set(name: String, width: Int, room: Int, text: Float = 1f): SetTitle {
-        val now = Asked(name, width, room, text)
+    private fun set(name: String, width: Int, room: Int, text: Float = 1f, direction: LayoutDirection = LayoutDirection.Ltr): SetTitle {
+        val now = Asked(name, width, room, text, direction)
         asked = now
         // It is set on another thread: that takes real time, not the clock's.
         for (i in 1..200) {
@@ -44,13 +46,33 @@ class WideNameTest {
         throw AssertionError("$now was never set: $made")
     }
 
+    private fun show() = compose.setContent {
+        CompositionLocalProvider(LocalDensity provides Density(2f, asked.text), LocalLayoutDirection provides asked.direction) {
+            made = asked to rememberWideName(asked.name, asked.width, asked.room)
+        }
+    }
+
+    /** They stand above the line about the album: at the left edge, in Arabic at the right one, whatever they are written in. */
+    @Test
+    fun `a very short name ends before the edge`() {
+        show()
+        for (name in listOf("505", "Ivy", "X", "حب")) for (direction in LayoutDirection.entries) {
+            val line = set(name, 684, 700, direction = direction).lines.single()
+            val width = line.whole.getLineRight(0) - line.whole.getLineLeft(0)
+            assertTrue("$name is $width wide", width < 684f * 0.8f)
+            assertEquals("$name, $direction", if (direction == LayoutDirection.Ltr) 0f else 684f - width, line.left, 0.5f)
+            // Its letters, cut apart for the roll, stand where the whole word has them.
+            assertTrue(line.pieces.x.all { it >= -1f && it < width })
+        }
+        // One that is long enough fills it as before.
+        val full = set("Kill Bill", 684, 700).lines.single()
+        assertEquals(684f, full.whole.getLineRight(0) - full.whole.getLineLeft(0), 2f)
+        assertEquals(0f, full.left)
+    }
+
     @Test
     fun `it stays in its room`() {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(2f, asked.text)) {
-                made = asked to rememberWideName(asked.name, asked.width, asked.room)
-            }
-        }
+        show()
         val long = "When We All Fall Asleep, Where Do We Go?"
         // Enough room: 48 for a line, twice as many pixels.
         assertEquals(96, set("Currents", 680, 700).height)

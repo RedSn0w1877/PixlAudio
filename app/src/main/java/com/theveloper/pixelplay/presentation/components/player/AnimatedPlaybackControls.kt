@@ -1,6 +1,5 @@
 package com.theveloper.pixelplay.presentation.components.player
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -16,11 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MotionScheme
@@ -53,6 +47,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
@@ -180,9 +177,13 @@ fun AnimatedPlaybackControls(
             modifier = Modifier.fillMaxSize(),
             measurePolicy = rowMeasurePolicy,
             content = {
+                val previousMotion = rememberIconMotion()
+                val playMotion = rememberIconMotion()
+                val nextMotion = rememberIconMotion()
                 // The command goes out on the tap; the press-weight animation (driven by
                 // lastClicked, read in the measure policy) runs alongside it.
                 val onPreviousClick = {
+                    previousMotion.play()
                     lastClicked = PlaybackButtonType.PREVIOUS
                     clickTrigger++
                     skipIconLockToken++
@@ -197,7 +198,7 @@ fun AnimatedPlaybackControls(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                        painter = movingIcon(R.drawable.player_skip_previous_24, previousMotion),
                         contentDescription = stringResource(R.string.common_previous_track),
                         tint = tintPreviousIcon,
                         modifier = Modifier.size(iconSize)
@@ -210,6 +211,7 @@ fun AnimatedPlaybackControls(
                     label = "playCorner"
                 )
                 val onPlayPauseClick = {
+                    playMotion.play()
                     lastClicked = PlaybackButtonType.PLAY_PAUSE
                     clickTrigger++
                     // A tap on play/pause itself always shows its result at once, even right
@@ -244,15 +246,16 @@ fun AnimatedPlaybackControls(
                         .clickable(onClick = onPlayPauseClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    MorphingPlayPauseIcon(
-                        isPlaying = playPauseVisualState,
+                    Icon(
+                        painter = movingIcon(playIcon(playPauseVisualState), playMotion),
+                        contentDescription = stringResource(if (playPauseVisualState) R.string.common_pause else R.string.common_play),
                         tint = tintPlayPauseIcon,
-                        size = playPauseIconSize,
-                        motionScheme = motionScheme
+                        modifier = Modifier.size(playPauseIconSize)
                     )
                 }
 
                 val onNextClick = {
+                    nextMotion.play()
                     lastClicked = PlaybackButtonType.NEXT
                     clickTrigger++
                     skipIconLockToken++
@@ -267,7 +270,7 @@ fun AnimatedPlaybackControls(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        painter = movingIcon(R.drawable.player_skip_next_24, nextMotion),
                         contentDescription = stringResource(R.string.common_next_track),
                         tint = tintNextIcon,
                         modifier = Modifier.size(iconSize)
@@ -353,24 +356,3 @@ private val ControlsSpacing = 6.dp
  * the press morph (that one settles after `releaseDelay`, like play/pause).
  */
 private const val SkipPlayPauseIconLockMs = 600L
-
-@Composable
-private fun MorphingPlayPauseIcon(
-    isPlaying: Boolean,
-    tint: Color,
-    size: Dp,
-    motionScheme: MotionScheme
-) {
-    Crossfade(
-        targetState = isPlaying,
-        animationSpec = motionScheme.fastEffectsSpec(),
-        label = "playPauseCrossfade"
-    ) { playing ->
-        Icon(
-            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = stringResource(if (playing) R.string.common_pause else R.string.common_play),
-            tint = tint,
-            modifier = Modifier.size(size)
-        )
-    }
-}

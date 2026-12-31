@@ -12,9 +12,10 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 
 private val MenuShape = RoundedCornerShape(16.dp)
 
@@ -39,10 +40,14 @@ internal fun PageMenu(open: Boolean, onDismiss: () -> Unit, colors: PageColors, 
 @Composable
 internal fun PageMenuItem(@DrawableRes icon: Int, text: String, onClick: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    val motion = rememberIconMotion()
     DropdownMenuItem(
         text = { Text(text, style = MaterialTheme.typography.labelLarge) },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
+        leadingIcon = { Icon(movingIcon(icon, motion), contentDescription = null, modifier = Modifier.size(22.dp)) },
         colors = MenuDefaults.itemColors(textColor = ink, leadingIconColor = ink),
-        onClick = onClick,
+        onClick = {
+            motion.play()
+            onClick()
+        },
     )
 }

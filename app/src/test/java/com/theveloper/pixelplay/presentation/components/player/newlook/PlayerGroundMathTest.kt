@@ -122,7 +122,7 @@ class PlayerGroundMathTest {
     fun `there is only less of the cover downwards, so what holds at the top of a line holds below it`() {
         for (dark in listOf(true, false)) for (place in places) for (coverHeight in coverHeights(place)) {
             val melt = PlayerGroundMath.melt(coverHeight, place.title, place.artist, 1f, dark)
-            assertTrue(melt.start < melt.knee && melt.knee < melt.end, "$melt")
+            assertTrue(melt.start < melt.end, "$melt")
             assertTrue(melt.end <= coverHeight, "never below the cover: $melt")
             var before = 1f
             for (y in 0..place.height.toInt()) melt.cover(y.toFloat()).let {
@@ -138,14 +138,31 @@ class PlayerGroundMathTest {
     @Test
     fun `the melt of the approved picture`() {
         for (dark in listOf(true, false)) {
-            // mockups/stage6.py: whole down to 64 % of the cover, #000b at 79 %, gone at its end.
+            // BUILD-MOTION.md, 2: the stops of the drawing, in % of the cover's height.
             val melt = PlayerGroundMath.melt(470f, 474f, 530f, 1f, dark)
-            assertEquals(1f, melt.cover(0.64f * 470f), 1e-4f)
-            assertEquals(0xBB / 255f, melt.cover(0.79f * 470f), 1e-3f)
-            assertEquals(0f, melt.cover(470f), 1e-4f)
-            // Two lines: moved by less than the height of a small letter.
-            val two = PlayerGroundMath.melt(470f, 426f, 530f, 1f, dark)
-            assertTrue(melt.end - two.end in 0f..9f, "moved by ${melt.end - two.end} dp")
+            assertEquals(0f, melt.lift)
+            val drawn = listOf(58 to 1f, 64 to 0.965f, 70 to 0.87f, 76 to 0.71f, 82 to 0.5f, 88 to 0.28f, 93 to 0.11f, 97 to 0.03f, 100 to 0f)
+            for ((percent, share) in drawn) assertEquals(share, melt.cover(percent / 100f * 470f), 1e-3f, "$percent %")
+            // What a gradient is made of is the same curve.
+            assertEquals(drawn.size, melt.stops)
+            for (i in 0 until melt.stops) assertEquals(melt.cover(melt.stopAt(i)), melt.shareAt(i), 1e-3f)
+            // Two lines stand on so little of it by now that nothing has to move.
+            assertEquals(melt, PlayerGroundMath.melt(470f, 426f, 530f, 1f, dark))
+        }
+    }
+
+    @Test
+    fun `it begins and ends softly, without a line across the page`() {
+        val melt = PlayerGroundMath.melt(1000f, 0f, 0f, 1f, dark = true)
+        fun slope(from: Int, to: Int) = (melt.cover(from.toFloat()) - melt.cover(to.toFloat())) / (to - from)
+        val steepest = (580 until 1000 step 10).maxOf { slope(it, it + 10) }
+        assertTrue(slope(580, 600) < steepest / 4f, "begins with ${slope(580, 600)} of $steepest")
+        assertTrue(slope(980, 1000) < steepest / 3f, "ends with ${slope(980, 1000)} of $steepest")
+        // And no kink in between: from one stop to the next the slope changes by less than half of the steepest.
+        for (i in 1 until melt.stops - 1) {
+            val before = slope(melt.stopAt(i - 1).toInt(), melt.stopAt(i).toInt())
+            val after = slope(melt.stopAt(i).toInt(), melt.stopAt(i + 1).toInt())
+            assertTrue(kotlin.math.abs(after - before) < steepest / 2f, "at ${melt.stopAt(i)}: $before, $after")
         }
     }
 

@@ -9,10 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
@@ -61,6 +61,6 @@ internal fun PageButton(
         enabled = enabled,
         modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }.size(if (place == ConnectedPlace.ALONE) DpSize(MinButtonSize, MinButtonSize) else DpSize(52.dp, MinButtonSize)),
     ) {
-        Icon(painterResource(icon), tint = ink, contentDescription = null, modifier = Modifier.size(iconSize))
+        Icon(movingIcon(icon), tint = ink, contentDescription = null, modifier = Modifier.size(iconSize))
     }
 }

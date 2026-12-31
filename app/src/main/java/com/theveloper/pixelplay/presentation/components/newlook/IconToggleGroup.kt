@@ -16,9 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 
@@ -78,7 +78,7 @@ internal class IconToggleScope(private val row: RowScope, private val colors: Pa
             state = state,
             modifier = modifier.width(width).fillMaxHeight(),
         ) {
-            Icon(painterResource(if (on) iconOn else icon), tint = ink, contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(movingIcon(if (on) iconOn else icon), tint = ink, contentDescription = null, modifier = Modifier.size(24.dp))
         }
     }
 }

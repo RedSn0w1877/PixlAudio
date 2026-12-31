@@ -50,7 +50,7 @@ class WideTitleMathTest {
 
     @Test
     fun shortMiddleAndLongNamesFillTheWidth() {
-        for (title in listOf("U", "XO", "N95", "Kill Bill", "MY EYES", "Runaway", "Borderline", "EARFQUAKE", "Not Like Us", "luther (with sza)")) {
+        for (title in listOf("Kill Bill", "MY EYES", "Runaway", "Borderline", "EARFQUAKE", "Not Like Us", "luther (with sza)")) {
             val font = FakeFont()
             val lines = WideTitleMath.fit(title, WIDTH, font)
             assertEquals(title, 1, lines.size)
@@ -83,12 +83,44 @@ class WideTitleMathTest {
         assertEquals(FlexAxis.WDTH_MAX, short.axis, 0f)
         assertTrue(short.stretch > 1.2f)
         assertEquals(WideTitleMath.weightFor(short.stretch), short.weight, FlexAxis.WGHT_STEP)
-        val letter = WideTitleMath.fit("I", WIDTH, FakeFont()).single()
-        assertEquals(WideTitleMath.MIN_WEIGHT, letter.weight, 0f)
 
         assertEquals(830f, WideTitleMath.weightFor(1f), 0f)
         assertEquals(830f, WideTitleMath.weightFor(0.5f), 0f)
         assertEquals(660f, WideTitleMath.weightFor(1.587f), 0f)
+    }
+
+    /** "dial back the wideness just a tiny bit before I start laughing": 505. */
+    @Test
+    fun aVeryShortNameEndsBeforeTheEdge() {
+        for (title in listOf("505", "Ivy", "DNA.", "Run", "X", "U", "I", "N95")) {
+            val font = FakeFont()
+            val line = WideTitleMath.fit(title, WIDTH, font).single()
+            assertTrue(title, line.short)
+            assertEquals(title, WideTitleMath.MAX_STRETCH, line.stretch, 0f)
+            assertEquals("the same formula, with what it is really stretched by", WideTitleMath.weightFor(WideTitleMath.MAX_STRETCH), line.weight, 0f)
+            assertEquals("the widest cut", FlexAxis.WDTH_MAX, line.axis, 0f)
+            assertEquals("the same height", WideTitleMath.SIZE_SP, line.sizeSp, 0f)
+            assertTrue("$title: ${drawnWidth(line, font)}", drawnWidth(line, font) < WIDTH)
+        }
+        assertEquals("never lighter than that", 655f, WideTitleMath.weightFor(9f), 0f)
+    }
+
+    @Test
+    fun theLimitIsNoJump() {
+        // Just wide enough and just not: the two look the same.
+        val name = "Kill Bill"
+        val fits = WideTitleMath.fit(name, WIDTH, FakeFont()).single()
+        assertFalse(fits.short)
+        var width = WIDTH
+        var last = fits
+        while (!last.short) {
+            width += 1f
+            val next = WideTitleMath.fit(name, width, FakeFont()).single()
+            assertEquals("$width", drawnWidth(last, FakeFont()), drawnWidth(next, FakeFont()), 1.5f)
+            assertEquals("$width", last.weight, next.weight, FlexAxis.WGHT_STEP)
+            last = next
+        }
+        assertEquals(WideTitleMath.MAX_STRETCH, last.stretch, 0f)
     }
 
     @Test

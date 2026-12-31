@@ -1,19 +1,26 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
 import android.app.Application
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -77,6 +84,41 @@ class PlayerPageTest {
         compose.mainClock.advanceTimeBy(1_500)
         assertEquals(waiting.second, stage.places.artistTop)
         assertTrue(stage.places.titleTop > waiting.first)
+    }
+
+    /** Eight icons on their way at once, and not one frame composes anything. */
+    @OptIn(InternalComposeTracingApi::class)
+    @Test
+    fun `the icons move while nothing is composed`() {
+        show(BORDERLINE) { playing = false }
+        for (name in listOf("Favorite", "Previous track", "Play", "Next track", "Sound", "Playing on this phone", "Open Queue")) {
+            named(name).performTouchInput { click(center) }
+        }
+        compose.onNode(hasText("Lyrics") and hasClickAction()).performTouchInput { click(center) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val before = picture()
+        val composed = mutableListOf<String>()
+        Composer.setTracer(object : CompositionTracer {
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                if (info.startsWith("com.theveloper")) composed += info.substringBefore(" (")
+            }
+
+            override fun traceEventEnd() = Unit
+            override fun isTraceInProgress() = true
+        })
+        try {
+            repeat(12) { compose.mainClock.advanceTimeByFrame() }
+        } finally {
+            Composer.setTracer(null)
+        }
+        assertEquals(emptyList<String>(), composed)
+        assertTrue("they move", picture() != before)
+    }
+
+    /** The row with the tools of the player, as numbers. */
+    private fun picture(): List<Int> {
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        return (0 until pixels.width step 2).flatMap { x -> (pixels.height * 11 / 12 - 40 until pixels.height * 11 / 12 + 40 step 2).map { y -> pixels[x, y].toArgb() } }
     }
 
     private fun everyButtonWorks(stage: PlayerPageStage) {

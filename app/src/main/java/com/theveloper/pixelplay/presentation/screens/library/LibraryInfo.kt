@@ -39,6 +39,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.ConnectedShapes
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.ViewSwitch
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 import kotlin.math.abs
@@ -196,7 +197,7 @@ private fun PlayTools(enabled: Boolean, colors: PageColors, onShuffle: () -> Uni
                 modifier = Modifier.size(if (plays) 64.dp else 56.dp, LineHeight),
             ) {
                 Icon(
-                    painter = painterResource(if (plays) R.drawable.player_play_24 else R.drawable.symbol_shuffle_24),
+                    painter = movingIcon(if (plays) R.drawable.player_play_24 else R.drawable.symbol_shuffle_24),
                     tint = ink,
                     contentDescription = null,
                     modifier = Modifier.size(if (plays) 28.dp else 24.dp),

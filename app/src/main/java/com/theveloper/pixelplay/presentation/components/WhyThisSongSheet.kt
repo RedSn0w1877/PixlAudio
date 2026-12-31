@@ -17,8 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.brain.WhyFacts
 import com.theveloper.pixelplay.data.brain.BrainFeedback
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.viewmodel.WhySheetState
 import com.theveloper.pixelplay.ui.theme.FlexPresets
 import com.theveloper.pixelplay.ui.theme.flexStyle
@@ -152,14 +152,18 @@ fun WhyThisSongSheet(
             }
             Spacer(Modifier.height(20.dp))
 
+            val heart = rememberIconMotion()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 FilledTonalButton(
-                    onClick = onToggleFavorite,
+                    onClick = {
+                        heart.play()
+                        onToggleFavorite()
+                    },
                     modifier = Modifier.weight(1f).height(52.dp),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {
                     Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        painter = movingIcon(if (isFavorite) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24, heart),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )

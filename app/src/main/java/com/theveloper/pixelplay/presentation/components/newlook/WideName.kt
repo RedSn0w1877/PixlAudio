@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.text
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.presentation.components.player.newlook.SetTitle
 import com.theveloper.pixelplay.presentation.components.player.newlook.TitleEndFade
@@ -35,35 +37,38 @@ import kotlinx.coroutines.withContext
 
 /** Keeps the last names that were set, so a page that comes back has its name in its first frame. */
 private object WideNames {
-    /** By the size of the letters: the user's, and smaller ones for names that would get too high. */
-    private val setters = object : LinkedHashMap<Density, TitleSetter>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Density, TitleSetter>) = size > 4
+    /** The size of the letters: the user's, or smaller ones for a name that would get too high. */
+    private data class Kind(val density: Density, val direction: LayoutDirection)
+
+    private val setters = object : LinkedHashMap<Kind, TitleSetter>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Kind, TitleSetter>) = size > 4
     }
 
     @Synchronized
-    private fun setter(context: Context, density: Density): TitleSetter =
-        setters.getOrPut(density) { TitleSetter(context, density, createFontFamilyResolver(context)) }
+    private fun setter(context: Context, kind: Kind): TitleSetter =
+        setters.getOrPut(kind) { TitleSetter(context, kind.density, createFontFamilyResolver(context), kind.direction) }
 
     /** The name if it is set already. */
-    fun peek(context: Context, density: Density, name: String, width: Int, room: Int): SetTitle? =
-        fitted(context, density, room) { it.peek(name, width) }
+    fun peek(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int): SetTitle? =
+        fitted(context, Kind(density, direction), room) { it.peek(name, width) }
 
     /** Takes a few milliseconds. */
-    fun make(context: Context, density: Density, name: String, width: Int, room: Int): SetTitle =
-        fitted(context, density, room) { it.title(name, width) }!!
+    fun make(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int): SetTitle =
+        fitted(context, Kind(density, direction), room) { it.title(name, width) }!!
 
-    private fun fitted(context: Context, density: Density, room: Int, set: (TitleSetter) -> SetTitle?): SetTitle? {
-        val whole = set(setter(context, density)) ?: return null
+    private fun fitted(context: Context, kind: Kind, room: Int, set: (TitleSetter) -> SetTitle?): SetTitle? {
+        val whole = set(setter(context, kind)) ?: return null
         if (whole.height <= room || room <= 0) return whole
         // The same height for every line: with smaller letters one that had to be narrow gets its full height back.
+        val density = kind.density.density
         val letters = (room / whole.lines.size).toFloat()
-        return set(setter(context, Density(density.density, letters / density.density / WideTitleMath.SIZE_SP)))
+        return set(setter(context, kind.copy(density = Density(density, letters / density / WideTitleMath.SIZE_SP))))
     }
 }
 
 /**
  * The name of an album or a playlist, set like the title in the player: one height for all names, and as
- * wide as [widthPx]; two lines when it is long. Finding the letters' width takes a few milliseconds, so
+ * wide as [widthPx], unless it is very short; two lines when it is long. Finding the letters' width takes a few milliseconds, so
  * it is done off the main thread: null until then.
  *
  * @param roomPx how high it may get. With large system text on a low window it gets smaller letters.
@@ -72,10 +77,13 @@ private object WideNames {
 internal fun rememberWideName(name: String, widthPx: Int, roomPx: Int): SetTitle? {
     val context = LocalContext.current.applicationContext
     val density = LocalDensity.current
-    var made by remember(context, density, name, widthPx, roomPx) { mutableStateOf(WideNames.peek(context, density, name, widthPx, roomPx)) }
+    val direction = LocalLayoutDirection.current
+    var made by remember(context, density, direction, name, widthPx, roomPx) {
+        mutableStateOf(WideNames.peek(context, density, direction, name, widthPx, roomPx))
+    }
     if (made == null && name.isNotBlank() && widthPx > 0) {
-        LaunchedEffect(context, density, name, widthPx, roomPx) {
-            made = withContext(Dispatchers.Default) { WideNames.make(context, density, name, widthPx, roomPx) }
+        LaunchedEffect(context, density, direction, name, widthPx, roomPx) {
+            made = withContext(Dispatchers.Default) { WideNames.make(context, density, direction, name, widthPx, roomPx) }
         }
     }
     return made

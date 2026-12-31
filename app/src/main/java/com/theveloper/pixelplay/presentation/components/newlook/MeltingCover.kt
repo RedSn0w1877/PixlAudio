@@ -57,13 +57,10 @@ internal fun MeltingCover(
             .drawWithCache {
                 val at = melt(size)
                 val height = size.height.coerceAtLeast(1f)
-                fun share(y: Float) = (y / height).coerceIn(0f, 1f)
                 val mask = Brush.verticalGradient(
-                    0f to Color.Black,
-                    share(at.start) to Color.Black,
-                    share(at.knee) to Color.Black.copy(alpha = at.cover(at.knee)),
-                    share(at.end) to Color.Transparent,
-                    1f to Color.Transparent,
+                    *Array(at.stops) { i -> (at.stopAt(i) / height).coerceIn(0f, 1f) to Color.Black.copy(alpha = at.shareAt(i)) },
+                    startY = 0f,
+                    endY = height,
                 )
                 val veilHeight = PlayerGroundMath.STATUS_SCRIM_DP.dp.toPx().coerceAtMost(height)
                 val veil = statusScrim(veilHeight)

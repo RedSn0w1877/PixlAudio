@@ -70,7 +70,7 @@ private val BottomFade = 66.dp
 private val TopFade = 18.dp
 
 /** The first row on the page: the playing song, unless the played ones are shown too. */
-private fun QueueOrder.firstShown(showPlayed: Boolean): Int = if (showPlayed || playing < 0) 0 else playing
+internal fun QueueOrder.firstShown(showPlayed: Boolean): Int = if (showPlayed || playing < 0) 0 else playing
 
 /** How long the player may take to move a song before the list goes back to what the player says. */
 private const val MOVE_WAIT_MS = 1_500L
@@ -84,6 +84,7 @@ private const val MOVE_WAIT_MS = 1_500L
  * @param showPlayed whether the songs before the playing one are shown too.
  * @param moving whether there is sound and the page is seen: the bars on the card move.
  * @param insets the system bars.
+ * @param glide how the songs move when the queue is shuffled by a tap.
  * @param autoplayLine "Autoplay" with its switch and three choices. It stands over the first suggestion
  *   (then with a button for other ones), or at the end while there is none.
  * @param sheetOffset how far the sheet is pulled down, in px.
@@ -101,6 +102,7 @@ internal fun QueuePage(
     ground: PageGround,
     actions: QueueActions,
     listState: LazyListState,
+    glide: QueueGlide,
     insets: PaddingValues,
     pull: QueueSheetPull,
     sheetOffset: () -> Float,
@@ -147,6 +149,7 @@ internal fun QueuePage(
                     colors = colors,
                     actions = actions,
                     listState = listState,
+                    glide = glide,
                     contentPadding = PaddingValues(
                         start = PageSide + start,
                         top = TopFade,
@@ -175,6 +178,7 @@ private fun QueueList(
     colors: PageColors,
     actions: QueueActions,
     listState: LazyListState,
+    glide: QueueGlide,
     contentPadding: PaddingValues,
     pull: QueueSheetPull,
     sheetOffset: () -> Float,
@@ -202,9 +206,10 @@ private fun QueueList(
             order.giveUp()
         }
     }
+    LaunchedEffect(glide) { glide.run() }
     var asked by remember { mutableStateOf<Pair<Song, Long>?>(null) }
-    val tools = remember(order, selection, reorder, colors, actions) {
-        QueueRowTools(order, selection, reorder, colors, actions, onAskBlocked = { song, key -> asked = song to key })
+    val tools = remember(order, selection, reorder, glide, colors, actions) {
+        QueueRowTools(order, selection, reorder, glide, colors, actions, onAskBlocked = { song, key -> asked = song to key })
     }
     val listPull = rememberQueueListPull(
         pull = pull,

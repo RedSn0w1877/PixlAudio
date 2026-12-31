@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -86,6 +87,8 @@ import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.SmartImage
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.ui.theme.FlexFitPolicy
 import com.theveloper.pixelplay.ui.theme.FlexFitText
 import com.theveloper.pixelplay.ui.theme.FlexFonts
@@ -358,10 +361,14 @@ fun HomeRedesignHeader(
 private fun HomeHeaderButtons(onAskTaizo: () -> Unit, onSettings: () -> Unit, jobCount: Int, onJobs: () -> Unit, vertical: Boolean) {
     val scheme = MaterialTheme.colorScheme
     TaizoCircleButton(onAskTaizo)
+    val gear = rememberIconMotion()
     CircleIconButton(
-        icon = Icons.Rounded.Settings,
+        icon = movingIcon(R.drawable.symbol_settings_24, gear),
         contentDescription = stringResource(R.string.common_settings),
-        onClick = onSettings,
+        onClick = {
+            gear.play()
+            onSettings()
+        },
         container = scheme.surfaceContainerHigh,
         content = scheme.onSurface,
     )
@@ -401,7 +408,7 @@ private fun TaizoCircleButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun CircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, container: Color, content: Color, size: Dp = 48.dp) {
+private fun CircleIconButton(icon: Painter, contentDescription: String, onClick: () -> Unit, container: Color, content: Color, size: Dp = 48.dp) {
     Box(
         modifier = Modifier
             .size(size)

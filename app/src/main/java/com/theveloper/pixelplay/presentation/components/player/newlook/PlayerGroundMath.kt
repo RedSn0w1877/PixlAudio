@@ -23,11 +23,13 @@ import kotlin.math.sqrt
  */
 internal object PlayerGroundMath {
 
-    /** The sharp cover, in shares of its own height: whole down to [start], most of it at [knee], gone at 1. */
-    class MeltShape(val start: Float, val knee: Float)
-
-    val PLAYER_MELT = MeltShape(start = 0.64f, knee = 0.79f)
-    private const val KNEE_SHARE = 0.733f
+    /**
+     * How the sharp cover runs out, the same in the player and on every other page: down to these shares
+     * of its height there is this much of it. It begins softly and ends softly, because an even slope that
+     * simply stops is seen as a straight line across the page.
+     */
+    private val MELT_AT = floatArrayOf(0.58f, 0.64f, 0.70f, 0.76f, 0.82f, 0.88f, 0.93f, 0.97f, 1f)
+    private val MELT_SHARE = floatArrayOf(1f, 0.965f, 0.87f, 0.71f, 0.5f, 0.28f, 0.11f, 0.03f, 0f)
 
     /**
      * How much of the cover may be left behind the top of the title and of the artist so that even
@@ -42,38 +44,53 @@ internal object PlayerGroundMath {
     /** From the top of a one-line title to the artist: the line, 48, and the gap. */
     private const val ARTIST_BELOW_TITLE_DP = 56f
 
-    /** Where the cover starts to go, where [KNEE_SHARE] of it is left, and where it is gone, in px. */
-    data class Melt(val start: Float, val knee: Float, val end: Float) {
-        /** How much of the cover is there at height [y]. */
-        fun cover(y: Float): Float = when {
-            y <= start -> 1f
-            y <= knee -> 1f - (1f - KNEE_SHARE) * (y - start) / (knee - start)
-            y < end -> KNEE_SHARE * (end - y) / (end - knee)
-            else -> 0f
-        }
+    /** Where a cover [height] px high runs out when all of it is moved up by [lift] px. */
+    data class Melt(val height: Float, val lift: Float) {
+        /** Whole down to here, and gone from [end] on. */
+        val start: Float get() = MELT_AT.first() * height - lift
+        val end: Float get() = height - lift
 
-        /** How much ground lies over the cover at the knee. */
-        val groundAtKnee: Float get() = 1f - KNEE_SHARE
+        /** The places a gradient needs, in px from the top of the cover, and how much of it is there. */
+        val stops: Int get() = MELT_AT.size
+        fun stopAt(i: Int): Float = MELT_AT[i] * height - lift
+        fun shareAt(i: Int): Float = MELT_SHARE[i]
+
+        /** How much of the cover is there at height [y]. */
+        fun cover(y: Float): Float {
+            val at = (y + lift) / height
+            if (at <= MELT_AT.first()) return 1f
+            for (i in 1 until MELT_AT.size) if (at < MELT_AT[i]) {
+                val part = (at - MELT_AT[i - 1]) / (MELT_AT[i] - MELT_AT[i - 1])
+                return MELT_SHARE[i - 1] + (MELT_SHARE[i] - MELT_SHARE[i - 1]) * part
+            }
+            return 0f
+        }
     }
 
     /**
      * The melt of a cover [coverHeight] px high. It moves up where the title at [titleTop] or the
      * artist at [artistTop] (0 = below a full-size title of one line) would stand on too much of the
-     * cover: next to nothing in the approved picture, more with two lines on a short screen.
+     * cover: not at all in the approved picture, but with two lines on a short screen.
      */
-    fun melt(coverHeight: Float, titleTop: Float, artistTop: Float, density: Float, dark: Boolean, shape: MeltShape = PLAYER_MELT): Melt {
+    fun melt(coverHeight: Float, titleTop: Float, artistTop: Float, density: Float, dark: Boolean): Melt {
         val most = if (dark) DARK_MOST else LIGHT_MOST
         // 0 = not laid out yet.
         val lift = if (titleTop <= 0f) 0f else maxOf(
             0f,
-            shape.heightWith(most.title) * coverHeight - titleTop,
-            shape.heightWith(most.artist) * coverHeight - if (artistTop > 0f) artistTop else titleTop + ARTIST_BELOW_TITLE_DP * density,
+            heightWith(most.title) * coverHeight - titleTop,
+            heightWith(most.artist) * coverHeight - if (artistTop > 0f) artistTop else titleTop + ARTIST_BELOW_TITLE_DP * density,
         )
-        return Melt(shape.start * coverHeight - lift, shape.knee * coverHeight - lift, coverHeight - lift)
+        return Melt(coverHeight, lift)
     }
 
-    /** The height, as a share of the cover's, where only [share] of it is left. Below the knee. */
-    private fun MeltShape.heightWith(share: Float): Float = 1f - (1f - knee) * share / KNEE_SHARE
+    /** The height, as a share of the cover's, where only [share] of it is left. */
+    private fun heightWith(share: Float): Float {
+        for (i in 1 until MELT_AT.size) if (share >= MELT_SHARE[i]) {
+            val part = (MELT_SHARE[i - 1] - share) / (MELT_SHARE[i - 1] - MELT_SHARE[i])
+            return MELT_AT[i - 1] + (MELT_AT[i] - MELT_AT[i - 1]) * part
+        }
+        return 1f
+    }
 
     // ---- The status bar
 

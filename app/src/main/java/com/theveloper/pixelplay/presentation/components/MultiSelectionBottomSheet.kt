@@ -26,13 +26,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -60,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -89,6 +86,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.subcomps.AutoSizingTextToFill
 import com.theveloper.pixelplay.presentation.components.subcomps.TightWrapText
 
@@ -247,6 +246,7 @@ fun MultiSelectionBottomSheet(
                 ) {
                     // Row 1: Play, Favorite, Share
                     item {
+                        val heart = rememberIconMotion()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -291,6 +291,7 @@ fun MultiSelectionBottomSheet(
                                     .weight(0.25f)
                                     .fillMaxHeight(),
                                 onClick = {
+                                    heart.play()
                                     onToggleLikeAll(!allAreLiked) // true = like all, false = unlike all
                                     onDismiss()
                                 },
@@ -302,10 +303,7 @@ fun MultiSelectionBottomSheet(
                             ) {
                                 Icon(
                                     modifier = Modifier.size(FloatingActionButtonDefaults.LargeIconSize),
-                                    imageVector = if (allAreLiked) 
-                                        Icons.Rounded.HeartBroken 
-                                    else
-                                        Icons.Rounded.FavoriteBorder,
+                                    painter = if (allAreLiked) rememberVectorPainter(Icons.Rounded.HeartBroken) else movingIcon(R.drawable.player_favorite_24, heart),
                                     contentDescription = stringResource(
                                         if (allAreLiked) R.string.song_info_cd_remove_from_favorites_all else R.string.song_info_cd_add_to_favorites_all
                                     )
@@ -337,6 +335,8 @@ fun MultiSelectionBottomSheet(
                     
                     // Row 2: Add to Queue, Play Next
                     item {
+                        val queue = rememberIconMotion()
+                        val next = rememberIconMotion()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -355,12 +355,13 @@ fun MultiSelectionBottomSheet(
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 shape = CircleShape,
                                 onClick = {
+                                    queue.play()
                                     onAddToQueue()
                                     onDismiss()
                                 }
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Rounded.QueueMusic,
+                                    movingIcon(R.drawable.player_queue_music_24, queue),
                                     contentDescription = stringResource(R.string.song_info_cd_add_to_queue)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -384,12 +385,13 @@ fun MultiSelectionBottomSheet(
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 shape = CircleShape,
                                 onClick = {
+                                    next.play()
                                     onPlayNext()
                                     onDismiss()
                                 }
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Filled.QueueMusic,
+                                    movingIcon(R.drawable.player_queue_music_24, next),
                                     contentDescription = stringResource(R.string.song_info_cd_queue_next)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -406,6 +408,7 @@ fun MultiSelectionBottomSheet(
                     
                     // Row 3: Add to Playlist, Delete
                     item {
+                        val add = rememberIconMotion()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -424,12 +427,13 @@ fun MultiSelectionBottomSheet(
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 shape = CircleShape,
                                 onClick = {
+                                    add.play()
                                     onAddToPlaylist()
                                     onDismiss()
                                 }
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                    movingIcon(R.drawable.symbol_playlist_add_24, add),
                                     contentDescription = stringResource(R.string.song_info_cd_add_to_playlist)
                                 )
                                 Spacer(Modifier.width(6.dp))

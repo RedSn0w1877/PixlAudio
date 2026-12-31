@@ -200,6 +200,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.SettingsViewModel
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Notes
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 
 /** Playback: the queue, the sound, then Tidal. */
 private const val TIDAL_ITEM = 2
@@ -715,7 +716,7 @@ fun SettingsCategoryScreen(
                                     subtitle = stringResource(R.string.settings_auto_rotate_patterns_subtitle),
                                     checked = uiState.collageAutoRotate,
                                     onCheckedChange = { settingsViewModel.setCollageAutoRotate(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    leadingIcon = { Icon(movingIcon(R.drawable.symbol_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
                             }
                         }
@@ -747,7 +748,7 @@ fun SettingsCategoryScreen(
                                     ),
                                     selectedKey = uiState.libraryNavigationMode,
                                     onSelectionChanged = { settingsViewModel.setLibraryNavigationMode(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_library_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    leadingIcon = { Icon(movingIcon(R.drawable.symbol_library_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
                                 ThemeSelectorItem(
                                     label = stringResource(R.string.settings_navbar_style_title),
@@ -842,14 +843,14 @@ fun SettingsCategoryScreen(
                                     subtitle = stringResource(R.string.settings_persistent_shuffle_subtitle),
                                     checked = uiState.persistentShuffleEnabled,
                                     onCheckedChange = { settingsViewModel.setPersistentShuffleEnabled(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    leadingIcon = { Icon(movingIcon(R.drawable.symbol_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
                                 SwitchSettingItem(
                                     title = stringResource(R.string.settings_show_queue_history_title),
                                     subtitle = stringResource(R.string.settings_show_queue_history_subtitle),
                                     checked = uiState.showQueueHistory,
                                     onCheckedChange = { settingsViewModel.setShowQueueHistory(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_queue_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    leadingIcon = { Icon(movingIcon(R.drawable.player_queue_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
                             }
                         }
@@ -1017,7 +1018,7 @@ fun SettingsCategoryScreen(
                                     subtitle = stringResource(R.string.settings_immersive_lyrics_subtitle),
                                     checked = uiState.immersiveLyricsEnabled,
                                     onCheckedChange = { settingsViewModel.setImmersiveLyricsEnabled(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    leadingIcon = { Icon(movingIcon(R.drawable.player_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                 )
 
                                 if (uiState.immersiveLyricsEnabled) {
@@ -1067,7 +1068,7 @@ fun SettingsCategoryScreen(
                                                 LyricsSourcePreference.fromName(key)
                                             )
                                         },
-                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                        leadingIcon = { Icon(movingIcon(R.drawable.player_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
                                     )
                                     val lyricsTapOffsetMs by settingsViewModel.lyricsTapOffsetMs.collectAsStateWithLifecycle()
                                     SettingsItem(

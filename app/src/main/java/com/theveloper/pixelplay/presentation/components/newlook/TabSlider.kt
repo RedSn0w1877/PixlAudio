@@ -19,6 +19,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,7 +50,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.player.newlook.everyFrame
 import com.theveloper.pixelplay.presentation.components.redesign.PillMotion
 import kotlin.math.abs
@@ -171,8 +173,10 @@ internal fun TabSlider(
 
     val nameStyle = PageText.tab()
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    val icons = tabs.map { painterResource(it.icon) }
-    val iconsOn = tabs.map { painterResource(it.iconOn) }
+    // The plain icon on the track and the filled one inside the pill move as one.
+    val motions = tabs.map { key(it.icon) { rememberIconMotion() } }
+    val icons = tabs.mapIndexed { i, tab -> movingIcon(tab.icon, motions[i]) }
+    val iconsOn = tabs.mapIndexed { i, tab -> movingIcon(tab.iconOn, motions[i]) }
     val laidOut = remember(tabs, nameStyle, density) { SliderLayout(tabs, measurer, nameStyle) }
     val currentLayout by rememberUpdatedState(laidOut)
 
@@ -233,7 +237,10 @@ internal fun TabSlider(
                 }
             }
         )
-        TabTouches(tabs, selected, laidOut, colors, onTap = { currentPages.goTo(it) }, onLongPress, onLongPressLabel)
+        TabTouches(tabs, selected, laidOut, colors, onTap = {
+            motions[it].play()
+            currentPages.goTo(it)
+        }, onLongPress, onLongPressLabel)
     }
 }
 

@@ -35,8 +35,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SpeakerGroup
@@ -102,6 +100,9 @@ import com.theveloper.pixelplay.listenparty.PartyHost
 import com.theveloper.pixelplay.listenparty.PartyMember
 import com.theveloper.pixelplay.listenparty.PartyRules
 import com.theveloper.pixelplay.listenparty.SyncDetails
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.songtap.QrScanner
 import com.theveloper.pixelplay.presentation.songtap.rememberQrImage
@@ -400,9 +401,13 @@ private fun StatusRow(ui: ListenPartyUiState, actions: ListenPartyActions) {
             Dot(ui.status, good)
             Spacer(Modifier.width(12.dp))
             Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = { actions.hold(!ui.held) }) {
+            val play = rememberIconMotion()
+            IconButton(onClick = {
+                play.play()
+                actions.hold(!ui.held)
+            }) {
                 Icon(
-                    if (ui.held) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    movingIcon(playIcon(!ui.held), play),
                     contentDescription = stringResource(if (ui.held) R.string.listenparty_resume_here else R.string.listenparty_pause_here),
                 )
             }
