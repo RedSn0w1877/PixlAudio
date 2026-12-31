@@ -97,12 +97,11 @@ internal fun PlayerOutputUi.spokenDescription(label: String?): String = when {
 
 @DrawableRes
 private fun iconResFor(kind: PlayerOutputKind): Int = when (kind) {
-    PlayerOutputKind.PHONE -> R.drawable.rounded_mobile_speaker_24
-    PlayerOutputKind.BLUETOOTH -> R.drawable.rounded_bluetooth_24
-    PlayerOutputKind.WIRED, PlayerOutputKind.USB -> R.drawable.rounded_headphones_24
-    PlayerOutputKind.DIGITAL -> R.drawable.rounded_tv_24
-    PlayerOutputKind.OTHER -> R.drawable.rounded_speaker_24
-    PlayerOutputKind.CAST, PlayerOutputKind.SPOTIFY_CONNECT -> R.drawable.rounded_cast_24
+    PlayerOutputKind.PHONE, PlayerOutputKind.OTHER -> R.drawable.player_speaker_24
+    PlayerOutputKind.BLUETOOTH -> R.drawable.player_bluetooth_24
+    PlayerOutputKind.WIRED, PlayerOutputKind.USB -> R.drawable.player_headphones_24
+    PlayerOutputKind.DIGITAL -> R.drawable.player_tv_24
+    PlayerOutputKind.CAST, PlayerOutputKind.SPOTIFY_CONNECT -> R.drawable.player_cast_24
 }
 
 /** The output's icon; a Connect device shows its own type (speaker, TV, car…), as on iOS. */

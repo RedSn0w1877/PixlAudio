@@ -592,6 +592,8 @@ fun UnifiedPlayerSheetV2(
     // of the colour fade (skip) and of the mini-player appear animation.
     val albumSchemeState = sheetThemeState.albumSchemeState
     val targetSchemeState = sheetThemeState.targetSchemeState
+    val lyricsSchemeState = sheetThemeState.lyricsSchemeState
+    val lyricsTargetSchemeState = sheetThemeState.lyricsTargetSchemeState
     val isPreparingPlayback = sheetThemeState.isPreparingPlayback
     val miniAppearProgress = sheetThemeState.miniAppearProgress
     val playerAreaBackgroundProvider = remember(albumSchemeState) {
@@ -855,6 +857,9 @@ fun UnifiedPlayerSheetV2(
                             fieldStates = playerFieldStates,
                             albumSchemeState = albumSchemeState,
                             targetSchemeState = targetSchemeState,
+                            lyricsSchemeState = lyricsSchemeState,
+                            lyricsTargetSchemeState = lyricsTargetSchemeState,
+                            coverGround = sheetThemeState.coverGround,
                             isCastConnecting = isCastConnecting,
                             isPreparingPlayback = isPreparingPlayback,
                             playerContentExpansionFraction = playerContentExpansionFraction,
@@ -900,6 +905,8 @@ fun UnifiedPlayerSheetV2(
                     fieldStates = playerFieldStates,
                     containerHeight = containerHeight,
                     targetSchemeState = targetSchemeState,
+                    lyricsTargetSchemeState = lyricsTargetSchemeState,
+                    coverGround = sheetThemeState.coverGround,
                     currentQueueSourceName = currentQueueSourceName,
                     carouselStyle = carouselStyle,
                     fullPlayerLoadingTweaks = fullPlayerLoadingTweaks,

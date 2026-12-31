@@ -217,10 +217,11 @@ internal object RollDrum {
     const val SLOPE_REACH = 14f
 
     /**
-     * Blur steps, sigma in dp. Letters side by side with the same step share one layer. The steps
-     * are further apart where the blur is strong and nobody can tell them apart.
+     * Blur steps, sigma in dp. Letters side by side with the same step share one layer, so few and
+     * wide steps keep a title of 16 letters at eight layers at most. A letter is in one step for a
+     * few frames only: nobody can tell them apart.
      */
-    private val BlurSteps = floatArrayOf(0f, 0.5f, 0.9f, 1.4f, 2f, 2.7f, 3.5f, 4.5f, 5.8f, 7.5f, 9.5f, MAX_BLUR)
+    private val BlurSteps = floatArrayOf(0f, 1f, 2.4f, 5f, 9f)
     val blurStepCount: Int get() = BlurSteps.size
 
     fun blurOfStep(step: Int): Float = BlurSteps[step]

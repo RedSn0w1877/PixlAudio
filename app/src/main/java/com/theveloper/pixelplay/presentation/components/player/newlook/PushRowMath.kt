@@ -27,9 +27,10 @@ internal object PushRowMath {
     /** A released button lets go only after this much of the push, so the fastest tap is seen. */
     const val SEEN = 0.75f
 
-    /** Corners in dp. */
+    /** Corners in dp. The playing one belongs to the full height of the row, 96. */
     const val PRESSED_CORNER = 16f
     const val PLAYING_CORNER = 28f
+    private const val FULL_HEIGHT = 96f
 
     /**
      * The icon kick 9 e^(-9t) sin(27t) in dp, written as the spring it is: at rest, target 0, hit
@@ -98,9 +99,12 @@ internal object PushRowMath {
     /** Previous and next: a pill at rest, 16 under the finger. */
     fun skipCorner(height: Float, pressed: Float): Float = mix(height / 2f, PRESSED_CORNER, pressed)
 
-    /** Play: a pill when paused, 28 while playing, 16 under the finger from either of them. */
+    /**
+     * Play: a pill when paused, 28 while playing, 16 under the finger from either of them. A lower
+     * row makes the 28 smaller with it, or playing would look like the pill of the pause.
+     */
     fun playCorner(height: Float, playing: Float, pressed: Float): Float =
-        mix(mix(height / 2f, PLAYING_CORNER, playing), PRESSED_CORNER, pressed.coerceAtLeast(0f))
+        mix(mix(height / 2f, PLAYING_CORNER * height / FULL_HEIGHT, playing), PRESSED_CORNER, pressed.coerceAtLeast(0f))
 
     /** From [rest] to [down] with the press. */
     fun mix(rest: Float, down: Float, pressed: Float): Float = rest + (down - rest) * pressed

@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "pause", weight 500, as in the approved picture of the player. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M647.2 774.6Q609.6 774.6 582.9 747.9Q556.2 721.1 556.2 683.6V276.4Q556.2 238.9 582.9 212.1Q609.6 185.4 647.2 185.4Q684.7 185.4 711.4 212.1Q738.2 238.9 738.2 276.4V683.6Q738.2 721.1 711.4 747.9Q684.7 774.6 647.2 774.6ZM312.8 774.6Q275.3 774.6 248.6 747.9Q221.8 721.1 221.8 683.6V276.4Q221.8 238.9 248.6 212.1Q275.3 185.4 312.8 185.4Q350.4 185.4 377.1 212.1Q403.8 238.9 403.8 276.4V683.6Q403.8 721.1 377.1 747.9Q350.4 774.6 312.8 774.6Z" />
+</vector>

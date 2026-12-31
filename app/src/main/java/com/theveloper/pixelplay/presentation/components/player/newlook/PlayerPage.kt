@@ -29,11 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,7 +46,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.presentation.components.hero.ScrimTint
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
 import kotlin.math.roundToInt
 
@@ -75,6 +72,26 @@ internal class PlayerPageActions(
     val onNext: () -> Unit,
     val onLyrics: () -> Unit,
 )
+
+/** One object for good that always does what [latest] does, so new lambdas never recompose the page. */
+@Composable
+internal fun rememberPlayerPageActions(latest: PlayerPageActions): PlayerPageActions {
+    val now by rememberUpdatedState(latest)
+    return remember {
+        PlayerPageActions(
+            onClose = { now.onClose() },
+            onMore = { now.onMore() },
+            onArtist = { now.onArtist() },
+            onArtistLongPress = { now.onArtistLongPress() },
+            onLike = { now.onLike() },
+            onSeek = { now.onSeek(it) },
+            onPrevious = { now.onPrevious() },
+            onPlayPause = { now.onPlayPause() },
+            onNext = { now.onNext() },
+            onLyrics = { now.onLyrics() },
+        )
+    }
+}
 
 /** What the page shows. Everything that changes often is a lambda, read where it is needed. */
 @Immutable
@@ -187,8 +204,7 @@ internal fun PlayerPagePortrait(
  * The player on its side, and on a wide screen that is held that way: [cover] (the carousel) with
  * the two buttons over it, and the song block beside it, both centred in their half.
  *
- * @param ambience the background the user picked; it stays strong behind the cover and calm behind
- *   the text.
+ * @param ground what lies under everything, see [PlayerSideGround].
  */
 @Composable
 internal fun PlayerPageLandscape(
@@ -199,7 +215,7 @@ internal fun PlayerPageLandscape(
     reduceMotion: Boolean,
     sizes: PlayerPageSizes,
     insets: PaddingValues,
-    ambience: @Composable () -> Unit,
+    ground: @Composable () -> Unit,
     cover: @Composable () -> Unit,
     tools: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -207,10 +223,8 @@ internal fun PlayerPageLandscape(
     gate: PlayerGate = AlwaysOpen,
 ) {
     val direction = LocalLayoutDirection.current
-    val currentScheme by rememberUpdatedState(scheme)
-    Box(modifier.fillMaxSize().drawBehind { drawRect(currentScheme().surface) }) {
-        ambience()
-        SideMelt(surface = { currentScheme().surface }, Modifier.fillMaxSize())
+    Box(modifier.fillMaxSize()) {
+        ground()
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -252,27 +266,6 @@ internal fun PlayerPageLandscape(
     }
 }
 
-/** The melt of the portrait page turned on its side, so the text keeps its contrast on any background. */
-@Composable
-private fun SideMelt(surface: () -> Color, modifier: Modifier) {
-    val tint = remember { ScrimTint() }
-    Spacer(
-        modifier.drawWithCache {
-            val stops = arrayOf(
-                0.26f to Color.Transparent,
-                0.52f to Color.Black.copy(alpha = 0.76f),
-                1f to Color.Black.copy(alpha = 0.82f),
-            )
-            val melt = if (layoutDirection == LayoutDirection.Ltr) {
-                Brush.horizontalGradient(*stops)
-            } else {
-                Brush.horizontalGradient(*stops, startX = size.width, endX = 0f)
-            }
-            onDrawBehind { drawRect(melt, colorFilter = tint.filterFor(surface())) }
-        }
-    )
-}
-
 /** Title, artist and heart, progress, transport, bottom row. Its rows have fixed heights, filled or not. */
 @Composable
 private fun SongBlock(
@@ -307,6 +300,7 @@ private fun SongBlock(
                         roll = roll,
                         color = quietColor,
                         scheme = scheme,
+                        scrolls = { !reduceMotion && roll.awake && song.isPlaying() },
                         isFavorite = song.isFavorite,
                         onArtist = actions.onArtist,
                         onArtistLongPress = actions.onArtistLongPress,
@@ -402,6 +396,8 @@ private fun ArtistLine(
     roll: RollState,
     color: ColorProducer,
     scheme: () -> ColorScheme,
+    /** Names that do not fit may run by. */
+    scrolls: () -> Boolean,
     isFavorite: () -> Boolean,
     onArtist: () -> Unit,
     onArtistLongPress: () -> Unit,
@@ -420,7 +416,7 @@ private fun ArtistLine(
                 ),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                RollText(roll, { it.artist }, color)
+                RollText(roll, { it.artist }, color, scrolls = scrolls)
             }
             HeartButton(scheme, isFavorite, onLike)
         },
@@ -462,7 +458,7 @@ private fun HeartButton(scheme: () -> ColorScheme, isFavorite: () -> Boolean, on
         state = stringResource(if (on) R.string.settings_label_on else R.string.settings_label_off),
     ) {
         Icon(
-            painter = painterResource(if (on) R.drawable.round_favorite_24 else R.drawable.rounded_favorite_24),
+            painter = painterResource(if (on) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24),
             tint = tint,
             contentDescription = null,
             modifier = Modifier.size(HeartSize),

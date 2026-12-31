@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -149,7 +150,7 @@ internal fun TransportRow(
                 shape = { corners.get(PushRowMath.skipCorner(height.value, previous.amount).dp) },
                 name = stringResource(R.string.common_previous_track),
             ) {
-                SkipIcon(R.drawable.rounded_skip_previous_filled_24, skipContent, SkipIconSize * iconScale) {
+                SkipIcon(R.drawable.player_skip_previous_24, skipContent, SkipIconSize * iconScale) {
                     -previousKick.offsetDp
                 }
             }
@@ -168,17 +169,17 @@ internal fun TransportRow(
             ) {
                 val size = Modifier.size(PlayIconSize * iconScale)
                 if (showLoading) {
-                    LoadingIndicator(color = playContent(), modifier = size)
+                    LoadingIndicator(color = Color.White, modifier = size.inked(playContent))
                     return@PressButton
                 }
                 Icon(
-                    painter = painterResource(R.drawable.rounded_play_arrow_filled_24),
+                    painter = painterResource(R.drawable.player_play_24),
                     tint = playContent,
                     contentDescription = null,
                     modifier = size.graphicsLayer { alpha = 1f - pauseAlpha.value },
                 )
                 Icon(
-                    painter = painterResource(R.drawable.rounded_pause_filled_24),
+                    painter = painterResource(R.drawable.player_pause_24),
                     tint = playContent,
                     contentDescription = null,
                     modifier = size.graphicsLayer { alpha = pauseAlpha.value },
@@ -196,12 +197,20 @@ internal fun TransportRow(
                 shape = { corners.get(PushRowMath.skipCorner(height.value, next.amount).dp) },
                 name = stringResource(R.string.common_next_track),
             ) {
-                SkipIcon(R.drawable.rounded_skip_next_filled_24, skipContent, SkipIconSize * iconScale) {
+                SkipIcon(R.drawable.player_skip_next_24, skipContent, SkipIconSize * iconScale) {
                     nextKick.offsetDp
                 }
             }
         },
     )
+}
+
+/**
+ * Colours what is drawn here with [ink], read while drawing. For parts that take their colour as a
+ * value: they would compose again on every frame of the colour fade.
+ */
+internal fun Modifier.inked(ink: ColorProducer): Modifier = graphicsLayer {
+    colorFilter = ColorFilter.tint(ink())
 }
 
 /** [offsetDp] is read in the layer, so a kick only moves the icon's layer. */

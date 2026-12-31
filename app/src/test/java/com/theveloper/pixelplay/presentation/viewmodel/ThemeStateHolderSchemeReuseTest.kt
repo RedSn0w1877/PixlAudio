@@ -54,6 +54,8 @@ class ThemeStateHolderSchemeReuseTest {
             val first = pairOf(Color(0xFF3478F6))
             val sameColorsNewInstance = pairOf(Color(0xFF3478F6))
             val otherColors = pairOf(Color(0xFFBD0E12))
+            // The covers cannot be read here: the pairs stay as they are.
+            coEvery { processor.withVividColors(any(), any(), any()) } answers { secondArg() }
             coEvery { processor.getOrGenerateColorScheme(albumArtUri = "art://1", any(), any(), any(), any(), any()) } returns first
             coEvery { processor.getOrGenerateColorScheme(albumArtUri = "art://2", any(), any(), any(), any(), any()) } returns sameColorsNewInstance
             coEvery { processor.getOrGenerateColorScheme(albumArtUri = "art://3", any(), any(), any(), any(), any()) } returns otherColors
@@ -74,6 +76,45 @@ class ThemeStateHolderSchemeReuseTest {
             holder.extractAndGenerateColorScheme(uri("art://3"), "art://3")
             assertSame(otherColors, holder.currentAlbumArtColorSchemePair.value)
             assertEquals("art://3", holder.currentAlbumArtUri.value)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the playing song's scheme comes with its turned-up colours in one step`() = runTest {
+        val dir = Files.createTempDirectory("theme-state-holder-vivid-test")
+        try {
+            val processor = mockk<ColorSchemeProcessor>()
+            val holder = ThemeStateHolder(
+                colorSchemeProcessor = processor,
+                themePreferencesRepository = ThemePreferencesRepository(
+                    PreferenceDataStoreFactory.create(
+                        scope = backgroundScope,
+                        produceFile = { dir.resolve("settings.preferences_pb").toFile() }
+                    )
+                ),
+                appScope = backgroundScope
+            )
+            val calm = pairOf(Color(0xFF3478F6))
+            coEvery { processor.getOrGenerateColorScheme(any(), any(), any(), any(), any(), any()) } returns calm
+            coEvery { processor.withVividColors("art://1", any(), any()) } answers {
+                // Nothing may be on screen before the colours are complete, or the player fades twice.
+                assertEquals(null, holder.currentAlbumArtColorSchemePair.value)
+                calm.copy(vivid = pairOf(Color(0xFF0033FF)))
+            }
+            coEvery { processor.withVividColors("art://2", any(), any()) } answers {
+                calm.copy(vivid = pairOf(Color(0xFFFF6600)))
+            }
+
+            holder.extractAndGenerateColorScheme(uri("art://1"), "art://1")
+            val shown = holder.currentAlbumArtColorSchemePair.value
+            assertEquals(Color(0xFF0033FF), shown?.vivid?.dark?.primary)
+            assertEquals(calm.dark, shown?.dark)
+
+            // The same calm colours with other turned-up ones is another scheme.
+            holder.extractAndGenerateColorScheme(uri("art://2"), "art://2")
+            assertEquals(Color(0xFFFF6600), holder.currentAlbumArtColorSchemePair.value?.vivid?.dark?.primary)
         } finally {
             dir.toFile().deleteRecursively()
         }

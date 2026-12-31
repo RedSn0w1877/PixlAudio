@@ -4,11 +4,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.presentation.components.player.PlayerOutputKind
 import com.theveloper.pixelplay.presentation.components.player.iconPainter
 import com.theveloper.pixelplay.presentation.components.player.label
 import com.theveloper.pixelplay.presentation.components.player.resolvePlayerOutput
@@ -48,11 +46,7 @@ internal fun PlayerTools(
         scheme = scheme,
         soundName = stringResource(R.string.player_cd_sound),
         outputName = output.spokenDescription(output.label()),
-        outputIcon = if (output.kind == PlayerOutputKind.PHONE) {
-            painterResource(R.drawable.rounded_speaker_24)
-        } else {
-            output.iconPainter()
-        },
+        outputIcon = output.iconPainter(),
         outputBusy = output.isConnecting,
     )
 }

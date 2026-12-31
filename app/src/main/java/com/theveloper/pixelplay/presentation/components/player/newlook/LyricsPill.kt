@@ -65,7 +65,7 @@ internal fun LyricsPill(
         Layout(
             content = {
                 Icon(
-                    painter = painterResource(R.drawable.rounded_lyrics_24),
+                    painter = painterResource(R.drawable.player_lyrics_24),
                     tint = content,
                     contentDescription = null,
                 )

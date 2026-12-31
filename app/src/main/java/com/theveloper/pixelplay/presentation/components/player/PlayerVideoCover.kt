@@ -4,14 +4,10 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,7 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -39,14 +34,9 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.theveloper.pixelplay.data.canvas.AnimatedCoversMode
 import com.theveloper.pixelplay.data.canvas.CanvasShape
 import com.theveloper.pixelplay.data.canvas.CanvasVideoCache
-import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
-import com.theveloper.pixelplay.presentation.components.OptimizedAlbumArt
-import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import com.theveloper.pixelplay.presentation.viewmodel.AnimatedCoverStateHolder
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
 import com.theveloper.pixelplay.ui.theme.rememberPowerSaveMode
-import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,124 +53,56 @@ private const val RELEASE_HIDDEN_AFTER_MS = 500L
 /** No first frame this long after the video was asked to play: Developer mode says so. */
 private const val FIRST_FRAME_WATCHDOG_MS = 8_000L
 
-/** A frame is grabbed for the continuation this long after the first one (past any fade from black). */
+/** A frame is grabbed for the blurred copy this long after the first one (past any fade from black). */
 private const val FRAME_GRAB_DELAY_MS = 600L
 
-/**
- * The portrait player's cover, extended ([PlayerFullBleed]): the still cover, full width
- * at the top, its blurred continuation down to the bottom edge ([PlayerCoverContinuation]) and, on
- * top of both, the song's animated cover when there is one and it may play: the video full width
- * at its natural aspect, with its own continuation (from a frame of the video once one is grabbed,
- * the cover's until then). A sideways drag in progress ([dragOffsetPx]) moves it all in its layer only.
- *
- * Once the video layer is fully opaque the still layer under it is skipped (alpha 0 layer), so a
- * playing video costs the video, two textured rects and the melt over it (newlook/PlayerGround), no hidden overdraw.
- *
- * Swipe motion blur (handoff/2026-12-03-library-motion.md, "Full player cover swipe"): sideways,
- * 0 below 900 dp/s, buckets up to 8 dp from 5000 dp/s, Android 13+ only, zero at rest, off with
- * Remove animations. It is set on this layer, so the still and the video blur together: the video
- * is a TextureView, which Compose draws into this layer's display list (unlike a SurfaceView).
- */
-@Composable
-internal fun PlayerFullBleedCover(
-    song: Song,
-    albumArtQuality: AlbumArtQuality,
-    animatedCover: AnimatedCoverStateHolder?,
-    videoActive: Boolean,
-    dragOffsetPx: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    // Drawn at the screen width (at most 2048 px): the crispest cover the player can show, never more.
-    val coverSidePx = rememberPlayerCoverSidePx()
-    val targetSize = remember(albumArtQuality, coverSidePx) { heroArtTargetSize(albumArtQuality, coverSidePx) }
-    // Reads the raw drag offset (its spring back included); the defaults are the cover's thresholds.
-    val swipeBlur = rememberMotionBlur(horizontal = true, positionPx = dragOffsetPx)
-    val coverBlur by rememberPlayerCoverBlur(song.albumArtUriString)
-    val stillFade = rememberPlayerCoverBlurFade(coverBlur)
-    // The video layer's opacity (0 until its first frame, then a 450 ms fade), read while drawing.
-    val videoAlpha = remember { mutableFloatStateOf(0f) }
-    Box(
-        modifier = modifier.graphicsLayer {
-            val w = size.width
-            val d = PlayerHeroMath.dragOffset(dragOffsetPx(), w)
-            translationX = d
-            alpha = if (w > 0f) 1f - (abs(d) / w) * 0.6f else 1f
-            renderEffect = swipeBlur.effect()
-            clip = true
-        }
-    ) {
-        PlayerExtendedCover(
-            fade = stillFade,
-            areaAspect = rememberPlayerCoverAspect(),
-            ramps = PlayerFullBleed.STILL,
-            crop = true,
-            // Under an opaque video nothing of this layer shows: an alpha 0 layer isn't drawn at all.
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = if (videoAlpha.floatValue >= 1f) 0f else 1f },
-        ) { pictureModifier ->
-            OptimizedAlbumArt(
-                uri = song.albumArtUriString,
-                title = song.title,
-                modifier = pictureModifier,
-                targetSize = targetSize
-            )
-        }
-        if (animatedCover != null) {
-            AnimatedCoverVideo(
-                songId = song.id,
-                holder = animatedCover,
-                active = videoActive,
-                coverBlur = coverBlur,
-                videoAlpha = videoAlpha,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+/** Whose moving cover is on screen, and how much of it. One per player. */
+@Stable
+internal class PlayerVideoFade {
+    private val opacity = mutableFloatStateOf(0f)
+    private var songId by mutableStateOf<String?>(null)
+
+    /** How visible the video of [songId] is. Read it while drawing. */
+    fun of(songId: String): Float = if (songId == this.songId) opacity.floatValue else 0f
+
+    internal val current: Float get() = opacity.floatValue
+
+    internal fun set(songId: String, opacity: Float) {
+        this.songId = songId
+        this.opacity.floatValue = opacity
+    }
+
+    internal fun hide() {
+        opacity.floatValue = 0f
     }
 }
 
 /**
- * One layer of the extended cover: [picture] full width at the top at [areaAspect] (width / height),
- * and the blurred continuation ([PlayerCoverContinuation], also for [crop]) over the whole of this
- * composable.
+ * Puts the video where it belongs: `picture` at its natural `aspect` (width / height), with `blur`,
+ * a blurred frame of it once there is one.
  */
-@Composable
-internal fun PlayerExtendedCover(
-    fade: PlayerCoverBlurFade,
-    areaAspect: Float,
-    ramps: PlayerFullBleed.Continuation,
-    modifier: Modifier = Modifier,
-    crop: Boolean = false,
-    picture: @Composable (Modifier) -> Unit,
-) {
-    Box(modifier = modifier) {
-        picture(Modifier.fillMaxWidth().aspectRatio(areaAspect))
-        PlayerCoverContinuation(
-            fade = fade,
-            areaAspect = areaAspect,
-            ramps = ramps,
-            modifier = Modifier.fillMaxSize(),
-            crop = crop,
-        )
-    }
-}
+internal typealias PlayerVideoPlace =
+    @Composable (aspect: Float, blur: PlayerCoverBlur?, picture: @Composable (Modifier) -> Unit) -> Unit
 
 /**
  * The muted, looping cover video for [songId], drawn over the still. It plays only while [active]
  * (player expanded and visible), the app is started (not backgrounded, screen on), the setting
  * isn't Off, and neither battery saver nor "remove animations" is on. It is invisible until its
- * first frame renders, then fades in ([videoAlpha]); on any error it disappears and the still stays.
+ * first frame renders, then fades in ([fade]); on any error it disappears and the still stays.
  * Each reason it doesn't play is reported to the holder, so Developer mode can name it.
+ *
+ * [leaving]: another song is coming in over it. The video plays on until it is out of sight, though
+ * the holder may know the next song's cover already.
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun AnimatedCoverVideo(
+internal fun AnimatedCoverVideo(
     songId: String,
+    leaving: Boolean,
     holder: AnimatedCoverStateHolder,
     active: Boolean,
-    coverBlur: PlayerCoverBlur?,
-    videoAlpha: MutableFloatState,
-    modifier: Modifier,
+    fade: PlayerVideoFade,
+    place: PlayerVideoPlace,
 ) {
     val playable by holder.playable.collectAsStateWithLifecycle()
     val mode by holder.mode.collectAsStateWithLifecycle()
@@ -193,7 +115,12 @@ private fun AnimatedCoverVideo(
     val reduceMotion = remember(started) { readReduceMotion(context) }
 
     val environmentOk = mode != AnimatedCoversMode.OFF && !batterySaver && !reduceMotion
-    val current = playable?.takeIf { it.songId == songId && it.mayStream }
+    val last = remember { arrayOfNulls<AnimatedCoverStateHolder.Playable>(1) }
+    val current = if (leaving) {
+        last[0]?.takeIf { it.songId == songId }
+    } else {
+        playable?.takeIf { it.songId == songId && it.mayStream }.also { last[0] = it }
+    }
     val shouldPlay = environmentOk && active && started && current != null
 
     // Developer mode: a found cover that this device won't play says why (only on a change).
@@ -225,9 +152,8 @@ private fun AnimatedCoverVideo(
         playing = shouldPlay,
         videoCache = holder.videoCache,
         holder = holder,
-        coverBlur = coverBlur,
-        videoAlpha = videoAlpha,
-        modifier = modifier,
+        fade = fade,
+        place = place,
     )
 }
 
@@ -240,23 +166,20 @@ private fun CoverVideoSurface(
     playing: Boolean,
     videoCache: CanvasVideoCache,
     holder: AnimatedCoverStateHolder,
-    coverBlur: PlayerCoverBlur?,
-    videoAlpha: MutableFloatState,
-    modifier: Modifier,
+    fade: PlayerVideoFade,
+    place: PlayerVideoPlace,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fadeJob = remember { arrayOfNulls<Job>(1) }
     fun hideVideo() {
         fadeJob[0]?.cancel()
-        videoAlpha.floatValue = 0f
+        fade.hide()
     }
-    fun fadeInVideo() {
+    fun fadeInVideo(id: String) {
         fadeJob[0]?.cancel()
         fadeJob[0] = scope.launch {
-            animate(videoAlpha.floatValue, 1f, animationSpec = tween(VIDEO_FADE_IN_MS)) { value, _ ->
-                videoAlpha.floatValue = value
-            }
+            animate(fade.current, 1f, animationSpec = tween(VIDEO_FADE_IN_MS)) { value, _ -> fade.set(id, value) }
         }
     }
     val player = remember {
@@ -283,13 +206,11 @@ private fun CoverVideoSurface(
     // The first frame of the current item: the watchdog below only fires without one.
     val firstFrameFor = remember { arrayOfNulls<String>(1) }
     val textureView = remember { arrayOfNulls<TextureView>(1) }
-    // The continuation under the video: blurred from a frame of it once grabbed, the cover's until then.
-    // One state for the whole surface (the listener below outlives a song change); a grab only
-    // counts for the song it was taken from.
+    // The blurred copy it leaves through, from a frame of it. One state for the whole surface (the
+    // listener below outlives a song change); a grab only counts for the song it was taken from.
     val grabbedBlur = remember { mutableStateOf<PlayerCoverBlur?>(null) }
     val frameKey = frameBlurKey(songId)
     val frameBlur = grabbedBlur.value?.takeIf { it.key == frameKey } ?: PlayerCoverBlurBaker.peek(frameKey)
-    val videoFade = rememberPlayerCoverBlurFade(frameBlur ?: coverBlur)
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -297,7 +218,7 @@ private fun CoverVideoSurface(
                 val id = latestSongId
                 firstFrameFor[0] = id
                 holder.onFirstFrame(id)
-                fadeInVideo()
+                fadeInVideo(id)
                 // Once per song: one small frame grab (GPU read-back at 128 px), blurred off the main thread.
                 if (PlayerCoverBlurBaker.peek(frameBlurKey(id)) == null) {
                     scope.launch {
@@ -329,9 +250,11 @@ private fun CoverVideoSurface(
         }
     }
 
+    val loadedUrl = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(variantUrl) {
         hideVideo()
         firstFrameFor[0] = null
+        loadedUrl[0] = variantUrl
         if (variantUrl == null) {
             player.stop()
             player.clearMediaItems()
@@ -339,6 +262,14 @@ private fun CoverVideoSurface(
             player.setMediaItem(MediaItem.fromUri(variantUrl))
             player.prepare()
         }
+    }
+    // The next song has the same moving cover: it plays on, and comes in for the new song.
+    LaunchedEffect(songId) {
+        val shownFor = firstFrameFor[0] ?: return@LaunchedEffect
+        if (shownFor == songId || variantUrl == null || variantUrl != loadedUrl[0]) return@LaunchedEffect
+        firstFrameFor[0] = songId
+        hideVideo()
+        fadeInVideo(songId)
     }
     LaunchedEffect(playing) { player.playWhenReady = playing }
     // Developer mode: asked to play, prepared, and still no picture after a while.
@@ -348,14 +279,8 @@ private fun CoverVideoSurface(
         if (firstFrameFor[0] != latestSongId) holder.onNoFirstFrame(latestSongId, playerStateName(player.playbackState))
     }
 
-    // Full width at its natural aspect (a tall video is W x 4W/3), the continuation below it; the
-    // whole layer fades in over the still one.
-    PlayerExtendedCover(
-        fade = videoFade,
-        areaAspect = shape.aspect,
-        ramps = PlayerFullBleed.VIDEO,
-        modifier = modifier.graphicsLayer { alpha = videoAlpha.floatValue },
-    ) { pictureModifier ->
+    // Full width at its natural aspect: a tall video is W x 4W/3.
+    place(shape.aspect, frameBlur) { pictureModifier ->
         AndroidView(
             factory = { ctx ->
                 TextureView(ctx).also {
@@ -375,8 +300,8 @@ private fun CoverVideoSurface(
 private fun frameBlurKey(songId: String): String = "canvas-frame:$songId"
 
 /**
- * Reads the frame on screen at [PlayerFullBleed.BLUR_TEXELS]² (squashed to a square; the
- * continuation stretches it back over the video's area) and bakes its blurred copies.
+ * Reads the frame on screen at [PlayerFullBleed.BLUR_TEXELS]² (squashed to a square; it is
+ * stretched back over the video's area when drawn) and bakes its blurred copy.
  */
 private suspend fun grabFrameBlur(view: TextureView, key: String): PlayerCoverBlur? {
     if (!view.isAvailable) return null

@@ -2,6 +2,9 @@ package com.theveloper.pixelplay.presentation.components.player.newlook
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -10,11 +13,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -62,8 +67,6 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextMotion
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -83,7 +86,9 @@ import com.theveloper.pixelplay.ui.theme.flexTextStyle
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -352,7 +357,12 @@ private val FallbackWidth = 342.dp
 // Artist and times
 // ---------------------------------------------------------------------------------------------
 
-/** A small text that rolls with the title as one piece: the artist, the length. */
+/**
+ * A small text that rolls with the title as one piece: the artist, the length.
+ *
+ * One that is too long fades out at its end. While [scrolls] is true and nothing rolls it runs by
+ * slowly, so it can be read to the end; read outside of composition. Null = it never does.
+ */
 @Composable
 internal fun RollText(
     state: RollState,
@@ -363,10 +373,11 @@ internal fun RollText(
     radius: Dp = RollDefaults.ArtistRadius,
     ropeAt: Float = RollDefaults.ARTIST_AT,
     alignEnd: Boolean = false,
+    scrolls: (() -> Boolean)? = null,
 ) {
     val read by rememberUpdatedState(text)
     val textAt = remember(state) { { position: Int -> state.songAt(position)?.let { read(it) }.orEmpty() } }
-    RollLine(state, textAt, spoken = { read(state.current) }, color, modifier, style, radius, ropeAt, alignEnd)
+    RollLine(state, textAt, spoken = { read(state.current) }, color, modifier, style, radius, ropeAt, alignEnd, scrolls)
 }
 
 /** The length of the song at the right end of the progress line. */
@@ -446,13 +457,21 @@ private fun RollLine(
     radius: Dp,
     ropeAt: Float,
     alignEnd: Boolean,
+    scrolls: (() -> Boolean)? = null,
 ) {
     val painter = rememberDrumPainter()
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val lines = remember(measurer, style) { SmallLines(measurer, style.copy(textMotion = TextMotion.Animated)) }
-    val policy = remember(state, textAt, lines) {
+    val run = remember(state) { LongLineRun() }
+    if (scrolls != null) {
+        val mayRun by rememberUpdatedState(scrolls)
+        val density = LocalDensity.current
+        LaunchedEffect(state, run, density) { run.keepRunning(state, density) { mayRun() } }
+    }
+    val policy = remember(state, textAt, lines, run) {
         MeasurePolicy { _, constraints ->
-            val line = lines.fit(textAt(state.position), constraints.maxWidth)
+            val line = lines[textAt(state.position)]
+            run.layOut(line.size.width, constraints.maxWidth)
             layout(constraints.constrainWidth(line.size.width), constraints.constrainHeight(line.size.height)) {}
         }
     }
@@ -460,33 +479,82 @@ private fun RollLine(
         modifier = modifier
             .semantics { text = AnnotatedString(spoken()) }
             .drawBehind {
-                with(painter) { drawSmall(state, textAt, lines, color(), radius.value, ropeAt, alignEnd) }
+                with(painter) { drawSmall(state, textAt, lines, run, color(), radius.value, ropeAt, alignEnd) }
             },
         measurePolicy = policy,
     )
 }
 
-/** The last few laid out texts of one small line. */
-private class SmallLines(private val measurer: TextMeasurer, private val style: TextStyle) {
-    private var maxWidth = Constraints.Infinity
-    private val laidOut = object : LinkedHashMap<String, TextLayoutResult>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TextLayoutResult>) = size > 8
+/** Where a line that is too long stands on its way past. */
+@Stable
+private class LongLineRun {
+    /** Width of the current text in px when it does not fit, else 0. Set by the layout. */
+    var overWidth by mutableIntStateOf(0)
+        private set
+
+    /** The most a text can be wide here. The line itself is only as wide as the current text. */
+    var room by mutableIntStateOf(0)
+        private set
+
+    fun layOut(width: Int, room: Int) {
+        this.room = room
+        overWidth = if (width > room) width else 0
     }
 
-    fun fit(text: String, maxWidth: Int): TextLayoutResult {
-        if (maxWidth != this.maxWidth) laidOut.clear()
-        this.maxWidth = maxWidth
-        return get(text)
+    private var shift by mutableFloatStateOf(0f)
+    private var position = 0
+    private var way = 0f
+
+    /** How far the text at [position] has moved, in px. One that rolls away keeps its place. */
+    fun shiftOf(position: Int): Float = if (position == this.position) shift else 0f
+
+    /** The soft edge at the start of the line comes and goes with the motion. */
+    fun startFade(full: Float): Float = minOf(shift, way - shift, full).coerceAtLeast(0f)
+
+    suspend fun keepRunning(state: RollState, density: Density, mayRun: () -> Boolean) {
+        snapshotFlow { if (overWidth > 0 && !state.moving && mayRun()) state.position else NOWHERE }.collectLatest { at ->
+            if (at == NOWHERE) {
+                if (!state.moving) shift = 0f
+                return@collectLatest
+            }
+            position = at
+            shift = 0f
+            way = overWidth + with(density) { GAP.toPx() }
+            val seconds = way / with(density) { SPEED.toPx() }
+            while (true) {
+                delay(WAIT_MS)
+                animate(0f, way, animationSpec = tween((seconds * 1000).roundToInt(), easing = LinearEasing)) { value, _ ->
+                    shift = value
+                }
+                shift = 0f
+            }
+        }
+    }
+
+    companion object {
+        private const val NOWHERE = Int.MIN_VALUE
+
+        /** The same pace as every other text of the app that runs by (AutoScrollingText). */
+        private const val WAIT_MS = 2_000L
+        private val SPEED = 25.dp
+
+        /** Between the end of the text and its next start. */
+        val GAP = 30.dp
+    }
+}
+
+/** The last few laid out texts of one small line, each as wide as it needs. */
+private class SmallLines(private val measurer: TextMeasurer, private val style: TextStyle) {
+    private val laidOut = object : LinkedHashMap<String, TextLayoutResult>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TextLayoutResult>) = size > 8
     }
 
     operator fun get(text: String): TextLayoutResult = laidOut.getOrPut(text) {
         measurer.measure(
             text = text,
             style = style,
-            overflow = TextOverflow.Ellipsis,
             softWrap = false,
             maxLines = 1,
-            constraints = Constraints(maxWidth = maxWidth),
         )
     }
 }
@@ -658,8 +726,8 @@ private fun rememberDrumPainter(): DrumPainter {
 
 /**
  * Draws the texts of one line on the drum. Letters side by side with about the same speed share one
- * blurred layer, so a title needs a handful of them instead of one per letter. The layers live only
- * while the text rolls.
+ * blurred layer: eight at the peak for a title of 16 letters, four on average (RollPhysicsTest). The
+ * layers live only while the text rolls.
  */
 private class DrumPainter(private val graphics: GraphicsContext) {
     private val layers = ArrayList<GraphicsLayer>()
@@ -680,6 +748,9 @@ private class DrumPainter(private val graphics: GraphicsContext) {
     private var endFade: Brush? = null
     private var endFadeColor = Color.Unspecified
     private var endFadeAt = 0f
+    private var lineEnd: Brush? = null
+    private var lineEndAt = -1f
+    private var lineStart: Brush? = null
 
     fun release() {
         for (layer in layers) graphics.releaseGraphicsLayer(layer)
@@ -836,6 +907,7 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         state: RollState,
         textAt: (Int) -> String,
         lines: SmallLines,
+        run: LongLineRun,
         ink: Color,
         radius: Float,
         at: Float,
@@ -843,22 +915,28 @@ private class DrumPainter(private val graphics: GraphicsContext) {
     ) {
         state.observeFrame()
         val atRight = alignEnd == (layoutDirection == LayoutDirection.Ltr)
-        fun left(line: TextLayoutResult) = if (atRight) size.width - line.size.width else 0f
+        fun tooLong(line: TextLayoutResult) = line.size.width > run.room
+        // A text that runs moves towards its start: to the left, in Arabic to the right.
+        fun left(line: TextLayoutResult, position: Int): Float =
+            if (atRight) size.width - line.size.width + run.shiftOf(position) else -run.shiftOf(position)
 
         val rope = state.rope
         val fade = state.fade
         if (rope.moving) {
             begin()
             ensureRoom(1)
-            for (position in rope.first..rope.last) {
-                val line = lines[textAt(position)]
-                if (!RollDrum.place(rope.offset(position, at), rope.speed(at), 0f, radius, RollDrum.SMALL_BLUR, pose)) continue
-                keepPose(0, 1f)
-                val x = left(line)
-                val height = line.size.height
-                val room = height * 0.4f
-                blurred(blurStep[0], x - room, y[0] - room, x + line.size.width + room, y[0] + height + room) {
-                    drawPosed(line, x, 0f, 0f, height, 0, ink)
+            val fades = (rope.first..rope.last).any { tooLong(lines[textAt(it)]) }
+            withSoftEnds(fades, atRight, run, above = radius * density + size.height * 0.4f) {
+                for (position in rope.first..rope.last) {
+                    val line = lines[textAt(position)]
+                    if (!RollDrum.place(rope.offset(position, at), rope.speed(at), 0f, radius, RollDrum.SMALL_BLUR, pose)) continue
+                    keepPose(0, 1f)
+                    val x = left(line, position)
+                    val height = line.size.height
+                    val room = height * 0.4f
+                    blurred(blurStep[0], x - room, y[0] - room, x + line.size.width + room, y[0] + height + room) {
+                        drawPosed(line, x, 0f, 0f, height, 0, ink)
+                    }
                 }
             }
             return
@@ -867,13 +945,65 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         if (fade.moving) {
             for (position in intArrayOf(fade.from, fade.to)) {
                 val line = lines[textAt(position)]
-                drawText(line, ink, Offset(left(line), 0f), fade.alpha(position))
+                withSoftEnds(tooLong(line), atRight, run, above = 0f) {
+                    drawText(line, ink, Offset(left(line, position), 0f), fade.alpha(position))
+                }
             }
         } else {
             val line = lines[textAt(state.position)]
-            drawText(line, ink, Offset(left(line), 0f))
+            withSoftEnds(tooLong(line), atRight, run, above = 0f) {
+                val x = left(line, state.position)
+                drawText(line, ink, Offset(x, 0f))
+                if (run.shiftOf(state.position) > 0f) {
+                    val next = line.size.width + LongLineRun.GAP.toPx()
+                    drawText(line, ink, Offset(if (atRight) x - next else x + next, 0f))
+                }
+            }
         }
     }
+
+    /** Keeps [content] inside the line and lets it fade at the ends; [above] is room for letters that roll. */
+    private inline fun DrawScope.withSoftEnds(
+        needed: Boolean,
+        atRight: Boolean,
+        run: LongLineRun,
+        above: Float,
+        content: DrawScope.() -> Unit,
+    ) {
+        if (!needed) {
+            content()
+            return
+        }
+        val canvas = drawContext.canvas
+        val room = run.room.toFloat()
+        val left = if (atRight) size.width - room else 0f
+        canvas.saveLayer(Rect(left, -above, left + room, size.height + above), plain)
+        content()
+        val soft = LINE_FADE.toPx()
+        val whole = Size(room, size.height + 2 * above)
+        withTransform({ if (atRight) scale(-1f, 1f) }) {
+            drawRect(lineEnd(room, soft), Offset(0f, -above), whole, blendMode = BlendMode.DstIn)
+            val start = run.startFade(soft)
+            if (start > 0f) {
+                // The gradient slides in from outside, so the edge is never suddenly there.
+                translate(start - soft, 0f) {
+                    drawRect(lineStart(soft), Offset(soft - start, -above), whole, blendMode = BlendMode.DstIn)
+                }
+            }
+        }
+        canvas.restore()
+    }
+
+    private fun lineEnd(end: Float, soft: Float): Brush {
+        lineEnd?.let { if (lineEndAt == end) return it }
+        return Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = end - soft, endX = end).also {
+            lineEnd = it
+            lineEndAt = end
+        }
+    }
+
+    private fun lineStart(soft: Float): Brush =
+        lineStart ?: Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = soft).also { lineStart = it }
 
     // --- Shared -----------------------------------------------------------------------------
 
@@ -990,6 +1120,7 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         val SHADE_START = 3.dp
         val SHADE_END = 19.dp
         val END_FADE = 32.dp
+        val LINE_FADE = 24.dp
 
         /** Tilted and blurred letters at the ends of the title. */
         val SIDE = 24.dp

@@ -102,6 +102,12 @@ class PushRowMathTest {
     }
 
     @Test
+    fun `in a low row playing still looks different from paused`() {
+        assertEquals(32f, PushRowMath.playCorner(64f, playing = 0f, pressed = 0f), 0.001f)
+        assertEquals(18.667f, PushRowMath.playCorner(64f, playing = 1f, pressed = 0f), 0.001f)
+    }
+
+    @Test
     fun `the kick spring draws 9 e^(-9t) sin(27t)`() {
         val kick = TargetBasedAnimation(
             animationSpec = spring(PushRowMath.KICK_DAMPING, PushRowMath.KICK_STIFFNESS, visibilityThreshold = 0.001f),

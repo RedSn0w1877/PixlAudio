@@ -23,6 +23,7 @@ import com.theveloper.pixelplay.data.database.AlbumArtThemeEntity
 import com.theveloper.pixelplay.data.database.StoredColorSchemeValues
 import com.theveloper.pixelplay.data.database.toComposeColor
 import com.theveloper.pixelplay.utils.LocalArtworkUri
+import com.theveloper.pixelplay.ui.theme.CoverColorsCache
 import com.theveloper.pixelplay.ui.theme.clearExtractedColorCache
 import com.theveloper.pixelplay.ui.theme.extractSeedColor
 import com.theveloper.pixelplay.ui.theme.generateColorSchemeFromSeed
@@ -335,11 +336,30 @@ class ColorSchemeProcessor @Inject constructor(
     }
 
     /**
+     * [pair] with the cover's colours turned up beside it, for the player. They come from the cover
+     * itself and stay in memory only: the theme table keeps its version and its contents.
+     */
+    internal suspend fun withVividColors(
+        albumArtUri: String,
+        pair: ColorSchemePair,
+        paletteStyle: AlbumArtPaletteStyle
+    ): ColorSchemePair {
+        val colors = CoverColorsCache.get(context, albumArtUri) ?: return pair
+        return pair.copy(vivid = colors.schemes(pair, paletteStyle))
+    }
+
+    /** Makes the colours of a cover ahead of time (the next and the previous song). */
+    internal suspend fun prepareVividColors(albumArtUri: String) {
+        CoverColorsCache.get(context, albumArtUri)
+    }
+
+    /**
      * Clears the in-memory cache.
      * Call when memory is low or on configuration changes.
      */
     fun clearMemoryCache() {
         memoryCache.evictAll()
+        CoverColorsCache.clear()
     }
 
     /**
@@ -354,6 +374,7 @@ class ColorSchemeProcessor @Inject constructor(
      */
     suspend fun invalidateScheme(uri: String) {
         clearExtractedColorCache()
+        CoverColorsCache.forget(uri)
         removeUriFromMemoryCache(uri)
         withContext(Dispatchers.IO) {
             albumArtThemeDao.deleteThemesByUris(listOf(uri))

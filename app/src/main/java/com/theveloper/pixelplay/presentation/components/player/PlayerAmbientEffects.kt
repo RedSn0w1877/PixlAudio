@@ -107,9 +107,12 @@ private fun PlayerFlowingGradient(
     // color->transparent fade) so each one reads as a solid, saturated blob with a soft edge,
     // rather than a faint halo — that softness was the "not visible/noticeable enough" gap.
     // Three colors instead of two for a fuller "flowing colors" look rather than two dots.
-    val colorA = colorScheme.primary.copy(alpha = 0.55f)
-    val colorB = colorScheme.tertiary.copy(alpha = 0.50f)
-    val colorC = colorScheme.secondary.copy(alpha = 0.42f)
+    // The container tones, not the accents: title, artist and times stand on this, and accents
+    // there would have to be covered up again until nothing of them is left. Not at full strength
+    // either, or the buttons in the same tone would lose their edges.
+    val colorA = colorScheme.primaryContainer.copy(alpha = 0.40f)
+    val colorB = colorScheme.tertiaryContainer.copy(alpha = 0.40f)
+    val colorC = colorScheme.secondaryContainer.copy(alpha = 0.34f)
 
     Canvas(modifier = modifier) {
         val w = size.width

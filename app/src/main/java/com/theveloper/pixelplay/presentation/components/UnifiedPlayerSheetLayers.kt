@@ -60,6 +60,10 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     fieldStates: PlayerSheetFieldStates,
     albumSchemeState: State<ColorScheme>,
     targetSchemeState: State<ColorScheme>,
+    /** The calmer pair the lyrics keep; see `SheetThemeState`. */
+    lyricsSchemeState: State<ColorScheme>,
+    lyricsTargetSchemeState: State<ColorScheme>,
+    coverGround: Boolean,
     isCastConnecting: Boolean,
     isPreparingPlayback: Boolean,
     playerContentExpansionFraction: Animatable<Float, AnimationVector1D>,
@@ -188,6 +192,9 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
         val fullPlayerScheme = remember(albumSchemeState, targetSchemeState) {
             { if (isFullPlayerOnScreen.value) albumSchemeState.value else targetSchemeState.value }
         }
+        val lyricsScheme = remember(lyricsSchemeState, lyricsTargetSchemeState) {
+            { if (isFullPlayerOnScreen.value) lyricsSchemeState.value else lyricsTargetSchemeState.value }
+        }
         ProvidePlayerScheme(scheme = fullPlayerScheme) {
             val fullPlayerZIndex by remember {
                 derivedStateOf {
@@ -281,7 +288,9 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     onRepeatToggle = onRepeatToggle,
                     onFavoriteToggle = onFavoriteToggle,
                     onOpenEqualizer = onOpenEqualizer,
-                    schemeProvider = fullPlayerScheme
+                    schemeProvider = fullPlayerScheme,
+                    lyricsSchemeProvider = lyricsScheme,
+                    coverGround = coverGround
                 )
             }
         }
@@ -295,6 +304,8 @@ internal fun UnifiedPlayerPrewarmLayer(
     fieldStates: PlayerSheetFieldStates,
     containerHeight: Dp,
     targetSchemeState: State<ColorScheme>,
+    lyricsTargetSchemeState: State<ColorScheme>,
+    coverGround: Boolean,
     currentQueueSourceName: String,
     carouselStyle: String,
     fullPlayerLoadingTweaks: FullPlayerLoadingTweaks,
@@ -315,6 +326,7 @@ internal fun UnifiedPlayerPrewarmLayer(
         .collectAsStateWithLifecycle()
     // Invisible (alpha 0): always the target scheme, never the per-frame fade.
     val prewarmScheme = remember(targetSchemeState) { { targetSchemeState.value } }
+    val prewarmLyricsScheme = remember(lyricsTargetSchemeState) { { lyricsTargetSchemeState.value } }
     ProvidePlayerScheme(scheme = prewarmScheme) {
         Box(
             modifier = Modifier
@@ -369,6 +381,8 @@ internal fun UnifiedPlayerPrewarmLayer(
                 onFavoriteToggle = onFavoriteToggle,
                 onOpenEqualizer = {},
                 schemeProvider = prewarmScheme,
+                lyricsSchemeProvider = prewarmLyricsScheme,
+                coverGround = coverGround,
                 isPrewarm = true
             )
         }

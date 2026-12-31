@@ -1619,6 +1619,9 @@ class DualPlayerEngine @Inject constructor(
             .setLoadControl(loadControl)
             // Media3 waits ten minutes before it calls a player that buffers nothing stuck.
             .setStuckBufferingDetectionTimeoutMs(STUCK_BUFFERING_MS)
+            // Media3 starts the song again from 3 s on. The app's own limit, which the page rolls by,
+            // is later; the controllers (player, lock screen, Wear, widget) take it over from here.
+            .setMaxSeekToPreviousPositionMs(PlayerTransport.RESTART_THRESHOLD_MS)
             .build().apply {
             setAudioAttributes(audioAttributes, false)
             val offloadPreferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()

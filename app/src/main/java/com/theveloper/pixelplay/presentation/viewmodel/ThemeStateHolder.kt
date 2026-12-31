@@ -20,6 +20,7 @@ import com.theveloper.pixelplay.ui.theme.hasSameColorsAs
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -146,7 +148,7 @@ class ThemeStateHolder @Inject constructor(
                         paletteStyle = style,
                         colorAccuracyLevel = accuracy
                     )
-                    _currentAlbumArtColorSchemePair.value = refreshedScheme
+                    _currentAlbumArtColorSchemePair.value = refreshedScheme?.let { forPlayer(uri, it) }
                     synchronized(individualAlbumColorSchemes) { individualAlbumColorSchemes[uri] }?.value = refreshedScheme
                 }
         }
@@ -171,11 +173,15 @@ class ThemeStateHolder @Inject constructor(
 
             val uriString = albumArtUriAsUri.toString()
             // Use the optimized ColorSchemeProcessor with LRU cache
-            val schemePair = colorSchemeProcessor.getOrGenerateColorScheme(
+            val calmPair = colorSchemeProcessor.getOrGenerateColorScheme(
                 albumArtUri = uriString,
                 paletteStyle = currentPaletteStyle,
                 colorAccuracyLevel = currentPaletteAccuracy
             )
+            // The turned-up colours are added before anything is published: two steps would fade the
+            // player twice. Only a saved scheme whose cover has to be downloaded again goes ahead.
+            val vividPair = calmPair?.let { withTimeoutOrNull(VIVID_WAIT_MS) { forPlayer(uriString, it) } }
+            val schemePair = vividPair ?: calmPair
 
             if (!isPreload && currentSongUriString == uriString) {
                 // Consecutive tracks of one album give a new ColorSchemePair with exactly the same
@@ -187,7 +193,15 @@ class ThemeStateHolder @Inject constructor(
                     _currentAlbumArtColorSchemePair.value = schemePair
                 }
                 _currentAlbumArtUri.value = uriString
+
+                if (calmPair != null && vividPair == null) {
+                    val late = forPlayer(uriString, calmPair)
+                    if (_currentAlbumArtUri.value == uriString) _currentAlbumArtColorSchemePair.value = late
+                }
             }
+        } catch (e: CancellationException) {
+            // The next song is on already: what is on screen stays until its colours are here.
+            throw e
         } catch (e: Exception) {
             if (!isPreload && albumArtUriAsUri != null && currentSongUriString == albumArtUriAsUri.toString()) {
                 _currentAlbumArtColorSchemePair.value = null
@@ -197,6 +211,10 @@ class ThemeStateHolder @Inject constructor(
             Trace.endSection()
         }
     }
+
+    /** The playing song's pair: the only one that also carries the turned-up colours. */
+    private suspend fun forPlayer(uriString: String, pair: ColorSchemePair): ColorSchemePair =
+        colorSchemeProcessor.withVividColors(uriString, pair, currentPaletteStyle)
 
     private fun updateLavaLampColors(schemePair: ColorSchemePair?) {
         val schemeForLava = schemePair?.dark ?: DarkColorScheme
@@ -354,6 +372,13 @@ class ThemeStateHolder @Inject constructor(
             colorAccuracyLevel = currentPaletteAccuracy
         )
 
+    /** The scheme and the turned-up colours of a song that may play next, so a skip has both at once. */
+    fun preparePlayerColors(uriString: String) {
+        ensureAlbumColorScheme(uriString)
+        if (uriString.isBlank()) return
+        scope?.launch { colorSchemeProcessor.prepareVividColors(uriString) }
+    }
+
     fun ensureAlbumColorScheme(uriString: String) {
         if (uriString.isBlank()) return
 
@@ -429,7 +454,7 @@ class ThemeStateHolder @Inject constructor(
          // We use equality check. If they are the same string object or equal content.
          if (_currentAlbumArtUri.value == uriString) {
              android.util.Log.d("ThemeStateHolder", "Updating global color scheme flow directly.")
-             _currentAlbumArtColorSchemePair.value = newScheme
+             _currentAlbumArtColorSchemePair.value = newScheme?.let { forPlayer(uriString, it) }
          } else {
              android.util.Log.d("ThemeStateHolder", "Global URI did not match. Skipping global update.")
          }
@@ -469,6 +494,9 @@ class ThemeStateHolder @Inject constructor(
 
     private companion object {
         const val DROPPABLE_REQUEST_GRACE_MS = 120L
+
+        /** A cover on the phone needs a tenth of this. */
+        const val VIVID_WAIT_MS = 700L
     }
 
 }

@@ -3,10 +3,13 @@ package com.theveloper.pixelplay.presentation.components.player.newlook
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,6 +19,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
+import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
+import com.theveloper.pixelplay.presentation.components.MiniPlayerContentInternal
+import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import org.junit.Before
 import org.junit.Rule
@@ -27,8 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Pictures of the new player's page: the same composables the app shows, laid out by the same code,
- * on the 390 x 844 screen of the approved picture (`pictures/player-round-4-dark-and-light.jpg`), so
- * the two can be put side by side. The colours come from the cover the way the app gets them.
+ * on the 390 x 844 screen of the approved picture (`pictures/colour-turned-up-1-player-home-artists.jpg`),
+ * so the two can be put side by side. The colours come from the cover the way the app gets them.
  *
  * The PNGs land in `app/build/outputs/roborazzi/new-player/`; they are looked at, not compared. The
  * covers are painted. To see real ones, put `s1.jpg` .. `s5.jpg` into `app/build/shot-covers/`.
@@ -55,12 +62,24 @@ class PlayerPageRenderShotsTest {
     @Test fun `bright cover, dark`() = still("earfquake-dark", EARFQUAKE, dark = true)
     @Test fun `bright cover, light`() = still("earfquake-light", EARFQUAKE, dark = false)
     @Test fun `black cover, light`() = still("my-eyes-light", MY_EYES, dark = false)
+    @Test fun `white cover, light`() = still("white-cover-light", WHITE_COVER, dark = false)
+    @Test fun `white cover, dark`() = still("white-cover-dark", WHITE_COVER, dark = true)
+    @Test fun `high contrast text, dark`() = still("high-contrast-dark", BORDERLINE, dark = true) { highContrastText = true }
+    @Test fun `high contrast text, light`() = still("high-contrast-light", BORDERLINE, dark = false) { highContrastText = true }
     @Test fun `with the quality text`() = still("quality-text-dark", BORDERLINE, dark = true) { badge = "High • 48 kHz" }
     @Test fun `not liked`() = still("not-liked-light", BORDERLINE, dark = false) { liked = false }
     @Test fun `paused, dark`() = still("paused-dark", KILL_BILL, dark = true) { playing = false }
     @Test fun `paused, light`() = still("paused-light", BORDERLINE, dark = false) { playing = false }
     @Test fun `while it opens`() = still("placeholders-dark", FEELS_LIKE, dark = true) { waiting = true }
     @Test fun `song that keeps loading`() = still("loading-light", KILL_BILL, dark = false) { loading = true }
+
+    @Test
+    fun `more names than fit run by`() {
+        show(PlayerPageStage(WHITE_COVER), dark = true)
+        // Two seconds of rest, then 25 dp a second.
+        repeat(4) { compose.mainClock.advanceTimeBy(1_000) }
+        capture("long-artist-running-dark")
+    }
 
     @Test
     fun `next is pressed`() {
@@ -93,6 +112,27 @@ class PlayerPageRenderShotsTest {
     @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
     fun `on its side with two lines, light`() = still("landscape-two-lines-light", FEELS_LIKE, dark = false) { landscape = true }
 
+    /** The backgrounds of the settings. Without sound the waveform lies flat. */
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, blended cover`() = background("landscape-blended-dark", FEELS_LIKE, PlayerAmbientStyle.BLENDED_COVER, dark = true)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, dark`() = background("landscape-gradient-dark", BORDERLINE, PlayerAmbientStyle.FLOWING_GRADIENT, dark = true)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, light`() = background("landscape-gradient-light", KILL_BILL, PlayerAmbientStyle.FLOWING_GRADIENT, dark = false)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, mesh`() = background("landscape-mesh-dark", EARFQUAKE, PlayerAmbientStyle.LOW_POLY_MESH, dark = true)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, waveform`() = background("landscape-waveform-dark", KILL_BILL, PlayerAmbientStyle.AUDIO_WAVEFORM, dark = true)
+
+    private fun background(name: String, index: Int, style: PlayerAmbientStyle, dark: Boolean) = still(name, index, dark) {
+        landscape = true
+        background = style
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h1280dp-xhdpi")
     fun `tablet, upright`() = still("tablet-light", BORDERLINE, dark = false)
@@ -106,7 +146,7 @@ class PlayerPageRenderShotsTest {
 
     /** The group at the top of the queue in three states, and the pair in the song's menu in two. */
     private fun modes(name: String, dark: Boolean) {
-        val pair = covers.schemes(Songs[BORDERLINE])
+        val pair = covers.schemes(Songs[BORDERLINE]).vivid
         compose.setContent {
             PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = pair) {
                 Column(
@@ -118,6 +158,35 @@ class PlayerPageRenderShotsTest {
                     PlayerQueueModes(false, false, Player.REPEAT_MODE_ONE, true, {}, {}, {})
                     PlayerMenuModes(false, false, Player.REPEAT_MODE_OFF, {}, {})
                     PlayerMenuModes(true, false, Player.REPEAT_MODE_ONE, {}, {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture(name)
+    }
+
+    @Test fun `mini player, dark`() = mini("mini-player-dark", dark = true)
+    @Test fun `mini player, light`() = mini("mini-player-light", dark = false)
+
+    /** The mini player of three songs, in the colours it takes from them. */
+    private fun mini(name: String, dark: Boolean) {
+        compose.setContent {
+            PixelPlayTheme(darkTheme = dark) {
+                Column(
+                    Modifier.width(390.dp).background(MaterialTheme.colorScheme.surface).testTag("player").padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    for (index in listOf(KILL_BILL, BORDERLINE, FEELS_LIKE)) {
+                        val scheme = SheetSchemes.of(covers.schemes(Songs[index]), dark, highContrastText = false).player
+                        CompositionLocalProvider(LocalMaterialTheme provides scheme) {
+                            Box(Modifier.background(scheme.primaryContainer, RoundedCornerShape(32.dp))) {
+                                MiniPlayerContentInternal(
+                                    song = Songs[index], isPlaying = true, isCastConnecting = false, isPreparingPlayback = false,
+                                    onPlayPause = { }, onPrevious = { }, onNext = { }, canScroll = false, progressProvider = { 0.39f },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

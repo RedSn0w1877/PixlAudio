@@ -87,7 +87,11 @@ import com.theveloper.pixelplay.data.preferences.FullPlayerLoadingTweaks
 import com.theveloper.pixelplay.presentation.components.AlbumCarouselSection
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.LyricsSheet
+import com.theveloper.pixelplay.data.service.player.PlayerTransport
+import com.theveloper.pixelplay.data.spotify.connect.SpotifyConnectReducer
 import com.theveloper.pixelplay.presentation.components.PlayerSchemeMaterialTheme
+import com.theveloper.pixelplay.presentation.components.ProvidePlayerScheme
+import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGate
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGround
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageActions
@@ -97,11 +101,14 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPag
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageSizes
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageSong
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPart
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerSideGround
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerStatusBarIcons
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerTools
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerTurn
 import com.theveloper.pixelplay.presentation.components.player.newlook.RollDefaults
 import com.theveloper.pixelplay.presentation.components.player.newlook.RollSong
+import com.theveloper.pixelplay.presentation.components.player.newlook.SkipPrediction
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerPageActions
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerProgressState
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberRollState
 import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
@@ -133,7 +140,6 @@ import com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest
 import com.theveloper.pixelplay.presentation.utils.horizontalIntentSwipe
 import kotlinx.coroutines.Job
 
-private const val PREVIOUS_TRACK_RESTART_THRESHOLD_MS = 10_000L
 /** The sync editor fades in over ~280 ms; the player underneath stops drawing after this. */
 private const val EDITOR_COVER_DELAY_MS = 450L
 private const val SKIP_COMMAND_GUARD_MS = 96L
@@ -223,6 +229,10 @@ fun FullPlayerContent(
      * recompose the whole player on every frame of the fade.
      */
     schemeProvider: () -> ColorScheme,
+    /** What the lyrics and their editor wear: the calmer scheme they always had. */
+    lyricsSchemeProvider: () -> ColorScheme,
+    /** The page stands on the cover's own colours. False = on the scheme's plain surface. */
+    coverGround: Boolean,
     /** Composed ahead of time and never seen: it must not touch the status bar. */
     isPrewarm: Boolean = false,
 ) {
@@ -514,19 +524,22 @@ fun FullPlayerContent(
             ?: latestCurrentQueueIndex
             ?: queueSnapshot.indexOfFirst { it.id == latestSongId }.takeIf { it >= 0 }
 
+        // A cast device keeps its own queue: nothing to guess there.
+        if (latestIsRemotePlaybackActive) return null
+        val repeatAll = latestRepeatMode == Player.REPEAT_MODE_ALL
         return when (direction) {
-            SkipDirection.NEXT -> predictSkipNextCarouselIndex(
-                currentIndex = baseIndex,
-                queue = queueSnapshot,
-                repeatMode = latestRepeatMode,
-                isRemotePlaybackActive = latestIsRemotePlaybackActive
-            )
-            SkipDirection.PREVIOUS -> predictSkipPreviousCarouselIndex(
-                currentIndex = baseIndex,
-                queue = queueSnapshot,
-                currentPositionMs = latestCurrentPositionProvider(),
-                repeatMode = latestRepeatMode,
-                isRemotePlaybackActive = latestIsRemotePlaybackActive
+            SkipDirection.NEXT -> SkipPrediction.next(baseIndex, queueSnapshot.size, repeatAll)
+            SkipDirection.PREVIOUS -> SkipPrediction.previous(
+                index = baseIndex,
+                count = queueSnapshot.size,
+                repeatAll = repeatAll,
+                positionMs = latestCurrentPositionProvider(),
+                // A Spotify Connect device starts the song again sooner than the player here.
+                restartAfterMs = if (playerViewModel.spotifyConnect.playingOnName.value != null) {
+                    SpotifyConnectReducer.RESTART_THRESHOLD_MS
+                } else {
+                    PlayerTransport.RESTART_THRESHOLD_MS
+                }
             )
         }
     }
@@ -622,16 +635,21 @@ fun FullPlayerContent(
         playerViewModel.stablePlayerState.map { it.isBuffering }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = playerViewModel.stablePlayerState.value.isBuffering)
 
-    val pageSong = PlayerPageSong(
-        roll = rollState,
-        progress = progressState,
-        neighbours = neighbours,
-        badge = badge,
-        isFavorite = isFavoriteProvider,
-        isPlaying = transportPlayingProvider ?: isPlayingProvider,
-        isLoading = { isBuffering.value }
-    )
-    val pageActions = PlayerPageActions(
+    // Both kept while nothing in them changes: this body runs several times per skip, and new
+    // objects would take the whole page through composition with it, in the middle of the roll.
+    val transportPlaying = transportPlayingProvider ?: isPlayingProvider
+    val pageSong = remember(rollState, progressState, neighbours, badge, isFavoriteProvider, transportPlaying, isBuffering) {
+        PlayerPageSong(
+            roll = rollState,
+            progress = progressState,
+            neighbours = neighbours,
+            badge = badge,
+            isFavorite = isFavoriteProvider,
+            isPlaying = transportPlaying,
+            isLoading = { isBuffering.value }
+        )
+    }
+    val pageActions = rememberPlayerPageActions(PlayerPageActions(
         onClose = onCollapse,
         onMore = onMoreClick,
         onArtist = onArtistClick,
@@ -653,7 +671,10 @@ fun FullPlayerContent(
         onPlayPause = onPlayPause,
         onNext = { requestSkip(SkipDirection.NEXT) },
         onLyrics = onLyricsClick
-    )
+    ))
+    val groundLook = remember(coverGround, darkTheme, scheme) {
+        GroundLook(colorful = coverGround, darkTheme = darkTheme, surface = { scheme().surface })
+    }
     val tools: @Composable () -> Unit = {
         PlayerTools(
             playerViewModel = playerViewModel,
@@ -787,14 +808,16 @@ fun FullPlayerContent(
                     insets = insets,
                     // Portrait draws no ambient background: there the cover fills the whole player
                     // (owner 2026-12-04, 2026-12-09). Landscape keeps the picked ambient style.
-                    ambience = { FullPlayerAmbience(playerViewModel, song.albumArtUriString, isPlayingProvider) },
+                    ground = {
+                        FullPlayerSideGround(playerViewModel, song.albumArtUriString, groundLook, scheme, isPlayingProvider)
+                    },
                     cover = { albumCoverSection(Modifier) },
                     tools = tools,
                     appear = expansionFractionProvider,
                     gate = gate
                 )
             } else {
-                // The cover and its continuation fill the whole player (PlayerGround); the swipe / tap /
+                // The cover and its ground fill the whole player (PlayerGround); the swipe / tap /
                 // double-tap / long-press of the old carousel live on the picture between the top
                 // buttons and the title. Its animated cover plays only while expanded and not
                 // covered by the lyrics page or the sync editor.
@@ -820,8 +843,7 @@ fun FullPlayerContent(
                             albumArtQuality = albumArtQuality,
                             animatedCover = playerViewModel.animatedCover,
                             videoActive = currentSheetState == PlayerSheetState.EXPANDED && !playerCovered,
-                            darkTheme = darkTheme,
-                            surface = { scheme().surface },
+                            look = groundLook,
                             titleTopPx = { places.titleTop },
                             direction = { turn.direction },
                             animateChanges = { awake },
@@ -867,68 +889,70 @@ fun FullPlayerContent(
         val lyricsPositionSource = remember(playerViewModel) {
             com.theveloper.pixelplay.presentation.lyrics.LongSource { playerViewModel.currentPositionForLyrics() }
         }
-        LyricsSheet(
-            stablePlayerStateFlow = playerViewModel.stablePlayerState,
-            playbackPositionFlow = playerViewModel.currentPlaybackPosition,
-            positionProvider = lyricsPositionSource,
-            preparedLyricsFlow = playerViewModel.preparedLyrics,
-            studioInstrumentalActiveFlow = playerViewModel.studioInstrumentalActive,
-            onPlayInstrumental = playerViewModel::switchToStudioInstrumental,
-            // The no-lyrics card's "Play original" and the toolbar's Sing share one path.
-            onToggleStudioInstrumental = playerViewModel::toggleSing,
-            translationStateFlow = playerViewModel.lyricsTranslationState,
-            singUiFlow = playerViewModel.singUi,
-            onSing = playerViewModel::toggleSing,
-            // The full player stays composed after it collapses: lyrics left open must not keep
-            // the screen on over the library.
-            screenAwake = currentSheetState == PlayerSheetState.EXPANDED,
-            lyricsSearchUiState = lyricsSearchUiState,
-            resetLyricsForCurrentSong = {
-                showLyricsSheet = false
-                playerViewModel.resetLyricsForCurrentSong()
-            },
-            onSearchLyrics = { forcePick -> playerViewModel.fetchLyricsForCurrentSong(forcePick) },
-            onPickResult = { playerViewModel.acceptLyricsSearchResultForCurrentSong(it) },
-            onManualSearch = { title, artist -> playerViewModel.searchLyricsManually(title, artist) },
-            onImportLyrics = { filePickerLauncher.launch(com.theveloper.pixelplay.utils.LyricsImportSecurity.pickerMimeTypes()) },
-            onDismissLyricsSearch = { playerViewModel.resetLyricsSearchState() },
-            lyricsSyncOffset = lyricsSyncOffset,
-            onLyricsSyncOffsetChange = { currentSong?.id?.let { songId -> playerViewModel.setLyricsSyncOffset(songId, it) } },
-            // Use the platform default font (fontFamily = null) for lyrics so extended
-            // Unicode glyphs (e.g. Icelandic æ ð þ) render instead of tofu. The bundled
-            // Google Sans Rounded variable font drops these codepoints at runtime. (#2427)
-            lyricsTextStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = null),
-            colorScheme = LocalMaterialTheme.current,
-            onBackClick = { showLyricsSheet = false },
-            onSaveLyricsToFile = playerViewModel::saveLyricsToFile,
-            onTranslateViaAi = { playerViewModel.translateLyricsViaAi() },
-            onSeekTo = { playerViewModel.seekTo(it) },
-            onPlayPause = {
-                playerViewModel.playPause()
-            },
-            onNext = onNext,
-            onPrev = onPrevious,
-            immersiveLyricsEnabled = immersiveLyricsEnabled,
-            immersiveLyricsTimeout = immersiveLyricsTimeout,
-            isImmersiveTemporarilyDisabled = isImmersiveTemporarilyDisabled,
-            onSetImmersiveTemporarilyDisabled = { playerViewModel.setImmersiveTemporarilyDisabled(it) },
-            isShuffleEnabled = isShuffleEnabled,
-            repeatMode = repeatMode,
-            isFavoriteProvider = isFavoriteProvider,
-            onShuffleToggle = onShuffleToggle,
-            onRepeatToggle = onRepeatToggle,
-            onFavoriteToggle = onFavoriteToggle,
-            onRetryLyrics = playerViewModel::retryLyricsForCurrentSong,
-            onSyncYourself = if (isRemotePlaybackActive || isCastConnecting) null else {
-                { playerViewModel.openLyricsSyncEditor() }
-            },
-            syncChipDismissed = currentSong?.id?.let { it in syncChipDismissedIds } ?: true,
-            onDismissSyncChip = { currentSong?.id?.let(playerViewModel.lyricsSyncEditor::dismissChip) }
-        )
+        ProvidePlayerScheme(lyricsSchemeProvider) {
+            LyricsSheet(
+                stablePlayerStateFlow = playerViewModel.stablePlayerState,
+                playbackPositionFlow = playerViewModel.currentPlaybackPosition,
+                positionProvider = lyricsPositionSource,
+                preparedLyricsFlow = playerViewModel.preparedLyrics,
+                studioInstrumentalActiveFlow = playerViewModel.studioInstrumentalActive,
+                onPlayInstrumental = playerViewModel::switchToStudioInstrumental,
+                // The no-lyrics card's "Play original" and the toolbar's Sing share one path.
+                onToggleStudioInstrumental = playerViewModel::toggleSing,
+                translationStateFlow = playerViewModel.lyricsTranslationState,
+                singUiFlow = playerViewModel.singUi,
+                onSing = playerViewModel::toggleSing,
+                // The full player stays composed after it collapses: lyrics left open must not keep
+                // the screen on over the library.
+                screenAwake = currentSheetState == PlayerSheetState.EXPANDED,
+                lyricsSearchUiState = lyricsSearchUiState,
+                resetLyricsForCurrentSong = {
+                    showLyricsSheet = false
+                    playerViewModel.resetLyricsForCurrentSong()
+                },
+                onSearchLyrics = { forcePick -> playerViewModel.fetchLyricsForCurrentSong(forcePick) },
+                onPickResult = { playerViewModel.acceptLyricsSearchResultForCurrentSong(it) },
+                onManualSearch = { title, artist -> playerViewModel.searchLyricsManually(title, artist) },
+                onImportLyrics = { filePickerLauncher.launch(com.theveloper.pixelplay.utils.LyricsImportSecurity.pickerMimeTypes()) },
+                onDismissLyricsSearch = { playerViewModel.resetLyricsSearchState() },
+                lyricsSyncOffset = lyricsSyncOffset,
+                onLyricsSyncOffsetChange = { currentSong?.id?.let { songId -> playerViewModel.setLyricsSyncOffset(songId, it) } },
+                // Use the platform default font (fontFamily = null) for lyrics so extended
+                // Unicode glyphs (e.g. Icelandic æ ð þ) render instead of tofu. The bundled
+                // Google Sans Rounded variable font drops these codepoints at runtime. (#2427)
+                lyricsTextStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = null),
+                colorScheme = LocalMaterialTheme.current,
+                onBackClick = { showLyricsSheet = false },
+                onSaveLyricsToFile = playerViewModel::saveLyricsToFile,
+                onTranslateViaAi = { playerViewModel.translateLyricsViaAi() },
+                onSeekTo = { playerViewModel.seekTo(it) },
+                onPlayPause = {
+                    playerViewModel.playPause()
+                },
+                onNext = onNext,
+                onPrev = onPrevious,
+                immersiveLyricsEnabled = immersiveLyricsEnabled,
+                immersiveLyricsTimeout = immersiveLyricsTimeout,
+                isImmersiveTemporarilyDisabled = isImmersiveTemporarilyDisabled,
+                onSetImmersiveTemporarilyDisabled = { playerViewModel.setImmersiveTemporarilyDisabled(it) },
+                isShuffleEnabled = isShuffleEnabled,
+                repeatMode = repeatMode,
+                isFavoriteProvider = isFavoriteProvider,
+                onShuffleToggle = onShuffleToggle,
+                onRepeatToggle = onRepeatToggle,
+                onFavoriteToggle = onFavoriteToggle,
+                onRetryLyrics = playerViewModel::retryLyricsForCurrentSong,
+                onSyncYourself = if (isRemotePlaybackActive || isCastConnecting) null else {
+                    { playerViewModel.openLyricsSyncEditor() }
+                },
+                syncChipDismissed = currentSong?.id?.let { it in syncChipDismissedIds } ?: true,
+                onDismissSyncChip = { currentSong?.id?.let(playerViewModel.lyricsSyncEditor::dismissChip) }
+            )
+        }
     }
 
     // "Sync it yourself" editor: drawn above the lyrics sheet, closed unless a session is open.
-    FullPlayerSyncEditor(playerViewModel)
+    FullPlayerSyncEditor(playerViewModel, lyricsSchemeProvider)
 
     val artistPickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     if (showArtistPicker && currentSongArtists.isNotEmpty()) {
@@ -950,31 +974,37 @@ private data class PendingSkip(val index: Int, val songId: String, val way: Int)
 
 /** In a scope of its own: it reads the album colours, which change on every frame of their fade. */
 @Composable
-private fun FullPlayerSyncEditor(playerViewModel: PlayerViewModel) {
+private fun FullPlayerSyncEditor(playerViewModel: PlayerViewModel, scheme: () -> ColorScheme) {
     com.theveloper.pixelplay.presentation.lyrics.sync.LyricsSyncEditorOverlay(
         holder = playerViewModel.lyricsSyncEditor,
-        colorScheme = LocalMaterialTheme.current
+        colorScheme = scheme()
     )
 }
 
-/** The ambient background picked in the settings, landscape only. */
+/**
+ * Behind the player on its side: the cover's colours, and over them the background picked in the
+ * settings. (Upright the cover fills the whole player and no such background is drawn.)
+ */
 @Composable
-private fun FullPlayerAmbience(
+private fun FullPlayerSideGround(
     playerViewModel: PlayerViewModel,
     albumArtUri: String?,
+    look: GroundLook,
+    scheme: () -> ColorScheme,
     isPlayingProvider: () -> Boolean
 ) {
     val style by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
-    if (style == com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle.OFF) return
-    val audioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
-    PlayerAmbientBackground(
-        style = style,
-        albumArtUri = albumArtUri,
-        colorScheme = LocalMaterialTheme.current,
-        audioSessionIdProvider = { audioSessionId },
-        isPlayingProvider = isPlayingProvider,
-        modifier = Modifier.fillMaxSize()
-    )
+    PlayerSideGround(albumArtUri, look, scheme, style) { modifier ->
+        val audioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
+        PlayerAmbientBackground(
+            style = style,
+            albumArtUri = albumArtUri,
+            colorScheme = LocalMaterialTheme.current,
+            audioSessionIdProvider = { audioSessionId },
+            isPlayingProvider = isPlayingProvider,
+            modifier = modifier
+        )
+    }
 }
 
 @SuppressLint("UnusedBoxWithConstraintsScope")
@@ -1133,40 +1163,6 @@ private fun resolveQueueIndex(
         return currentMediaItemIndex
     }
     return queue.indexOfFirst { it.id == songId }.takeIf { it >= 0 }
-}
-
-private fun predictSkipNextCarouselIndex(
-    currentIndex: Int?,
-    queue: ImmutableList<Song>,
-    repeatMode: Int,
-    isRemotePlaybackActive: Boolean
-): Int? {
-    if (isRemotePlaybackActive || queue.size <= 1) return null
-    val safeCurrentIndex = currentIndex?.takeIf { it in queue.indices } ?: return null
-
-    return when {
-        safeCurrentIndex < queue.lastIndex -> safeCurrentIndex + 1
-        repeatMode == Player.REPEAT_MODE_ALL -> 0
-        else -> null
-    }
-}
-
-private fun predictSkipPreviousCarouselIndex(
-    currentIndex: Int?,
-    queue: ImmutableList<Song>,
-    currentPositionMs: Long,
-    repeatMode: Int,
-    isRemotePlaybackActive: Boolean
-): Int? {
-    if (isRemotePlaybackActive || queue.size <= 1) return null
-    if (currentPositionMs > PREVIOUS_TRACK_RESTART_THRESHOLD_MS) return null
-    val safeCurrentIndex = currentIndex?.takeIf { it in queue.indices } ?: return null
-
-    return when {
-        safeCurrentIndex > 0 -> safeCurrentIndex - 1
-        repeatMode == Player.REPEAT_MODE_ALL -> queue.lastIndex
-        else -> null
-    }
 }
 
 /**

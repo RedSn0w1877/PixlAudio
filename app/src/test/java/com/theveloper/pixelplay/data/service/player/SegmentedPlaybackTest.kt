@@ -304,6 +304,13 @@ class SegmentedPlaybackTest {
 
     private val fromYouTube get() = asked.any { "googlevideo" in it }
 
+    /** Media3 alone starts the song again from 3 s on, while the page rolls back a song up to 10. */
+    @Test
+    fun `previous goes back a song for as long as the player's page says it does`() {
+        engine.initialize()
+        assertEquals(PlayerTransport.RESTART_THRESHOLD_MS, player.maxSeekToPreviousPosition)
+    }
+
     @Test
     fun `a song in segments plays from its host, to be seeked at once`() {
         play(songs[0])

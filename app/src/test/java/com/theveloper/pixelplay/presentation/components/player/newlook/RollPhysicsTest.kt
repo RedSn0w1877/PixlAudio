@@ -242,14 +242,49 @@ class RollPhysicsTest {
         assertEquals(0, RollDrum.blurStep(0f))
         assertEquals(0, RollDrum.blurStep(0.2f))
         assertEquals(RollDrum.blurStepCount - 1, RollDrum.blurStep(99f))
-        var sigma = 0.25f
+        var sigma = 0f
         while (sigma <= RollDrum.MAX_BLUR) {
             val drawn = RollDrum.blurOfStep(RollDrum.blurStep(sigma))
-            assertTrue("$sigma drawn as $drawn", abs(drawn - sigma) <= 0.26f + sigma * 0.1f)
+            assertTrue("$sigma drawn as $drawn", abs(drawn - sigma) <= 0.71f + sigma * 0.2f)
             sigma += 0.1f
         }
         assertEquals(1f, RollDrum.fadeInsteadOfBlur(0f), 0f)
         assertEquals(0.4f, RollDrum.fadeInsteadOfBlur(12f), 0.001f)
+    }
+
+    /** As DrumPainter groups them: letters side by side with the same step share a layer. */
+    private fun blurredLayers(roll: RollPhysics, letters: Int): Int {
+        var layers = 0
+        for (position in roll.first..roll.last) {
+            var before = 0
+            for (i in 0 until letters) {
+                val at = (i + 0.5f) / letters
+                if (!RollDrum.place(roll.offset(position, at), roll.speed(at), 0f, 38.4f, RollDrum.TITLE_BLUR, pose)) continue
+                val step = RollDrum.blurStep(pose.blur)
+                if (step != before && step > 0) layers++
+                before = step
+            }
+        }
+        return layers
+    }
+
+    @Test
+    fun aTitleNeedsAHandfulOfBlurredLayers() {
+        for (direction in listOf(1, -1)) for (letters in listOf(9, 16, 24)) {
+            val roll = RollPhysics()
+            roll.turn(direction)
+            var most = 0
+            var sum = 0
+            var frames = 0
+            run(roll) {
+                val now = blurredLayers(roll, letters)
+                most = maxOf(most, now)
+                sum += now
+                frames++
+            }
+            assertTrue("$letters letters: $most layers", most <= 9)
+            assertTrue("$letters letters: ${sum / frames.toFloat()} on average", sum / frames.toFloat() <= 4.5f)
+        }
     }
 
     // --- Remove animations, and which way ---------------------------------------------------

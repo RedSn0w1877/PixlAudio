@@ -1,14 +1,17 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
+import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
+import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath.Change
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath.Cover
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath.CoverTrack
 import com.theveloper.pixelplay.presentation.viewmodel.ColorSchemePair
-import com.theveloper.pixelplay.ui.theme.generateAccentColorSchemePair
+import com.theveloper.pixelplay.ui.theme.CoverColorMath
+import com.theveloper.pixelplay.ui.theme.coverScheme
 import com.theveloper.pixelplay.ui.theme.generateColorSchemeFromSeed
 import com.theveloper.pixelplay.ui.theme.generateMonochromeColorSchemeFromSeed
 import kotlin.math.abs
@@ -41,6 +44,12 @@ class PlayerGroundMathTest {
         Place("unfolded, two lines", 673f, 841f, 399f, 503f),
     )
 
+    /** How high the cover is there: the approved 390 x 470 on tall phones, else a square; or a 3:4 video. */
+    private fun coverHeights(place: Place) = listOf(
+        place.width / PlayerFullBleed.stillAspect(place.width.toInt(), place.height.toInt()),
+        place.width * 4f / 3f,
+    )
+
     private val covers = listOf(
         "white" to Color.White,
         "black" to Color.Black,
@@ -53,29 +62,30 @@ class PlayerGroundMathTest {
         "mid grey" to Color(0xFF808080),
     )
 
-    /** The app greys the whole scheme of a grey cover by HSL lightness. By hand: android.graphics is a stub here. */
-    private fun grey(color: Color): Color {
-        val light = (maxOf(color.red, color.green, color.blue) + minOf(color.red, color.green, color.blue)) / 2f
-        return Color(light, light, light)
-    }
+    private class Ink(val name: String, val dark: Boolean, val ground: Color, val title: Color, val artist: Color)
 
-    private class Scheme(val name: String, val dark: Boolean, val surface: Color, val title: Color, val artist: Color) {
-        constructor(name: String, dark: Boolean, scheme: ColorScheme) :
-            this(name, dark, scheme.surface, PlayerInk.title(scheme), PlayerInk.quiet(scheme))
-    }
-
-    /** Every kind of scheme a cover can get: all styles, colours all around the circle, greys. */
-    private val schemes: List<Scheme> = buildList {
-        fun addPair(name: String, pair: ColorSchemePair) {
-            for (dark in listOf(true, false)) add(Scheme(name, dark, if (dark) pair.dark else pair.light))
+    /** Every ground a cover can get, at its lightest and darkest, and the plain surface of high contrast. */
+    private val inks: List<Ink> = buildList {
+        val mains = (0 until 360 step 15).map { CoverColorMath.MainColor(Math.toRadians(it.toDouble()), 0.12) } +
+            CoverColorMath.MainColor(0.0, 0.0)
+        for (dark in listOf(true, false)) for (main in mains) {
+            val roles = CoverColorMath.roles(main, dark)
+            val range = if (dark) CoverColorMath.DARK_GROUND else CoverColorMath.LIGHT_GROUND
+            for (spot in 0 until 360 step 30) for (lightness in listOf(range.start, range.endInclusive)) {
+                val chroma = if (main.chroma == 0.0) 0.0 else if (dark) 0.11 else 0.098
+                val ground = CoverColorMath.color(lightness, chroma, Math.toRadians(spot.toDouble()))
+                add(Ink("hue ${main.hue} on $spot at $lightness", dark, Color(ground), Color(roles.text), Color(roles.quietText)))
+            }
         }
-        for (style in AlbumArtPaletteStyle.entries) for (hue in 0 until 360 step 15) for (strong in listOf(true, false)) {
-            val seed = if (strong) Color.hsv(hue.toFloat(), 0.9f, 0.8f) else Color.hsv(hue.toFloat(), 0.45f, 0.5f)
-            addPair("$style $hue $strong", generateColorSchemeFromSeed(seed, style))
+        fun plain(name: String, pair: ColorSchemePair) {
+            for (dark in listOf(true, false)) (if (dark) pair.dark else pair.light).let {
+                add(Ink("$name, plain", dark, it.surface, PlayerInk.title(it), PlayerInk.quiet(it)))
+            }
         }
-        addAll(map { Scheme("${it.name} greyed", it.dark, grey(it.surface), grey(it.title), grey(it.artist)) })
-        addPair("monochrome", generateMonochromeColorSchemeFromSeed(Color.Gray))
-        addPair("accent", generateAccentColorSchemePair(0xFF7E78C8.toInt()))
+        for (style in AlbumArtPaletteStyle.entries) for (hue in 0 until 360 step 30) {
+            plain("$style $hue", generateColorSchemeFromSeed(Color.hsv(hue.toFloat(), 0.9f, 0.8f), style))
+        }
+        plain("monochrome", generateMonochromeColorSchemeFromSeed(Color.Gray))
     }
 
     private fun contrast(a: Color, b: Color): Double {
@@ -84,34 +94,23 @@ class PlayerGroundMathTest {
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 
-    /** What the screen shows: the gradient as it is drawn, straight lines between its stops. */
-    private fun drawnShare(stops: List<Pair<Float, Float>>, at: Float): Float {
-        val next = stops.indexOfFirst { it.first >= at }.coerceAtLeast(1)
-        val (x0, a0) = stops[next - 1]
-        val (x1, a1) = stops[next]
-        return a0 + (a1 - a0) * ((at - x0) / (x1 - x0)).coerceIn(0f, 1f)
-    }
-
     /** Blended as the screen does it, in sRGB values, and rounded to 8 bits. */
-    private fun over(cover: Color, surface: Color, share: Float): Color {
-        fun mix(from: Float, to: Float) = Math.round((from + (to - from) * share) * 255f) / 255f
-        return Color(mix(cover.red, surface.red), mix(cover.green, surface.green), mix(cover.blue, surface.blue))
+    private fun over(cover: Color, ground: Color, coverShare: Float): Color {
+        fun mix(from: Float, to: Float) = Math.round((from + (to - from) * (1f - coverShare)) * 255f) / 255f
+        return Color(mix(cover.red, ground.red), mix(cover.green, ground.green), mix(cover.blue, ground.blue))
     }
 
     @Test
-    fun `title and artist keep 4,5 to 1 on white, black and very colourful covers in every scheme`() {
+    fun `title and artist keep 4,5 to 1 on white, black and very colourful covers`() {
         val failures = mutableListOf<String>()
-        for (dark in listOf(true, false)) for (place in places) for (density in listOf(1f, 3f)) {
-            val height = place.height * density
-            val stops = PlayerGroundMath.groundStops(
-                place.width * density, height, place.title * density, place.artist * density, density, dark,
-            )
-            val atTitle = drawnShare(stops, place.title * density / height)
-            val atArtist = drawnShare(stops, place.artist * density / height)
-            for (scheme in schemes) if (scheme.dark == dark) for ((coverName, cover) in covers) {
-                val title = contrast(scheme.title, over(cover, scheme.surface, atTitle))
-                val artist = contrast(scheme.artist, over(cover, scheme.surface, atArtist))
-                val where = "${place.name}, $coverName, ${scheme.name}, dark=$dark"
+        for (dark in listOf(true, false)) for (place in places) for (coverHeight in coverHeights(place)) {
+            val melt = PlayerGroundMath.melt(coverHeight, place.title, place.artist, 1f, dark)
+            val atTitle = melt.cover(place.title)
+            val atArtist = melt.cover(place.artist)
+            for (ink in inks) if (ink.dark == dark) for ((coverName, cover) in covers) {
+                val title = contrast(ink.title, over(cover, ink.ground, atTitle))
+                val artist = contrast(ink.artist, over(cover, ink.ground, atArtist))
+                val where = "${place.name}, $coverName, ${ink.name}, dark=$dark"
                 if (title < 4.5) failures += "title $title $where"
                 if (artist < 4.5) failures += "artist $artist $where"
             }
@@ -120,56 +119,97 @@ class PlayerGroundMathTest {
     }
 
     @Test
-    fun `the ground only gets denser downwards, so what holds at the top of a line holds below it`() {
-        for (dark in listOf(true, false)) for (place in places) {
-            val stops = PlayerGroundMath.groundStops(place.width, place.height, place.title, place.artist, 1f, dark)
-            assertEquals(0f, stops.first().first)
-            assertEquals(1f to 1f, stops.last())
-            stops.zipWithNext().forEach { (a, b) ->
-                assertTrue(b.first > a.first && b.second >= a.second, "${place.name} dark=$dark: $a -> $b")
+    fun `there is only less of the cover downwards, so what holds at the top of a line holds below it`() {
+        for (dark in listOf(true, false)) for (place in places) for (coverHeight in coverHeights(place)) {
+            val melt = PlayerGroundMath.melt(coverHeight, place.title, place.artist, 1f, dark)
+            assertTrue(melt.start < melt.knee && melt.knee < melt.end, "$melt")
+            assertTrue(melt.end <= coverHeight, "never below the cover: $melt")
+            var before = 1f
+            for (y in 0..place.height.toInt()) melt.cover(y.toFloat()).let {
+                assertTrue(it <= before, "${place.name} at $y")
+                before = it
             }
+            assertEquals(0f, before)
         }
     }
 
     // ---- The approved picture
 
     @Test
-    fun `dark - the melt of the approved picture`() {
-        assertEquals(0f, PlayerGroundMath.meltShare(0.38f), 1e-4f)
-        assertEquals(0.72f, PlayerGroundMath.meltShare(0.58f), 1e-4f)
-        assertEquals(0.94f, PlayerGroundMath.meltShare(0.80f), 1e-4f)
-        assertEquals(1f, PlayerGroundMath.meltShare(1f), 1e-4f)
-        // One title line: less than five dp away from it. Nothing covers the upper part of the cover.
-        val lift = PlayerGroundMath.lift(390f, 844f, 474f, 0f, 1f, dark = true)
-        assertTrue(lift * 844f < 5f, "moved by ${lift * 844f} dp")
-        val stops = PlayerGroundMath.groundStops(390f, 844f, 474f, 0f, 1f, dark = true)
-        assertEquals(0f, drawnShare(stops, 0.37f), 1e-4f)
-    }
-
-    @Test
-    fun `light - no lift with one or two lines, and the blurred copy shows at 55 percent`() {
-        assertEquals(0f, PlayerGroundMath.lift(390f, 844f, 474f, 0f, 1f, dark = false))
-        assertEquals(0f, PlayerGroundMath.lift(390f, 844f, 426f, 0f, 1f, dark = false))
-        assertEquals(0f, PlayerGroundMath.veilShare(0.7f))
-        assertEquals(0.45f, PlayerGroundMath.veilShare(1.3f), 1e-6f)
-        // Below the cover: 55 % of the copy times what the melt leaves.
-        val at = 0.62f
-        val stops = PlayerGroundMath.groundStops(390f, 844f, 474f, 0f, 1f, dark = false)
-        assertEquals(0.55f * (1f - PlayerGroundMath.meltShare(at)), 1f - drawnShare(stops, at), 0.004f)
+    fun `the melt of the approved picture`() {
+        for (dark in listOf(true, false)) {
+            // mockups/stage6.py: whole down to 64 % of the cover, #000b at 79 %, gone at its end.
+            val melt = PlayerGroundMath.melt(470f, 474f, 530f, 1f, dark)
+            assertEquals(1f, melt.cover(0.64f * 470f), 1e-4f)
+            assertEquals(0xBB / 255f, melt.cover(0.79f * 470f), 1e-3f)
+            assertEquals(0f, melt.cover(470f), 1e-4f)
+            // Two lines: moved by less than the height of a small letter.
+            val two = PlayerGroundMath.melt(470f, 426f, 530f, 1f, dark)
+            assertTrue(melt.end - two.end in 0f..9f, "moved by ${melt.end - two.end} dp")
+        }
     }
 
     @Test
     fun `an unknown artist line stands below one full-size title line`() {
         for (dark in listOf(true, false)) assertEquals(
-            PlayerGroundMath.lift(360f, 640f, 246f, 302f, 1f, dark),
-            PlayerGroundMath.lift(360f, 640f, 246f, 0f, 1f, dark),
+            PlayerGroundMath.melt(360f, 246f, 302f, 1f, dark),
+            PlayerGroundMath.melt(360f, 246f, 0f, 1f, dark),
         )
     }
 
     @Test
-    fun `an unknown title or size asks for nothing`() {
-        assertEquals(0f, PlayerGroundMath.lift(390f, 844f, 0f, 0f, 3f, dark = true))
-        assertEquals(0f, PlayerGroundMath.lift(0f, 0f, 474f, 0f, 3f, dark = true))
+    fun `an unknown title moves nothing`() {
+        assertEquals(470f, PlayerGroundMath.melt(470f, 0f, 0f, 3f, dark = true).end)
+    }
+
+    // ---- The status bar
+
+    @Test
+    fun `the white clock keeps 4,5 to 1 on every cover, and dark covers keep the approved scrim`() {
+        assertEquals(PlayerGroundMath.STATUS_SCRIM_ALPHA, PlayerGroundMath.statusScrimAlpha(0f))
+        assertEquals(PlayerGroundMath.STATUS_SCRIM_ALPHA, PlayerGroundMath.statusScrimAlpha(0.7f))
+        for (i in 0..100) {
+            val grey = i / 100f
+            val top = PlayerGroundMath.statusScrimAlpha(grey)
+            assertTrue(top in 0.4f..0.65f, "$grey needs $top")
+            val part = PlayerGroundMath.CLOCK_BOTTOM_DP / PlayerGroundMath.STATUS_SCRIM_DP
+            val left = grey * (1f - top * PlayerGroundMath.statusScrimAt(part))
+            val seen = contrast(Color.White, Color(left, left, left))
+            assertTrue(seen >= 4.45, "white on $grey: $seen")
+        }
+    }
+
+    // ---- The player on its side
+
+    @Test
+    fun `a background gets as much surface as the text needs, and no more`() {
+        // Dark theme: nothing for what is dark already, most for white.
+        val text = 0.82f
+        assertEquals(0f, PlayerGroundMath.calmingShare(floatArrayOf(0.1f, 0.3f), 0.2f, text))
+        val some = PlayerGroundMath.calmingShare(floatArrayOf(0.5f), 0.2f, text)
+        val most = PlayerGroundMath.calmingShare(floatArrayOf(0.5f, 1f), 0.2f, text)
+        assertTrue(some > 0f && most > some && most < 1f, "$some $most")
+        val left = 1f + (0.2f - 1f) * most
+        val seen = contrast(Color(text, text, text), Color(left, left, left))
+        assertTrue(seen in 4.5..4.8, "$seen")
+    }
+
+    @Test
+    fun `the text beside the cover stays readable on every background style, and the style stays visible`() {
+        val palettes = (0 until 360 step 30).map { hue ->
+            CoverColorMath.palette(IntArray(96 * 96) { Color.hsv(hue.toFloat(), 0.9f, 0.8f).toArgb() }, 96)
+        } + CoverColorMath.palette(IntArray(96 * 96) { -1 }, 96)
+        val base = generateColorSchemeFromSeed(Color.Blue)
+        for (dark in listOf(true, false)) for (palette in palettes) {
+            val look = GroundLook(colorful = true, darkTheme = dark, surface = { Color.Unspecified })
+            val scheme = coverScheme(if (dark) base.dark else base.light, palette, AlbumArtPaletteStyle.TONAL_SPOT, dark)
+            fun share(style: PlayerAmbientStyle) = sideCalmingShare(style, look, scheme, palette.darkest, palette.brightest)
+            assertEquals(0f, share(PlayerAmbientStyle.OFF))
+            assertEquals(0f, share(PlayerAmbientStyle.LOW_POLY_MESH))
+            assertTrue(share(PlayerAmbientStyle.FLOWING_GRADIENT) <= 0.2f, "gradient ${share(PlayerAmbientStyle.FLOWING_GRADIENT)}")
+            assertTrue(share(PlayerAmbientStyle.AUDIO_WAVEFORM) <= 0.35f, "waveform ${share(PlayerAmbientStyle.AUDIO_WAVEFORM)}")
+            assertTrue(share(PlayerAmbientStyle.BLENDED_COVER) <= 0.8f, "cover ${share(PlayerAmbientStyle.BLENDED_COVER)}")
+        }
     }
 
     // ---- The song change of the cover
@@ -305,6 +345,48 @@ class PlayerGroundMathTest {
         assertEquals("art://a", track.current.cover.uri)
         assertEquals(run, track.run)
         assertTrue(track.passing.isEmpty())
+    }
+
+    @Test
+    fun `a moving cover stays with the song that leaves until the new one stands still`() {
+        val track = CoverTrack(cover("a"))
+        assertEquals("a", track.videoStop.cover.songId)
+        track.show(cover("b"), 1, Change.ROLL, videoShows = true)
+        assertEquals("a", track.videoStop.cover.songId)
+        track.run(0.2f)
+        // A second tap while it is still on the way out.
+        track.show(cover("c"), 1, Change.ROLL, videoShows = true)
+        assertTrue(track.videoStop.cover.songId == "a" || track.videoStop == track.current)
+        track.run(1.5f)
+        assertEquals("c", track.videoStop.cover.songId)
+    }
+
+    @Test
+    fun `a skip that fails brings the moving cover back where it was`() {
+        val track = CoverTrack(cover("a"))
+        track.show(cover("b"), 1, Change.ROLL, videoShows = true)
+        track.run(0.3f)
+        track.show(cover("a"), -1, Change.ROLL, videoShows = true)
+        assertEquals(track.current, track.videoStop)
+        assertEquals("a", track.current.cover.songId)
+    }
+
+    @Test
+    fun `without a moving cover on screen the next one can load at once`() {
+        val track = CoverTrack(cover("a"))
+        track.show(cover("b"), 1, Change.ROLL)
+        assertEquals("b", track.videoStop.cover.songId)
+        track.show(cover("c"), 1, Change.CUT, videoShows = true)
+        assertEquals("c", track.videoStop.cover.songId)
+    }
+
+    @Test
+    fun `the melt of a cover that leaves stays where its text stood`() {
+        val track = CoverTrack(cover("a"))
+        val text = PlayerGroundMath.TextPlace(title = 426, artist = 530)
+        track.show(cover("b"), 1, Change.ROLL, text)
+        assertEquals(text, track.passing.single().text)
+        assertEquals(null, track.current.text)
     }
 
     @Test

@@ -2,55 +2,50 @@ package com.theveloper.pixelplay.presentation.components.player.newlook
 
 import android.view.ViewTreeObserver
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
 import com.theveloper.pixelplay.presentation.components.OptimizedAlbumArt
-import com.theveloper.pixelplay.presentation.components.hero.ScrimTint
-import com.theveloper.pixelplay.presentation.components.player.PlayerCoverContinuation
-import com.theveloper.pixelplay.presentation.components.player.PlayerExtendedCover
+import com.theveloper.pixelplay.presentation.components.motion.MotionBlurState
+import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
+import com.theveloper.pixelplay.presentation.components.player.AnimatedCoverVideo
+import com.theveloper.pixelplay.presentation.components.player.PlayerCoverBlur
+import com.theveloper.pixelplay.presentation.components.player.PlayerCoverBlurred
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
-import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleedCover
 import com.theveloper.pixelplay.presentation.components.player.PlayerHeroMath
+import com.theveloper.pixelplay.presentation.components.player.PlayerVideoFade
 import com.theveloper.pixelplay.presentation.components.player.heroArtTargetSize
 import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverAspect
 import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverBlur
-import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverBlurFade
 import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverSidePx
 import com.theveloper.pixelplay.presentation.viewmodel.AnimatedCoverStateHolder
 import kotlin.math.abs
 import kotlin.math.min
-import kotlinx.coroutines.flow.collectLatest
 
 /** The text and line colours that belong on the ground, in light and dark. Read them while drawing. */
 internal object PlayerInk {
@@ -67,22 +62,28 @@ internal object PlayerInk {
 }
 
 /**
- * Everything behind the portrait player's text and buttons: the cover at the top with its blurred
- * continuation, melting into the song's surface colour, and a soft dark scrim for the status bar.
- * Fills its whole size and replaces both old scrims.
+ * How the ground looks, the same for every song.
  *
- * The playing song is drawn by the existing [PlayerFullBleedCover], one instance for good, so its
- * moving cover keeps its video player and the sideways drag ([dragOffsetPx]) works as before. On a
- * song change the old cover lies under it for about 0.7 s: both slide a little, grow a little and
- * pass through their blurred copies, which were baked long before. No blur effect runs.
+ * @param colorful false = a plain surface in place of the cover's colours: with high contrast text.
+ * @param surface that plain surface. It also stands in until a cover's colours are made.
+ */
+@Immutable
+internal class GroundLook(val colorful: Boolean, val darkTheme: Boolean, val surface: () -> Color)
+
+/**
+ * Everything behind the portrait player's text and buttons: the cover at the top, melting straight
+ * into a ground made of its own colours, and a soft dark scrim for the status bar. Fills its size.
+ *
+ * On a song change the old cover and its ground lie under the new ones for about 0.7 s: both slide a
+ * little, grow a little and pass through their blurred copies, which were baked long before. No blur
+ * effect runs. The moving cover has one video player for good; while its song leaves it stays with
+ * that song, so what blurs out is what was on screen.
  *
  * All lambdas are read outside of composition (while drawing, or once per song change).
  *
- * @param surface the surface colour of the song's scheme, faded or not.
  * @param titleTopPx top of the title from the top of the player, 0 while unknown. Two lines or a
  *   short screen pull the melt up so the text keeps 4.5:1 on any cover.
- * @param artistTopPx the same for the artist line. Only a title smaller than 48 needs it; 0 = the
- *   artist stands below one full-size line.
+ * @param artistTopPx the same for the artist line; 0 = it stands below one full-size title line.
  * @param direction which way the last change went: -1 back, else on.
  * @param animateChanges false while the player is closed, prewarmed or covered: the cover just swaps.
  */
@@ -92,8 +93,7 @@ internal fun PlayerGround(
     albumArtQuality: AlbumArtQuality,
     animatedCover: AnimatedCoverStateHolder?,
     videoActive: Boolean,
-    darkTheme: Boolean,
-    surface: () -> Color,
+    look: GroundLook,
     titleTopPx: () -> Int,
     direction: () -> Int,
     animateChanges: () -> Boolean,
@@ -106,6 +106,7 @@ internal fun PlayerGround(
         PlayerGroundMath.Cover(song.id, song.albumArtUriString, song.title)
     }
     val covers = remember { PlayerGroundMath.CoverTrack(cover) }
+    val video = remember { PlayerVideoFade() }
     // During composition on purpose: an effect would show the new cover in full for one frame first.
     // Unobserved, or every frame of a change would recompose the ground.
     val track = remember(cover) {
@@ -116,7 +117,14 @@ internal fun PlayerGround(
                     reduceMotion -> PlayerGroundMath.Change.FADE
                     else -> PlayerGroundMath.Change.ROLL
                 }
-                it.show(cover, direction(), change)
+                it.show(
+                    cover = cover,
+                    direction = direction(),
+                    change = change,
+                    // Not laid out for the new song yet: this is where the old text stands.
+                    text = PlayerGroundMath.TextPlace(titleTopPx(), artistTopPx()),
+                    videoShows = video.of(it.videoStop.cover.songId) > 0f,
+                )
             }
         }
     }
@@ -129,101 +137,150 @@ internal fun PlayerGround(
         } while (moving)
     }
 
-    Box(modifier.clipToBounds().drawBehind { drawRect(surface()) }) {
-        Box(Modifier.fillMaxSize()) {
-            for (stop in track.passing) {
-                key(stop.step, stop.cover.songId) {
-                    CoverPlace(track, stop, dragOffsetPx, Modifier.clearAndSetSemantics { }) {
-                        PassingCover(stop.cover, albumArtQuality, dragOffsetPx)
-                    }
-                }
-            }
-            CoverPlace(track, track.current, dragOffsetPx) {
-                PlayerFullBleedCover(
-                    song = song,
-                    albumArtQuality = albumArtQuality,
-                    animatedCover = animatedCover,
-                    videoActive = videoActive,
-                    dragOffsetPx = dragOffsetPx,
-                )
+    val textPlace = { stop: PlayerGroundMath.Stop -> stop.text ?: PlayerGroundMath.TextPlace(titleTopPx(), artistTopPx()) }
+    val stillAspect = rememberPlayerCoverAspect()
+    // Reads the raw drag offset (its spring back included); the defaults are the cover's thresholds.
+    val swipeBlur = rememberMotionBlur(horizontal = true, positionPx = dragOffsetPx)
+    val still = @Composable { stop: PlayerGroundMath.Stop ->
+        val moves = track.passing.isNotEmpty() && !track.plain
+        CoverPlace(
+            track = track,
+            stop = stop,
+            // Under an opaque video nothing of it shows: a layer with alpha 0 is not drawn at all.
+            opacity = { if (video.of(stop.cover.songId) >= 1f) 0f else 1f },
+            look = look,
+            textPlace = textPlace,
+            aspect = stillAspect,
+            blur = if (moves) rememberPlayerCoverBlur(stop.cover.uri).value else null,
+            blurCropped = true,
+            dragOffsetPx = dragOffsetPx,
+            swipeBlur = swipeBlur,
+        ) { pictureModifier -> StillCover(stop.cover, albumArtQuality, pictureModifier) }
+    }
+    Box(modifier.clipToBounds()) {
+        for (stop in track.passing) {
+            key(stop.step, stop.cover.songId) {
+                Box(Modifier.zIndex(stop.step.toFloat()).clearAndSetSemantics { }) { still(stop) }
             }
         }
-        GroundMelt(darkTheme, surface, titleTopPx, artistTopPx, animateChanges, Modifier.fillMaxSize())
+        Box(Modifier.zIndex(track.current.step.toFloat())) { still(track.current) }
+        if (animatedCover != null) {
+            val stop = track.videoStop
+            // On the same step as its still cover, and after it: over it.
+            Box(Modifier.zIndex(stop.step.toFloat())) {
+                AnimatedCoverVideo(
+                    songId = stop.cover.songId,
+                    leaving = stop.step != track.current.step,
+                    holder = animatedCover,
+                    active = videoActive,
+                    fade = video,
+                ) { aspect, frame, picture ->
+                    CoverPlace(
+                        track = track,
+                        stop = stop,
+                        opacity = { video.of(stop.cover.songId) },
+                        look = look,
+                        textPlace = textPlace,
+                        aspect = aspect,
+                        blur = frame,
+                        blurCropped = false,
+                        dragOffsetPx = dragOffsetPx,
+                        swipeBlur = swipeBlur,
+                        picture = picture,
+                    )
+                }
+            }
+        }
     }
 }
 
-/** Puts one cover where the change has it, with its blurred copy over it while it is on the move. */
+/**
+ * One cover with its ground, where the change has it: the ground, the sharp picture, its blurred
+ * copy while it is on the move, and the ground again, rising over the picture's lower part.
+ */
 @Composable
 private fun CoverPlace(
     track: PlayerGroundMath.CoverTrack,
     stop: PlayerGroundMath.Stop,
+    opacity: () -> Float,
+    look: GroundLook,
+    textPlace: (PlayerGroundMath.Stop) -> PlayerGroundMath.TextPlace,
+    aspect: Float,
+    blur: PlayerCoverBlur?,
+    blurCropped: Boolean,
     dragOffsetPx: () -> Float,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    swipeBlur: MotionBlurState,
+    picture: @Composable (Modifier) -> Unit,
 ) {
     val step = stop.step
+    val ground = rememberCoverGround(stop.cover.uri)
+    val density = LocalDensity.current.density
+    val melt = remember(stop, aspect, density, look.darkTheme, textPlace) {
+        { size: Size ->
+            val text = textPlace(stop)
+            PlayerGroundMath.melt(
+                coverHeight = PlayerFullBleed.topAreaHeight(size.width.toInt(), aspect).toFloat(),
+                titleTop = text.title.toFloat(),
+                artistTop = text.artist.toFloat(),
+                density = density,
+                dark = look.darkTheme,
+            )
+        }
+    }
     Box(
-        modifier
+        Modifier
             .fillMaxSize()
-            // The higher step on top: it fades over the lower one, whichever of them is new.
-            .zIndex(step.toFloat())
             .graphicsLayer {
                 val away = track.position - step
-                alpha = PlayerGroundMath.coverAlpha(away)
+                // The higher step lies on top and fades over the lower one, whichever of them is new.
+                alpha = PlayerGroundMath.coverAlpha(away) * opacity()
                 if (!track.plain) {
                     val scale = PlayerGroundMath.coverScale(away)
                     scaleX = scale
                     scaleY = scale
                     // Never further than the growth covers, or a narrow window would show a gap.
                     translationX = PlayerGroundMath.coverTravel(away) *
-                        min(PlayerGroundMath.COVER_TRAVEL_DP * density, size.width * PlayerGroundMath.COVER_GROWTH / 2f)
+                        min(PlayerGroundMath.COVER_TRAVEL_DP * this.density, size.width * PlayerGroundMath.COVER_GROWTH / 2f)
                 }
             }
     ) {
-        content()
-        if (track.passing.isNotEmpty() && !track.plain) {
-            val blur by rememberPlayerCoverBlur(stop.cover.uri)
-            PlayerCoverContinuation(
-                fade = rememberPlayerCoverBlurFade(blur),
-                areaAspect = rememberPlayerCoverAspect(),
-                ramps = BlurredAllOver,
-                crop = true,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        followDrag(dragOffsetPx())
-                        alpha *= PlayerGroundMath.coverBlur(track.position - step)
-                        // Its rects may blend one by one: no off-screen buffer for this layer.
+        GroundFill(ground, look.colorful, look.darkTheme, look.surface, Modifier.fillMaxSize(), melt)
+        // A drag carries the picture along; the ground stays. The still and the video blur alike:
+        // the video is a TextureView, which Compose draws into this layer (unlike a SurfaceView).
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                followDrag(dragOffsetPx())
+                renderEffect = swipeBlur.effect()
+                clip = true
+            }
+        ) {
+            picture(Modifier.fillMaxWidth().aspectRatio(aspect))
+            if (blur != null && track.passing.isNotEmpty() && !track.plain) {
+                PlayerCoverBlurred(
+                    blur = blur,
+                    areaAspect = aspect,
+                    crop = blurCropped,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        alpha = PlayerGroundMath.coverBlur(track.position - step)
+                        // One rect: it can take the alpha itself, without an off-screen buffer.
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
-            )
+                )
+            }
         }
+        CoverMelt(ground, look.colorful, look.darkTheme, look.surface, melt, Modifier.fillMaxSize())
     }
 }
 
-/** The still cover of a song that is leaving, exactly as [PlayerFullBleedCover] had it on screen. */
+/** Every cover asks for the same size, so one that leaves comes straight from memory. */
 @Composable
-private fun PassingCover(
-    cover: PlayerGroundMath.Cover,
-    albumArtQuality: AlbumArtQuality,
-    dragOffsetPx: () -> Float,
-) {
-    // The same size as the playing cover asks for, so the picture comes straight from memory.
+private fun StillCover(cover: PlayerGroundMath.Cover, albumArtQuality: AlbumArtQuality, modifier: Modifier) {
     val sidePx = rememberPlayerCoverSidePx()
     val targetSize = remember(albumArtQuality, sidePx) { heroArtTargetSize(albumArtQuality, sidePx) }
-    val blur by rememberPlayerCoverBlur(cover.uri)
-    PlayerExtendedCover(
-        fade = rememberPlayerCoverBlurFade(blur),
-        areaAspect = rememberPlayerCoverAspect(),
-        ramps = PlayerFullBleed.STILL,
-        crop = true,
-        modifier = Modifier.fillMaxSize().graphicsLayer { followDrag(dragOffsetPx()) },
-    ) { pictureModifier ->
-        OptimizedAlbumArt(uri = cover.uri, title = cover.title, modifier = pictureModifier, targetSize = targetSize)
-    }
+    OptimizedAlbumArt(uri = cover.uri, title = cover.title, modifier = modifier, targetSize = targetSize)
 }
 
-/** What [PlayerFullBleedCover] does with a sideways drag, so a swipe carries the old cover along too. */
+/** The picture under a finger: it follows at a third and gets fainter. */
 private fun GraphicsLayerScope.followDrag(dragPx: Float) {
     val width = size.width
     if (width <= 0f) return
@@ -231,67 +288,6 @@ private fun GraphicsLayerScope.followDrag(dragPx: Float) {
     translationX = offset
     alpha = 1f - abs(offset) / width * 0.6f
 }
-
-/** The soft copy from the very top edge on: its ramp ends above the picture. */
-private val BlurredAllOver = PlayerFullBleed.STILL.copy(softStart = -1f, softEnd = -0.5f)
-
-private val StatusBarScrim = PlayerFullBleed.topScrimStops(PlayerGroundMath.STATUS_SCRIM_ALPHA)
-
-/** The surface colour rising over the cover, and the scrim under the status bar. */
-@Composable
-private fun GroundMelt(
-    darkTheme: Boolean,
-    surface: () -> Color,
-    titleTopPx: () -> Int,
-    artistTopPx: () -> Int,
-    animateChanges: () -> Boolean,
-    modifier: Modifier,
-) {
-    // One line or two: the melt glides to the new title instead of jumping under the cover's change.
-    val titleTop = remember { Animatable(Snapshot.withoutReadObservation { titleTopPx() }.toFloat()) }
-    val latestTitleTop by rememberUpdatedState(titleTopPx)
-    val latestAnimate by rememberUpdatedState(animateChanges)
-    LaunchedEffect(titleTop) {
-        snapshotFlow { latestTitleTop() }.collectLatest { top ->
-            if (titleTop.value <= 0f || !latestAnimate()) {
-                titleTop.snapTo(top.toFloat())
-            } else {
-                titleTop.animateTo(top.toFloat(), spring(dampingRatio = 1f, stiffness = 120f))
-            }
-        }
-    }
-    val tint = remember { ScrimTint() }
-    Spacer(
-        modifier.drawWithCache {
-            if (size.isEmpty()) return@drawWithCache onDrawBehind { }
-            // An alpha mask, coloured while drawing: the fade between two songs builds no gradient.
-            val melt = blackGradient(
-                PlayerGroundMath.groundStops(
-                    widthPx = size.width,
-                    heightPx = size.height,
-                    titleTopPx = titleTop.value,
-                    artistTopPx = artistTopPx().toFloat(),
-                    density = density,
-                    dark = darkTheme,
-                ),
-                size.height,
-            )
-            val scrimHeight = min(PlayerGroundMath.STATUS_SCRIM_DP.dp.toPx(), size.height)
-            val scrim = blackGradient(StatusBarScrim, scrimHeight)
-            onDrawBehind {
-                drawRect(melt, colorFilter = tint.filterFor(surface()))
-                drawRect(scrim, size = Size(size.width, scrimHeight))
-            }
-        }
-    )
-}
-
-private fun blackGradient(stops: List<Pair<Float, Float>>, height: Float): Brush =
-    Brush.verticalGradient(
-        *Array(stops.size) { i -> stops[i].first to Color.Black.copy(alpha = stops[i].second) },
-        startY = 0f,
-        endY = height,
-    )
 
 /**
  * White status bar icons while [open], in both themes: the player has a cover and a dark scrim

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -24,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -64,7 +61,7 @@ internal fun ConnectedButtons(
     outputName: String,
     modifier: Modifier = Modifier,
     soundState: String? = null,
-    outputIcon: Painter = painterResource(R.drawable.rounded_speaker_24),
+    outputIcon: Painter = painterResource(R.drawable.player_speaker_24),
     outputBusy: Boolean = false,
     queueName: String = stringResource(R.string.player_cd_open_queue),
 ) {
@@ -77,9 +74,9 @@ internal fun ConnectedButtons(
             .height(MinButtonSize),
         horizontalArrangement = Arrangement.spacedBy(SegmentGap),
     ) {
-        Segment(SegmentPlace.START, rememberVectorPainter(Icons.Rounded.Tune), soundName, soundState, container, content, onSound)
+        Segment(SegmentPlace.START, painterResource(R.drawable.player_tune_24), soundName, soundState, container, content, onSound)
         Segment(SegmentPlace.MIDDLE, outputIcon, outputName, null, container, content, onOutput, outputBusy)
-        Segment(SegmentPlace.END, painterResource(R.drawable.rounded_queue_music_24), queueName, null, container, content, onQueue)
+        Segment(SegmentPlace.END, painterResource(R.drawable.player_queue_music_24), queueName, null, container, content, onQueue)
     }
 }
 
@@ -112,8 +109,8 @@ private fun RowScope.Segment(
     ) {
         if (busy) {
             CircularProgressIndicator(
-                modifier = Modifier.size(BusyRingSize),
-                color = content(),
+                modifier = Modifier.size(BusyRingSize).inked(content),
+                color = Color.White,
                 strokeWidth = 2.5.dp,
             )
         } else {
@@ -176,7 +173,7 @@ internal fun PlayerTopButtons(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         OverCoverButton(
-            icon = painterResource(R.drawable.rounded_keyboard_arrow_down_24),
+            icon = painterResource(R.drawable.player_arrow_down_24),
             name = stringResource(R.string.player_cd_collapse),
             onClick = onClose,
             scheme = scheme,
@@ -184,7 +181,7 @@ internal fun PlayerTopButtons(
             iconSize = 28.dp,
         )
         OverCoverButton(
-            icon = painterResource(R.drawable.rounded_more_vert_24),
+            icon = painterResource(R.drawable.player_more_vert_24),
             name = stringResource(R.string.player_cd_more_options),
             onClick = onMore,
             scheme = scheme,

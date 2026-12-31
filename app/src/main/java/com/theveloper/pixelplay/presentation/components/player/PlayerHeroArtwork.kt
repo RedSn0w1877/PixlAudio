@@ -14,6 +14,7 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
 import com.theveloper.pixelplay.presentation.components.albumArtMemoryCacheKey
 import com.theveloper.pixelplay.presentation.components.safeAlbumArtTargetSize
+import com.theveloper.pixelplay.ui.theme.CoverColorsCache
 import com.theveloper.pixelplay.utils.LocalArtworkUri
 import kotlinx.collections.immutable.ImmutableList
 
@@ -22,9 +23,8 @@ import kotlinx.collections.immutable.ImmutableList
  * portrait cover is a full-width square; the landscape carousel is at most the screen's height),
  * capped at 2048 px and at the quality setting's own cap ([ArtworkSizing.playerRequestPx]). (The
  * full-bleed blurred hero that used to live in this file was replaced by a cover card on 2026-12-03,
- * then by the full-bleed cover [PlayerFullBleedCover] on 2026-12-04, which became the extended
- * cover, a sharp square over its blurred continuation, on 2026-12-09: drawn at the screen's width,
- * so asking for the longest side, as the 12-04 crop needed, only cost memory.)
+ * then by the full-bleed cover on 2026-12-04 and the one of newlook/PlayerGround: drawn at the
+ * screen's width, so asking for the longest side, as the 12-04 crop needed, only cost memory.)
  */
 internal fun heroArtTargetSize(quality: AlbumArtQuality, coverSidePx: Int): Size {
     val px = ArtworkSizing.playerRequestPx(quality.maxSize, coverSidePx)
@@ -57,9 +57,9 @@ internal fun rememberPlayerCoverSidePx(): Int {
 }
 
 /**
- * Warms the next and previous songs' covers (Coil, at the cover's size) and their blurred
- * continuations ([PlayerCoverBlurBaker]), so a skip or a swipe shows the new cover at once instead
- * of a placeholder.
+ * Warms the next and previous songs' covers (Coil, at the cover's size), their blurred copies
+ * ([PlayerCoverBlurBaker]) and their grounds ([CoverColorsCache]), so a skip or a swipe shows the
+ * new cover at once instead of a placeholder.
  */
 @Composable
 internal fun PrefetchHeroNeighbors(
@@ -91,6 +91,7 @@ internal fun PrefetchHeroNeighbors(
                     .build()
             )
             PlayerCoverBlurBaker.bake(context, uri)
+            CoverColorsCache.get(context, uri)
         }
     }
 }

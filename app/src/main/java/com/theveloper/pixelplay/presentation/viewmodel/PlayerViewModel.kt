@@ -874,7 +874,7 @@ class PlayerViewModel @Inject constructor(
 
         // Preload neighbor album-art palettes so a skip lands on an already-cached color scheme
         // (instant memory-cache hit) and the color animation starts in step with the carousel
-        // instead of trailing it. ensureAlbumColorScheme runs off-thread (IO -> Default) and
+        // instead of trailing it. preparePlayerColors runs off-thread (IO -> Default) and
         // dedups in-flight work, so this adds no main-thread cost. Bounded to ±radius neighbors.
         combine(
             stablePlayerState.map { it.currentMediaItemIndex }.distinctUntilChanged(),
@@ -896,7 +896,7 @@ class PlayerViewModel @Inject constructor(
                     queue.getOrNull(index + offset)
                         ?.albumArtUriString
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { themeStateHolder.ensureAlbumColorScheme(it) }
+                        ?.let { themeStateHolder.preparePlayerColors(it) }
                 }
             }
             .launchIn(viewModelScope)

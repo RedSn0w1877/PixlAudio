@@ -16,7 +16,7 @@ import androidx.media3.common.Player
  */
 object PlayerTransport {
 
-    /** How far into a song "previous" restarts it instead of going back a song. */
+    /** How far into a song "previous" restarts it instead of going back a song. The engine is set to it. */
     const val RESTART_THRESHOLD_MS = 10_000L
 
     /**

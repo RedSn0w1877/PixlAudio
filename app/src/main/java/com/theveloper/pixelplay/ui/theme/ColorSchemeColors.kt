@@ -45,7 +45,13 @@ internal fun ColorScheme.hasSameColorsAs(other: ColorScheme): Boolean =
         )
 
 internal fun ColorSchemePair.hasSameColorsAs(other: ColorSchemePair): Boolean =
-    this === other || (light.hasSameColorsAs(other.light) && dark.hasSameColorsAs(other.dark))
+    this === other || (
+        light.hasSameColorsAs(other.light) && dark.hasSameColorsAs(other.dark) &&
+            when (val mine = vivid) {
+                null -> other.vivid == null
+                else -> other.vivid?.let { mine.hasSameColorsAs(it) } == true
+            }
+        )
 
 /** Every role as an ARGB int, in the fixed order [colorSchemeFromArgb] reads them back. */
 internal fun ColorScheme.toArgbArray(): IntArray = intArrayOf(

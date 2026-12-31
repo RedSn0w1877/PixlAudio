@@ -14,8 +14,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,13 +45,18 @@ import coil.ImageLoader
 import coil.decode.DataSource
 import coil.request.SuccessResult
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
 import com.theveloper.pixelplay.data.preferences.CarouselStyle
+import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
 import com.theveloper.pixelplay.presentation.components.AlbumCarouselSection
+import com.theveloper.pixelplay.presentation.components.player.PlayerAmbientBackground
 import com.theveloper.pixelplay.presentation.components.player.PlayerCoverBlurBaker
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
+import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.presentation.lyrics.LongSource
 import com.theveloper.pixelplay.presentation.viewmodel.ColorSchemePair
+import com.theveloper.pixelplay.ui.theme.CoverColorsCache
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import com.theveloper.pixelplay.ui.theme.extractSeedColor
 import com.theveloper.pixelplay.ui.theme.generateColorSchemeFromSeed
@@ -67,6 +72,8 @@ internal class PlayerPageStage(index: Int) {
     var liked = true
     var landscape = false
     var badge: String? = null
+    var highContrastText = false
+    var background = PlayerAmbientStyle.OFF
     var actions = PlayerPageActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     var onTool: (String) -> Unit = {}
     val places = PlayerPagePlaces()
@@ -75,7 +82,8 @@ internal class PlayerPageStage(index: Int) {
     fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
         PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = schemesOf(Songs[index])) {
             val song = Songs[index]
-            val scheme = rememberFadingScheme(schemesOf(song).let { if (dark) it.dark else it.light })
+            val scheme = rememberFadingScheme(SheetSchemes.of(schemesOf(song), dark, highContrastText).player)
+            val look = remember(scheme, dark) { GroundLook(colorful = !highContrastText, darkTheme = dark, surface = { scheme().surface }) }
             val turn = remember { PlayerTurn<Song> { it.id } }
             turn.moveTo(Songs, index, song.id)
             val sizes = PlayerPageSizes.of(LocalConfiguration.current.screenHeightDp.toFloat(), landscape)
@@ -115,7 +123,12 @@ internal class PlayerPageStage(index: Int) {
                 if (landscape) {
                     PlayerPageLandscape(
                         song = page, actions = actions, scheme = scheme, darkTheme = dark, reduceMotion = false,
-                        sizes = sizes, insets = PaddingValues(top = 24.dp, bottom = 24.dp), ambience = { },
+                        sizes = sizes, insets = PaddingValues(top = 24.dp, bottom = 24.dp),
+                        ground = {
+                            PlayerSideGround(song.albumArtUriString, look, scheme, background) { modifier ->
+                                PlayerAmbientBackground(background, song.albumArtUriString, scheme(), { 0 }, { playing }, modifier)
+                            }
+                        },
                         cover = {
                             AlbumCarouselSection(
                                 currentSong = song,
@@ -140,8 +153,7 @@ internal class PlayerPageStage(index: Int) {
                                 albumArtQuality = AlbumArtQuality.DEFAULT,
                                 animatedCover = null,
                                 videoActive = false,
-                                darkTheme = dark,
-                                surface = { scheme().surface },
+                                look = look,
                                 titleTopPx = { places.titleTop },
                                 direction = { turn.direction },
                                 animateChanges = { true },
@@ -165,6 +177,7 @@ internal const val BORDERLINE = 1
 internal const val EARFQUAKE = 2
 internal const val FEELS_LIKE = 3
 internal const val MY_EYES = 4
+internal const val WHITE_COVER = 5
 
 internal val Songs = listOf(
     song("s1", "Kill Bill", "SZA", 153),
@@ -172,6 +185,8 @@ internal val Songs = listOf(
     song("s3", "EARFQUAKE", "Tyler, The Creator", 190),
     song("s4", "Feels Like We Only Go Backwards", "Tame Impala", 192),
     song("s5", "MY EYES", "Travis Scott", 251),
+    // The worst cover for a white clock, and more names than the line can hold.
+    song("s6", "Feels", "Calvin Harris, Pharrell Williams, Katy Perry, Big Sean", 223),
 )
 
 private fun song(id: String, title: String, artist: String, seconds: Long) = Song(
@@ -222,12 +237,20 @@ internal class PlayerPageCovers {
     fun install() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val covers = Songs.associate { it.albumArtUriString!! to cover(it.id) }
-        schemes = Songs.associate { it.id to generateColorSchemeFromSeed(extractSeedColor(covers.getValue(it.albumArtUriString!!))) }
         val n = PlayerFullBleed.BLUR_TEXELS
         covers.forEach { (uri, picture) ->
             val pixels = IntArray(n * n)
             Bitmap.createScaledBitmap(picture, n, n, true).getPixels(pixels, 0, n, 0, 0, n, n)
             PlayerCoverBlurBaker.bakePixels(uri, pixels, n)
+        }
+        schemes = Songs.associate { song ->
+            val uri = song.albumArtUriString!!
+            val picture = covers.getValue(uri)
+            val pixels = IntArray(COVER_TEXELS * COVER_TEXELS)
+            Bitmap.createScaledBitmap(picture, COVER_TEXELS, COVER_TEXELS, true).getPixels(pixels, 0, COVER_TEXELS, 0, 0, COVER_TEXELS, COVER_TEXELS)
+            val calm = generateColorSchemeFromSeed(extractSeedColor(picture))
+            val colors = CoverColorsCache.put(uri, pixels, COVER_TEXELS)
+            song.id to calm.copy(vivid = colors.schemes(calm, AlbumArtPaletteStyle.TONAL_SPOT))
         }
         Coil.setImageLoader(
             ImageLoader.Builder(context).components {
@@ -241,12 +264,13 @@ internal class PlayerPageCovers {
 }
 
 private const val SIDE = 900
+private const val COVER_TEXELS = 96
 
 private fun cover(id: String): Bitmap =
     BitmapFactory.decodeFile(File("build/shot-covers/$id.jpg").path)?.let { Bitmap.createScaledBitmap(it, SIDE, SIDE, true) }
         ?: painted(id)
 
-/** A sea, a red desert room, a face on pink, a park behind bars, a figure in the dark. */
+/** A sea, a red desert room, a face on pink, a park behind bars, a figure in the dark, a little orange on white. */
 private fun painted(id: String): Bitmap {
     val bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -284,6 +308,11 @@ private fun painted(id: String): Bitmap {
             fill(0xFF6FA8C4, 0xFF3B6B45, 0xFFA8A46A, 0xFFCDBB8E)
             paint.color = 0xFF14223F.toInt()
             for (i in 0 until 5) canvas.drawRect(s * (0.08f + i * 0.21f), 0f, s * (0.11f + i * 0.21f), s, paint)
+        }
+        "s6" -> {
+            fill(0xFFFFFFFF, 0xFFFFFFFF)
+            paint.color = 0xFFF0602A.toInt()
+            canvas.drawCircle(s * 0.5f, s * 0.55f, s * 0.17f, paint)
         }
         else -> {
             fill(0xFF050505, 0xFF050505)

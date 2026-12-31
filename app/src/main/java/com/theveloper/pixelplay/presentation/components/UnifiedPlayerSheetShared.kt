@@ -223,7 +223,8 @@ internal fun MiniPlayerContentInternal(
                 fontSize = 13.sp,
                 letterSpacing = 0.sp,
                 fontFamily = GoogleSansRounded,
-                color = scheme.onPrimaryContainer.copy(alpha = 0.7f)
+                // Any fainter and a strongly coloured cover leaves less than 4.5:1.
+                color = scheme.onPrimaryContainer.copy(alpha = MiniArtistAlpha)
             )
 
             AutoScrollingText(
@@ -348,6 +349,9 @@ internal fun MiniPlayerContentInternal(
 }
 
 private val MiniPlayButtonSize = 48.dp
+
+/** The artist beside the title; CoverColorMathTest proves its contrast. */
+internal const val MiniArtistAlpha = 0.8f
 /** Progress line: 3 dp thick, 24 dp in from each end (clear of the 32 dp pill corners), 5 dp up. */
 private val MiniLineHeight = 3.dp
 private val MiniLineInset = 24.dp

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.theveloper.pixelplay.ui.theme.CoverColorMath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -16,131 +17,114 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The numbers of the ground under the new player: how much of the song's surface colour lies over
- * the cover at which height, and how the old cover makes room for the new one. No Android, tested
- * in PlayerGroundMathTest. Heights are fractions of the player's height unless a name says px or dp.
+ * The numbers of the ground under the new player: where the sharp cover melts into it, how dark the
+ * status bar's scrim is, and how the old cover makes room for the new one. No Android, tested in
+ * PlayerGroundMathTest.
  */
 internal object PlayerGroundMath {
 
-    /** The melt of the approved picture: clear at 38 % of the height, closed at the bottom edge. */
-    private const val MELT_START = 0.38f
-    private const val MELT_KNEE = 0.58f
-    private const val MELT_LOW = 0.80f
-    private const val KNEE_SHARE = 0.72f
-    private const val LOW_SHARE = 0.94f
+    /** The sharp cover, in shares of its own height: whole down to here, most of it here, gone at 1. */
+    private const val MELT_START = 0.64f
+    private const val MELT_KNEE = 0.79f
+    private const val KNEE_SHARE = 0.733f
 
     /**
-     * Light theme only: the blurred copy shows at 55 %, so 45 % surface lies over it. It comes in
-     * where the approved picture lets the sharp cover go, measured in cover widths from the top.
+     * How much of the cover may be left behind the top of the title and of the artist so that even
+     * a pure white one (dark theme) or a pure black one (light theme) leaves the text 4.5:1. Every
+     * other cover lies between.
      */
-    private const val VEIL_SHARE = 0.45f
-    private const val VEIL_START = 0.771f
-    private const val VEIL_KNEE = 0.952f
-    private const val VEIL_END = 1.205f
-    private const val VEIL_KNEE_PART = 0.267f
+    class Most(val title: Float, val artist: Float)
+
+    val DARK_MOST = Most(title = 0.27f, artist = 0.17f)
+    val LIGHT_MOST = Most(title = 0.35f, artist = 0.145f)
 
     /** From the top of a one-line title to the artist: the line, 48, and the gap. */
     private const val ARTIST_BELOW_TITLE_DP = 56f
+
+    /** Where the cover starts to go, where [KNEE_SHARE] of it is left, and where it is gone, in px. */
+    data class Melt(val start: Float, val knee: Float, val end: Float) {
+        /** How much of the cover is there at height [y]. */
+        fun cover(y: Float): Float = when {
+            y <= start -> 1f
+            y <= knee -> 1f - (1f - KNEE_SHARE) * (y - start) / (knee - start)
+            y < end -> KNEE_SHARE * (end - y) / (end - knee)
+            else -> 0f
+        }
+
+        /** How much ground lies over the cover at the knee. */
+        val groundAtKnee: Float get() = 1f - KNEE_SHARE
+    }
+
+    /**
+     * The melt of a cover [coverHeight] px high. It moves up where the title at [titleTop] or the
+     * artist at [artistTop] (0 = below a full-size title of one line) would stand on too much of the
+     * cover: next to nothing in the approved picture, more with two lines on a short screen.
+     */
+    fun melt(coverHeight: Float, titleTop: Float, artistTop: Float, density: Float, dark: Boolean): Melt {
+        val most = if (dark) DARK_MOST else LIGHT_MOST
+        // 0 = not laid out yet.
+        val lift = if (titleTop <= 0f) 0f else maxOf(
+            0f,
+            heightWith(most.title) * coverHeight - titleTop,
+            heightWith(most.artist) * coverHeight - if (artistTop > 0f) artistTop else titleTop + ARTIST_BELOW_TITLE_DP * density,
+        )
+        return Melt(MELT_START * coverHeight - lift, MELT_KNEE * coverHeight - lift, coverHeight - lift)
+    }
+
+    /** The height, as a share of the cover's, where only [share] of it is left. Below the knee. */
+    private fun heightWith(share: Float): Float = 1f - (1f - MELT_KNEE) * share / KNEE_SHARE
+
+    // ---- The status bar
 
     /** The soft dark scrim that carries the white status bar icons, in both themes. */
     const val STATUS_SCRIM_DP = 130f
     const val STATUS_SCRIM_ALPHA = 0.40f
 
-    /**
-     * How much surface the title and the artist need behind them so that even a pure white cover
-     * (dark theme) or a pure black one (light theme) leaves 4.5:1. Every other cover lies between.
-     * Measured over all palette styles and hues; the greyed schemes of grey covers need the most.
-     */
-    class Need(val title: Float, val artist: Float)
+    /** The lower edge of the clock on a phone with a camera hole. */
+    const val CLOCK_BOTTOM_DP = 30f
 
-    val DARK_NEED = Need(title = 0.67f, artist = 0.76f)
-    val LIGHT_NEED = Need(title = 0.54f, artist = 0.765f)
+    /** White on it has 4.5:1: a grey of this much, 0..1 as the screen counts. */
+    private const val GREY_UNDER_WHITE = 0.465f
 
-    /** The share of surface over the picture at height [at], the melt pulled up by [lift]. */
-    fun meltShare(at: Float, lift: Float = 0f): Float {
-        val start = MELT_START - lift
-        val knee = MELT_KNEE - lift
-        return when {
-            at <= start -> 0f
-            at <= knee -> KNEE_SHARE * (at - start) / (knee - start)
-            at <= MELT_LOW -> KNEE_SHARE + (LOW_SHARE - KNEE_SHARE) * (at - knee) / (MELT_LOW - knee)
-            at < 1f -> LOW_SHARE + (1f - LOW_SHARE) * (at - MELT_LOW) / (1f - MELT_LOW)
-            else -> 1f
-        }
-    }
-
-    /** Light theme: the share of surface the 55 % copy lets through, [coverWidths] below the top edge. */
-    fun veilShare(coverWidths: Float): Float = VEIL_SHARE * when {
-        coverWidths <= VEIL_START -> 0f
-        coverWidths <= VEIL_KNEE -> VEIL_KNEE_PART * (coverWidths - VEIL_START) / (VEIL_KNEE - VEIL_START)
-        coverWidths < VEIL_END ->
-            VEIL_KNEE_PART + (1f - VEIL_KNEE_PART) * (coverWidths - VEIL_KNEE) / (VEIL_END - VEIL_KNEE)
-        else -> 1f
+    /** The scrim at [part] of its height, 1 at the top. */
+    fun statusScrimAt(part: Float): Float {
+        val t = part.coerceIn(0f, 1f)
+        return 1f - t * t * (3f - 2f * t)
     }
 
     /**
-     * How far the melt has to move up so the title at [titleTopPx] and the artist at [artistTopPx]
-     * (0 = below a full-size title of one line) stay readable on any cover. Next to nothing for the
-     * approved one-line picture; two lines or a short screen put the title higher, where the melt
-     * would still be thin.
+     * How dark the scrim is at its top. The approved [STATUS_SCRIM_ALPHA] does for most covers; one
+     * that is bright up there ([topLight], a grey of 0..1) gets as much as the white clock needs.
      */
-    fun lift(
-        widthPx: Float,
-        heightPx: Float,
-        titleTopPx: Float,
-        artistTopPx: Float,
-        density: Float,
-        dark: Boolean,
-    ): Float {
-        // 0 = not laid out yet.
-        if (widthPx <= 0f || heightPx <= 0f || titleTopPx <= 0f) return 0f
-        val need = if (dark) DARK_NEED else LIGHT_NEED
-        fun liftFor(topPx: Float, share: Float): Float {
-            val veil = if (dark) 0f else veilShare(topPx / widthPx)
-            return liftToReach(topPx / heightPx, 1f - (1f - share) / (1f - veil))
-        }
-        return max(
-            liftFor(titleTopPx, need.title),
-            liftFor(if (artistTopPx > 0f) artistTopPx else titleTopPx + ARTIST_BELOW_TITLE_DP * density, need.artist),
-        )
+    fun statusScrimAlpha(topLight: Float): Float {
+        if (topLight <= GREY_UNDER_WHITE) return STATUS_SCRIM_ALPHA
+        val needed = (1f - GREY_UNDER_WHITE / topLight) / statusScrimAt(CLOCK_BOTTOM_DP / STATUS_SCRIM_DP)
+        return max(STATUS_SCRIM_ALPHA, needed)
     }
 
-    /** The smallest lift with which the melt has [share] at [at] ([share] at most [LOW_SHARE]). */
-    private fun liftToReach(at: Float, share: Float): Float {
-        if (meltShare(at) >= share) return 0f
-        if (share <= KNEE_SHARE) return MELT_START + (MELT_KNEE - MELT_START) * share / KNEE_SHARE - at
-        val part = (share - KNEE_SHARE) / (LOW_SHARE - KNEE_SHARE)
-        return MELT_KNEE - (at - part * MELT_LOW) / (1f - part)
-    }
+    // ---- The player on its side
 
     /**
-     * The whole ground as one gradient of the surface colour over the player's height: pairs of
-     * height and alpha, both rising. One gradient, so a frame of the colour fade draws one rect.
+     * How much of the plain surface has to lie between a player background and the text so that the
+     * text keeps 4.5:1. [behind] are the greys the background can take, 0..1 as the screen counts,
+     * [surface] and [text] the same for the surface and the weakest text. 0 = none at all.
      */
-    fun groundStops(
-        widthPx: Float,
-        heightPx: Float,
-        titleTopPx: Float,
-        artistTopPx: Float,
-        density: Float,
-        dark: Boolean,
-    ): List<Pair<Float, Float>> {
-        val lift = lift(widthPx, heightPx, titleTopPx, artistTopPx, density, dark)
-        val knots = sortedSetOf(0f, 1f, MELT_LOW)
-        for (knot in floatArrayOf(MELT_START - lift, MELT_KNEE - lift)) if (knot in 0f..1f) knots += knot
-        if (!dark) {
-            val coverHeight = widthPx / heightPx
-            for (knot in floatArrayOf(VEIL_START, VEIL_KNEE, VEIL_END)) (knot * coverHeight).let { if (it < 1f) knots += it }
-            // Melt times veil is a curve: a few steps between the knots.
-            for (i in 1 until CURVE_STEPS) knots += i / CURVE_STEPS.toFloat()
+    fun calmingShare(behind: FloatArray, surface: Float, text: Float): Float {
+        val letters = CoverColorMath.luminanceOfGrey(text.toDouble())
+        fun reads(grey: Float, share: Float): Boolean {
+            val under = CoverColorMath.luminanceOfGrey((grey + (surface - grey) * share).toDouble())
+            return CoverColorMath.contrast(under, letters) >= 4.55
         }
-        return knots.map { at ->
-            val veil = if (dark) 0f else veilShare(at * heightPx / widthPx)
-            at to 1f - (1f - meltShare(at, lift)) * (1f - veil)
+        var most = 0f
+        for (grey in behind) {
+            if (reads(grey, most)) continue
+            var low = most
+            var high = 1f
+            repeat(8) { ((low + high) / 2f).let { if (reads(grey, it)) high = it else low = it } }
+            most = high
         }
+        return most
     }
-
-    private const val CURVE_STEPS = 24
 
     // ---- The song change of the cover. "away" = position - step of a cover: 0 at its own place,
     // 1 when the next song is, -1 when the previous one is.
@@ -207,8 +191,14 @@ internal object PlayerGroundMath {
     /** What a cover needs to be drawn once its song is no longer the playing one. */
     data class Cover(val songId: String, val uri: String?, val title: String)
 
-    /** A cover and its place in the row of songs passed by. Steps only count skips, never the queue. */
-    data class Stop(val step: Int, val cover: Cover)
+    /** Where the title and the artist began while a cover was the playing one, in px. 0 = unknown. */
+    data class TextPlace(val title: Int, val artist: Int)
+
+    /**
+     * A cover and its place in the row of songs passed by. Steps only count skips, never the queue.
+     * [text] is set when the song leaves: its melt stays where it was.
+     */
+    data class Stop(val step: Int, val cover: Cover, val text: TextPlace? = null)
 
     enum class Change {
         /** Swap at once: the player is closed or covered. */
@@ -238,15 +228,27 @@ internal object PlayerGroundMath {
         var plain by mutableStateOf(false)
             private set
 
+        private var videoStep by mutableIntStateOf(0)
+
+        /**
+         * The song the one moving cover belongs to. While a video leaves the screen it stays with
+         * the song it was playing for, and moves on to the new one when that stands still.
+         */
+        val videoStop: Stop get() = if (videoStep == current.step) current else passing.firstOrNull { it.step == videoStep } ?: current
+
         private val spring = Spring(COVER_STIFFNESS, damping = 1f)
         private val positionState = mutableFloatStateOf(0f)
 
         /** Changes every frame of a change: read it while drawing only. */
         val position: Float get() = positionState.floatValue
 
-        /** The playing cover changed. [direction] below 0 = back, else on. */
-        fun show(cover: Cover, direction: Int, change: Change) {
+        /**
+         * The playing cover changed. [direction] below 0 = back, else on. [text] is where the old
+         * song's text stands; [videoShows] = the moving cover of [videoStop] is on screen.
+         */
+        fun show(cover: Cover, direction: Int, change: Change, text: TextPlace? = null, videoShows: Boolean = false) {
             val old = current
+            val leaving = old.copy(text = text)
             if (cover.songId == old.cover.songId) {
                 // The same song with a better picture is no change of song.
                 if (cover != old.cover) current = old.copy(cover = cover)
@@ -259,7 +261,7 @@ internal object PlayerGroundMath {
                 }
                 Change.FADE -> {
                     plain = true
-                    passing = listOf(old)
+                    passing = listOf(leaving)
                     current = Stop(old.step + 1, cover)
                     moveTo(old.step.toFloat())
                 }
@@ -272,13 +274,14 @@ internal object PlayerGroundMath {
                         val step = old.step + if (direction < 0) -1 else 1
                         val low = min(floor(position).toInt(), step)
                         val high = max(ceil(position).toInt(), step)
-                        passing = (passing + old)
+                        passing = (passing + leaving)
                             .filter { it.step != step && it.step in low..high }
                             .sortedBy { it.step }
                         current = Stop(step, cover)
                     }
                 }
             }
+            if (!videoShows) videoStep = current.step
             run++
         }
 
@@ -305,6 +308,7 @@ internal object PlayerGroundMath {
 
         private fun settle() {
             passing = emptyList()
+            videoStep = current.step
             plain = false
             moveTo(current.step.toFloat())
         }
