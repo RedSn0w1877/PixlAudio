@@ -91,6 +91,17 @@ internal class LyricsRenderStyle(
     /** Snapshot read: call in draw only. */
     val inactiveAlpha: Float get() = inactiveAlphaState.floatValue
 
+    /** Every glow there is, by strength in steps of 1/255. Made once, so a glowing frame allocates nothing. */
+    private val glowShadows = LyricsBlurMath.sigmaDpToRadiusPx(EmphasisMath.GLOW_SIGMA_DP, density).let { radius ->
+        Array(GLOW_STEPS + 1) { Shadow(Color.White.copy(alpha = it / GLOW_STEPS.toFloat()), Offset.Zero, radius) }
+    }
+
+    /** The shadow that draws a glow of [strength] (0..1), or `null` when there is nothing to see. */
+    fun glowShadow(strength: Float): Shadow? {
+        val step = (strength * GLOW_STEPS).roundToInt().coerceAtMost(GLOW_STEPS)
+        return if (step > 0) glowShadows[step] else null
+    }
+
     /** Left margin of [line] (see [LyricLineAlignment]). */
     fun startPadding(line: PreparedLine, widthPx: Int): Float =
         LyricLineAlignment.startPadding(hasDuet, alignment, line.duetEnd, widthPx, padStartPx, padEndPx)
@@ -116,6 +127,7 @@ internal class LyricsRenderStyle(
         const val PRESS_INSET_H_EM = 0.3f
         const val PRESS_INSET_V_EM = 0.15f
         const val HIGH_CONTRAST_UNSUNG = 0.6f
+        private const val GLOW_STEPS = 255
 
         /**
          * Scripts whose letters change shape with their neighbours (Arabic, Syriac, N'Ko,
@@ -428,56 +440,54 @@ internal class LyricLineNode(
         }
     }
 
-    private fun DrawScope.drawSegments(segs: LineSegments, t: Long, a: Float, sung: Float, unsung: Float, isBg: Boolean) {
+    private fun DrawScope.drawSegments(segs: LineSegments, nowMs: Long, a: Float, sung: Float, unsung: Float, isBg: Boolean) {
         val s = style
         val em = if (isBg) s.bgEmPx else s.emPx
         val motionOn = !s.reducedMotion
-        val fade = segs.fadePx
         val clip = segs.clipped
+        // Light, lift and glow run a little ahead of the sound; the lines themselves change on time.
+        val t = nowMs + LineLight.HEAD_START_MS
+        val light = segs.light
+        light.update(t)
+        // Unsung against sung brightness: the dark end of the soft edge, and of the glow of letters not reached yet.
+        val dark = if (sung > 0f) (unsung / sung).coerceIn(0f, 1f) else 1f
+        val glowScale = if (isBg) a * sung else a
         for (i in 0 until segs.count) {
             val piece = segs.layouts[i]
             val x = segs.left[i]
             val y = segs.top[i]
             if (!segs.timed[i]) {
                 if (clip) {
-                    drawClippedPiece(segs, i, 0f, piece, 0, null, unsung, unsung)
+                    drawClippedPiece(segs, i, 0f, piece, LineLight.DARK, null, unsung, unsung)
                 } else {
                     drawText(piece, color = Color.White, topLeft = Offset(x, y), alpha = unsung)
                 }
                 continue
             }
+            val run = segs.run[i]
+            val phase = when {
+                !s.highContrast -> light.phase(run, x, segs.right[i])
+                t >= segs.start[i] -> LineLight.LIT
+                else -> LineLight.DARK
+            }
+            val halo = segs.halo[i]
+            // A shaped line is cut into boxes, and a glow would end at their edges: it has none, as before.
+            val glow = if (motionOn && !clip) segs.glowAt(i, t) * glowScale * (if (phase == LineLight.DARK) dark else 1f) else 0f
+            val shadow = if (glow > 0f) s.glowShadow(glow) else null
+            if (halo && shadow == null) continue
+
+            var brush: SweepBrush? = null
+            if (phase == LineLight.EDGE) {
+                brush = sweepBrush(light.edgePx, dark, segs.rtl[i])
+                // The brush counts from where the text is drawn: a clipped piece draws the whole line, from the line's own left.
+                brush.moveTo(light.edgeLeftPx(run) - if (clip) textLeft else x)
+            }
             val lift = if (motionOn) {
                 EmphasisMath.liftEm(t, segs.liftStart[i], segs.liftDuration[i], isBg) * em * a
             } else 0f
 
-            val start = segs.start[i]
-            val end = segs.end[i]
-            // 0 = solid unsung, 1 = solid sung, 2 = gradient.
-            val mode = when {
-                t >= end -> 1
-                t < start -> 0
-                s.highContrast -> 1
-                else -> 2
-            }
-            var brush: SweepBrush? = null
-            if (mode == 2) {
-                val p = EmphasisMath.syllableProgress(t, start, end)
-                val l = segs.sweepLeft[i]
-                val r = segs.sweepRight[i]
-                val rtl = segs.rtl[i]
-                val xc = if (rtl) {
-                    r + fade / 2f - (r - l + fade) * p
-                } else {
-                    EmphasisMath.sweepEdgeCenterPx(l, r, fade, p)
-                }
-                val ratio = if (sung > 0f) (unsung / sung).coerceIn(0f, 1f) else 1f
-                brush = sweepBrush(fade, ratio, rtl)
-                // Clipped pieces draw the whole line from its own origin, not from the piece.
-                brush.moveTo(xc - fade / 2f - if (clip) 0f else x)
-            }
-
             if (clip) {
-                drawClippedPiece(segs, i, lift, piece, mode, brush, sung, unsung)
+                drawClippedPiece(segs, i, lift, piece, phase, brush, sung, unsung)
             } else if (motionOn && segs.emphasis[i]) {
                 val du = segs.wordDurationEff[i]
                 val n = segs.graphemeCount[i]
@@ -485,25 +495,28 @@ internal class LyricLineNode(
                 val charStart = EmphasisMath.graphemeStartMs(segs.wordStart[i], du, n, gi)
                 val e = EmphasisMath.envelope(EmphasisMath.graphemeProgress(t, charStart, du))
                 val amount = segs.amount[i]
-                val sc = EmphasisMath.scale(e, amount)
+                // The halo goes where its middle letter goes but keeps its size: the blurred letters stay cached.
+                val sc = if (halo) 1f else EmphasisMath.scale(e, amount)
                 // Letters spread out from the word's visual middle: mirror the index for RTL.
                 val visualIndex = if (segs.rtl[i]) n - 1 - gi else gi
                 val dx = EmphasisMath.offsetXEm(e, amount, n, visualIndex) * em
                 val dy = EmphasisMath.offsetYEm(e, amount) * em
                 val hop = EmphasisMath.hopEm(t, charStart, du) * em * a
-                val glowAlpha = EmphasisMath.glowAlpha(e, segs.glow[i]) * a
-                val shadow = if (glowAlpha > 0.01f) segs.glowShadow(i, glowAlpha) else null
                 val w = piece.size.width
                 val h = piece.size.height
                 withTransform({
                     translate(x + dx, y - lift + dy - hop)
                     scale(sc, sc, Offset(w / 2f, h / 2f))
                 }) {
-                    drawPiece(piece, mode, brush, sung, unsung, shadow)
+                    if (halo) {
+                        drawPiece(piece, phase, brush, HALO_INK, HALO_INK, shadow)
+                    } else {
+                        drawPiece(piece, phase, brush, sung, unsung, null)
+                    }
                 }
             } else {
                 withTransform({ translate(x, y - lift) }) {
-                    drawPiece(piece, mode, brush, sung, unsung, null)
+                    drawPiece(piece, phase, brush, sung, unsung, shadow)
                 }
             }
         }
@@ -515,36 +528,36 @@ internal class LyricLineNode(
         i: Int,
         lift: Float,
         main: TextLayoutResult,
-        mode: Int,
+        phase: Int,
         brush: SweepBrush?,
         sung: Float,
         unsung: Float,
     ) {
         withTransform({
             translate(0f, -lift)
-            clipRect(segs.sweepLeft[i], segs.top[i], segs.clipRight[i], segs.clipBottom[i])
+            clipRect(segs.left[i], segs.top[i], segs.right[i], segs.clipBottom[i])
         }) {
             val origin = Offset(textLeft, textTop)
-            if (mode == 2 && brush != null) {
+            if (phase == LineLight.EDGE && brush != null) {
                 drawText(main, brush = brush, topLeft = origin, alpha = sung)
             } else {
-                drawText(main, color = Color.White, topLeft = origin, alpha = if (mode == 1) sung else unsung)
+                drawText(main, color = Color.White, topLeft = origin, alpha = if (phase == LineLight.LIT) sung else unsung)
             }
         }
     }
 
     private fun DrawScope.drawPiece(
         piece: TextLayoutResult,
-        mode: Int,
+        phase: Int,
         brush: SweepBrush?,
         sung: Float,
         unsung: Float,
         shadow: Shadow?,
     ) {
-        if (mode == 2 && brush != null) {
+        if (phase == LineLight.EDGE && brush != null) {
             drawText(piece, brush = brush, alpha = sung, shadow = shadow)
         } else {
-            drawText(piece, color = Color.White, alpha = if (mode == 1) sung else unsung, shadow = shadow)
+            drawText(piece, color = Color.White, alpha = if (phase == LineLight.LIT) sung else unsung, shadow = shadow)
         }
     }
 
@@ -617,69 +630,23 @@ internal class LyricLineNode(
             if (b > runStart) onRun(runStart, b, runLine)
         }
 
-        var k = 0
-        while (k < syllables.size) {
-            val syl = syllables[k]
-            val cs = syl.charStart.coerceIn(0, text.length)
-            val ce = syl.charEnd.coerceIn(cs, text.length)
-            if (syl.emphasis && !shaped) {
-                var j = k
-                while (j + 1 < syllables.size && syllables[j + 1].wordIndex == syl.wordIndex) j++
-                val ws = cs
-                val we = syllables[j].charEnd.coerceIn(ws, text.length)
-                var wordEnd = syl.endMs
-                for (q in k..j) wordEnd = max(wordEnd, syllables[q].endMs)
-                val wordStart = syl.startMs
-                val durationMs = wordEnd - wordStart
-                val isLast = syl.wordIndex == line.lastWordIndex
-                val duEff = EmphasisMath.effectiveDurationMs(durationMs, isLast)
-                val amount = EmphasisMath.amount(durationMs, isLast)
-                val glow = EmphasisMath.glow(durationMs, isLast)
-                val glowRadius = LyricsBlurMath.cssShadowBlurToRadiusPx(
-                    EmphasisMath.glowBlurEm(glow) * em / s.density, s.density
-                )
-                val bounds = EmphasisMath.graphemeBoundaries(text.substring(ws, we))
-                var n = 0
-                for (g in 0 until bounds.size - 1) {
-                    if (text.substring(ws + bounds[g], ws + bounds[g + 1]).isNotBlank()) n++
-                }
-                var gi = 0
-                for (g in 0 until bounds.size - 1) {
-                    val ga = ws + bounds[g]
-                    val gb = ws + bounds[g + 1]
-                    if (text.substring(ga, gb).isBlank()) continue
-                    var owner = syl
-                    for (q in k..j) {
-                        val o = syllables[q]
-                        if (ga >= o.charStart && ga < o.charEnd) {
-                            owner = o
-                            break
-                        }
-                    }
-                    val gl = lineOf(ga)
-                    // Sweep box: the owning syllable's characters on this grapheme's visual line.
-                    var sa = owner.charStart.coerceIn(0, text.length)
-                    var sb = owner.charEnd.coerceIn(sa, text.length)
-                    while (sa < ga && lineOf(sa) != gl) sa++
-                    while (sb > gb && lineOf(sb - 1) != gl) sb--
-                    out += Piece(
-                        a = ga, b = gb, line = gl, timed = true,
-                        start = owner.startMs, end = owner.endMs,
-                        liftStart = owner.startMs, liftDuration = owner.endMs - owner.startMs,
-                        sweepLeft = boxLeft(sa, sb), sweepRight = boxRight(sa, sb), rtl = rtlAt(ga),
-                        emphasis = true, graphemeIndex = gi, graphemeCount = n.coerceAtLeast(1),
-                        wordStart = wordStart, wordDurationEff = duEff, amount = amount, glow = glow,
-                        glowRadius = glowRadius,
-                    )
-                    gi++
-                }
-                for (c in ws until we) covered[c] = true
-                k = j + 1
-                continue
-            }
-
-            if (ce > cs) {
-                // Split across visual lines; each run gets a share of the time by width.
+        // What the light runs over: every syllable, cut where the line wraps, each cut with its share of the time.
+        val parts = ArrayList<Part>(syllables.size + 2)
+        val firstPart = IntArray(syllables.size + 1)
+        var from = 0
+        while (from < syllables.size) {
+            var to = from
+            while (to + 1 < syllables.size && syllables[to + 1].wordIndex == syllables[from].wordIndex) to++
+            val wordLetters = LineLight.letterCount(
+                text, syllables[from].charStart.coerceIn(0, text.length), syllables[to].charEnd.coerceIn(0, text.length),
+            )
+            for (q in from..to) {
+                firstPart[q] = parts.size
+                val syl = syllables[q]
+                val cs = syl.charStart.coerceIn(0, text.length)
+                val ce = syl.charEnd.coerceIn(cs, text.length)
+                if (ce <= cs) continue
+                val letters = LineLight.letterCount(text, cs, ce)
                 var total = 0f
                 runs(cs, ce) { a, b, _ -> total += boxRight(a, b) - boxLeft(a, b) }
                 val duration = (syl.endMs - syl.startMs).coerceAtLeast(1L)
@@ -688,16 +655,93 @@ internal class LyricLineNode(
                     val left = boxLeft(a, b)
                     val right = boxRight(a, b)
                     val share = if (total > 0f) (right - left) / total else 1f
-                    val runStart = acc
+                    val start = acc.toLong()
                     acc += duration * share
-                    out += Piece(
-                        a = a, b = b, line = l, timed = true,
-                        start = runStart.toLong(), end = acc.toLong().coerceAtLeast(runStart.toLong() + 1L),
-                        liftStart = syl.startMs, liftDuration = syl.endMs - syl.startMs,
-                        sweepLeft = left, sweepRight = right, rtl = rtlAt(a),
+                    parts += Part(
+                        a = a, b = b,
+                        span = LightSpan(
+                            row = l, startMs = start, endMs = acc.toLong().coerceAtLeast(start + 1L),
+                            left = textLeft + left, right = textLeft + right, rtl = rtlAt(a),
+                            letters = letters, wordLetters = wordLetters, endsWord = q == to,
+                        ),
                     )
                 }
                 for (c in cs until ce) covered[c] = true
+            }
+            from = to + 1
+        }
+        firstPart[syllables.size] = parts.size
+        val light = LineLight.build(parts.map { it.span }, EmphasisMath.fadeWidthPx(lineHeight))
+
+        var k = 0
+        while (k < syllables.size) {
+            val syl = syllables[k]
+            if (syl.emphasis && !shaped) {
+                var j = k
+                while (j + 1 < syllables.size && syllables[j + 1].wordIndex == syl.wordIndex) j++
+                val ws = syl.charStart.coerceIn(0, text.length)
+                val we = syllables[j].charEnd.coerceIn(ws, text.length)
+                var wordEnd = syl.endMs
+                for (q in k..j) wordEnd = max(wordEnd, syllables[q].endMs)
+                val wordStart = syl.startMs
+                val durationMs = wordEnd - wordStart
+                val isLast = syl.wordIndex == line.lastWordIndex
+                val duEff = EmphasisMath.effectiveDurationMs(durationMs, isLast)
+                val amount = EmphasisMath.amount(durationMs, isLast)
+                val held = EmphasisMath.heldGlow(durationMs)
+                val bounds = EmphasisMath.graphemeBoundaries(text.substring(ws, we))
+                var n = 0
+                for (g in 0 until bounds.size - 1) {
+                    if (text.substring(ws + bounds[g], ws + bounds[g + 1]).isNotBlank()) n++
+                }
+                val wordParts = firstPart[k] until firstPart[j + 1]
+                if (wordParts.isEmpty()) {
+                    k = j + 1
+                    continue
+                }
+                // Signs between the syllables of the word (a hyphen) are drawn with its letters.
+                for (c in ws until we) covered[c] = true
+                val letters = ArrayList<Piece>(n)
+                var gi = 0
+                for (g in 0 until bounds.size - 1) {
+                    val ga = ws + bounds[g]
+                    val gb = ws + bounds[g + 1]
+                    if (text.substring(ga, gb).isBlank()) continue
+                    // The part of the word this letter stands in, for its light and its lift.
+                    var part = wordParts.first
+                    for (p in wordParts) if (ga >= parts[p].a && ga < parts[p].b) part = p
+                    val owner = syllables[ownerOf(firstPart, part, k, j)]
+                    letters += Piece(
+                        a = ga, b = gb, line = lineOf(ga), timed = true, part = part,
+                        left = textLeft + boxLeft(ga, gb), right = textLeft + boxRight(ga, gb), rtl = parts[part].span.rtl,
+                        start = parts[part].span.startMs,
+                        liftStart = owner.startMs, liftDuration = owner.endMs - owner.startMs,
+                        emphasis = true, graphemeIndex = gi, graphemeCount = n.coerceAtLeast(1),
+                        wordStart = wordStart, wordDuration = durationMs, wordDurationEff = duEff, amount = amount,
+                    )
+                    gi++
+                }
+                // The word glows as one piece, under its letters: one halo for each timed part.
+                for (p in wordParts) {
+                    val pump = syllables[ownerOf(firstPart, p, k, j)].pump
+                    if (held <= 0f && pump <= 0f) continue
+                    val own = letters.filter { it.part == p }
+                    val middle = own.getOrNull(own.size / 2) ?: continue
+                    out += middle.halo(parts[p], held, pump)
+                }
+                out += letters
+                k = j + 1
+                continue
+            }
+
+            for (p in firstPart[k] until firstPart[k + 1]) {
+                val part = parts[p]
+                out += Piece(
+                    a = part.a, b = part.b, line = part.span.row, timed = true, part = p,
+                    left = part.span.left, right = part.span.right, rtl = part.span.rtl,
+                    start = part.span.startMs, liftStart = syl.startMs, liftDuration = syl.endMs - syl.startMs,
+                    pump = syl.pump,
+                )
             }
             k++
         }
@@ -713,18 +757,23 @@ internal class LyricLineNode(
             while (e < text.length && !covered[e] && !text[e].isWhitespace()) e++
             runs(c, e) { a, b, l ->
                 out += Piece(
-                    a = a, b = b, line = l, timed = false, start = Long.MAX_VALUE, end = Long.MAX_VALUE,
-                    liftStart = 0L, liftDuration = 0L,
-                    sweepLeft = boxLeft(a, b), sweepRight = boxRight(a, b), rtl = rtlAt(a),
+                    a = a, b = b, line = l, timed = false, part = -1,
+                    left = textLeft + boxLeft(a, b), right = textLeft + boxRight(a, b), rtl = rtlAt(a),
+                    start = Long.MAX_VALUE, liftStart = 0L, liftDuration = 0L,
                 )
             }
             c = e
         }
 
         return LineSegments.from(
-            out, text, main, pStyle, s.textMeasurer, textLeft, textTop,
-            fadePx = EmphasisMath.fadeWidthPx(lineHeight), boxLeft = ::boxLeft, clipped = shaped,
+            out, light, text, main, pStyle, s.textMeasurer, textTop, clipped = shaped,
         )
+    }
+
+    /** The syllable (of `from..to`) that part [part] was cut from. */
+    private fun ownerOf(firstPart: IntArray, part: Int, from: Int, to: Int): Int {
+        for (q in from..to) if (part < firstPart[q + 1]) return q
+        return to
     }
 
     // =========================================================================================
@@ -741,6 +790,9 @@ internal class LyricLineNode(
 
     private companion object {
         const val ACTIVENESS_EPS = 0.002f
+
+        /** A halo's own letters: as good as invisible, but not nothing, or the glow around them is skipped too. */
+        const val HALO_INK = 1f / 255f
     }
 }
 
@@ -756,28 +808,44 @@ private class SweepBrush(private val shader: LinearGradient) : ShaderBrush() {
     override fun createShader(size: Size): Shader = shader
 }
 
-/** Build-time description of one drawn piece of a word-synced line. */
+/** The characters `[a, b)` of one syllable on one visible row, with the light that runs over them. */
+private class Part(val a: Int, val b: Int, val span: LightSpan)
+
+/** Build-time description of one drawn piece of a word-synced line. Coordinates are node-local px. */
 private class Piece(
     val a: Int,
     val b: Int,
     val line: Int,
     val timed: Boolean,
+    /** Index of the [Part] whose light falls on it. */
+    val part: Int,
+    val left: Float,
+    val right: Float,
+    val rtl: Boolean,
     val start: Long,
-    val end: Long,
     val liftStart: Long,
     val liftDuration: Long,
-    val sweepLeft: Float,
-    val sweepRight: Float,
-    val rtl: Boolean,
     val emphasis: Boolean = false,
     val graphemeIndex: Int = 0,
     val graphemeCount: Int = 1,
     val wordStart: Long = 0L,
+    val wordDuration: Long = 0L,
     val wordDurationEff: Float = 1f,
     val amount: Float = 0f,
-    val glow: Float = 0f,
-    val glowRadius: Float = 0f,
-)
+    val held: Float = 0f,
+    val pump: Float = 0f,
+    val halo: Boolean = false,
+) {
+    /** The glow around [whole], the part of the word this letter is the middle of. */
+    fun halo(whole: Part, held: Float, pump: Float) = Piece(
+        a = whole.a, b = whole.b, line = line, timed = true, part = part,
+        left = whole.span.left, right = whole.span.right, rtl = rtl,
+        start = start, liftStart = liftStart, liftDuration = liftDuration,
+        emphasis = true, graphemeIndex = graphemeIndex, graphemeCount = graphemeCount,
+        wordStart = wordStart, wordDuration = wordDuration, wordDurationEff = wordDurationEff, amount = amount,
+        held = held, pump = pump, halo = true,
+    )
+}
 
 /**
  * The per-piece draw data of a hot word-synced line, in primitive arrays so the per-frame draw
@@ -785,54 +853,58 @@ private class Piece(
  */
 private class LineSegments(
     val count: Int,
+    val light: LineLight,
     val layouts: Array<TextLayoutResult>,
     val left: FloatArray,
+    val right: FloatArray,
     val top: FloatArray,
+    val clipBottom: FloatArray,
     val timed: BooleanArray,
+    /** The run of [light] each piece is lit by. */
+    val run: IntArray,
+    val rtl: BooleanArray,
+    /** Start of the syllable: all that increased contrast needs, it has no soft edge. */
     val start: LongArray,
-    val end: LongArray,
     val liftStart: LongArray,
     val liftDuration: LongArray,
-    val sweepLeft: FloatArray,
-    val sweepRight: FloatArray,
-    val rtl: BooleanArray,
     val emphasis: BooleanArray,
     val graphemeIndex: IntArray,
     val graphemeCount: IntArray,
     val wordStart: LongArray,
+    val wordDuration: LongArray,
     val wordDurationEff: FloatArray,
     val amount: FloatArray,
-    val glow: FloatArray,
-    val glowRadius: FloatArray,
-    val fadePx: Float,
+    /** Glow of the whole held word, and of this syllable alone. */
+    val held: FloatArray,
+    val pump: FloatArray,
+    /** Draws nothing but the glow of a held word, under its letters. */
+    val halo: BooleanArray,
     /** Shaped-script line: [layouts] all hold the full line, drawn clipped to each piece. */
     val clipped: Boolean,
-    val clipRight: FloatArray,
-    val clipBottom: FloatArray,
 ) {
-    /** Glow shadows by alpha in 1/32 steps, per piece, built on first use: no per-frame allocation. */
-    private val shadows = arrayOfNulls<Array<Shadow?>>(count)
-
-    fun glowShadow(i: Int, alpha: Float): Shadow {
-        val q = (alpha.coerceIn(0f, 1f) * SHADOW_STEPS).roundToInt()
-        val row = shadows[i] ?: arrayOfNulls<Shadow>(SHADOW_STEPS + 1).also { shadows[i] = it }
-        return row[q] ?: Shadow(Color.White.copy(alpha = q / SHADOW_STEPS.toFloat()), Offset.Zero, glowRadius[i])
-            .also { row[q] = it }
+    /** Glow of piece [i] at [t]: the stronger of the two counts, never the sum. */
+    fun glowAt(i: Int, t: Long): Float {
+        val held = held[i]
+        val pump = pump[i]
+        if (held <= 0f && pump <= 0f) return 0f
+        val word = if (held > 0f) {
+            held * EmphasisMath.glowLevel((t - wordStart[i]).toFloat(), wordDuration[i].toFloat(), EmphasisMath.HELD_GLOW_PERIOD_MS)
+        } else 0f
+        val piece = if (pump > 0f) {
+            pump * EmphasisMath.glowLevel((t - liftStart[i]).toFloat(), liftDuration[i].toFloat(), EmphasisMath.PUMP_PERIOD_MS)
+        } else 0f
+        return max(word, piece)
     }
 
     companion object {
-        private const val SHADOW_STEPS = 32
-
         fun from(
             pieces: List<Piece>,
+            light: LineLight,
             text: String,
             main: TextLayoutResult,
             pieceStyle: TextStyle,
             measurer: TextMeasurer,
-            originX: Float,
             originY: Float,
-            fadePx: Float,
-            boxLeft: (Int, Int) -> Float,
             clipped: Boolean,
         ): LineSegments {
             val n = pieces.size
@@ -842,29 +914,29 @@ private class LineSegments(
             }
             return LineSegments(
                 count = n,
+                light = light,
                 layouts = layouts,
-                left = FloatArray(n) { originX + boxLeft(pieces[it].a, pieces[it].b) },
+                left = FloatArray(n) { pieces[it].left },
+                right = FloatArray(n) { pieces[it].right },
                 top = FloatArray(n) { originY + main.getLineTop(pieces[it].line) },
+                clipBottom = FloatArray(n) { originY + main.getLineBottom(pieces[it].line) },
                 timed = BooleanArray(n) { pieces[it].timed },
+                run = IntArray(n) { if (pieces[it].timed) light.runOf[pieces[it].part] else 0 },
+                rtl = BooleanArray(n) { pieces[it].rtl },
                 start = LongArray(n) { pieces[it].start },
-                end = LongArray(n) { pieces[it].end },
                 liftStart = LongArray(n) { pieces[it].liftStart },
                 liftDuration = LongArray(n) { pieces[it].liftDuration },
-                sweepLeft = FloatArray(n) { originX + pieces[it].sweepLeft },
-                sweepRight = FloatArray(n) { originX + pieces[it].sweepRight },
-                rtl = BooleanArray(n) { pieces[it].rtl },
                 emphasis = BooleanArray(n) { pieces[it].emphasis },
                 graphemeIndex = IntArray(n) { pieces[it].graphemeIndex },
                 graphemeCount = IntArray(n) { pieces[it].graphemeCount },
                 wordStart = LongArray(n) { pieces[it].wordStart },
+                wordDuration = LongArray(n) { pieces[it].wordDuration },
                 wordDurationEff = FloatArray(n) { pieces[it].wordDurationEff },
                 amount = FloatArray(n) { pieces[it].amount },
-                glow = FloatArray(n) { pieces[it].glow },
-                glowRadius = FloatArray(n) { pieces[it].glowRadius },
-                fadePx = fadePx,
+                held = FloatArray(n) { pieces[it].held },
+                pump = FloatArray(n) { pieces[it].pump },
+                halo = BooleanArray(n) { pieces[it].halo },
                 clipped = clipped,
-                clipRight = FloatArray(n) { originX + pieces[it].sweepRight },
-                clipBottom = FloatArray(n) { originY + main.getLineBottom(pieces[it].line) },
             )
         }
     }

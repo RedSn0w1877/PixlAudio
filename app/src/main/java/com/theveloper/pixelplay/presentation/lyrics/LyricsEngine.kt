@@ -102,9 +102,6 @@ object LyricsBlurMath {
     fun sigmaDpToRadiusPx(sigmaDp: Float, density: Float): Float =
         ((sigmaDp * density - 0.5f) / 0.57735f).coerceAtLeast(0f)
 
-    /** A CSS text-shadow blur B (dp) has σ = B/2. */
-    fun cssShadowBlurToRadiusPx(blurDp: Float, density: Float): Float = sigmaDpToRadiusPx(blurDp / 2f, density)
-
     /** Depth blur for a line [distance] rows from the hot lines: `min(4, 1 + d) × strength` dp. */
     fun depthSigmaDp(distance: Int, strength: Float): Float =
         if (distance <= 0) 0f else min(MAX_SIGMA_DP, (1 + distance) * SIGMA_PER_STEP_DP) * strength

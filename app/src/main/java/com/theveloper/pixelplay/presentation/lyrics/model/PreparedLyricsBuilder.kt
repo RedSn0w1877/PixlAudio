@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.lyrics.model
 
+import com.theveloper.pixelplay.data.lyrics.sync.LyricsTapSync
 import com.theveloper.pixelplay.data.model.Lyrics
 import com.theveloper.pixelplay.data.model.LyricsDoc
 import com.theveloper.pixelplay.data.model.LyricsVoiceIds
@@ -64,6 +65,7 @@ object PreparedLyricsBuilder {
         val startsWord: Boolean,
         var wordIndex: Int = 0,
         var emphasis: Boolean = false,
+        var pump: Float = 0f,
     )
 
     private class DraftLine(
@@ -162,7 +164,7 @@ object PreparedLyricsBuilder {
                 )
             }
         if (drafts.isEmpty()) return null
-        return finish(drafts)
+        return finish(drafts, tapped = doc.metadata.source == LyricsTapSync.SOURCE_USER)
     }
 
     // ---------------------------------------------------------------------------------------
@@ -282,7 +284,8 @@ object PreparedLyricsBuilder {
     // Shared: estimates, grouping, interludes, syllable ends, emphasis, freeze.
     // ---------------------------------------------------------------------------------------
 
-    private fun finish(drafts: List<DraftLine>): PreparedLyrics {
+    /** @param tapped timed by tapping in the app, see [markPumps]. */
+    private fun finish(drafts: List<DraftLine>, tapped: Boolean = false): PreparedLyrics {
         // Syllable ends that depend only on the next syllable (the last one needs the line end).
         drafts.forEach { d -> d.syllables?.let { inferInnerSyllableEnds(it) } }
 
@@ -345,6 +348,7 @@ object PreparedLyricsBuilder {
             assignWordIndices(syllables)
             markEmphasis(d.text, syllables)
         }
+        markPumps(drafts, tapped)
 
         val lines = drafts.mapIndexed { i, d ->
             PreparedLine(
@@ -365,6 +369,7 @@ object PreparedLyricsBuilder {
                         endIsExplicit = s.endIsExplicit,
                         wordIndex = s.wordIndex,
                         emphasis = s.emphasis,
+                        pump = s.pump,
                     )
                 }?.toPersistentList(),
                 translation = d.translation,
@@ -426,6 +431,25 @@ object PreparedLyricsBuilder {
             if (qualifies) for (i in k..end) syllables[i].emphasis = true
             k = end + 1
         }
+    }
+
+    /**
+     * The small pump of light. Like the glow above it only trusts explicit ends: an inferred one holds the pause too.
+     *
+     * In lyrics [tapped] in the app every end is explicit, but only a held word's was really heard. The others are
+     * made up from the taps ([LyricsTapSync.deriveEnds]): the start of the next word, and at the end of a line twice
+     * the usual length. Those pieces get no pump and say nothing about the usual length.
+     */
+    private fun markPumps(drafts: List<DraftLine>, tapped: Boolean) {
+        val timed = drafts.flatMap { d ->
+            val syllables = d.syllables.orEmpty()
+            syllables.filterIndexed { k, s ->
+                s.endIsExplicit &&
+                    !(tapped && (s.wordIndex == syllables.last().wordIndex || s.endMs == syllables[k + 1].startMs))
+            }
+        }
+        val pumps = SungPump.strengths(LongArray(timed.size) { timed[it].endMs - timed[it].startMs })
+        timed.forEachIndexed { i, s -> s.pump = pumps[i] }
     }
 
     /**

@@ -278,6 +278,7 @@ fun KaraokeLyricsView(
                 while (isActive && !engine.needsFrame && !currentRows.fillPending) {
                     val woke = withTimeoutOrNull(IDLE_POLL_MS) { wake.receive() } != null
                     if (woke) break
+                    // Only when the player itself moved: what the clock still owes it waits for playback.
                     if (clock.peekMs() != clock.currentMs) break
                 }
             }
@@ -342,9 +343,10 @@ fun KaraokeLyricsView(
     }
 
     val blend = if (appearance.brightArt || appearance.highContrast) BlendMode.SrcOver else BlendMode.Plus
-    val onLineTap: (Int) -> Unit = remember(engine, prepared) {
+    val onLineTap: (Int) -> Unit = remember(engine, clock, prepared) {
         { lineIndex ->
             engine.onLineTapped(lineIndex)
+            clock.expectJump()
             wake.trySend(Unit)
             onSeek(prepared.lines[lineIndex])
         }
@@ -409,6 +411,7 @@ fun KaraokeLyricsView(
                             up.consume()
                             val lineRow = prepared.rows[row] as Row.Line
                             engine.onLineTapped(lineRow.lineIndex)
+                            clock.expectJump()
                             wake.trySend(Unit)
                             onSeek(prepared.lines[lineRow.lineIndex])
                         }

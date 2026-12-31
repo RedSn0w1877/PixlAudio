@@ -3,14 +3,16 @@ package com.theveloper.pixelplay.presentation.lyrics
 import androidx.compose.animation.core.CubicBezierEasing
 import java.text.BreakIterator
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Word-level motion maths for word-synced lines (spec §1.4): the karaoke sweep, the lift, and
- * the long-word emphasis ("glow"). Pure functions of time so the renderer can evaluate them in
+ * Word-level motion maths for word-synced lines (spec §1.4): the lift, the long-word emphasis and the
+ * glow. Where the light of a row stands is [LineLight]'s. Pure functions of time so the renderer can evaluate them in
  * draw without keeping any animation state, and a seek simply recomputes everything from `t`.
  *
  * Units: times in ms, lengths in `em` unless the name says px.
@@ -26,28 +28,12 @@ object EmphasisMath {
     /** Falling half of the emphasis curve (applied as `1 - fall(x)`). */
     val EmphasisFall = CubicBezierEasing(0.3f, 0f, 0.58f, 1f)
 
-    // ---- Sweep -----------------------------------------------------------------------------
+    // ---- Light -----------------------------------------------------------------------------
 
-    /** Soft-edge width of the karaoke fill: about 29 dp at the normal size (measured in iPhone pictures, iOS 18 to 27.3). */
+    /** Width of the soft edge of the light: about 29 dp at the normal size (measured in iPhone pictures, iOS 18 to 27.3). */
     const val FADE_WIDTH_LINE_HEIGHTS = 0.7f
 
     fun fadeWidthPx(lineHeightPx: Float): Float = FADE_WIDTH_LINE_HEIGHTS * lineHeightPx
-
-    /** Linear progress of `t` through `[startMs, endMs)`, clamped to 0..1. */
-    fun syllableProgress(tMs: Long, startMs: Long, endMs: Long): Float {
-        if (endMs <= startMs) return if (tMs >= startMs) 1f else 0f
-        return ((tMs - startMs).toFloat() / (endMs - startMs).toFloat()).coerceIn(0f, 1f)
-    }
-
-    /**
-     * Centre of the soft edge for a syllable box `[leftPx, rightPx]` at progress [p]: travels from
-     * `L - fade/2` (all unsung) to `R + fade/2` (all sung), so the edge fully enters and leaves.
-     */
-    fun sweepEdgeCenterPx(leftPx: Float, rightPx: Float, fadePx: Float, p: Float): Float {
-        val from = leftPx - fadePx / 2f
-        val to = rightPx + fadePx / 2f
-        return from + (to - from) * p
-    }
 
     // ---- Lift ------------------------------------------------------------------------------
 
@@ -70,10 +56,8 @@ object EmphasisMath {
 
     const val EMPHASIS_MIN_DURATION_MS = 1_000f
     const val LAST_WORD_AMOUNT_BOOST = 1.6f
-    const val LAST_WORD_GLOW_BOOST = 1.5f
     const val LAST_WORD_DURATION_BOOST = 1.2f
     const val MAX_AMOUNT = 1.2f
-    const val MAX_GLOW = 0.8f
     const val HOP_EM = 0.05f
     /** A held letter starts to rise when it is sung, not before (AMLL dropped its 400 ms lead on 2026-11-05). */
     const val HOP_LEAD_MS = 0f
@@ -94,13 +78,6 @@ object EmphasisMath {
         val du = baseDurationMs(wordDurationMs)
         val a = strengthCurve(du / 2000f) * 0.6f * (if (isLastWord) LAST_WORD_AMOUNT_BOOST else 1f)
         return min(MAX_AMOUNT, a)
-    }
-
-    /** Glow strength: `f(du/3000) × 0.5` (×1.5 for the last word), capped at 0.8. */
-    fun glow(wordDurationMs: Long, isLastWord: Boolean): Float {
-        val du = baseDurationMs(wordDurationMs)
-        val g = strengthCurve(du / 3000f) * 0.5f * (if (isLastWord) LAST_WORD_GLOW_BOOST else 1f)
-        return min(MAX_GLOW, g)
     }
 
     /** Start of grapheme [i] of [n]: `wordStart + (du / 2.5 / N) × i`. */
@@ -129,12 +106,6 @@ object EmphasisMath {
     /** Vertical offset in em (negative = up): `−e × 0.025 × amount`. */
     fun offsetYEm(e: Float, amount: Float): Float = -e * 0.025f * amount
 
-    /** Glow shadow alpha: `e × glow`. */
-    fun glowAlpha(e: Float, glow: Float): Float = (e * glow).coerceIn(0f, 1f)
-
-    /** CSS text-shadow blur of the glow in em: `min(0.3, glow × 0.3)`. Convert with [LyricsBlurMath.cssShadowBlurToRadiusPx]. */
-    fun glowBlurEm(glow: Float): Float = min(0.3f, glow * 0.3f)
-
     /**
      * The extra hop in em (positive = up): `sin(π·x′) × 0.05`, with
      * `x′ = clamp((t − (charStart − 400)) / (du × 1.4))`. Added on top of the normal lift.
@@ -147,8 +118,45 @@ object EmphasisMath {
     /** Peak scale reached by a word of this duration (the envelope's maximum is 1). */
     fun peakScale(wordDurationMs: Long, isLastWord: Boolean = false): Float = scale(1f, amount(wordDurationMs, isLastWord))
 
-    /** Peak glow alpha reached by a word of this duration. */
-    fun peakGlowAlpha(wordDurationMs: Long, isLastWord: Boolean = false): Float = glowAlpha(1f, glow(wordDurationMs, isLastWord))
+    // ---- Glow ------------------------------------------------------------------------------
+
+    /** Glow of a word held for 2 s or longer. */
+    const val HELD_GLOW = 0.4f
+    const val HELD_GLOW_FULL_MS = 2_000f
+
+    /** Softness of every glow: a blur of 5 dp (sigma), the original's shadow radius. */
+    const val GLOW_SIGMA_DP = 5f
+
+    /** Longest rise of the glow: of a held word, and of the small pump (`SungPump`). */
+    const val HELD_GLOW_PERIOD_MS = 3_000f
+    const val PUMP_PERIOD_MS = 700f
+
+    // The glow leaves on the spring 1 / 14 / 7 (mass, stiffness, damping).
+    private const val GLOW_OUT_DECAY = 3.5f
+    private val GlowOutTurn = sqrt(14f - GLOW_OUT_DECAY * GLOW_OUT_DECAY)
+
+    /** How long the glow takes to leave: here the spring first reaches zero. */
+    const val GLOW_OUT_MS = 2_100f
+
+    /** Glow of a held word: nothing at 1 s, growing evenly to [HELD_GLOW] at 2 s. */
+    fun heldGlow(wordDurationMs: Long): Float =
+        HELD_GLOW * ((min(wordDurationMs.toFloat(), HELD_GLOW_FULL_MS) - EMPHASIS_MIN_DURATION_MS) /
+            (HELD_GLOW_FULL_MS - EMPHASIS_MIN_DURATION_MS)).coerceAtLeast(0f)
+
+    /**
+     * How much of its glow a piece shows [sinceMs] after it began: in on a critically damped spring whose
+     * period is the length of the piece (at most [maxPeriodMs]), out after its end on the slower spring above.
+     */
+    fun glowLevel(sinceMs: Float, durationMs: Float, maxPeriodMs: Float): Float {
+        val outMs = sinceMs - durationMs
+        if (sinceMs <= 0f || durationMs <= 0f || outMs >= GLOW_OUT_MS) return 0f
+        val x = 2f * PI.toFloat() * min(sinceMs, durationMs) / min(durationMs, maxPeriodMs)
+        val level = 1f - (1f + x) * exp(-x)
+        if (outMs <= 0f) return level
+        val s = outMs / 1000f
+        val turn = GlowOutTurn * s
+        return (level * exp(-GLOW_OUT_DECAY * s) * (cos(turn) + GLOW_OUT_DECAY / GlowOutTurn * sin(turn))).coerceAtLeast(0f)
+    }
 
     /**
      * Grapheme boundaries of [text] as offsets `[0, b1, …, text.length]` (so grapheme `i` is
