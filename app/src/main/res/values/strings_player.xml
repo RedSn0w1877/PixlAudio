@@ -116,8 +116,6 @@
     <string name="queue_autoplay_off">Off. The queue ends after the last song</string>
     <string name="queue_autoplay_off_casting">Off while casting. Cast plays only the songs you queued</string>
     <string name="queue_cd_reorder_song">Reorder song</string>
-    <string name="queue_cd_toggle_shuffle_action">Toggle shuffle</string>
-    <string name="queue_cd_toggle_repeat_action">Toggle repeat</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">More actions</string>
     <string name="queue_action_locate_current_song">Locate current song</string>
@@ -254,4 +252,12 @@
     <string name="player_cd_more_options">More options</string>
     <string name="player_menu_spatial_line">Tap to change</string>
     <string name="player_menu_sing_line">Sing along with the vocals off</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Sound</string>
+    <string name="player_cd_position">Playback position</string>
+    <string name="player_cd_loading">Loading</string>
+    <string name="player_repeat_this_song">This song</string>
+    <string name="player_repeat_all_songs">All songs</string>
+    <string name="player_menu_taizo_line">Chat about your music</string>
 </resources>

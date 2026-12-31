@@ -27,7 +27,8 @@ internal data class SheetActionHandlers(
     val onNavigateToArtist: (Song) -> Unit,
     val onNavigateToGenre: (Song) -> Unit,
     val onOpenSongTap: () -> Unit,
-    val onOpenListenParty: () -> Unit
+    val onOpenListenParty: () -> Unit,
+    val onOpenEqualizer: () -> Unit
 )
 
 @OptIn(UnstableApi::class)
@@ -141,6 +142,7 @@ internal fun rememberSheetActionHandlers(
     }
     val onOpenSongTap = remember(openScreen) { { openScreen(Screen.SongTap.route) } }
     val onOpenListenParty = remember(openScreen) { { openScreen(Screen.ListenParty.route) } }
+    val onOpenEqualizer = remember(openScreen) { { openScreen(Screen.Equalizer.route) } }
 
     return SheetActionHandlers(
         openQueueSheet = openQueueSheet,
@@ -154,6 +156,7 @@ internal fun rememberSheetActionHandlers(
         onNavigateToArtist = onNavigateToArtist,
         onNavigateToGenre = onNavigateToGenre,
         onOpenSongTap = onOpenSongTap,
-        onOpenListenParty = onOpenListenParty
+        onOpenListenParty = onOpenListenParty,
+        onOpenEqualizer = onOpenEqualizer
     )
 }

@@ -1,0 +1,295 @@
+package com.theveloper.pixelplay.presentation.components.player.newlook
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.DataSource
+import coil.request.SuccessResult
+import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
+import com.theveloper.pixelplay.data.preferences.CarouselStyle
+import com.theveloper.pixelplay.presentation.components.AlbumCarouselSection
+import com.theveloper.pixelplay.presentation.components.player.PlayerCoverBlurBaker
+import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
+import com.theveloper.pixelplay.presentation.lyrics.LongSource
+import com.theveloper.pixelplay.presentation.viewmodel.ColorSchemePair
+import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
+import com.theveloper.pixelplay.ui.theme.extractSeedColor
+import com.theveloper.pixelplay.ui.theme.generateColorSchemeFromSeed
+import java.io.File
+import kotlinx.collections.immutable.toImmutableList
+
+/** What FullPlayerContent does around the page, with plain values in place of the ViewModel. */
+internal class PlayerPageStage(index: Int) {
+    var index by mutableIntStateOf(index)
+    var playing by mutableStateOf(true)
+    var loading = false
+    var waiting by mutableStateOf(false)
+    var liked = true
+    var landscape = false
+    var badge: String? = null
+    var actions = PlayerPageActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    var onTool: (String) -> Unit = {}
+    val places = PlayerPagePlaces()
+
+    @Composable
+    fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
+        PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = schemesOf(Songs[index])) {
+            val song = Songs[index]
+            val scheme = rememberFadingScheme(schemesOf(song).let { if (dark) it.dark else it.light })
+            val turn = remember { PlayerTurn<Song> { it.id } }
+            turn.moveTo(Songs, index, song.id)
+            val sizes = PlayerPageSizes.of(LocalConfiguration.current.screenHeightDp.toFloat(), landscape)
+            val roll = rememberRollState(
+                RollSong(turn.key, song.title, song.artist, RollDefaults.clock((song.duration / 1000L).toInt())),
+                awake = true,
+                titleScale = sizes.title,
+                direction = { turn.direction },
+            )
+            val progress = rememberPlayerProgressState(
+                songId = song.id,
+                positionSource = remember { LongSource { (Songs[this.index].duration * 0.39).toLong() } },
+                reportedDurationMs = song.duration,
+                songDurationMs = song.duration,
+                isPlaying = { playing && !loading },
+                isVisible = { true },
+                isLive = { true },
+                reduceMotion = false,
+            )
+            val page = PlayerPageSong(
+                roll = roll,
+                progress = progress,
+                neighbours = listOfNotNull(Songs.getOrNull(index + 1)?.title, Songs.getOrNull(index - 1)?.title),
+                badge = badge,
+                isFavorite = { liked },
+                isPlaying = { playing },
+                isLoading = { loading },
+            )
+            val tools: @Composable () -> Unit = {
+                ConnectedButtons(
+                    { onTool("sound") }, { onTool("output") }, { onTool("queue") }, scheme,
+                    soundName = "Sound", outputName = "Playing on this phone",
+                )
+            }
+            val gate: PlayerGate = { _, placeholder, content -> if (waiting) placeholder() else content() }
+            Box(Modifier.fillMaxSize().testTag("player")) {
+                if (landscape) {
+                    PlayerPageLandscape(
+                        song = page, actions = actions, scheme = scheme, darkTheme = dark, reduceMotion = false,
+                        sizes = sizes, insets = PaddingValues(top = 24.dp, bottom = 24.dp), ambience = { },
+                        cover = {
+                            AlbumCarouselSection(
+                                currentSong = song,
+                                queue = remember { Songs.toImmutableList() },
+                                expansionFraction = 1f,
+                                currentMediaItemIndex = index,
+                                onSongSelected = { _, _ -> },
+                                carouselStyle = CarouselStyle.NO_PEEK,
+                                modifier = Modifier.fillMaxHeight(),
+                            )
+                        },
+                        tools = tools, gate = gate,
+                    )
+                } else {
+                    val drag = remember { mutableFloatStateOf(0f) }
+                    PlayerPagePortrait(
+                        song = page, actions = actions, scheme = scheme, darkTheme = dark, reduceMotion = false,
+                        sizes = sizes, insets = PaddingValues(top = 46.dp, bottom = 24.dp), places = places,
+                        ground = {
+                            PlayerGround(
+                                song = song,
+                                albumArtQuality = AlbumArtQuality.DEFAULT,
+                                animatedCover = null,
+                                videoActive = false,
+                                darkTheme = dark,
+                                surface = { scheme().surface },
+                                titleTopPx = { places.titleTop },
+                                direction = { turn.direction },
+                                animateChanges = { true },
+                                reduceMotion = false,
+                                dragOffsetPx = { drag.floatValue },
+                                artistTopPx = { places.artistTop },
+                            )
+                        },
+                        coverGestures = { }, tools = tools, gate = gate,
+                    )
+                }
+                Text("9:41", color = if (landscape) scheme().onSurface else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.offset(32.dp, 17.dp))
+                Box(Modifier.align(Alignment.BottomCenter).offset(y = (-8).dp).size(108.dp, 4.dp).background(scheme().onSurface, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+}
+
+internal const val KILL_BILL = 0
+internal const val BORDERLINE = 1
+internal const val EARFQUAKE = 2
+internal const val FEELS_LIKE = 3
+internal const val MY_EYES = 4
+
+internal val Songs = listOf(
+    song("s1", "Kill Bill", "SZA", 153),
+    song("s2", "Borderline", "Tame Impala", 237),
+    song("s3", "EARFQUAKE", "Tyler, The Creator", 190),
+    song("s4", "Feels Like We Only Go Backwards", "Tame Impala", 192),
+    song("s5", "MY EYES", "Travis Scott", 251),
+)
+
+private fun song(id: String, title: String, artist: String, seconds: Long) = Song(
+    id = id, title = title, artist = artist, artistId = 1L, album = "", albumId = 1L, path = "",
+    contentUriString = "", albumArtUriString = "https://covers.test/$id", duration = seconds * 1000L,
+    mimeType = null, bitrate = null, sampleRate = null,
+)
+
+/** The colours fade on the same spring as in the app, whose own fade is private to its sheet. */
+@Composable
+private fun rememberFadingScheme(target: ColorScheme): () -> ColorScheme {
+    var from by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
+    val to by rememberUpdatedState(target)
+    LaunchedEffect(target) {
+        if (from.surface == target.surface) return@LaunchedEffect
+        progress.snapTo(0f)
+        progress.animateTo(1f, spring(stiffness = 400f))
+        from = target
+    }
+    return remember {
+        {
+            val a = from
+            val b = to
+            val p = progress.value
+            if (p >= 1f || a.surface == b.surface) b else b.copy(
+                surface = lerp(a.surface, b.surface, p),
+                onSurface = lerp(a.onSurface, b.onSurface, p),
+                onSurfaceVariant = lerp(a.onSurfaceVariant, b.onSurfaceVariant, p),
+                primary = lerp(a.primary, b.primary, p),
+                onPrimary = lerp(a.onPrimary, b.onPrimary, p),
+                secondaryContainer = lerp(a.secondaryContainer, b.secondaryContainer, p),
+                onSecondaryContainer = lerp(a.onSecondaryContainer, b.onSecondaryContainer, p),
+            )
+        }
+    }
+}
+
+// ---- Covers
+
+/** The covers of [Songs] and the colours the app would take from them. */
+internal class PlayerPageCovers {
+    private lateinit var schemes: Map<String, ColorSchemePair>
+
+    fun schemes(song: Song): ColorSchemePair = schemes.getValue(song.id)
+
+    /** Hands them to Coil and bakes their blurred copies, so a test never waits for either. */
+    fun install() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val covers = Songs.associate { it.albumArtUriString!! to cover(it.id) }
+        schemes = Songs.associate { it.id to generateColorSchemeFromSeed(extractSeedColor(covers.getValue(it.albumArtUriString!!))) }
+        val n = PlayerFullBleed.BLUR_TEXELS
+        covers.forEach { (uri, picture) ->
+            val pixels = IntArray(n * n)
+            Bitmap.createScaledBitmap(picture, n, n, true).getPixels(pixels, 0, n, 0, 0, n, n)
+            PlayerCoverBlurBaker.bakePixels(uri, pixels, n)
+        }
+        Coil.setImageLoader(
+            ImageLoader.Builder(context).components {
+                add(coil.intercept.Interceptor { chain ->
+                    val picture = covers.getValue(chain.request.data.toString())
+                    SuccessResult(BitmapDrawable(context.resources, picture), chain.request, DataSource.MEMORY_CACHE)
+                })
+            }.build()
+        )
+    }
+}
+
+private const val SIDE = 900
+
+private fun cover(id: String): Bitmap =
+    BitmapFactory.decodeFile(File("build/shot-covers/$id.jpg").path)?.let { Bitmap.createScaledBitmap(it, SIDE, SIDE, true) }
+        ?: painted(id)
+
+/** A sea, a red desert room, a face on pink, a park behind bars, a figure in the dark. */
+private fun painted(id: String): Bitmap {
+    val bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val s = SIDE.toFloat()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun fill(vararg colors: Long) {
+        paint.shader = LinearGradient(0f, 0f, 0f, s, colors.map { it.toInt() }.toIntArray(), null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, s, s, paint)
+        paint.shader = null
+    }
+    when (id) {
+        "s1" -> {
+            fill(0xFF0E3A63, 0xFF0A2C50, 0xFF061A33)
+            paint.color = 0x22FFFFFF
+            for (i in 0 until 60) canvas.drawOval((i * 137 % 900).toFloat(), i * 15f, (i * 137 % 900) + 90f, i * 15f + 5f, paint)
+            paint.color = 0xFFEFEFEF.toInt()
+            canvas.drawRect(s * 0.55f, s * 0.60f, s, s * 0.615f, paint)
+            paint.color = 0xFF2A1A16.toInt()
+            canvas.drawCircle(s * 0.52f, s * 0.53f, 24f, paint)
+        }
+        "s2" -> {
+            fill(0xFFB5210F, 0xFFC63A1C, 0xFFB65A32, 0xFF7E3518)
+            paint.color = 0xFF9FC4C2.toInt()
+            canvas.drawRoundRect(s * 0.1f, s * 0.2f, s * 0.4f, s * 0.52f, 120f, 120f, paint)
+            paint.color = 0xFF6E1408.toInt()
+            canvas.drawRect(s * 0.7f, s * 0.3f, s * 0.95f, s * 0.6f, paint)
+        }
+        "s3" -> {
+            fill(0xFFF0A9C4, 0xFFEFA2BF)
+            paint.color = 0xFF2B2B2D.toInt()
+            canvas.drawOval(s * 0.2f, s * 0.08f, s * 0.8f, s * 0.86f, paint)
+            canvas.drawRect(0f, s * 0.84f, s, s, paint)
+        }
+        "s4" -> {
+            fill(0xFF6FA8C4, 0xFF3B6B45, 0xFFA8A46A, 0xFFCDBB8E)
+            paint.color = 0xFF14223F.toInt()
+            for (i in 0 until 5) canvas.drawRect(s * (0.08f + i * 0.21f), 0f, s * (0.11f + i * 0.21f), s, paint)
+        }
+        else -> {
+            fill(0xFF050505, 0xFF050505)
+            paint.shader = RadialGradient(s * 0.7f, s * 0.7f, s * 0.34f, 0xFF6E4B3C.toInt(), 0xFF050505.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, s, s, paint)
+        }
+    }
+    return bitmap
+}

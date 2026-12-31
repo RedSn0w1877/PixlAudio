@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Queue</string>
     <string name="queue_empty_label">Queue ist leer.</string>
     <string name="queue_cd_reorder_song">Song verschieben</string>
-    <string name="queue_cd_toggle_shuffle_action">Shuffle umschalten</string>
-    <string name="queue_cd_toggle_repeat_action">Wiederholen umschalten</string>
     <string name="queue_cd_sleep_timer_action">Sleep Timer</string>
     <string name="queue_cd_more_action">Weitere Aktionen</string>
     <string name="queue_action_locate_current_song">Aktuellen Song anzeigen</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Lyrics von</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Klang</string>
+    <string name="player_cd_position">Wiedergabeposition</string>
+    <string name="player_cd_loading">Wird geladen</string>
+    <string name="player_repeat_this_song">Dieser Song</string>
+    <string name="player_repeat_all_songs">Alle Songs</string>
+    <string name="player_menu_taizo_line">Chatte über deine Musik</string>
+    <string name="player_cd_more_options">Weitere Optionen</string>
+    <string name="player_cd_ask_taizo">Taizo fragen</string>
+    <string name="player_cd_output_this_phone">Wiedergabe auf diesem Smartphone</string>
+    <string name="player_cd_output_connecting_to">Verbinde mit %1$s</string>
+    <string name="player_cd_output_playing_on">Wiedergabe auf %1$s</string>
 </resources>

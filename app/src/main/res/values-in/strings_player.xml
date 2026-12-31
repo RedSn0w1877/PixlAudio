@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Antrean</string>
     <string name="queue_empty_label">Antrean kosong.</string>
     <string name="queue_cd_reorder_song">Urutkan ulang lagu</string>
-    <string name="queue_cd_toggle_shuffle_action">Alihkan acak</string>
-    <string name="queue_cd_toggle_repeat_action">Alihkan ulangi</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">Opsi lainnya</string>
     <string name="queue_action_locate_current_song">Temukan lagu saat ini</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Lirik disediakan oleh</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Suara</string>
+    <string name="player_cd_position">Posisi pemutaran</string>
+    <string name="player_cd_loading">Memuat</string>
+    <string name="player_repeat_this_song">Lagu ini</string>
+    <string name="player_repeat_all_songs">Semua lagu</string>
+    <string name="player_menu_taizo_line">Ngobrol tentang musikmu</string>
+    <string name="player_cd_more_options">Opsi lainnya</string>
+    <string name="player_cd_ask_taizo">Tanya Taizo</string>
+    <string name="player_cd_output_this_phone">Diputar di ponsel ini</string>
+    <string name="player_cd_output_connecting_to">Menghubungkan ke %1$s</string>
+    <string name="player_cd_output_playing_on">Diputar di %1$s</string>
 </resources>

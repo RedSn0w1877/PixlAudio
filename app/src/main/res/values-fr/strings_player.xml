@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">File d\'attente</string>
     <string name="queue_empty_label">La file d\'attente est vide.</string>
     <string name="queue_cd_reorder_song">Réorganiser la chanson</string>
-    <string name="queue_cd_toggle_shuffle_action">Activer/désactiver l\'aléatoire</string>
-    <string name="queue_cd_toggle_repeat_action">Activer/désactiver la répétition</string>
     <string name="queue_cd_sleep_timer_action">Minuteur de mise en veille</string>
     <string name="queue_cd_more_action">Actions de la file d\'attente</string>
     <string name="queue_action_locate_current_song">Localiser la chanson en cours</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Paroles fournies par</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Son</string>
+    <string name="player_cd_position">Position de lecture</string>
+    <string name="player_cd_loading">Chargement</string>
+    <string name="player_repeat_this_song">Ce titre</string>
+    <string name="player_repeat_all_songs">Tous les titres</string>
+    <string name="player_menu_taizo_line">Discute de ta musique</string>
+    <string name="player_cd_more_options">Plus d\'options</string>
+    <string name="player_cd_ask_taizo">Demander à Taizo</string>
+    <string name="player_cd_output_this_phone">Lecture sur ce téléphone</string>
+    <string name="player_cd_output_connecting_to">Connexion à %1$s</string>
+    <string name="player_cd_output_playing_on">Lecture sur %1$s</string>
 </resources>

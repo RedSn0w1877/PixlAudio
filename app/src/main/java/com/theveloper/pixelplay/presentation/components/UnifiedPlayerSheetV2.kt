@@ -877,6 +877,7 @@ fun UnifiedPlayerSheetV2(
                             onQueueDrag = sheetActionHandlers.dragQueueBy,
                             onQueueRelease = sheetActionHandlers.endQueueDrag,
                             onShowCastClicked = castSheetState.openCastSheet,
+                            onOpenEqualizer = sheetActionHandlers.onOpenEqualizer,
                         )
                         }
                     }

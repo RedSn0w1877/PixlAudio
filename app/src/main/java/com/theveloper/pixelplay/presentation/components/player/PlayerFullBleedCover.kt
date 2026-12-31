@@ -5,7 +5,6 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -72,14 +67,14 @@ private const val FIRST_FRAME_WATCHDOG_MS = 8_000L
 private const val FRAME_GRAB_DELAY_MS = 600L
 
 /**
- * The portrait player's cover, extended ([PlayerFullBleed]): the still cover as a full-width square
+ * The portrait player's cover, extended ([PlayerFullBleed]): the still cover, full width
  * at the top, its blurred continuation down to the bottom edge ([PlayerCoverContinuation]) and, on
  * top of both, the song's animated cover when there is one and it may play: the video full width
  * at its natural aspect, with its own continuation (from a frame of the video once one is grabbed,
  * the cover's until then). A sideways drag in progress ([dragOffsetPx]) moves it all in its layer only.
  *
  * Once the video layer is fully opaque the still layer under it is skipped (alpha 0 layer), so a
- * playing video costs the video, two textured rects and the scrims, no hidden overdraw.
+ * playing video costs the video, two textured rects and the melt over it (newlook/PlayerGround), no hidden overdraw.
  *
  * Swipe motion blur (handoff/2026-12-03-library-motion.md, "Full player cover swipe"): sideways,
  * 0 below 900 dp/s, buckets up to 8 dp from 5000 dp/s, Android 13+ only, zero at rest, off with
@@ -116,8 +111,9 @@ internal fun PlayerFullBleedCover(
     ) {
         PlayerExtendedCover(
             fade = stillFade,
-            areaAspect = 1f,
+            areaAspect = rememberPlayerCoverAspect(),
             ramps = PlayerFullBleed.STILL,
+            crop = true,
             // Under an opaque video nothing of this layer shows: an alpha 0 layer isn't drawn at all.
             modifier = Modifier
                 .fillMaxSize()
@@ -145,7 +141,8 @@ internal fun PlayerFullBleedCover(
 
 /**
  * One layer of the extended cover: [picture] full width at the top at [areaAspect] (width / height),
- * and the blurred continuation ([PlayerCoverContinuation]) over the whole of this composable.
+ * and the blurred continuation ([PlayerCoverContinuation], also for [crop]) over the whole of this
+ * composable.
  */
 @Composable
 internal fun PlayerExtendedCover(
@@ -153,6 +150,7 @@ internal fun PlayerExtendedCover(
     areaAspect: Float,
     ramps: PlayerFullBleed.Continuation,
     modifier: Modifier = Modifier,
+    crop: Boolean = false,
     picture: @Composable (Modifier) -> Unit,
 ) {
     Box(modifier = modifier) {
@@ -162,34 +160,9 @@ internal fun PlayerExtendedCover(
             areaAspect = areaAspect,
             ramps = ramps,
             modifier = Modifier.fillMaxSize(),
+            crop = crop,
         )
     }
-}
-
-/**
- * A neutral dark scrim over the cover, for legibility only. [top] = the one under the header buttons
- * (opaque-ish at the top edge, clear at the bottom), else the one behind the song block (clear at
- * its top, [PlayerFullBleed.ScrimAlphas.title] at the title row, darkest at the bottom). The brush
- * is built once per size and theme; a frame draws one rect.
- */
-@Composable
-internal fun PlayerFullBleedScrim(top: Boolean, darkTheme: Boolean, modifier: Modifier = Modifier) {
-    Spacer(
-        modifier = modifier.drawWithCache {
-            val alphas = PlayerFullBleed.scrimAlphas(darkTheme)
-            val stops = if (top) {
-                PlayerFullBleed.topScrimStops(alphas)
-            } else {
-                PlayerFullBleed.bottomScrimStops(size.height, PlayerFullBleed.BOTTOM_SCRIM_LEAD_DP * density, alphas)
-            }
-            val brush = Brush.verticalGradient(
-                *Array(stops.size) { i -> stops[i].first to Color.Black.copy(alpha = stops[i].second) },
-                startY = 0f,
-                endY = size.height,
-            )
-            onDrawBehind { drawRect(brush, topLeft = Offset.Zero, size = size) }
-        }
-    )
 }
 
 /**

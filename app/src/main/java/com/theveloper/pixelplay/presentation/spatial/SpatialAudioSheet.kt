@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +31,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Mic
@@ -57,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,6 +96,8 @@ import kotlinx.coroutines.flow.map
 @Composable
 fun SpatialAudioSheet(
     onDismissRequest: () -> Unit,
+    /** Opened by the player's sound button, the sheet also leads to the equalizer. */
+    onEqualizerClick: (() -> Unit)? = null,
     viewModel: SpatialAudioViewModel = hiltViewModel(),
 ) {
     // Kept inside, so callers need no opt-in for Material's experimental sheet state.
@@ -114,6 +120,7 @@ fun SpatialAudioSheet(
             onSelect = holder::selectProfile,
             song = song,
             onSongSpatialChange = holder::setCurrentSongSpatial,
+            onEqualizerClick = onEqualizerClick,
         )
     }
 }
@@ -127,6 +134,7 @@ internal fun SpatialAudioSheetContent(
     modifier: Modifier = Modifier,
     song: SpatialSongChoice? = null,
     onSongSpatialChange: (Boolean) -> Unit = {},
+    onEqualizerClick: (() -> Unit)? = null,
 ) {
     val choices = remember(selected) { SpatialAudioUi.choices(selected) }
     LazyColumn(
@@ -180,6 +188,50 @@ internal fun SpatialAudioSheetContent(
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp),
             )
         }
+        if (onEqualizerClick != null) {
+            item(key = "equalizer", contentType = "equalizer") { EqualizerRow(onEqualizerClick) }
+        }
+    }
+}
+
+/** The way to the equalizer screen, a card of its own under the Spatial audio choices. */
+@Composable
+private fun EqualizerRow(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(OuterCorner))
+            .background(colors.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(colors.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_category_equalizer_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+        )
     }
 }
 

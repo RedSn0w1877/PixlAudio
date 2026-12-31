@@ -82,6 +82,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     onQueueDrag: (Float) -> Unit,
     onQueueRelease: (Float, Float) -> Unit,
     onShowCastClicked: () -> Unit,
+    onOpenEqualizer: () -> Unit,
     /** True while something opaque covers the whole player; the player is then hidden. */
     isFullPlayerCoveredProvider: () -> Boolean = { false }
 ) {
@@ -250,7 +251,6 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     currentQueueSourceName = currentQueueSourceName,
                     currentMediaItemIndex = fieldStates.currentMediaItemIndex.value,
                     isShuffleEnabled = fieldStates.isShuffleEnabled.value,
-                    shuffleTransitionInProgress = fieldStates.isShuffleTransitionInProgress.value,
                     repeatMode = fieldStates.repeatMode.value,
                     allowRealtimeUpdates = fullPlayerRuntimePolicy.allowRealtimeUpdates,
                     expansionFractionProvider = expansionFractionProvider,
@@ -263,8 +263,6 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     isPlayingProvider = fieldStates.isPlayingProvider,
                     playWhenReadyProvider = fieldStates.playWhenReadyProvider,
                     transportPlayingProvider = fieldStates.isTransportPlayingProvider,
-                    repeatModeProvider = fieldStates.repeatModeProvider,
-                    isShuffleEnabledProvider = fieldStates.isShuffleEnabledProvider,
                     totalDurationProvider = fieldStates.totalDurationProvider,
                     lyricsProvider = fieldStates.lyricsProvider,
                     isCastConnecting = isCastConnecting,
@@ -281,7 +279,9 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     onShowCastClicked = onShowCastClicked,
                     onShuffleToggle = onShuffleToggle,
                     onRepeatToggle = onRepeatToggle,
-                    onFavoriteToggle = onFavoriteToggle
+                    onFavoriteToggle = onFavoriteToggle,
+                    onOpenEqualizer = onOpenEqualizer,
+                    schemeProvider = fullPlayerScheme
                 )
             }
         }
@@ -314,7 +314,8 @@ internal fun UnifiedPlayerPrewarmLayer(
     val currentPlaybackQueue by playerViewModel.queueFlow
         .collectAsStateWithLifecycle()
     // Invisible (alpha 0): always the target scheme, never the per-frame fade.
-    ProvidePlayerScheme(scheme = { targetSchemeState.value }) {
+    val prewarmScheme = remember(targetSchemeState) { { targetSchemeState.value } }
+    ProvidePlayerScheme(scheme = prewarmScheme) {
         Box(
             modifier = Modifier
                 .height(containerHeight)
@@ -338,7 +339,6 @@ internal fun UnifiedPlayerPrewarmLayer(
                 currentQueueSourceName = currentQueueSourceName,
                 currentMediaItemIndex = fieldStates.currentMediaItemIndex.value,
                 isShuffleEnabled = fieldStates.isShuffleEnabled.value,
-                shuffleTransitionInProgress = fieldStates.isShuffleTransitionInProgress.value,
                 repeatMode = fieldStates.repeatMode.value,
                 allowRealtimeUpdates = false,
                 expansionFractionProvider = { 1f },
@@ -350,8 +350,6 @@ internal fun UnifiedPlayerPrewarmLayer(
                 isPlayingProvider = fieldStates.isPlayingProvider,
                 playWhenReadyProvider = fieldStates.playWhenReadyProvider,
                 transportPlayingProvider = fieldStates.isTransportPlayingProvider,
-                repeatModeProvider = fieldStates.repeatModeProvider,
-                isShuffleEnabledProvider = fieldStates.isShuffleEnabledProvider,
                 totalDurationProvider = fieldStates.totalDurationProvider,
                 lyricsProvider = fieldStates.lyricsProvider,
                 isCastConnecting = isCastConnecting,
@@ -368,7 +366,10 @@ internal fun UnifiedPlayerPrewarmLayer(
                 onShowCastClicked = {},
                 onShuffleToggle = onShuffleToggle,
                 onRepeatToggle = onRepeatToggle,
-                onFavoriteToggle = onFavoriteToggle
+                onFavoriteToggle = onFavoriteToggle,
+                onOpenEqualizer = {},
+                schemeProvider = prewarmScheme,
+                isPrewarm = true
             )
         }
     }

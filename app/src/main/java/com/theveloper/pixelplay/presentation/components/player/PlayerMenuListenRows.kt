@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.PhonelinkRing
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -86,6 +87,8 @@ internal fun PlayerMenuListenRows(
     onListenPartyClick: () -> Unit,
     modifier: Modifier = Modifier,
     onAskHostClick: (() -> Unit)? = null,
+    /** Ask Taizo had its own button beside the title until the new player (30 December 2026). */
+    onAskTaizoClick: () -> Unit = {},
     spatialViewModel: SpatialAudioViewModel = hiltViewModel(),
     songTapSettings: SongTapSettingsViewModel = hiltViewModel(),
     listenParty: ListenPartyViewModel = hiltViewModel(),
@@ -149,7 +152,7 @@ internal fun PlayerMenuListenRows(
             onClick = onSongTapClick
         )
         ListenRow(
-            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
+            shape = RoundedCornerShape(ListenRowInner),
             badgeShape = MaterialShapes.Clover4Leaf.toShape(),
             icon = rememberVectorPainter(Icons.Rounded.SpeakerGroup),
             title = stringResource(R.string.listenparty_title),
@@ -158,11 +161,21 @@ internal fun PlayerMenuListenRows(
             trailingEmphasized = partyOn,
             onClick = onListenPartyClick
         )
+        ListenRow(
+            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
+            badgeShape = MaterialShapes.Cookie7Sided.toShape(),
+            icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
+            title = stringResource(R.string.player_cd_ask_taizo),
+            supporting = stringResource(R.string.player_menu_taizo_line),
+            trailingLabel = null,
+            trailingEmphasized = false,
+            onClick = onAskTaizoClick
+        )
         if (onAskHostClick != null) {
             ListenRow(
                 shape = ListenRowBottomShape,
                 badgeShape = MaterialShapes.Flower.toShape(),
-                icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
+                icon = rememberVectorPainter(Icons.Rounded.RecordVoiceOver),
                 title = stringResource(R.string.endless_ask_host),
                 supporting = stringResource(R.string.host_player_menu_line),
                 trailingLabel = null,

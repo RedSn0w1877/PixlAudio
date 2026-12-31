@@ -44,8 +44,6 @@ internal class PlayerSheetFieldStates(source: State<StablePlayerState>) {
     val isTransportPlayingProvider: () -> Boolean = { isTransportPlaying.value }
     val playWhenReadyProvider: () -> Boolean = { playWhenReady.value }
     val totalDurationProvider: () -> Long = { totalDuration.value }
-    val isShuffleEnabledProvider: () -> Boolean = { isShuffleEnabled.value }
-    val repeatModeProvider: () -> Int = { repeatMode.value }
     val lyricsProvider: () -> Lyrics? = { lyrics.value }
 }
 

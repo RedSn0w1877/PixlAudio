@@ -9,11 +9,15 @@ import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * The system high-contrast-text accessibility setting. MainActivity provides it around the main
@@ -57,4 +61,13 @@ fun rememberPowerSaveMode(): State<Boolean> {
         onDispose { appContext.unregisterReceiver(receiver) }
     }
     return state
+}
+
+/** [readReduceMotion] for a composable, read again whenever the app comes back to the front. */
+@Composable
+fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val started = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    return remember(started) { readReduceMotion(context) }
 }

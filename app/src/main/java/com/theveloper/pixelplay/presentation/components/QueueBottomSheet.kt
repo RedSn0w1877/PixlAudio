@@ -20,7 +20,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,15 +47,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
@@ -77,7 +71,6 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -152,9 +145,9 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerQueueModes
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.AutoScrollingText
 import com.theveloper.pixelplay.presentation.components.SmartImage
@@ -241,6 +234,7 @@ fun QueueBottomSheet(
     isPlaying: Boolean,
     repeatMode: Int,
     isShuffleOn: Boolean,
+    isShuffleLocked: Boolean = false,
     onDismiss: () -> Unit,
     onSongInfoClick: (Song) -> Unit,
     onPlaySong: (Song, Int) -> Unit,
@@ -869,6 +863,22 @@ fun QueueBottomSheet(
                     upcomingCount = upcomingCount,
                     onSaveAsPlaylist = onSaveFromHeader,
                     onClear = onClearFromHeader,
+                    modes = {
+                        // Keyed: while the queue is hidden it is given another, empty state.
+                        val isTimerOn by remember(activeTimerValueDisplay) {
+                            derivedStateOf { activeTimerValueDisplay.value != null }
+                        }
+                        PlayerQueueModes(
+                            isShuffleOn = isShuffleOn,
+                            shuffleLocked = isShuffleLocked,
+                            repeatMode = repeatMode,
+                            isTimerOn = isTimerOn,
+                            onShuffle = onToggleShuffle,
+                            onRepeat = onToggleRepeat,
+                            onTimer = { showTimerOptions = true },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)
+                        )
+                    },
                     onLocateCurrentSong = {
                         if (currentSongDisplayIndex in 0..<displaySongCount) {
                             queueCoroutineScope.launch {
@@ -1114,9 +1124,6 @@ fun QueueBottomSheet(
                 )
 
                 val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                val isTimerActiveDerived = remember {
-                    derivedStateOf { activeTimerValueDisplay.value != null }
-                }
                 val canLocateCurrentSong = currentSongDisplayIndex >= 0 && currentSongDisplayIndex < displaySongCount
 
                 // The ⋯ menu's three actions.
@@ -1159,28 +1166,15 @@ fun QueueBottomSheet(
                     }
                 }
 
-                // Redesign 2: the split pills of the nav (12 dp from the sides, 16 dp up, 68 dp tall,
-                // 10 dp apart): the big pill holds shuffle / repeat / timer, the round one the ⋯ menu.
+                // The ⋯ menu, alone at the bottom: shuffle, repeat and the timer are at the top now.
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
+                        .align(Alignment.BottomEnd)
                         .padding(start = 12.dp, end = 12.dp, bottom = fabSpacing + navigationBarHeight)
                         .height(68.dp)
                         .then(directSheetDragModifier),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    QueueControlsToolbar(
-                        isShuffleOn = isShuffleOn,
-                        repeatMode = repeatMode,
-                        isTimerActive = isTimerActiveDerived,
-                        onToggleShuffle = onToggleShuffle,
-                        onToggleRepeat = onToggleRepeat,
-                        onTimerClick = { showTimerOptions = true },
-                        modifier = Modifier.weight(1f)
-                    )
-
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -1431,6 +1425,7 @@ private fun QueueToolbarMenuButton(
  *   header 54 dp: "Queue" 28/34 sp bold (-0.2 sp) over "Drag to reorder, swipe to remove" 13/18 sp
  *          onSurfaceVariant; on the right a connected group (2 dp gap, 44 dp tall,
  *          surfaceContainerHighest): Save as playlist 48 dp wide (22/6 corners) | "Clear" (6/22).
+ *   14 dp, then shuffle, repeat and the sleep timer as one connected group, 52 dp tall (30 December 2026).
  *   12 dp, then "Up next from <source>" 16/22 sp medium with "N songs" 13/18 on the right.
  * Tapping the title still scrolls to the current song; the Endless host chip stays under it.
  */
@@ -1449,6 +1444,7 @@ private fun QueueHeaderSection(
     upcomingCount: Int = 0,
     onSaveAsPlaylist: () -> Unit = {},
     onClear: () -> Unit = {},
+    modes: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -1538,6 +1534,7 @@ private fun QueueHeaderSection(
                 }
             }
         }
+        modes()
         if (queueCount > 0) {
             Row(
                 modifier = Modifier
@@ -1653,68 +1650,6 @@ private fun QueueNowPlayingCard(
 
 private val QueueNowPlayingShape = RoundedCornerShape(28.dp)
 private val QueueNowPlayingArtShape = RoundedCornerShape(16.dp)
-
-/**
- * The queue toolbar (redesign 2): one 68 dp pill, 34 dp corners, surfaceContainerHigh, 8 dp side
- * padding, three equal 52 dp buttons with 26 dp corners 4 dp apart. On = tertiaryContainer.
- */
-@Composable
-private fun QueueControlsToolbar(
-    isShuffleOn: Boolean,
-    repeatMode: Int,
-    isTimerActive: androidx.compose.runtime.State<Boolean>,
-    onToggleShuffle: () -> Unit,
-    onToggleRepeat: () -> Unit,
-    onTimerClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(34.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        QueueToolbarButton(onClick = onToggleShuffle, on = isShuffleOn, modifier = Modifier.weight(1f)) {
-            Icon(imageVector = Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.queue_cd_toggle_shuffle_action))
-        }
-        QueueToolbarButton(onClick = onToggleRepeat, on = repeatMode != Player.REPEAT_MODE_OFF, modifier = Modifier.weight(1f)) {
-            Icon(
-                imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                contentDescription = stringResource(R.string.queue_cd_toggle_repeat_action),
-            )
-        }
-        QueueToolbarButton(onClick = onTimerClick, on = isTimerActive.value, modifier = Modifier.weight(1f)) {
-            Icon(imageVector = Icons.Rounded.Timer, contentDescription = stringResource(R.string.queue_cd_sleep_timer_action))
-        }
-    }
-}
-
-private val QueueToolbarButtonShape = RoundedCornerShape(26.dp)
-
-@Composable
-private fun QueueToolbarButton(
-    onClick: () -> Unit,
-    on: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val container by animateColorAsState(if (on) colors.tertiaryContainer else Color.Transparent, label = "queueToolbarBg")
-    CompositionLocalProvider(LocalContentColor provides if (on) colors.onTertiaryContainer else colors.onSurface) {
-        Box(
-            modifier = modifier
-                .height(52.dp)
-                .clip(QueueToolbarButtonShape)
-                .background(container)
-                .clickable(interactionSource = null, indication = ripple(), onClick = onClick),
-            contentAlignment = Alignment.Center,
-            content = content
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Kuyruk</string>
     <string name="queue_empty_label">Kuyruk boş.</string>
     <string name="queue_cd_reorder_song">Şarkıyı yeniden sırala</string>
-    <string name="queue_cd_toggle_shuffle_action">Karıştırmayı aç/kapat</string>
-    <string name="queue_cd_toggle_repeat_action">Tekrarlamayı aç/kapat</string>
     <string name="queue_cd_sleep_timer_action">Uyku zamanlayıcısı</string>
     <string name="queue_cd_more_action">Daha fazla eylem</string>
     <string name="queue_action_locate_current_song">Mevcut şarkıyı bul</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Şarkı sözü sağlayıcısı:</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Ses</string>
+    <string name="player_cd_position">Çalma konumu</string>
+    <string name="player_cd_loading">Yükleniyor</string>
+    <string name="player_repeat_this_song">Bu şarkı</string>
+    <string name="player_repeat_all_songs">Tüm şarkılar</string>
+    <string name="player_menu_taizo_line">Müziğin hakkında sohbet et</string>
+    <string name="player_cd_more_options">Diğer seçenekler</string>
+    <string name="player_cd_ask_taizo">Taizo\'ya sor</string>
+    <string name="player_cd_output_this_phone">Bu telefonda çalıyor</string>
+    <string name="player_cd_output_connecting_to">%1$s cihazına bağlanıyor</string>
+    <string name="player_cd_output_playing_on">%1$s cihazında çalıyor</string>
 </resources>

@@ -177,7 +177,9 @@ internal fun rememberPlayerCoverBlurFade(blur: PlayerCoverBlur?, durationMillis:
  * picture's width / height at the top (1 = the square cover, 0.75 = a tall video), [ramps] where the
  * copies fade in. Shaders are built once per size and blur in `drawWithCache`; a frame draws at most
  * two rects per blur (four for the ~320 ms of a cross-fade). [hidden] is read while drawing: true
- * skips the draw (the opaque video and its own continuation are over it).
+ * skips the draw (the opaque video and its own continuation are over it). [crop]: the picture is a
+ * square cover that fills the area and is cut at the sides; a video frame was squeezed into the copies
+ * instead and is stretched out again.
  */
 @Composable
 internal fun PlayerCoverContinuation(
@@ -185,14 +187,15 @@ internal fun PlayerCoverContinuation(
     areaAspect: Float,
     ramps: PlayerFullBleed.Continuation,
     modifier: Modifier = Modifier,
+    crop: Boolean = false,
     hidden: () -> Boolean = { false },
 ) {
     Spacer(
         modifier = modifier.drawWithCache {
             val w = size.width
             val areaH = PlayerFullBleed.topAreaHeight(w.toInt(), areaAspect).toFloat()
-            val shown = fade.shown?.let { continuationBrushes(it, w, areaH, ramps) }
-            val leaving = fade.leaving?.let { continuationBrushes(it, w, areaH, ramps) }
+            val shown = fade.shown?.let { continuationBrushes(it, w, areaH, ramps, crop) }
+            val leaving = fade.leaving?.let { continuationBrushes(it, w, areaH, ramps, crop) }
             onDrawBehind {
                 if (hidden()) return@onDrawBehind
                 if (leaving != null) {
@@ -223,9 +226,10 @@ private fun continuationBrushes(
     width: Float,
     areaHeight: Float,
     ramps: PlayerFullBleed.Continuation,
+    crop: Boolean,
 ) = ContinuationBrushes(
-    soft = maskedCopy(blur.soft, width, areaHeight, ramps.softStart * areaHeight, ramps.softEnd * areaHeight),
-    deep = maskedCopy(blur.deep, width, areaHeight, ramps.deepStart * areaHeight, ramps.deepEnd * areaHeight),
+    soft = maskedCopy(blur.soft, width, areaHeight, ramps.softStart * areaHeight, ramps.softEnd * areaHeight, crop),
+    deep = maskedCopy(blur.deep, width, areaHeight, ramps.deepStart * areaHeight, ramps.deepEnd * areaHeight, crop),
 )
 
 /**
@@ -233,10 +237,28 @@ private fun continuationBrushes(
  * [width]×[areaHeight] picture at the top, the reflection and then its last row carrying on below,
  * shown only where the vertical mask is opaque: clear above [rampStart], opaque from [rampEnd] down.
  */
-private fun maskedCopy(bitmap: Bitmap, width: Float, areaHeight: Float, rampStart: Float, rampEnd: Float): Brush {
+private fun maskedCopy(
+    bitmap: Bitmap,
+    width: Float,
+    areaHeight: Float,
+    rampStart: Float,
+    rampEnd: Float,
+    crop: Boolean,
+): Brush {
     val side = bitmap.width.toFloat()
     val image = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-        setLocalMatrix(Matrix().apply { setScale(width / side, areaHeight / side) })
+        setLocalMatrix(
+            Matrix().apply {
+                if (crop) {
+                    // As ContentScale.Crop draws the sharp square, so the copies lie exactly on it.
+                    val drawn = maxOf(width, areaHeight)
+                    setScale(drawn / side, drawn / side)
+                    postTranslate((width - drawn) / 2f, (areaHeight - drawn) / 2f)
+                } else {
+                    setScale(width / side, areaHeight / side)
+                }
+            }
+        )
         // Bilinear, explicitly: inside a ComposeShader the paint's filter flag isn't always honoured,
         // and nearest sampling shows the 128 px copy's texels as steps.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) filterMode = BitmapShader.FILTER_MODE_LINEAR

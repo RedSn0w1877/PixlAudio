@@ -97,8 +97,6 @@
     <string name="queue_source_fallback_label">대기열</string>
     <string name="queue_empty_label">대기열이 비어 있습니다.</string>
     <string name="queue_cd_reorder_song">곡 순서 변경</string>
-    <string name="queue_cd_toggle_shuffle_action">셔플 토글</string>
-    <string name="queue_cd_toggle_repeat_action">반복 토글</string>
     <string name="queue_cd_sleep_timer_action">취침 타이머</string>
     <string name="queue_cd_more_action">추가 작업</string>
     <string name="queue_action_locate_current_song">현재 곡 위치 찾기</string>
@@ -189,4 +187,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">가사 제공:</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">사운드</string>
+    <string name="player_cd_position">재생 위치</string>
+    <string name="player_cd_loading">로드 중</string>
+    <string name="player_repeat_this_song">이 곡</string>
+    <string name="player_repeat_all_songs">모든 곡</string>
+    <string name="player_menu_taizo_line">내 음악에 대해 이야기하기</string>
+    <string name="player_cd_more_options">옵션 더보기</string>
+    <string name="player_cd_ask_taizo">Taizo에게 물어보기</string>
+    <string name="player_cd_output_this_phone">이 휴대전화에서 재생 중</string>
+    <string name="player_cd_output_connecting_to">%1$s에 연결 중</string>
+    <string name="player_cd_output_playing_on">%1$s에서 재생 중</string>
 </resources>

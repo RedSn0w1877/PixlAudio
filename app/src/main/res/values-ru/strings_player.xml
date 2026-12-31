@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Очередь</string>
     <string name="queue_empty_label">Очередь пуста.</string>
     <string name="queue_cd_reorder_song">Изменить порядок трека</string>
-    <string name="queue_cd_toggle_shuffle_action">Переключить перемешивание</string>
-    <string name="queue_cd_toggle_repeat_action">Переключить повтор</string>
     <string name="queue_cd_sleep_timer_action">Таймер сна</string>
     <string name="queue_cd_more_action">Другие действия</string>
     <string name="queue_action_locate_current_song">Найти текущий трек</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Текст предоставлен</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Звук</string>
+    <string name="player_cd_position">Позиция воспроизведения</string>
+    <string name="player_cd_loading">Загрузка</string>
+    <string name="player_repeat_this_song">Эта песня</string>
+    <string name="player_repeat_all_songs">Все песни</string>
+    <string name="player_menu_taizo_line">Поговорите о своей музыке</string>
+    <string name="player_cd_more_options">Другие параметры</string>
+    <string name="player_cd_ask_taizo">Спросить Taizo</string>
+    <string name="player_cd_output_this_phone">Воспроизводится на этом телефоне</string>
+    <string name="player_cd_output_connecting_to">Подключение к %1$s</string>
+    <string name="player_cd_output_playing_on">Воспроизводится на %1$s</string>
 </resources>

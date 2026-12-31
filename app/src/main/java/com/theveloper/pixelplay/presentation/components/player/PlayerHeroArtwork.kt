@@ -31,16 +31,28 @@ internal fun heroArtTargetSize(quality: AlbumArtQuality, coverSidePx: Int): Size
     return Size(px, px)
 }
 
+/** [PlayerFullBleed.stillAspect] of the upright player on this screen, the same while it is turned. */
+@Composable
+internal fun rememberPlayerCoverAspect(): Float {
+    val configuration = LocalConfiguration.current
+    return PlayerFullBleed.stillAspect(
+        width = minOf(configuration.screenWidthDp, configuration.screenHeightDp),
+        height = maxOf(configuration.screenWidthDp, configuration.screenHeightDp),
+    )
+}
+
 /**
- * The side the player's cover is drawn at: the screen's shortest side in pixels. Changes only with
- * the configuration (resize; rotation keeps it, so the cache key holds across a turn).
+ * The side the player's square cover is drawn at, in pixels: it fills the screen's shortest side and
+ * the height that goes with it. Changes only with the configuration (resize; rotation keeps it, so
+ * the cache key holds across a turn).
  */
 @Composable
 internal fun rememberPlayerCoverSidePx(): Int {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current.density
-    return remember(configuration.screenWidthDp, configuration.screenHeightDp, density) {
-        (minOf(configuration.screenWidthDp, configuration.screenHeightDp) * density).toInt()
+    val aspect = rememberPlayerCoverAspect()
+    return remember(configuration.screenWidthDp, configuration.screenHeightDp, density, aspect) {
+        (minOf(configuration.screenWidthDp, configuration.screenHeightDp) * density / aspect).toInt()
     }
 }
 

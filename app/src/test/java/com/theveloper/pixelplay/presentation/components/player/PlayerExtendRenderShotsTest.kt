@@ -49,9 +49,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Renders the portrait player's extended cover (handoff/2026-12-09-player-extend.md) on the JVM with
- * Robolectric's native graphics: the real [PlayerExtendedCover] / [PlayerCoverContinuation] /
- * [PlayerFullBleedScrim] and the real blur bake ([PlayerCoverBlurBaker.bakePixels]), under a stand-in
- * song block laid out like FullPlayerHeroPortraitContent (block at the bottom, scrims from it).
+ * Robolectric's native graphics: the real [PlayerExtendedCover] / [PlayerCoverContinuation] and the
+ * real blur bake ([PlayerCoverBlurBaker.bakePixels]), under a stand-in song block. The page as the
+ * app draws it, with its melt and its real parts, is in newlook/PlayerPageRenderShotsTest.
  * Three painted covers that look like real ones (a sea at sunset, a figure in a white suit on black,
  * a bright graphic one) and a tall 3:4 "video" frame. PNGs go to
  * `app/build/outputs/roborazzi/player-extend/` (uploaded by CI with the other render shots). Nothing
@@ -62,7 +62,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h914dp-xxhdpi")
 class PlayerExtendRenderShotsTest(private val shot: Shot) {
 
-    class Shot(val name: String, val cover: () -> Bitmap, val aspect: Float, val darkTheme: Boolean) {
+    class Shot(val name: String, val cover: () -> Bitmap, val aspect: Float) {
         override fun toString() = name
     }
 
@@ -77,7 +77,7 @@ class PlayerExtendRenderShotsTest(private val shot: Shot) {
         val small = Bitmap.createScaledBitmap(picture, n, n, true)
         val pixels = IntArray(n * n).also { small.getPixels(it, 0, n, 0, 0, n, n) }
         val blur = PlayerCoverBlurBaker.bakePixels("test:${shot.name}", pixels, n)
-        compose.setContent { Stage(picture, blur, shot.aspect, shot.darkTheme) }
+        compose.setContent { Stage(picture, blur, shot.aspect) }
         compose.waitForIdle()
         compose.onNodeWithTag("player").captureRoboImage("build/outputs/roborazzi/player-extend/${shot.name}.png")
     }
@@ -86,11 +86,10 @@ class PlayerExtendRenderShotsTest(private val shot: Shot) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun shots(): List<Array<Any>> = listOf(
-            Shot("sea-dark", ::seaCover, 1f, darkTheme = true),
-            Shot("suit-dark", ::suitCover, 1f, darkTheme = true),
-            Shot("graphic-dark", ::graphicCover, 1f, darkTheme = true),
-            Shot("sea-light", ::seaCover, 1f, darkTheme = false),
-            Shot("video-tall-sea", ::seaVideoFrame, 3f / 4f, darkTheme = true),
+            Shot("sea", ::seaCover, PlayerFullBleed.STILL_ASPECT),
+            Shot("suit", ::suitCover, PlayerFullBleed.STILL_ASPECT),
+            Shot("graphic", ::graphicCover, PlayerFullBleed.STILL_ASPECT),
+            Shot("video-tall-sea", ::seaVideoFrame, 3f / 4f),
         ).map { arrayOf<Any>(it) }
     }
 }
@@ -98,36 +97,29 @@ class PlayerExtendRenderShotsTest(private val shot: Shot) {
 private val TextColor = Color(0xFFE8EEF0)
 
 @Composable
-private fun Stage(picture: Bitmap, blur: PlayerCoverBlur, aspect: Float, darkTheme: Boolean) {
+private fun Stage(picture: Bitmap, blur: PlayerCoverBlur, aspect: Float) {
     val fade = remember(blur) { PlayerCoverBlurFade().also { it.shown = blur } }
     val image = remember(picture) { picture.asImageBitmap() }
+    val still = aspect == PlayerFullBleed.STILL_ASPECT
     Layout(
         modifier = Modifier
             .requiredSize(411.dp, 914.dp)
             .background(Color(0xFF1B1B1F))
             .testTag("player"),
         content = {
-            PlayerExtendedCover(fade = fade, areaAspect = aspect, ramps = if (aspect == 1f) PlayerFullBleed.STILL else PlayerFullBleed.VIDEO) { m ->
+            PlayerExtendedCover(fade = fade, areaAspect = aspect, ramps = if (still) PlayerFullBleed.STILL else PlayerFullBleed.VIDEO, crop = still) { m ->
                 Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = m)
             }
-            PlayerFullBleedScrim(top = true, darkTheme = darkTheme)
-            PlayerFullBleedScrim(top = false, darkTheme = darkTheme)
             SongBlock()
         }
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val block = measurables[3].measure(Constraints(minWidth = width, maxWidth = width, maxHeight = height))
+        val block = measurables[1].measure(Constraints(minWidth = width, maxWidth = width, maxHeight = height))
         val contentTop = height - block.height
-        val topPx = 24.dp.roundToPx()
         val hero = measurables[0].measure(Constraints.fixed(width, height))
-        val topScrim = measurables[1].measure(Constraints.fixed(width, topPx + PlayerFullBleed.TOP_SCRIM_EXTRA_DP.dp.roundToPx() + 64.dp.roundToPx()))
-        val bottomScrimTop = (contentTop - PlayerFullBleed.BOTTOM_SCRIM_LEAD_DP.dp.roundToPx()).coerceAtLeast(0)
-        val bottomScrim = measurables[2].measure(Constraints.fixed(width, height - bottomScrimTop))
         layout(width, height) {
             hero.place(0, 0)
-            topScrim.place(0, 0)
-            bottomScrim.place(0, bottomScrimTop)
             block.place(0, contentTop)
         }
     }

@@ -48,6 +48,7 @@ import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerMenuModes
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetFieldStates
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.map
@@ -84,6 +85,7 @@ internal fun UnifiedPlayerQueueLayer(
     isPlaying: Boolean,
     repeatMode: Int,
     isShuffleEnabled: Boolean,
+    isShuffleLocked: Boolean,
     activeTimerValueDisplay: State<String?>,
     activeTimerDurationMinutes: State<Int?>,
     playCount: State<Float>,
@@ -166,6 +168,7 @@ internal fun UnifiedPlayerQueueLayer(
                     onReorder = onReorder,
                     repeatMode = repeatMode,
                     isShuffleOn = isShuffleEnabled,
+                    isShuffleLocked = isShuffleLocked,
                     onToggleRepeat = onToggleRepeat,
                     onToggleShuffle = onToggleShuffle,
                     onClearQueue = onClearQueue,
@@ -204,6 +207,7 @@ internal fun UnifiedPlayerSongInfoLayer(
     onNavigateToAlbum: (Song) -> Unit,
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
+    fieldStates: PlayerSheetFieldStates,
     onOpenSongTap: () -> Unit = {},
     onOpenListenParty: () -> Unit = {}
 ) {
@@ -219,7 +223,7 @@ internal fun UnifiedPlayerSongInfoLayer(
         }.collectAsStateWithLifecycle(initialValue = staticSong)
 
         val liveSong = liveSongState
-        // The player's own rows (Spatial audio, Sing) only for the song that is playing: they act
+        // The player's own rows (shuffle, repeat, Spatial audio, Sing...) only for the song that is playing: they act
         // on the player, so the full player opens what they ask for (PlayerGestureHost).
         val gestureHost = com.theveloper.pixelplay.presentation.utils.LocalPlayerGestureHost.current
         val isPlayingSong = remember(liveSong.id) {
@@ -229,6 +233,14 @@ internal fun UnifiedPlayerSongInfoLayer(
         val endlessActive = rememberEndlessActive(playerViewModel)
         val playerExtras: (@Composable () -> Unit)? = if (isPlayingSong && gestureHost != null) {
             {
+                // Not on the player's page any more, so they are first here and at the top of the queue.
+                PlayerMenuModes(
+                    isShuffleOn = fieldStates.isShuffleEnabled.value,
+                    shuffleLocked = fieldStates.isShuffleTransitionInProgress.value,
+                    repeatMode = fieldStates.repeatMode.value,
+                    onShuffle = { playerViewModel.toggleShuffle() },
+                    onRepeat = { playerViewModel.cycleRepeatMode() }
+                )
                 com.theveloper.pixelplay.presentation.components.player.PlayerMenuListenRows(
                     singUiFlow = playerViewModel.singUi,
                     onSpatialClick = {
@@ -241,6 +253,12 @@ internal fun UnifiedPlayerSongInfoLayer(
                         onDismissSongInfo()
                         gestureHost.requestPlayerMenuAction(
                             com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.SING
+                        )
+                    },
+                    onAskTaizoClick = {
+                        onDismissSongInfo()
+                        gestureHost.requestPlayerMenuAction(
+                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.ASK_TAIZO
                         )
                     },
                     onSongTapClick = {
@@ -490,6 +508,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 isPlaying = fieldStates.isPlaying.value,
                 repeatMode = fieldStates.repeatMode.value,
                 isShuffleEnabled = fieldStates.isShuffleEnabled.value,
+                isShuffleLocked = fieldStates.isShuffleTransitionInProgress.value,
                 activeTimerValueDisplay = activeTimerValueDisplay,
                 activeTimerDurationMinutes = activeTimerDurationMinutes,
                 playCount = playCount,
@@ -526,6 +545,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onNavigateToAlbum = onNavigateToAlbum,
                 onNavigateToArtist = onNavigateToArtist,
                 onNavigateToGenre = onNavigateToGenre,
+                fieldStates = fieldStates,
                 onOpenSongTap = onOpenSongTap,
                 onOpenListenParty = onOpenListenParty
             )

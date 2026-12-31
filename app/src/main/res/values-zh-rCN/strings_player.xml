@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">队列</string>
     <string name="queue_empty_label">队列为空。</string>
     <string name="queue_cd_reorder_song">重新排序歌曲</string>
-    <string name="queue_cd_toggle_shuffle_action">切换随机播放</string>
-    <string name="queue_cd_toggle_repeat_action">切换循环播放</string>
     <string name="queue_cd_sleep_timer_action">睡眠定时器</string>
     <string name="queue_cd_more_action">更多操作</string>
     <string name="queue_action_locate_current_song">定位当前歌曲</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">歌词提供者</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">音效</string>
+    <string name="player_cd_position">播放位置</string>
+    <string name="player_cd_loading">正在加载</string>
+    <string name="player_repeat_this_song">这首歌</string>
+    <string name="player_repeat_all_songs">所有歌曲</string>
+    <string name="player_menu_taizo_line">聊聊你的音乐</string>
+    <string name="player_cd_more_options">更多选项</string>
+    <string name="player_cd_ask_taizo">问问 Taizo</string>
+    <string name="player_cd_output_this_phone">正在此手机上播放</string>
+    <string name="player_cd_output_connecting_to">正在连接到 %1$s</string>
+    <string name="player_cd_output_playing_on">正在 %1$s 上播放</string>
 </resources>

@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Kø</string>
     <string name="queue_empty_label">Køen er tom.</string>
     <string name="queue_cd_reorder_song">Endre rekkefølge på sang</string>
-    <string name="queue_cd_toggle_shuffle_action">Bland sanger</string>
-    <string name="queue_cd_toggle_repeat_action">Gjenta sanger</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">Flere handlinger</string>
     <string name="queue_action_locate_current_song">Finn gjeldende sang</string>
@@ -192,4 +190,17 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Sangtekster levert av</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Lyd</string>
+    <string name="player_cd_position">Avspillingsposisjon</string>
+    <string name="player_cd_loading">Laster inn</string>
+    <string name="player_repeat_this_song">Denne sangen</string>
+    <string name="player_repeat_all_songs">Alle sanger</string>
+    <string name="player_menu_taizo_line">Snakk om musikken din</string>
+    <string name="player_cd_more_options">Flere valg</string>
+    <string name="player_cd_ask_taizo">Spør Taizo</string>
+    <string name="player_cd_output_this_phone">Spiller på denne telefonen</string>
+    <string name="player_cd_output_connecting_to">Kobler til %1$s</string>
+    <string name="player_cd_output_playing_on">Spiller på %1$s</string>
 </resources>

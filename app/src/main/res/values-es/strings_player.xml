@@ -99,8 +99,6 @@
     <string name="queue_source_fallback_label">Cola</string>
     <string name="queue_empty_label">La cola está vacía.</string>
     <string name="queue_cd_reorder_song">Reorder canción</string>
-    <string name="queue_cd_toggle_shuffle_action">Alternar modo aleatorio</string>
-    <string name="queue_cd_toggle_repeat_action">Alternar repetición</string>
     <string name="queue_cd_sleep_timer_action">Temporizador de apagado</string>
     <string name="queue_cd_more_action">Más acciones</string>
     <string name="queue_action_locate_current_song">Localizar canción actual</string>
@@ -197,4 +195,16 @@
     <string name="player_cd_more_options">Más opciones</string>
     <string name="player_menu_spatial_line">Toca para cambiar</string>
     <string name="player_menu_sing_line">Canta con la voz quitada</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Sonido</string>
+    <string name="player_cd_position">Posición de reproducción</string>
+    <string name="player_cd_loading">Cargando</string>
+    <string name="player_repeat_this_song">Esta canción</string>
+    <string name="player_repeat_all_songs">Todas las canciones</string>
+    <string name="player_menu_taizo_line">Habla sobre tu música</string>
+    <string name="player_cd_ask_taizo">Preguntar a Taizo</string>
+    <string name="player_cd_output_this_phone">Reproduciendo en este teléfono</string>
+    <string name="player_cd_output_connecting_to">Conectando con %1$s</string>
+    <string name="player_cd_output_playing_on">Reproduciendo en %1$s</string>
 </resources>
