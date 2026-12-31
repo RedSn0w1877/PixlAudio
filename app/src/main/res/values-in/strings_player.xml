@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Pemutaran lokal</string>
     <string name="player_connecting">Menghubungkan…</string>
+    <string name="mini_player_preparing">Menyiapkan pemutaran…</string>
+    <string name="mini_player_loading">Memuat audio…</string>
     <string name="player_cd_open_queue">Buka Antrean</string>    
 
     <!-- CastBottomSheet -->

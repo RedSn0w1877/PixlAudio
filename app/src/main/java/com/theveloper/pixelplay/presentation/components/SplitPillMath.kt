@@ -1,7 +1,5 @@
 package com.theveloper.pixelplay.presentation.components
 
-import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -14,9 +12,6 @@ import kotlin.math.roundToInt
  * morph and the tab selection animate without allocating.
  */
 internal object SplitPillMath {
-
-    /** Extra weight the selected tab gets over the others (mockup: flex 1.4 vs 1). */
-    const val SELECTED_TAB_EXTRA_WEIGHT = 0.4f
 
     /** How far a spring may squeeze a pill below its small size before it is held. */
     private const val MIN_SMALL_FRACTION = 0.8f
@@ -41,64 +36,6 @@ internal object SplitPillMath {
     /** Width of the RIGHT pill for a given left pill width. */
     fun rightPillWidth(totalPx: Int, gapPx: Int, leftPx: Int): Int =
         (totalPx - gapPx - leftPx).coerceAtLeast(0)
-
-    /** 1 for the selected tab, 0 for the others, in between while the selection moves. */
-    fun tabEmphasis(index: Int, selection: Float): Float =
-        (1f - abs(selection - index)).coerceIn(0f, 1f)
-
-    private fun tabWeight(index: Int, count: Int, selection: Float): Float {
-        val clamped = selection.coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat())
-        return 1f + SELECTED_TAB_EXTRA_WEIGHT * tabEmphasis(index, clamped)
-    }
-
-    private fun totalWeight(count: Int, selection: Float): Float {
-        var sum = 0f
-        for (i in 0 until count) sum += tabWeight(i, count, selection)
-        return sum
-    }
-
-    /** Width of tab [index] when [availablePx] (pill width minus padding and gaps) is shared out. */
-    fun tabSlotWidth(index: Int, count: Int, availablePx: Float, selection: Float): Float {
-        if (count <= 0) return 0f
-        return availablePx.coerceAtLeast(0f) * tabWeight(index, count, selection) / totalWeight(count, selection)
-    }
-
-    /** Start of tab [index], relative to the first tab's start. */
-    fun tabSlotStart(index: Int, count: Int, availablePx: Float, gapPx: Float, selection: Float): Float {
-        var x = 0f
-        for (i in 0 until index.coerceIn(0, count)) {
-            x += tabSlotWidth(i, count, availablePx, selection) + gapPx
-        }
-        return x
-    }
-
-    /**
-     * Start of the selected-tab capsule. It glides between the two slots the selection sits
-     * between and is allowed to overshoot a little with the spring (the slot widths are not).
-     */
-    fun indicatorStart(count: Int, availablePx: Float, gapPx: Float, selection: Float): Float {
-        if (count <= 1) return 0f
-        val i0 = segmentStart(count, selection)
-        val f = selection - i0
-        val a = tabSlotStart(i0, count, availablePx, gapPx, selection)
-        val b = tabSlotStart(i0 + 1, count, availablePx, gapPx, selection)
-        return a + (b - a) * f
-    }
-
-    /** Width of the selected-tab capsule, interpolated like [indicatorStart]. */
-    fun indicatorWidth(count: Int, availablePx: Float, selection: Float): Float {
-        if (count <= 0) return 0f
-        if (count == 1) return availablePx.coerceAtLeast(0f)
-        val i0 = segmentStart(count, selection)
-        val f = selection - i0
-        val a = tabSlotWidth(i0, count, availablePx, selection)
-        val b = tabSlotWidth(i0 + 1, count, availablePx, selection)
-        return (a + (b - a) * f).coerceAtLeast(0f)
-    }
-
-    /** The slot pair the selection sits between; outside 0..count-1 it keeps the end pair. */
-    private fun segmentStart(count: Int, selection: Float): Int =
-        floor(selection).toInt().coerceIn(0, count - 2)
 
     /** Alpha of the content that leaves as the morph goes 0 → 1 (gone by [end]). */
     fun fadeOut(progress: Float, end: Float = 0.45f): Float =

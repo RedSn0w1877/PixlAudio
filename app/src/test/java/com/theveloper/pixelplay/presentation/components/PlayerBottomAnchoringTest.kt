@@ -38,4 +38,22 @@ class PlayerBottomAnchoringTest {
 
         assertEquals(0f, targetY, 0.001f)
     }
+
+    /** On the phone of the approved pictures (844 high, 24 of it for gestures) both bars take 168. */
+    @Test
+    fun bothBars_standWhereTheApprovedPicturesHaveThem() {
+        val menuBar = resolveNavBarOccupiedHeight(24.dp, compactMode = false)
+        assertEquals(90.dp, menuBar)
+        assertEquals(26.dp, menuBar - NavPillHeight)
+        assertEquals(168.dp, menuBar + MiniPlayerBottomSpacer + MiniPlayerHeight)
+    }
+
+    @Test
+    fun menuBar_keepsClearOfTheSystemsBar() {
+        // Three buttons, a narrow gesture bar, none at all.
+        assertEquals(48.dp + 8.dp + 64.dp, resolveNavBarOccupiedHeight(48.dp, compactMode = false))
+        assertEquals(16.dp + 2.dp + 64.dp, resolveNavBarOccupiedHeight(16.dp, compactMode = false))
+        assertEquals(16.dp + 64.dp, resolveNavBarOccupiedHeight(0.dp, compactMode = false))
+        assertEquals(24.dp + 2.dp + 52.dp, resolveNavBarOccupiedHeight(24.dp, compactMode = true))
+    }
 }

@@ -4,7 +4,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
-import com.theveloper.pixelplay.presentation.components.MiniArtistAlpha
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -87,8 +86,9 @@ class CoverColorMathTest {
             for ((pair, colors) in pairs(scheme)) {
                 assertContrast(4.5, colors.first.toArgb(), colors.second.toArgb(), "$name dark=$dark $style $pair")
             }
-            val artist = blended(scheme.onPrimaryContainer, scheme.primaryContainer, MiniArtistAlpha)
-            assertContrast(4.5, artist, scheme.primaryContainer.toArgb(), "$name dark=$dark $style mini player")
+            // The mini player writes on the second fill.
+            assertContrast(4.5, scheme.onSurface.toArgb(), scheme.secondaryContainer.toArgb(), "$name dark=$dark $style title in the mini player")
+            assertContrast(4.5, scheme.onSurfaceVariant.toArgb(), scheme.secondaryContainer.toArgb(), "$name dark=$dark $style artist in the mini player")
         }
     }
 

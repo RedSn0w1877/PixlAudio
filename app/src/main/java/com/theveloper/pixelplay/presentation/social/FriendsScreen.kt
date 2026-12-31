@@ -82,6 +82,7 @@ import com.theveloper.pixelplay.presentation.components.redesign.groupedRowShape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 
 /**
  * Friends, all of it ("See all" from Home): the whole week's race, everyone's last song as a grid of the Home cards, and the
@@ -117,7 +118,7 @@ fun FriendsScreen(
     ) { _ ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-            contentPadding = PaddingValues(bottom = 160.dp),
+            contentPadding = PaddingValues(bottom = roomUnderBothBars()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "header") {

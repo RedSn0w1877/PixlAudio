@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay
 
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
+import com.theveloper.pixelplay.presentation.navigation.navigateToTopLevelSafely
 
 // import androidx.compose.ui.platform.LocalView // No longer needed for this
 // import androidx.core.view.WindowInsetsCompat // No longer needed for this
@@ -125,7 +126,6 @@ import com.theveloper.pixelplay.presentation.components.DismissUndoBar
 import com.theveloper.pixelplay.presentation.components.DrawerDestination
 import com.theveloper.pixelplay.presentation.components.MiniPlayerBottomSpacer
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.SplitPillNavigationBar
 import com.theveloper.pixelplay.presentation.components.NavPillSideMargin
 import androidx.compose.runtime.mutableIntStateOf
 import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementDefaults
@@ -133,7 +133,14 @@ import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementDia
 import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementUiModel
 import com.theveloper.pixelplay.presentation.components.UnifiedPlayerSheetV2
 import com.theveloper.pixelplay.presentation.components.calculatePlayerSheetCollapsedTargetY
+import com.theveloper.pixelplay.presentation.components.newlook.BarPages
+import com.theveloper.pixelplay.presentation.components.newlook.LocalBarPages
 import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
+import com.theveloper.pixelplay.presentation.components.newlook.MenuBandOverhang
+import com.theveloper.pixelplay.presentation.components.newlook.MenuBar
+import com.theveloper.pixelplay.presentation.components.newlook.MenuItems
+import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.rememberBarColors
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.components.sanitizeNavigationBarBottomInset
 import com.theveloper.pixelplay.presentation.navigation.AppNavigation
@@ -153,7 +160,6 @@ import com.theveloper.pixelplay.utils.CrashHandler
 import com.theveloper.pixelplay.utils.AppLocaleManager
 import com.theveloper.pixelplay.utils.LogUtils
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -788,19 +794,19 @@ class MainActivity : ComponentActivity() {
     private fun MainUI(playerViewModel: PlayerViewModel, navController: NavHostController) {
         Trace.beginSection("MainActivity.MainUI")
 
-        val commonNavItems = remember {
-            persistentListOf(
-                BottomNavItem("Home", R.string.nav_bar_home, R.drawable.rounded_home_24, R.drawable.home_24_rounded_filled, Screen.Home),
-                BottomNavItem("Search", R.string.nav_bar_search, R.drawable.rounded_search_24, R.drawable.rounded_search_24, Screen.Search),
-                BottomNavItem("Library", R.string.nav_bar_library, R.drawable.rounded_library_music_24, R.drawable.round_library_music_24, Screen.Library)
-            )
-        }
         // The route is read only where it is needed (derived states, the bar, the drawer), never
         // in MainUI's own body: reading it here recomposed this whole shell on every navigation.
         val currentBackStackEntryState = navController.currentBackStackEntryAsState()
         val currentRouteProvider: () -> String? = remember(currentBackStackEntryState) {
             { currentBackStackEntryState.value?.destination?.route }
         }
+        // The menu bar and the mini player wear the colours of the page in front of them.
+        val barPages = remember { BarPages() }
+        val barColors = rememberBarColors(
+            pages = barPages,
+            page = remember(currentBackStackEntryState) { { currentBackStackEntryState.value?.id } },
+            seen = remember(playerViewModel) { { playerViewModel.playerContentExpansionFraction.value < 1f } }
+        )
         var isSearchBarActive by remember { mutableStateOf(false) }
         // Read once: the start tab only matters for the NavHost's first composition.
         val startupPrefs = remember { mainViewModel.startupPrefs.value }
@@ -902,8 +908,8 @@ class MainActivity : ComponentActivity() {
             rootView.rootView?.isHapticFeedbackEnabled = hapticsEnabled
         }
 
-        // The mini player and the undo bar line up with the split-pill nav's side margin, in
-        // both nav styles (the pills keep their margin on the full-width band too).
+        // The mini player and the undo bar line up with the menu bar's side margin, in
+        // both nav styles (track and button keep their margin on the full-width band too).
         val horizontalPadding = NavPillSideMargin
         val navBarOccupiedHeight by remember(systemNavBarInset, navBarCompactMode) {
             derivedStateOf { resolveNavBarOccupiedHeight(systemNavBarInset, navBarCompactMode) }
@@ -982,7 +988,8 @@ class MainActivity : ComponentActivity() {
             LocalAppHapticsConfig provides appHapticsConfig,
             LocalDeveloperMode provides developerMode,
             LocalHapticFeedback provides scopedHapticFeedback,
-            LocalHighContrastText provides highContrastText
+            LocalHighContrastText provides highContrastText,
+            LocalBarPages provides barPages
         ) {
           run {
             RouteAwareSidebarDrawer(
@@ -1017,9 +1024,8 @@ class MainActivity : ComponentActivity() {
 
                         var componentHeightPx by remember { mutableIntStateOf(0) }
                         val density = LocalDensity.current
-                        // Room below the bar for the pills' shadow, so the slide-down hide
-                        // carries it fully off screen.
-                        val shadowOverflowPx = remember(density) { with(density) { 24.dp.toPx() } }
+                        // The full-width band looks out over the bar, and has to go with it.
+                        val overhangPx = remember(density) { with(density) { MenuBandOverhang.toPx() } }
                         val searchQueryProvider = remember(playerViewModel) { { playerViewModel.searchQuery } }
                         val onSearchQueryChange = remember(playerViewModel) {
                             { query: String -> playerViewModel.updateSearchQuery(query) }
@@ -1036,18 +1042,19 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .height(navBarOccupiedHeight)
                         ) {
-                            SplitPillNavigationBar(
-                                navController = navController,
-                                navItems = commonNavItems,
+                            MenuBar(
+                                navItems = MenuItems,
                                 currentRoute = currentRouteProvider(),
                                 navBarStyle = navBarStyle,
                                 compactMode = navBarCompactMode,
                                 cornerRadius = navBarCornerRadius.dp,
                                 useSmoothCorners = useSmoothCorners,
                                 systemNavBarInset = systemNavBarInset,
+                                colors = barColors,
                                 searchQuery = searchQueryProvider,
                                 onSearchQueryChange = onSearchQueryChange,
                                 onSearchSubmit = onSearchSubmit,
+                                onOpen = remember(navController) { { route -> navController.navigateToTopLevelSafely(route) } },
                                 onSearchFocusChange = onSearchFocusChange,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -1063,7 +1070,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         val routeHide = (1f - navBarVisibilityProgressState.value).coerceIn(0f, 1f)
                                         val hideFraction = maxOf(expansionHide, routeHide)
-                                        translationY = (componentHeightPx + shadowOverflowPx) * hideFraction
+                                        translationY = (componentHeightPx + overhangPx) * hideFraction
                                     }
                             )
                         }
@@ -1222,6 +1229,7 @@ class MainActivity : ComponentActivity() {
                             collapsedStateHorizontalPadding = horizontalPadding,
                             hideMiniPlayer = shouldHideMiniPlayer,
                             containerHeight = containerHeight,
+                            barColors = barColors,
                             navController = navController,
                             isNavBarHidden = isNavBarEffectivelyHidden
                         )
@@ -1253,10 +1261,7 @@ class MainActivity : ComponentActivity() {
                                 .padding(horizontal = horizontalPadding)
                         ) {
                             DismissUndoBar(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(MiniPlayerHeight)
-                                    .padding(horizontal = 14.dp),
+                                colors = barColors,
                                 onUndo = onUndoDismissPlaylist,
                                 onClose = onCloseDismissUndoBar,
                                 durationMillis = dismissUndoBarSlice.durationMillis
@@ -1268,16 +1273,18 @@ class MainActivity : ComponentActivity() {
                         // nothing here recomposes the screen behind them.
                         val brainActions = playerViewModel.brainSession.actions
                         val brainNotice by brainActions.notice.collectAsStateWithLifecycle()
-                        com.theveloper.pixelplay.presentation.components.BrainNoticeBar(
-                            notice = brainNotice,
-                            onUndo = remember(brainActions) { { brainActions.undo() } },
-                            onLessFromArtist = remember(brainActions) { { brainActions.lessFromArtist() } },
-                            onMuteArtist = remember(brainActions) { { brainActions.muteArtist() } },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding() + MiniPlayerBottomSpacer + MiniPlayerHeight + 12.dp)
-                                .padding(horizontal = horizontalPadding + 14.dp)
-                        )
+                        PageTheme(barColors) {
+                            com.theveloper.pixelplay.presentation.components.BrainNoticeBar(
+                                notice = brainNotice,
+                                onUndo = remember(brainActions) { { brainActions.undo() } },
+                                onLessFromArtist = remember(brainActions) { { brainActions.lessFromArtist() } },
+                                onMuteArtist = remember(brainActions) { { brainActions.muteArtist() } },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = innerPadding.calculateBottomPadding() + MiniPlayerBottomSpacer + MiniPlayerHeight + 12.dp)
+                                    .padding(horizontal = horizontalPadding + 14.dp)
+                            )
+                        }
                         // Private session (8.5): visible while it is on, and one tap ends it.
                         val privateOn by playerViewModel.brainSession.privateSessionActive.collectAsStateWithLifecycle()
                         if (privateOn) {

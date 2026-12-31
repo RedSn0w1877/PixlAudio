@@ -3,125 +3,96 @@ package com.theveloper.pixelplay.presentation.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
-import androidx.compose.ui.text.style.TextOverflow
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.PageText
+import com.theveloper.pixelplay.presentation.components.newlook.ProgressLine
+import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
+import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 
+/**
+ * The mini player was swiped away: for a while this stands in its place, in its shape and colours, and
+ * brings it back. The line along the lower edge runs out with the time that is left. Only the layer of
+ * the line reads that, so nothing is composed for it.
+ */
 @Composable
-fun DismissUndoBar(
-    modifier: Modifier = Modifier,
+internal fun DismissUndoBar(
+    colors: PageColors,
     onUndo: () -> Unit,
     onClose: () -> Unit,
-    durationMillis: Long
+    durationMillis: Long,
+    modifier: Modifier = Modifier,
 ) {
-    val progress = remember { Animatable(1f) }
-
-    LaunchedEffect(key1 = onUndo) {
-        progress.snapTo(1f)
-        progress.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(
-                durationMillis = durationMillis.toInt(),
-                easing = LinearEasing
-            )
-        )
+    val left = remember { Animatable(1f) }
+    LaunchedEffect(onUndo, durationMillis) {
+        left.snapTo(1f)
+        left.animateTo(0f, tween(durationMillis.toInt(), easing = LinearEasing))
     }
-
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(MiniPlayerHeight)
+            .clip(CircleShape)
+            .drawBehind { drawRect(colors.box()) }
+            .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    modifier = Modifier.padding(start = 10.dp),
-                    text = stringResource(R.string.playlist_dismissed_message),
-                    style = MaterialTheme.typography.titleSmall
-                        .copy(
-                            fontFamily = GoogleSansRounded
-                        ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        onClick = onUndo
-                    ) {
-                        Text(stringResource(R.string.common_undo), color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    FilledIconButton(
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        onClick = onClose
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.common_close),
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth(fraction = progress.value.coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .background(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                        shape = AbsoluteSmoothCornerShape(
-                            cornerRadiusTR = 12.dp,
-                            smoothnessAsPercentTL = 60,
-                            cornerRadiusTL = 12.dp,
-                            smoothnessAsPercentTR = 60,
-                            cornerRadiusBR = 12.dp,
-                            smoothnessAsPercentBL = 60,
-                            cornerRadiusBL = 12.dp,
-                            smoothnessAsPercentBR = 60
-                        )
-                    )
+        Row(Modifier.fillMaxWidth().fillMaxHeight().padding(start = 24.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                text = stringResource(R.string.playlist_dismissed_message),
+                style = PageText.RowTitle,
+                color = colors.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            PressButton(
+                press = rememberButtonPress(),
+                onClick = onUndo,
+                container = { colors.accent() },
+                contentColor = colors.onAccent,
+                shape = { CircleShape },
+                modifier = Modifier.padding(start = 8.dp).height(MinButtonSize),
+            ) {
+                BasicText(stringResource(R.string.common_undo), Modifier.padding(horizontal = 20.dp), PageText.tab(), color = colors.onAccent, maxLines = 1)
+            }
+            PressButton(
+                press = rememberButtonPress(),
+                onClick = onClose,
+                container = { Color.Transparent },
+                contentColor = colors.title,
+                shape = { CircleShape },
+                name = stringResource(R.string.common_close),
+                modifier = Modifier.padding(start = 4.dp).size(MinButtonSize),
+            ) {
+                Icon(painterResource(R.drawable.symbol_close_24), tint = colors.title, contentDescription = null)
+            }
         }
+        ProgressLine({ left.value }, colors, Modifier.align(Alignment.BottomStart))
     }
 }

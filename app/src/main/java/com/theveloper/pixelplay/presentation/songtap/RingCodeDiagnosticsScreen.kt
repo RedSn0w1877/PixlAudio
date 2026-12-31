@@ -66,6 +66,7 @@ import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.songtap.ring.RingCodeSlots
 import com.theveloper.pixelplay.data.songtap.ring.RingDiagSnapshot
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.viewmodel.SongTapViewModel
 import com.theveloper.pixelplay.songtap.ring.RingCodeLayout
 import com.theveloper.pixelplay.songtap.ring.RingCodePayloads
@@ -190,7 +191,7 @@ fun RingCodeDiagnosticsScreen(
             }
 
             ColourPreview()
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(roomUnderMiniPlayer()))
         }
     }
 }

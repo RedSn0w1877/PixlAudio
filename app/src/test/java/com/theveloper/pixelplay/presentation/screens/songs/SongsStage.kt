@@ -23,6 +23,8 @@ import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
+import com.theveloper.pixelplay.presentation.components.newlook.BarsStage
+import com.theveloper.pixelplay.presentation.components.newlook.SystemBars
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
@@ -30,7 +32,6 @@ import com.theveloper.pixelplay.presentation.screens.AlbumDetailScreen
 import com.theveloper.pixelplay.presentation.screens.Mix
 import com.theveloper.pixelplay.presentation.screens.MixPage
 import com.theveloper.pixelplay.presentation.screens.PlaylistDetailScreen
-import com.theveloper.pixelplay.presentation.screens.library.Bars
 import com.theveloper.pixelplay.presentation.screens.library.cover
 import com.theveloper.pixelplay.presentation.utils.BrainUi
 import com.theveloper.pixelplay.presentation.utils.LocalBrainUi
@@ -76,8 +77,8 @@ internal class SongsStage(private val covers: PlayerPageCovers, context: Context
     /** White while the cover is under it. Only for the pictures: the app sets the colour of the real clock. */
     var clockOverCover by mutableStateOf(true)
 
-    /** Title and cover in the stand-in of the mini player. */
-    var inBar by mutableStateOf("Borderline" to "s2")
+    /** The real bars, drawn over the page while [bars] is what they take on the phone of the approved picture. */
+    val barsStage = BarsStage()
 
     init {
         // Covers have their colours as soon as they are asked for; a plain colour is made by the app itself.
@@ -138,7 +139,8 @@ internal class SongsStage(private val covers: PlayerPageCovers, context: Context
                     if (bars == 168.dp) {
                         val themes = player.themeStateHolder
                         val colors = rememberCoverPage(picture, themes::peekPlayerSchemes, themes::pageSchemes).colors
-                        Bars(colors, if (clockOverCover) Color.White else colors.target.onSurface, inBar.first, inBar.second)
+                        with(barsStage) { Bars(colors) }
+                        SystemBars(colors.target.onSurface, clock = if (clockOverCover) Color.White else colors.target.onSurface)
                     }
                 }
             }

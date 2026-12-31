@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.theveloper.pixelplay.presentation.components.newlook.PageUnderBars
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.navigation.isMainRootRoute
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
@@ -215,6 +216,7 @@ fun ScreenWrapper(
             .background(MaterialTheme.colorScheme.background)
     ) {
         content()
+        PageUnderBars()
 
         // Dim Layer Overlay
         Box(

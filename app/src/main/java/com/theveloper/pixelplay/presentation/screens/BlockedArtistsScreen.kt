@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.viewmodel.BlockedArtistsViewModel
 
 /**
@@ -152,7 +152,7 @@ fun BlockedArtistsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .navigationBarsPadding()
+                        .padding(bottom = roomUnderMiniPlayer() - padding.calculateBottomPadding())
                 ) {
                     Text(pluralStringResource(R.plurals.blocked_artists_unblock_all, total, total))
                 }

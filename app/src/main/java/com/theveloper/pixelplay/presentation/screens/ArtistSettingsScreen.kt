@@ -4,6 +4,7 @@ import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
 import com.theveloper.pixelplay.presentation.components.rememberCollapsingHeaderContentPadding
 import com.theveloper.pixelplay.presentation.components.WithCollapsingHeader
 import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 
 import androidx.compose.animation.AnimatedVisibility
@@ -170,7 +171,7 @@ fun ArtistSettingsScreen(
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = rememberCollapsingHeaderContentPadding(height = topBarHeight, extraTop = 8.dp, bottom = 100.dp)
+            contentPadding = rememberCollapsingHeaderContentPadding(height = topBarHeight, extraTop = 8.dp, bottom = roomUnderMiniPlayer())
         ) {
             // Rescan Required Warning
             item {

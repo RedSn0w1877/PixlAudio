@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">蓝牙</string>
     <string name="player_cd_local_playback">本地播放</string>
     <string name="player_connecting">正在连接…</string>
+    <string name="mini_player_preparing">正在准备播放…</string>
+    <string name="mini_player_loading">正在加载音频…</string>
     <string name="player_cd_open_queue">打开队列</string>  
 
     <!-- CastBottomSheet -->

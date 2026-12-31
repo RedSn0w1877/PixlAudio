@@ -29,7 +29,7 @@ import androidx.compose.material3.toShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.sp
-import com.theveloper.pixelplay.presentation.components.VoiceSearchAvailability
+import com.theveloper.pixelplay.presentation.components.newlook.VoiceSearchAvailability
 import com.theveloper.pixelplay.presentation.components.redesign.BadgeShape
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignHeaderButton
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignType

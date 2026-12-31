@@ -543,7 +543,8 @@ fun EnhancedSongListItem(
                              .padding(start = 8.dp)
                              .size(width = 18.dp, height = 16.dp),
                          color = contentColor,
-                         isPlaying = isPlaying
+                         isPlaying = isPlaying,
+                         restsAsBars = true
                      )
                 }
 

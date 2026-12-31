@@ -102,6 +102,7 @@ import com.theveloper.pixelplay.listenparty.PartyHost
 import com.theveloper.pixelplay.listenparty.PartyMember
 import com.theveloper.pixelplay.listenparty.PartyRules
 import com.theveloper.pixelplay.listenparty.SyncDetails
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.songtap.QrScanner
 import com.theveloper.pixelplay.presentation.songtap.rememberQrImage
 import com.theveloper.pixelplay.presentation.viewmodel.ListenPartyViewModel
@@ -196,7 +197,7 @@ fun ListenPartyContent(ui: ListenPartyUiState, actions: ListenPartyActions, modi
                 PartyMode.HOSTING -> Hosting(ui, actions)
                 PartyMode.GUEST -> Guest(ui, actions)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(roomUnderMiniPlayer()))
         }
     }
 }

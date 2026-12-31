@@ -213,7 +213,7 @@ fun SearchScreen(
     navController: NavHostController,
     onSearchBarActiveChange: (Boolean) -> Unit = {}
 ) {
-    // The query is typed in the nav bar's search pill (SplitPillNavigationBar), which writes the
+    // The query is typed in the nav bar's search pill (MenuBar), which writes the
     // view model's searchQuery; this screen only reads it. One source of truth for both.
     val searchQuery = playerViewModel.searchQuery
     // The result list only needs the query when a row is tapped, so it gets a stable reader instead
@@ -312,7 +312,7 @@ fun SearchScreen(
     LaunchedEffect(Unit) {
         onSearchBarActiveChange(false)
     }
-    // Double-tapping Search now focuses the field in the nav pill itself (SplitPillNavigationBar).
+    // Double-tapping Search now focuses the field in the nav pill itself (MenuBar).
 
     // Search debouncing is centralized in SearchStateHolder.
     // A query that was only copied in from a Recent row's arrow waits for the user (typing or the search key).

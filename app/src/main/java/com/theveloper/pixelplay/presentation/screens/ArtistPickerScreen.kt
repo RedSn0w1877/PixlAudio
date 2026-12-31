@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.SmartImage
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistPickerViewModel
 
 /** "Pick three artists you love" (docs/brain-spec.md, 8.10): the way in for a thin or empty library. */
@@ -61,7 +62,7 @@ fun ArtistPickerScreen(
             Button(
                 onClick = viewModel::confirm,
                 enabled = ui.selected.isNotEmpty() && !ui.starting,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp).padding(bottom = roomUnderBothBars() - 12.dp),
             ) {
                 Text(
                     if (ui.starting) stringResource(R.string.pick_artists_starting)

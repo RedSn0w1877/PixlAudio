@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Riproduzione locale</string>
     <string name="player_connecting">Connessione in corso…</string>
+    <string name="mini_player_preparing">Preparazione della riproduzione…</string>
+    <string name="mini_player_loading">Caricamento dell’audio…</string>
     <string name="player_cd_open_queue">Apri coda</string>    
 
     <!-- CastBottomSheet -->

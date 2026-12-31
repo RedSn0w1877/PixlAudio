@@ -87,7 +87,7 @@ import androidx.navigation.NavController
 import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
 import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
 import com.theveloper.pixelplay.presentation.components.rememberCollapsingHeaderContentPadding
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -883,7 +883,7 @@ fun ExperimentalSettingsScreen(
             }
 
             item(key = "experimental_bottom_spacer") {
-                Spacer(modifier = Modifier.height(MiniPlayerHeight + 36.dp))
+                Spacer(modifier = Modifier.height(roomUnderMiniPlayer()))
             }
         }
 

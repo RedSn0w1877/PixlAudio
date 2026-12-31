@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -14,7 +13,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
@@ -38,6 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.data.preferences.FullPlayerLoadingTweaks
+import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.newlook.MiniPlayer
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.player.FullPlayerContent
 import com.theveloper.pixelplay.presentation.components.scoped.FullPlayerVisualState
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetFieldStates
@@ -45,12 +45,12 @@ import com.theveloper.pixelplay.presentation.components.scoped.rememberFullPlaye
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 
-/** How often the mini player's ring re-reads the position while playing (~0.7 px of ring per step). */
+/** How often the mini player's line re-reads the position while playing (about a pixel per step). */
 private const val MINI_PROGRESS_SAMPLE_MS = 250L
 
 /**
  * While paused: slow enough to cost nothing, quick enough that a seek made elsewhere (notification,
- * lock screen, Wear, a cast or Connect device) shows on the ring. Same value, no redraw.
+ * lock screen, Wear, a cast or Connect device) shows on the line. Same value, no new frame.
  */
 private const val MINI_PROGRESS_PAUSED_SAMPLE_MS = 1_000L
 
@@ -58,6 +58,8 @@ private const val MINI_PROGRESS_PAUSED_SAMPLE_MS = 1_000L
 @Composable
 internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     fieldStates: PlayerSheetFieldStates,
+    /** What the mini player wears: the colours of the page under it. */
+    barColors: PageColors,
     albumSchemeState: State<ColorScheme>,
     targetSchemeState: State<ColorScheme>,
     /** The calmer pair the lyrics keep; see `SheetThemeState`. */
@@ -92,99 +94,21 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
 ) {
     val currentSongNonNull = fieldStates.currentSong.value ?: return
 
+    MiniPlayerLayer(
+        song = currentSongNonNull,
+        fieldStates = fieldStates,
+        colors = barColors,
+        isCastConnecting = isCastConnecting,
+        isPreparingPlayback = isPreparingPlayback,
+        expansion = playerContentExpansionFraction,
+        startPx = currentHorizontalPaddingStartPxProvider,
+        endPx = currentHorizontalPaddingEndPxProvider,
+        playerViewModel = playerViewModel,
+    )
+
     // A hidden player gets the target scheme instead of the animated one: it isn't on
     // screen, so nothing visible changes, and it doesn't recompose for every frame of the
-    // colour fade. It switches to the animated scheme before it becomes visible (the mini
-    // player is fully transparent from 0.5, the full player until 0.25).
-    val isMiniPlayerOnScreen = remember {
-        derivedStateOf { playerContentExpansionFraction.value < 0.5f }
-    }
-    val miniPlayerScheme = remember(albumSchemeState, targetSchemeState) {
-        { if (isMiniPlayerOnScreen.value) albumSchemeState.value else targetSchemeState.value }
-    }
-    ProvidePlayerScheme(scheme = miniPlayerScheme) {
-        val miniPlayerZIndex by remember {
-            derivedStateOf {
-                if (playerContentExpansionFraction.value < 0.5f) 1f else 0f
-            }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(MiniPlayerHeight)
-                .graphicsLayer {
-                    // Compute miniAlpha in the draw phase from the Animatable,
-                    // avoiding per-frame recomposition during gestures.
-                    alpha = (1f - playerContentExpansionFraction.value * 2f)
-                        .coerceIn(0f, 1f)
-                }
-                .layout { measurable, constraints ->
-                    val fraction = playerContentExpansionFraction.value
-                    val startPaddingPx = currentHorizontalPaddingStartPxProvider().toInt().coerceAtLeast(0)
-                    val endPaddingPx = currentHorizontalPaddingEndPxProvider().toInt().coerceAtLeast(0)
-
-                    val targetWidth = if (fraction > 0f) {
-                        (constraints.maxWidth - startPaddingPx - endPaddingPx).coerceAtLeast(0)
-                    } else {
-                        constraints.maxWidth
-                    }
-                    val placeable = measurable.measure(
-                        constraints.copy(
-                            minWidth = targetWidth,
-                            maxWidth = targetWidth
-                        )
-                    )
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        val xOffset = if (fraction > 0f) startPaddingPx else 0
-                        placeable.placeRelative(xOffset, 0)
-                    }
-                }
-                .zIndex(miniPlayerZIndex)
-        ) {
-            val isMiniPlayerVisible by remember {
-                derivedStateOf { playerContentExpansionFraction.value < 0.01f }
-            }
-            val isPlaying = fieldStates.isPlaying.value
-            val connectDeviceName by playerViewModel.spotifyConnect.playingOnName.collectAsStateWithLifecycle()
-            // The progress line's value: sampled a few times a second while the mini player is on
-            // screen and playing, once a second while paused (an outside seek still shows), and
-            // not at all while the app is in the background (the loop follows the lifecycle: a
-            // LaunchedEffect alone keeps delaying after onStop). Written to one float the line
-            // reads while drawing; an unchanged value does not redraw. No frame loop; the wave's
-            // own motion only runs while playing.
-            val miniProgress = remember { mutableFloatStateOf(0f) }
-            val miniSongId = currentSongNonNull.id
-            val miniSongDurationHint = currentSongNonNull.duration
-            val lifecycleOwner = LocalLifecycleOwner.current
-            LaunchedEffect(isMiniPlayerVisible, isPlaying, miniSongId, lifecycleOwner) {
-                if (!isMiniPlayerVisible) return@LaunchedEffect
-                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    while (true) {
-                        val duration = fieldStates.totalDurationProvider().takeIf { it > 0L } ?: miniSongDurationHint
-                        miniProgress.floatValue = if (duration > 0L) {
-                            (playerViewModel.currentPositionForLyrics().toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-                        delay(if (isPlaying) MINI_PROGRESS_SAMPLE_MS else MINI_PROGRESS_PAUSED_SAMPLE_MS)
-                    }
-                }
-            }
-                MiniPlayerContentInternal(
-                    song = currentSongNonNull,
-                    isPlaying = fieldStates.isTransportPlaying.value,
-                    isCastConnecting = isCastConnecting,
-                    isPreparingPlayback = isPreparingPlayback,
-                    onPlayPause = { playerViewModel.playPause() },
-                    onPrevious = { playerViewModel.previousSong() },
-                    onNext = { playerViewModel.nextSong() },
-                    canScroll = isMiniPlayerVisible && isPlaying,
-                    remoteDeviceName = connectDeviceName,
-                    progressProvider = { miniProgress.floatValue },
-                    modifier = Modifier.fillMaxSize()
-                )
-        }
-    }
-
+    // colour fade. It switches to the animated scheme before it becomes visible (from 0.25 on).
     if (shouldRenderFullPlayer) {
         val isFullPlayerOnScreen = remember {
             derivedStateOf { playerContentExpansionFraction.value > 0.01f }
@@ -297,6 +221,88 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
             }
         }
     }
+}
+
+/**
+ * The mini player in the card that grows into the player. It fades out over the first half of the way;
+ * from then on the player lies over it. In a scope of its own: play and pause do not compose the player.
+ */
+@Composable
+private fun BoxScope.MiniPlayerLayer(
+    song: Song,
+    fieldStates: PlayerSheetFieldStates,
+    colors: PageColors,
+    isCastConnecting: Boolean,
+    isPreparingPlayback: Boolean,
+    expansion: Animatable<Float, AnimationVector1D>,
+    startPx: () -> Float,
+    endPx: () -> Float,
+    playerViewModel: PlayerViewModel,
+) {
+    val isInFront by remember { derivedStateOf { expansion.value < 0.5f } }
+    val isAlone by remember { derivedStateOf { expansion.value < 0.01f } }
+    val isPlaying = fieldStates.isPlaying.value
+    val connectDeviceName by playerViewModel.spotifyConnect.playingOnName.collectAsStateWithLifecycle()
+    val progress = rememberMiniProgress(song, isAlone, isPlaying, fieldStates, playerViewModel)
+    MiniPlayer(
+        song = song,
+        isPlaying = fieldStates.isTransportPlaying.value,
+        isCastConnecting = isCastConnecting,
+        isPreparingPlayback = isPreparingPlayback,
+        onPlayPause = { playerViewModel.playPause() },
+        onNext = { playerViewModel.nextSong() },
+        colors = colors,
+        progress = progress,
+        canScroll = isAlone && isPlaying,
+        remoteDeviceName = connectDeviceName,
+        lineAlpha = { 1f - expansion.value * 16f },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .zIndex(if (isInFront) 1f else 0f)
+            .graphicsLayer { alpha = (1f - expansion.value * 2f).coerceIn(0f, 1f) }
+            // The page in the card is as wide as the screen as soon as the card grows
+            // (playerCardPage); the mini player keeps to the card.
+            .layout { measurable, constraints ->
+                val grows = expansion.value > 0f
+                val start = if (grows) startPx().toInt().coerceAtLeast(0) else 0
+                val end = if (grows) endPx().toInt().coerceAtLeast(0) else 0
+                val width = (constraints.maxWidth - start - end).coerceAtLeast(0)
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(start, 0) }
+            },
+    )
+}
+
+/**
+ * How far the song is, 0 to 1: sampled a few times a second while the mini player is on screen and
+ * playing, once a second while paused (an outside seek still shows), and not at all while the app is in
+ * the background (the loop follows the lifecycle: a LaunchedEffect alone keeps delaying after onStop).
+ * Written to one float that only the layer of the line reads: nothing is composed or drawn again for it,
+ * and there is no frame loop.
+ */
+@Composable
+private fun rememberMiniProgress(
+    song: Song,
+    isSeen: Boolean,
+    isPlaying: Boolean,
+    fieldStates: PlayerSheetFieldStates,
+    playerViewModel: PlayerViewModel,
+): () -> Float {
+    val share = remember { mutableFloatStateOf(0f) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(isSeen, isPlaying, song.id, lifecycleOwner) {
+        if (!isSeen) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val duration = fieldStates.totalDurationProvider().takeIf { it > 0L } ?: song.duration
+                share.floatValue = if (duration > 0L) {
+                    (playerViewModel.currentPositionForLyrics().toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                delay(if (isPlaying) MINI_PROGRESS_SAMPLE_MS else MINI_PROGRESS_PAUSED_SAMPLE_MS)
+            }
+        }
+    }
+    return remember(share) { { share.floatValue } }
 }
 
 @OptIn(UnstableApi::class)

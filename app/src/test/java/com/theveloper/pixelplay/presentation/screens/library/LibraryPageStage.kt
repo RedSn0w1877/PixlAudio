@@ -1,25 +1,13 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -27,16 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
@@ -54,12 +36,12 @@ import com.theveloper.pixelplay.data.model.StorageFilter
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.data.worker.SyncProgress
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
-import com.theveloper.pixelplay.presentation.components.SmartImage
+import com.theveloper.pixelplay.presentation.components.newlook.BarsStage
 import com.theveloper.pixelplay.presentation.components.newlook.Choice
 import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
-import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.countText
+import com.theveloper.pixelplay.presentation.components.newlook.SystemBars
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
@@ -100,6 +82,9 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
     var reduceMotion = false
     var connects = true
     var bars: Dp = 168.dp
+
+    /** The real bars, drawn over the page while [bars] is what they take on the phone of the approved picture. */
+    val barsStage = BarsStage()
     var insets = PaddingValues(top = 46.dp, bottom = 24.dp)
 
     /** Not while the open player covers the page. */
@@ -267,7 +252,10 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
                 )
             }
         }
-        if (bars == 168.dp) Bars(colors)
+        if (bars == 168.dp) {
+            with(barsStage) { Bars(colors) }
+            SystemBars(colors.target.onSurface)
+        }
         if (tabsSheet) LibraryTabsSheet(tabs, at(pager.currentPage), {}, {}, {}, colors)
         sheet?.let { tab ->
             LibraryOptionsSheet(
@@ -344,42 +332,6 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
             }
         }
     }.flow
-}
-
-/** Stand-ins for the status bar, the mini player and the menu bar, where the approved picture has them. They get their new look in a later step. */
-@Composable
-internal fun BoxScope.Bars(colors: PageColors, clock: Color = colors.target.onSurface, title: String = "Borderline", picture: String = "s2") {
-    val scheme = colors.target
-    Text("9:41", color = clock, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.offset(32.dp, 17.dp))
-    Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 100.dp).fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp)).background(scheme.secondaryContainer)) {
-        SmartImage(cover(picture), null, Modifier.offset(10.dp, 10.dp).size(48.dp).clip(RoundedCornerShape(16.dp)))
-        Column(Modifier.padding(start = 70.dp, top = 12.dp)) {
-            Text(title, color = scheme.onSurface, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text("Tame Impala", color = scheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
-        }
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 62.dp).size(56.dp, 48.dp).background(colors.accent(), RoundedCornerShape(16.dp)), Alignment.Center) {
-            Icon(painterResource(R.drawable.player_pause_24), null, Modifier.size(26.dp), tint = scheme.onPrimary)
-        }
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(48.dp), Alignment.Center) {
-            Icon(painterResource(R.drawable.player_skip_next_24), null, Modifier.size(26.dp), tint = scheme.onSurface)
-        }
-    }
-    Row(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 26.dp).size(284.dp, 64.dp).background(scheme.secondaryContainer, RoundedCornerShape(32.dp)), verticalAlignment = Alignment.CenterVertically) {
-        MenuItem("Home", R.drawable.rounded_home_24, scheme.onSecondaryContainer, Modifier.width(142.dp))
-        MenuItem("Library", R.drawable.rounded_library_music_24, scheme.onPrimary, Modifier.padding(vertical = 6.dp).width(136.dp).fillMaxHeight().background(colors.accent(), RoundedCornerShape(26.dp)))
-    }
-    Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 26.dp).size(64.dp).background(scheme.secondaryContainer, RoundedCornerShape(32.dp)), Alignment.Center) {
-        Icon(painterResource(R.drawable.rounded_search_24), null, Modifier.size(26.dp), tint = scheme.onSecondaryContainer)
-    }
-    Box(Modifier.align(Alignment.BottomCenter).offset(y = (-8).dp).size(138.dp, 5.dp).background(scheme.onSurface, RoundedCornerShape(3.dp)))
-}
-
-@Composable
-private fun MenuItem(name: String, icon: Int, ink: Color, modifier: Modifier) {
-    Row(modifier, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = ink)
-        Text(name, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    }
 }
 
 internal val AllTabs = listOf(LibraryTabId.SONGS, LibraryTabId.ALBUMS, LibraryTabId.ARTISTS, LibraryTabId.PLAYLISTS, LibraryTabId.LIKED, LibraryTabId.FOLDERS)

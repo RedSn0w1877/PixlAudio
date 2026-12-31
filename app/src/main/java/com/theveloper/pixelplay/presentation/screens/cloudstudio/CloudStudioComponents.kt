@@ -67,10 +67,10 @@ import com.theveloper.pixelplay.data.cloudstudio.CloudCheck
 import com.theveloper.pixelplay.data.cloudstudio.CloudJobState
 import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
 import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import com.theveloper.pixelplay.presentation.components.WithCollapsingHeader
 import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
 import com.theveloper.pixelplay.presentation.components.rememberCollapsingHeaderContentPadding
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 import com.theveloper.pixelplay.presentation.viewmodel.CloudStudioViewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -131,7 +131,7 @@ internal fun CloudScreenScaffold(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = rememberCollapsingHeaderContentPadding(
-                height = headerHeight, extraTop = 8.dp, bottom = MiniPlayerHeight + 36.dp
+                height = headerHeight, extraTop = 8.dp, bottom = roomUnderBothBars()
             ),
             content = content,
         )

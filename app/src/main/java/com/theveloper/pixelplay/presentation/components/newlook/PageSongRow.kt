@@ -193,7 +193,7 @@ internal fun PageSongRow(
     SongCover(coverUri, RowCoverSize, RowCoverShape, chosen, colors, chosenNumber)
 }
 
-/** Three bars that move while there is sound, and while the page they are on is seen. */
+/** Three bars that move while there is sound, and while the page they are on is seen. At rest they are short. */
 @Composable
 internal fun PlayingBars(moving: Boolean, ink: ColorProducer, modifier: Modifier = Modifier) {
     // Three bars of 4, 4 apart: 20 wide. The icon draws them from its left edge and keeps 8 free.
@@ -205,6 +205,8 @@ internal fun PlayingBars(moving: Boolean, ink: ColorProducer, modifier: Modifier
         minHeightFraction = 0.4f,
         maxHeightFraction = 0.95f,
         gapFraction = 1f,
+        // A row has its menu right beside them.
+        restsAsBars = true,
     )
 }
 

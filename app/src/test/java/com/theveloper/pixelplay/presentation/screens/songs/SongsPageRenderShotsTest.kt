@@ -84,7 +84,7 @@ class SongsPageRenderShotsTest {
 
     private fun scrolledAlbum(name: String, dark: Boolean) {
         stage.playing = PlaybackRowState("al-currents-3", true)
-        stage.inBar = "The Moment" to "al-currents"
+        stage.barsStage.song = queueSong("al-currents", "The Moment", "Tame Impala")
         stage.clockOverCover = false
         stage.show(Currents, CurrentsSongs)
         show { stage.AlbumPage(dark) }
@@ -106,7 +106,7 @@ class SongsPageRenderShotsTest {
 
     private fun scrolledPlaylist(name: String, dark: Boolean) {
         stage.playing = PlaybackRowState("l-g4", true)
-        stage.inBar = "BIRDS OF A FEATHER" to "l-g4"
+        stage.barsStage.song = queueSong("l-g4", "BIRDS OF A FEATHER", "Billie Eilish")
         stage.clockOverCover = false
         stage.show(Summer, SummerSongs)
         show { stage.PlaylistPage(dark, picture = Summer.coverImageUri) }
@@ -325,16 +325,10 @@ class SongsPageRenderShotsTest {
     }
 
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")
-    fun `tablet`() {
-        stage.bars = 120.dp
-        playlist("tablet-light", false)
-    }
+    fun `tablet`() = playlist("tablet-light", false)
 
     @Test @Config(qualifiers = "de-w360dp-h640dp-xxhdpi")
-    fun `small and German`() {
-        stage.bars = 150.dp
-        album("small-german-dark", true, Igor.copy(title = "Hit Me Hard and Soft"), IgorSongs)
-    }
+    fun `small and German`() = album("small-german-dark", true, Igor.copy(title = "Hit Me Hard and Soft"), IgorSongs)
 
     @Test @Config(fontScale = 1.6f)
     fun `large text`() = album("large-text-light", false)

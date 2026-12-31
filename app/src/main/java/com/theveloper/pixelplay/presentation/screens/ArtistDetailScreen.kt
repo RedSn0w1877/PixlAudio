@@ -86,6 +86,7 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.AdaptiveClickableSurface
 import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
 import com.theveloper.pixelplay.presentation.components.ExpressiveScrollBar
+import com.theveloper.pixelplay.presentation.components.MiniPlayerBottomSpacer
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import com.theveloper.pixelplay.presentation.components.PlaylistBottomSheet
 import com.theveloper.pixelplay.presentation.components.ScreenLayer
@@ -394,7 +395,7 @@ fun ArtistDetailScreen(
                                 start = 16.dp,
                                 end = if (showScrollBar) 24.dp else 16.dp,
                                 // The nav pills stay on this page, the mini player above them.
-                                bottom = bottomBarHeightDp + MiniPlayerHeight + 8.dp
+                                bottom = bottomBarHeightDp + MiniPlayerBottomSpacer + MiniPlayerHeight + 8.dp
                             )
                         ) {
                             // Lo más escuchado va antes que los discos: al abrir un artista lo
@@ -615,7 +616,7 @@ fun ArtistDetailScreen(
                                     .align(Alignment.CenterEnd)
                                     .padding(
                                         top = minTopBarHeight + 12.dp,
-                                        bottom = bottomBarHeightDp + MiniPlayerHeight + 8.dp
+                                        bottom = bottomBarHeightDp + MiniPlayerBottomSpacer + MiniPlayerHeight + 8.dp
                                     )
                             )
                         }

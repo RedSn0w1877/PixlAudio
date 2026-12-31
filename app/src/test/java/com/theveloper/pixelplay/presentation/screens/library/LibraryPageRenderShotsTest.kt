@@ -66,6 +66,7 @@ class LibraryPageRenderShotsTest {
     @Test fun `the five tabs of the app, light`() = still("five-tabs-light", false, 3) { tabs = AllTabs - LibraryTabId.FOLDERS }
 
     @Test fun `a song plays, dark`() = still("songs-playing-dark", true, 0) { playing = PlaybackRowState("l-n2", true) }
+    @Test fun `the song is paused, dark`() = still("songs-paused-dark", true, 0) { playing = PlaybackRowState("l-n2", false); barsStage.playing = false }
     @Test fun `a song plays, light`() = still("songs-playing-light", false, 0) { playing = PlaybackRowState("l-n2", true) }
 
     @Test fun `albums as a list, dark`() = still("albums-list-dark", true, 1) { albumsAsList = true }
@@ -135,7 +136,7 @@ class LibraryPageRenderShotsTest {
     private val Landscape = PaddingValues(top = 24.dp, bottom = 24.dp)
 
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")
-    fun `tablet`() = still("tablet-light", false, 3) { bars = 120.dp }
+    fun `tablet`() = still("tablet-light", false, 3)
 
     @Test @Config(qualifiers = "de-w360dp-h780dp-xxhdpi")
     fun `narrow and German`() = still("german-dark", true, 4) { tabs = AllTabs - LibraryTabId.FOLDERS }

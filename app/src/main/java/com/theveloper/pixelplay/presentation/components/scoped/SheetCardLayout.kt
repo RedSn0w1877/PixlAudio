@@ -1,6 +1,8 @@
 package com.theveloper.pixelplay.presentation.components.scoped
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 
@@ -60,3 +62,9 @@ internal fun Modifier.playerCardPage(
         placeable.placeRelative(if (whole) -SheetCardLayout.gap(start) else 0, 0)
     }
 }
+
+/**
+ * What fills the card behind its content. The mini player wears the [page] it stands on, the open player
+ * its [song]: it passes from one to the other while the mini player's words fade out.
+ */
+internal fun playerCardColor(expansion: Float, page: Color, song: Color): Color = lerp(page, song, (expansion * 2f).coerceIn(0f, 1f))

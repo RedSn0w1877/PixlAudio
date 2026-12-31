@@ -100,7 +100,6 @@ import com.theveloper.pixelplay.presentation.components.HomeStationShelf
 import com.theveloper.pixelplay.presentation.components.HomeQuickAction
 import com.theveloper.pixelplay.presentation.components.HomeQuickActionsRow
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.navBarEdgeInset
 import com.theveloper.pixelplay.presentation.components.RecentlyAddedSection
 import com.theveloper.pixelplay.presentation.components.RecentlyPlayedSection
 import com.theveloper.pixelplay.presentation.components.RecentlyPlayedSectionMinSongsToShow
@@ -999,7 +998,8 @@ fun SongListItemFavs(
                         .padding(start = 8.dp)
                         .size(width = 18.dp, height = 16.dp), // similar al tamaño del ícono
                     color = colors.primary,
-                    isPlaying = isPlaying  // o conectalo a tu estado real de reproducción
+                    isPlaying = isPlaying,
+                    restsAsBars = true
                 )
             }
         }

@@ -66,6 +66,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.theveloper.pixelplay.data.diagnostics.AdvancedPerformanceDiagnostics
 import com.theveloper.pixelplay.data.preferences.sanitizeNavBarCornerRadius
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerAlbumNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerArtistNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetPredictiveBackHandler
@@ -73,6 +74,7 @@ import com.theveloper.pixelplay.presentation.components.scoped.QueueSheetRuntime
 import com.theveloper.pixelplay.presentation.components.scoped.SheetMotionController
 import com.theveloper.pixelplay.presentation.components.scoped.miniPlayerDismissHorizontalGesture
 import com.theveloper.pixelplay.presentation.components.scoped.playerCard
+import com.theveloper.pixelplay.presentation.components.scoped.playerCardColor
 import com.theveloper.pixelplay.presentation.components.scoped.playerCardPage
 import com.theveloper.pixelplay.presentation.components.scoped.playerSheetVerticalDragGesture
 import com.theveloper.pixelplay.presentation.components.scoped.rememberFullPlayerCompositionPolicy
@@ -119,7 +121,7 @@ private data class PlayerUiSheetSliceV2(
  */
 @androidx.annotation.OptIn(UnstableApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UnifiedPlayerSheetV2(
+internal fun UnifiedPlayerSheetV2(
     playerViewModel: PlayerViewModel,
     /**
      * The mini player's resting Y. It follows the nav bar's show/hide animation frame by frame,
@@ -128,7 +130,9 @@ fun UnifiedPlayerSheetV2(
      */
     sheetCollapsedTargetYProvider: () -> Float,
     containerHeight: Dp,
-    collapsedStateHorizontalPadding: Dp = 12.dp,
+    /** Those of the page the mini player stands on. */
+    barColors: PageColors,
+    collapsedStateHorizontalPadding: Dp = NavPillSideMargin,
     navController: NavHostController,
     hideMiniPlayer: Boolean = false,
     isNavBarHidden: Boolean = false
@@ -597,29 +601,16 @@ fun UnifiedPlayerSheetV2(
     val lyricsTargetSchemeState = sheetThemeState.lyricsTargetSchemeState
     val isPreparingPlayback = sheetThemeState.isPreparingPlayback
     val miniAppearProgress = sheetThemeState.miniAppearProgress
-    val playerAreaBackgroundProvider = remember(albumSchemeState) {
-        { albumSchemeState.value.primaryContainer }
-    }
-
-    // Elevation is only visible in the mini/collapsed state (expansion < 0.18).
-    // miniAppearProgress fades the shadow in during the initial song-appear animation.
-    val isDragging = sheetBackAndDragState.isDragging
-    // Read in the card's layer only: it animates with the mini-player appear (and crosses
-    // thresholds during drags), so reading it here would recompose the whole sheet per frame.
-    val visualCardShadowElevationState = remember(showQueueSheet, miniAppearProgress, isDragging) {
-        derivedStateOf {
-            if (
-                showQueueSheet ||
-                isDragging ||
-                playerContentExpansionFraction.isRunning ||
-                playerContentExpansionFraction.value > 0.18f
-            ) {
-                0.dp
-            } else {
-                (3f * miniAppearProgress.value).dp
-            }
+    val playerAreaBackgroundProvider = remember(albumSchemeState, barColors, playerContentExpansionFraction) {
+        {
+            val expansion = playerContentExpansionFraction.value
+            // The song's colours fade with every skip: at rest the mini player must not hear of it.
+            if (expansion <= 0f) barColors.box()
+            else playerCardColor(expansion, barColors.box(), albumSchemeState.value.primaryContainer)
         }
     }
+
+    val isDragging = sheetBackAndDragState.isDragging
 
     // Mini player press source.
     val miniPressSource = remember { MutableInteractionSource() }
@@ -742,15 +733,6 @@ fun UnifiedPlayerSheetV2(
                                 startPx = currentHorizontalPaddingStartPxProvider,
                                 endPx = currentHorizontalPaddingEndPxProvider
                             )
-                            // Modifier.shadow's layer, with the elevation read at draw time
-                            // (0 renders nothing). The layer is always present, so the chain
-                            // never restructures when the elevation crosses 0 during
-                            // expand/collapse or right after play/pause.
-                            .graphicsLayer {
-                                shadowElevation = visualCardShadowElevationState.value.toPx()
-                                shape = sheetInteractionState.playerShadowShape
-                                clip = false
-                            }
                     val cardInnerModifier = Modifier
                             .clip(sheetInteractionState.playerShadowShape)
                             // The real content at its full size, cut by the card around it.
@@ -815,6 +797,7 @@ fun UnifiedPlayerSheetV2(
                         androidx.compose.runtime.CompositionLocalProvider(LocalMiniArtDrag provides miniArtDrag) {
                         UnifiedPlayerMiniAndFullLayers(
                             fieldStates = playerFieldStates,
+                            barColors = barColors,
                             albumSchemeState = albumSchemeState,
                             targetSchemeState = targetSchemeState,
                             lyricsSchemeState = lyricsSchemeState,

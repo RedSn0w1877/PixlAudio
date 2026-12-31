@@ -47,10 +47,10 @@ import androidx.core.app.ShareCompat
 import androidx.core.content.FileProvider
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.diagnostics.DiagnosticsLog
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 
 /**
  * Settings > About > Diagnostics: build identity, last process exits, the tail of the redacted log,
@@ -206,7 +206,7 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
                 ) { Text(stringResource(R.string.diagnostics_action_clear)) }
             }
 
-            Spacer(modifier = Modifier.height(MiniPlayerHeight + contentPadding.calculateBottomPadding() + 16.dp))
+            Spacer(modifier = Modifier.height(roomUnderBothBars()))
         }
     }
 }

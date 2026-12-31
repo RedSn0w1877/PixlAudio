@@ -23,6 +23,7 @@ import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
 import com.theveloper.pixelplay.ui.theme.rememberReduceMotion
 import com.theveloper.pixelplay.ui.theme.withPlainAccent
+import kotlinx.coroutines.delay
 
 /** A page that wears one cover: its ground, and the colours of everything that stands on it. */
 @Stable
@@ -33,7 +34,7 @@ internal class CoverPage(val colors: PageColors, val ground: PageGround)
 private class WornCover(val uri: String?, val schemes: ColorSchemePair?)
 
 /** This long after a page was opened it is still sliding in: its colours may simply be there. */
-private const val OPENING_NANOS = 450_000_000L
+internal const val OPENING_NANOS = 450_000_000L
 
 /**
  * The page follows [coverUri]: another cover fades in as soon as its colours are made, ground and buttons
@@ -78,6 +79,13 @@ internal fun rememberCoverPage(
         change = change,
     )
     val colors = rememberPageColors(scheme, dark)
+    // The bars wait for the colours of a page that opens, but not for a cover that cannot be had.
+    var opening by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(OPENING_NANOS / 1_000_000L)
+        opening = false
+    }
+    WornByBars(colors) { !colorful || worn.schemes != null || !opening }
     val look = remember(colors, colorful) { GroundLook(colorful, colors.dark, surface = { colors.scheme().surface }) }
     val ground = rememberPageGround(if (worn.schemes == null) null else worn.uri, look, change)
     return remember(colors, ground) { CoverPage(colors, ground) }

@@ -83,6 +83,7 @@ import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
 import com.theveloper.pixelplay.presentation.components.ExpressiveTopBarContent
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSettingsViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -167,7 +168,7 @@ fun DelimiterConfigScreen(
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = rememberCollapsingHeaderContentPadding(height = topBarHeight, extraTop = 8.dp, start = 16.dp, end = 16.dp, bottom = 100.dp),
+            contentPadding = rememberCollapsingHeaderContentPadding(height = topBarHeight, extraTop = 8.dp, start = 16.dp, end = 16.dp, bottom = roomUnderMiniPlayer()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Current Delimiters

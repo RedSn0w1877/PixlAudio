@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">블루투스</string>
     <string name="player_cd_local_playback">로컬 재생</string>
     <string name="player_connecting">연결 중…</string>
+    <string name="mini_player_preparing">재생 준비 중…</string>
+    <string name="mini_player_loading">오디오 불러오는 중…</string>
     <string name="player_cd_open_queue">대기열 열기</string>    
 
     <!-- CastBottomSheet -->

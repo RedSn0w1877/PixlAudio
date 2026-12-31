@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Lokal avspilling</string>
     <string name="player_connecting">Kobler til…</string>
+    <string name="mini_player_preparing">Forbereder avspilling…</string>
+    <string name="mini_player_loading">Laster inn lyd…</string>
     <string name="player_cd_open_queue">Åpne kø</string>    
 
     <!-- CastBottomSheet -->

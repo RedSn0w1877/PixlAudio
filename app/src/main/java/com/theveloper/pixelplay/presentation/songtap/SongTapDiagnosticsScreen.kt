@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.songtap.ble.DiagSnapshot
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 import com.theveloper.pixelplay.presentation.viewmodel.SongTapUiState
@@ -270,7 +271,7 @@ fun SongTapDiagnosticsScreen(
                 }) { Text(stringResource(if (copied) R.string.songtap_diag_copied else R.string.songtap_diag_copy)) }
                 OutlinedButton(onClick = { viewModel.diag.clear() }) { Text(stringResource(R.string.songtap_diag_clear)) }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(roomUnderMiniPlayer()))
         }
     }
 

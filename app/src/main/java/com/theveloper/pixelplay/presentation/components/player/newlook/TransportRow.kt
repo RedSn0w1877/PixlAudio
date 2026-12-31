@@ -275,7 +275,7 @@ private fun transportMeasurePolicy(
  * after a skip and before turning to "Play" by itself: a song that loads briefly must not flash it.
  */
 @Stable
-private class PlayGlyph(playing: Boolean, private val scope: CoroutineScope) {
+internal class PlayGlyph(playing: Boolean, private val scope: CoroutineScope) {
     var isPlaying by mutableStateOf(playing)
         private set
 
@@ -430,11 +430,11 @@ internal fun PressButton(
 }
 
 /** The threshold is small because the last bit of a push is several pixels wide. */
-private val PressSpring: SpringSpec<Float> =
+internal val PressSpring: SpringSpec<Float> =
     spring(PushRowMath.PRESS_DAMPING, PushRowMath.PRESS_STIFFNESS, visibilityThreshold = 0.002f)
 
 private val KickSpring: SpringSpec<Float> =
     spring(PushRowMath.KICK_DAMPING, PushRowMath.KICK_STIFFNESS, visibilityThreshold = 0.05f)
 
 /** Material's "fast effects" spring: icons cross over without any bounce. */
-private val GlyphSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 3800f)
+internal val GlyphSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 3800f)

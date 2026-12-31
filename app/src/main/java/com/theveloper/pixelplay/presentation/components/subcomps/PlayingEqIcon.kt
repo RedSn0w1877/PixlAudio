@@ -31,7 +31,8 @@ fun PlayingEqIcon(
     maxHeightFraction: Float = 1.0f,
     phaseDurationMillis: Int = 3600,
     wanderDurationMillis: Int = 12000,
-    gapFraction: Float = 0.30f
+    gapFraction: Float = 0.30f,
+    restsAsBars: Boolean = false,
 ) = PlayingEqIcon(
     ink = remember(color) { ColorProducer { color } },
     modifier = modifier,
@@ -42,12 +43,18 @@ fun PlayingEqIcon(
     phaseDurationMillis = phaseDurationMillis,
     wanderDurationMillis = wanderDurationMillis,
     gapFraction = gapFraction,
+    restsAsBars = restsAsBars,
 )
+
+/** The bars without sound, as shares of the height: short, and no two alike. */
+private val RestingBars = floatArrayOf(0.36f, 0.64f, 0.48f)
 
 /**
  * The bars rest where they are while their page cannot be seen ([LocalPageSeen]).
  *
  * @param ink read while drawing, so a colour that fades composes nothing.
+ * @param restsAsBars without sound they stay short bars. Else they shrink to three dots, which beside
+ *   the three dots of a menu look like a second menu.
  */
 @Composable
 internal fun PlayingEqIcon(
@@ -62,7 +69,8 @@ internal fun PlayingEqIcon(
     // lyrics sheet), this noticeably lowers screen-on CPU on weaker devices.
     phaseDurationMillis: Int = 3600,   // ciclo más lento
     wanderDurationMillis: Int = 12000, // patrón más largo
-    gapFraction: Float = 0.30f
+    gapFraction: Float = 0.30f,
+    restsAsBars: Boolean = false,
 ) {
     val fullRotation = (2f * PI).toFloat()
     val phaseAnim = remember { Animatable(0f) }
@@ -132,7 +140,7 @@ internal fun PlayingEqIcon(
             val barH = h * fracBars
 
             // Altura 「punto」 (círculo → alto = ancho)
-            val dotH = barW
+            val dotH = if (restsAsBars) h * RestingBars[i % RestingBars.size] else barW
 
             // Morph: puntito ⇄ barra (sin importar el frame)
             val blendedH = dotH + (barH - dotH) * activity

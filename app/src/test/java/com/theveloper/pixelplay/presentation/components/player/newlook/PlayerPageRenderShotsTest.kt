@@ -3,13 +3,10 @@ package com.theveloper.pixelplay.presentation.components.player.newlook
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,9 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
-import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
-import com.theveloper.pixelplay.presentation.components.MiniPlayerContentInternal
-import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import org.junit.Before
 import org.junit.Rule
@@ -200,35 +194,6 @@ class PlayerPageRenderShotsTest {
                 ) {
                     PlayerMenuModes(false, false, Player.REPEAT_MODE_OFF, {}, {})
                     PlayerMenuModes(true, false, Player.REPEAT_MODE_ONE, {}, {})
-                }
-            }
-        }
-        compose.waitForIdle()
-        capture(name)
-    }
-
-    @Test fun `mini player, dark`() = mini("mini-player-dark", dark = true)
-    @Test fun `mini player, light`() = mini("mini-player-light", dark = false)
-
-    /** The mini player of three songs, in the colours it takes from them. */
-    private fun mini(name: String, dark: Boolean) {
-        compose.setContent {
-            PixelPlayTheme(darkTheme = dark) {
-                Column(
-                    Modifier.width(390.dp).background(MaterialTheme.colorScheme.surface).testTag("player").padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    for (index in listOf(KILL_BILL, BORDERLINE, FEELS_LIKE)) {
-                        val scheme = SheetSchemes.of(covers.schemes(Songs[index]), dark, highContrastText = false).player
-                        CompositionLocalProvider(LocalMaterialTheme provides scheme) {
-                            Box(Modifier.background(scheme.primaryContainer, RoundedCornerShape(32.dp))) {
-                                MiniPlayerContentInternal(
-                                    song = Songs[index], isPlaying = true, isCastConnecting = false, isPreparingPlayback = false,
-                                    onPlayPause = { }, onPrevious = { }, onNext = { }, canScroll = false, progressProvider = { 0.39f },
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
