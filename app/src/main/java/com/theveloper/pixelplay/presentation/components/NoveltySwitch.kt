@@ -34,6 +34,7 @@ import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.brain.Novelty
 import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
 import com.theveloper.pixelplay.ui.theme.accentFill
+import com.theveloper.pixelplay.ui.theme.offFill
 
 /**
  * Familiar / Blend / Discover (docs/brain-spec.md, 8.3): how much of what the engine picks is new
@@ -91,12 +92,8 @@ private fun NoveltyStop(
     val motion = remember { MotionScheme.expressive() }
     val colorSpec = remember(motion) { motion.fastEffectsSpec<androidx.compose.ui.graphics.Color>() }
     val container = animateColorAsState(
-        // As the switches at the top of the queue: in light only a shade of the accent while off.
-        targetValue = when {
-            selected -> colors.accentFill
-            LocalPixelPlayDarkTheme.current -> colors.secondaryContainer
-            else -> colors.accentFill.copy(alpha = 0.13f)
-        },
+        // As the switches at the top of the queue.
+        targetValue = if (selected) colors.accentFill else colors.offFill(LocalPixelPlayDarkTheme.current),
         animationSpec = colorSpec,
         label = "noveltyContainer",
     )

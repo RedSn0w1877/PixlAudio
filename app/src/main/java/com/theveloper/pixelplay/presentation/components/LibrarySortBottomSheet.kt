@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.SortDirection
 import com.theveloper.pixelplay.data.model.SortOption
+import com.theveloper.pixelplay.presentation.components.newlook.SheetTitle
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
@@ -113,13 +114,7 @@ fun LibrarySortBottomSheet(
                 .selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = GoogleSansRounded,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 2.dp, top = 0.dp, bottom = 16.dp)
-            )
+            SheetTitle(title, Modifier.padding(start = 2.dp, bottom = 16.dp))
 
             // Cast to nullable list to handle potential runtime nulls, then filter
             @Suppress("UNCHECKED_CAST")

@@ -550,7 +550,7 @@ fun LibraryScreen(
     val colors = cover.colors
     val reduceMotion = rememberReduceMotion()
     val tabs = remember(tabTitles) { tabTitles.map { it.toLibraryTabIdOrNull() ?: LibraryTabId.SONGS } }
-    val slide = rememberPagerSlide(pagerState) { reduceMotion }
+    val slide = rememberPagerSlide(pagerState, tabs) { reduceMotion }
 
     val isLibraryContentEmpty by remember(playerViewModel) {
         combine(playerViewModel.songCountFlow, playerViewModel.albumsFlow, playerViewModel.artistsFlow) { songCount, albums, artists ->

@@ -44,7 +44,8 @@ internal fun PageGroundFill(ground: PageGround, modifier: Modifier = Modifier) =
  * under everything that must not fade.
  *
  * @param listTopPx where the list begins, from the top of the page. Read while drawing.
- * @param top how far a row fades in below that line.
+ * @param top how far below that line a row is all there. The first [ClearOfHead] of it stay empty, or a
+ *   row on its way out would stand right under the last words of the head.
  * @param bottom how far it fades out above the lower edge of the page, the system bar included.
  * @param gone the lowest part of that, where nothing of the list is left: behind buttons that float over
  *   the page. Without it the list runs out exactly at the edge of the page, the last bit quickly.
@@ -58,12 +59,13 @@ internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom
             val bottomStart = (size.height - bottom.toPx()).coerceAtLeast(topEnd)
             val length = (size.height - from).coerceAtLeast(1f)
             fun at(y: Float) = ((y - from) / length).coerceIn(0f, 1f)
+            val clearEnd = from + (topEnd - from).coerceAtMost(ClearOfHead.toPx())
             val goneFrom = if (gone == null) null else (size.height - gone.toPx()).coerceIn(bottomStart, size.height)
             GroundStrips(
                 mask = LinearGradient(
                     0f, from, 0f, from + length,
-                    intArrayOf(OPAQUE, 0, 0, if (goneFrom == null) (0.85f * 255f).toInt() shl 24 else OPAQUE, OPAQUE),
-                    floatArrayOf(0f, at(topEnd), at(bottomStart), at(goneFrom ?: (bottomStart + (size.height - bottomStart) * 0.62f)), 1f),
+                    intArrayOf(OPAQUE, OPAQUE, 0, 0, if (goneFrom == null) (0.85f * 255f).toInt() shl 24 else OPAQUE, OPAQUE),
+                    floatArrayOf(0f, at(clearEnd), at(topEnd), at(bottomStart), at(goneFrom ?: (bottomStart + (size.height - bottomStart) * 0.62f)), 1f),
                     Shader.TileMode.CLAMP,
                 ),
                 strips = listOf(
@@ -74,6 +76,8 @@ internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom
         }
     )
 }
+
+private val ClearOfHead = 7.dp
 
 /** The list ends this far above the mini player on, and is gone this far below its top. */
 private val FadeAboveBars = 26.dp

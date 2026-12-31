@@ -100,7 +100,7 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
     fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
         val song = queue.getOrNull(playing)
         PixelPlayTheme(darkTheme = dark) {
-            remember(queue) { order.follow(queue) }
+            remember(queue, playing) { order.follow(queue, playing.coerceAtMost(queue.lastIndex)) }
             val change = { PlayerGroundMath.Change.ROLL }
             val scheme = rememberPageScheme(
                 key = song?.albumArtUriString to dark,
@@ -113,7 +113,6 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
             Box(Modifier.fillMaxSize().testTag("queue")) {
                 QueuePage(
                     order = order,
-                    playing = playing.coerceAtMost(queue.lastIndex),
                     showPlayed = showPlayed,
                     head = QueueHead(source, (queue.size - playing - 1).coerceAtLeast(0), queue.isEmpty(), shuffle, false, repeat, timer, song != null),
                     moving = sounds,

@@ -133,6 +133,7 @@ import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementDia
 import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementUiModel
 import com.theveloper.pixelplay.presentation.components.UnifiedPlayerSheetV2
 import com.theveloper.pixelplay.presentation.components.calculatePlayerSheetCollapsedTargetY
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.components.sanitizeNavigationBarBottomInset
 import com.theveloper.pixelplay.presentation.navigation.AppNavigation
@@ -1117,6 +1118,10 @@ class MainActivity : ComponentActivity() {
                             { playerViewModel.playerContentExpansionFraction.value }
                         }
                         val blurEffectCache = remember { BlurEffectCache() }
+                        // As below: the page is drawn unless the open player covers all of it.
+                        val isPageSeen = remember(expansionFractionProvider) {
+                            derivedStateOf { expansionFractionProvider() * (1f - predictiveBackCollapseFraction) < 1f }
+                        }
 
                         // Main-root screens (the only ones that read this padding) always show
                         // the nav bar, so their bottom padding is the bar's height whether or
@@ -1164,15 +1169,17 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                         ) {
-                            AppNavigation(
-                                playerViewModel = playerViewModel,
-                                navController = navController,
-                                paddingValues = rootScreenPadding,
-                                initialLaunchTab = startupPrefs?.launchTab,
-                                userPreferencesRepository = userPreferencesRepository,
-                                onSearchBarActiveChange = { isSearchBarActive = it },
-                                onOpenSidebar = { scope.launch { drawerState.open() } }
-                            )
+                            CompositionLocalProvider(LocalPageSeen provides isPageSeen) {
+                                AppNavigation(
+                                    playerViewModel = playerViewModel,
+                                    navController = navController,
+                                    paddingValues = rootScreenPadding,
+                                    initialLaunchTab = startupPrefs?.launchTab,
+                                    userPreferencesRepository = userPreferencesRepository,
+                                    onSearchBarActiveChange = { isSearchBarActive = it },
+                                    onOpenSidebar = { scope.launch { drawerState.open() } }
+                                )
+                            }
                         }
 
                         val isExpandedOrExpanding by remember {

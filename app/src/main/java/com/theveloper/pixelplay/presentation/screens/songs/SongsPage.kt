@@ -41,6 +41,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageTopFade
 import com.theveloper.pixelplay.presentation.components.newlook.PageTopGap
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.listBottom
+import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShape
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerStatusBarIcons
 import kotlinx.coroutines.delay
 
@@ -65,8 +66,7 @@ private const val HEAD = "songs head"
  * the two ends are strips whose strength is read while drawing.
  *
  * @param bar what is being done with the songs: it takes the place of the buttons at the top, and stays.
- * @param insets the system bars and cutouts.
- * @param bars how much of the lower edge the menu bar and the mini player take, the system bar included.
+ * @param frame the system bars and cutouts, the menu bar and the mini player.
  * @param buttons a [com.theveloper.pixelplay.presentation.components.newlook.PlayButtons].
  * @param listModifier for whatever listens to the scrolling.
  * @param rows the songs; or what stands there in place of them.
@@ -76,8 +76,7 @@ internal fun SongsPage(
     head: SongsHead,
     cover: CoverPage,
     listState: LazyListState,
-    insets: PaddingValues,
-    bars: Dp,
+    frame: SongsPageFrame,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     listModifier: Modifier = Modifier,
@@ -89,12 +88,22 @@ internal fun SongsPage(
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val window = LocalWindowInfo.current.containerSize
+    val shape = rememberHeadShape()
+    val insets = frame.insets
+    val bars = frame.bars
     val top = insets.calculateTopPadding()
     val start = insets.calculateStartPadding(direction)
     val end = insets.calculateEndPadding(direction)
-    val sizes = remember(window, density.density, start, end) {
+    val sizes = remember(shape, window, density.density, start, end, top, frame.mostBars) {
         val width = window.width / density.density
-        SongsHeadMath.sizes(width, window.height / density.density, room = width - 2 * SongsHeadMath.SIDE - start.value - end.value)
+        SongsHeadMath.sizes(
+            shape = shape,
+            width = width,
+            height = window.height / density.density,
+            room = width - 2 * SongsHeadMath.SIDE - start.value - end.value,
+            top = top.value,
+            bars = frame.mostBars.value,
+        )
     }
     val finding = bar is SongsBar.Finding
     val gone = remember(listState, sizes, density.density, finding) {

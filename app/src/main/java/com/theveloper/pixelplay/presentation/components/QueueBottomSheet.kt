@@ -217,9 +217,9 @@ internal fun QueueBottomSheet(
     }
     val order = remember { QueueOrder() }
     // During composition on purpose: an effect would show the old rows for a frame.
-    remember(queue) {
+    remember(queue, playing) {
         Snapshot.withoutReadObservation {
-            order.follow(queue)
+            order.follow(queue, playing)
             selection.follow(order.rows)
         }
     }
@@ -296,7 +296,8 @@ internal fun QueueBottomSheet(
         onClear = { showClearQueueDialog = true },
         onRemoveChosen = {
             val rows = order.rows
-            val chosen = selection.rowsIn(rows)
+            // The playing song stays, as with "Clear": an empty queue closes the player, and Undo with it.
+            val chosen = selection.rowsIn(rows).filter { it != order.playing }
             onRemoveSongs(chosen.map { QueueSpot(it, rows.song(it).id) })
             chosen.map(rows::song).filter { it.id in engineQueueIds }.forEach { brainUi?.swiped?.invoke(it) }
             selection.stop()
@@ -315,7 +316,6 @@ internal fun QueueBottomSheet(
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     QueuePage(
         order = order,
-        playing = playing,
         showPlayed = showQueueHistory,
         head = QueueHead(
             source = currentQueueSourceName,

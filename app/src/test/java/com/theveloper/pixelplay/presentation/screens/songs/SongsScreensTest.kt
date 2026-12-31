@@ -2,6 +2,7 @@ package com.theveloper.pixelplay.presentation.screens.songs
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
@@ -12,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -34,6 +36,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
@@ -51,6 +54,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -126,6 +130,8 @@ class SongsScreensTest {
         album()
         assertEquals("Off", button("Favorite").state())
         button("Favorite").performClick()
+        // The library tells of the album again: every song knows now that it is liked.
+        stage.show(Currents, CurrentsSongs.map { it.copy(isFavorite = true) })
         compose.waitForIdle()
         assertEquals(CurrentsSongs.map { it.id }.toSet(), stage.favorites.value)
         assertEquals("On", button("Favorite").state())
@@ -133,6 +139,84 @@ class SongsScreensTest {
         compose.waitForIdle()
         assertEquals(before, stage.favorites.value)
         assertEquals("Off", button("Favorite").state())
+    }
+
+    @Test
+    fun `an album that was liked as a whole before loses all its hearts`() {
+        stage.favorites.value = CurrentsSongs.map { it.id }.toSet() + "another"
+        album()
+        assertEquals("On", button("Favorite").state())
+        button("Favorite").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("another"), stage.favorites.value)
+    }
+
+    // ---- Low windows
+
+    /** Nothing at the top of the page lies over something else, and Play is not behind the mini player. */
+    private fun everythingHasItsPlace(name: String) {
+        // With the mini player that a playing song brings.
+        stage.bars = 174.dp
+        stage.insets = PaddingValues(top = 24.dp, bottom = 16.dp)
+        stage.show(Currents.copy(title = name), CurrentsSongs)
+        compose.setContent { stage.AlbumPage(true) }
+        // The name is set on another thread: that takes real time, not the clock's.
+        repeat(10) {
+            Thread.sleep(50)
+            compose.waitForIdle()
+        }
+        val title = bounds(hasText(name) and isHeading())
+        val play = bounds(hasText("Play") and hasClickAction())
+        val density = compose.activity.resources.displayMetrics.density
+        val buttons = listOf("Back", "Download all songs", "More options").map { it to bounds(hasContentDescription(it) and hasClickAction()) }
+        for ((button, place) in buttons + ("Play" to play)) assertFalse("$button at $place, $name at $title", place.overlaps(title))
+        for ((button, place) in buttons) assertFalse("$button at $place, Play at $play", place.overlaps(play))
+        assertTrue("The clock ends at ${24 * density}, the name begins at ${title.top}", title.top >= 24 * density - 1f)
+        val free = compose.activity.resources.displayMetrics.heightPixels - 174 * density
+        assertTrue("Play ends at ${play.bottom} of $free", play.bottom <= free)
+    }
+
+    private fun bounds(what: SemanticsMatcher) = compose.onNode(what).fetchSemanticsNode().boundsInRoot
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi")
+    fun `on its side, a short name`() = everythingHasItsPlace("Currents")
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi")
+    fun `on its side, a name on two lines`() = everythingHasItsPlace("When We All Fall Asleep, Where Do We Go?")
+
+    /** Before Android 14 large text makes large letters larger too: twice 96 for each line. */
+    @Test @Config(sdk = [30], qualifiers = "w844dp-h390dp-land-xhdpi", fontScale = 2f)
+    fun `on its side with the largest text`() = everythingHasItsPlace("When We All Fall Asleep, Where Do We Go?")
+
+    @Test @Config(sdk = [30], qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 2f)
+    fun `on its side, a small phone with the largest text`() = everythingHasItsPlace("Hit Me Hard and Soft")
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xhdpi")
+    fun `on half of a screen`() = everythingHasItsPlace("When We All Fall Asleep, Where Do We Go?")
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi")
+    fun `on its side one song is there to see`() {
+        everythingHasItsPlace("Currents")
+        val free = compose.activity.resources.displayMetrics.run { heightPixels - 174 * density }
+        assertTrue(bounds(hasText("Let It Happen") and hasClickAction()).bottom <= free + 4 * compose.activity.resources.displayMetrics.density)
+        row("Nangs").performTouchInput { longClick() }
+        compose.waitForIdle()
+        // The name makes room for what is being done.
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        compose.onNode(hasText("Currents") and isHeading()).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h740dp-xhdpi", fontScale = 1.3f)
+    fun `the number of songs leaves the buttons beside it their place`() {
+        album()
+        compose.runOnUiThread { CurrentsSongs.take(12).forEach(stage.selection::toggleSelection) }
+        compose.waitForIdle()
+        compose.onNodeWithText("12 seleccionados").assertIsDisplayed()
+        for (words in listOf(R.string.common_select_all, R.string.library_selection_more_options, R.string.common_cancel)) {
+            button(compose.activity.getString(words)).assertIsDisplayed().assertIsBigEnough()
+        }
+        button(compose.activity.getString(R.string.common_cancel)).performClick()
+        assertEquals(0, stage.selection.selectedSongs.value.size)
     }
 
     @Test

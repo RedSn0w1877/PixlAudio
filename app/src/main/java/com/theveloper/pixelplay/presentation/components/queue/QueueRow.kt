@@ -62,7 +62,6 @@ internal class QueueRowTools(
     val colors: PageColors,
     val actions: QueueActions,
     val onAskBlocked: (Song, Long) -> Unit,
-    private val playingIndex: () -> Int,
 ) {
     /** Where the row stands by now. A row is not told: it would be composed again for every song that ends. */
     fun indexOf(key: Long): Int = order.rows.indexOf(key)
@@ -71,7 +70,7 @@ internal class QueueRowTools(
     fun step(key: Long, by: Int): Boolean {
         val from = indexOf(key)
         val to = from + by
-        if (from < 0 || to !in playingIndex() + 1 until order.rows.size) return false
+        if (from < 0 || to !in order.playing + 1 until order.rows.size) return false
         actions.onMove(from, to)
         return true
     }

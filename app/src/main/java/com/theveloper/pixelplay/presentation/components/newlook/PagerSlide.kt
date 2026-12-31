@@ -4,6 +4,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import com.theveloper.pixelplay.presentation.components.player.newlook.everyFrame
 import com.theveloper.pixelplay.presentation.components.redesign.SpringFollower
 import kotlin.math.abs
@@ -92,14 +94,40 @@ internal class PagerSlide(
 
     override fun letGo(index: Int) = goTo(index)
 
+    /**
+     * The tabs have another order, or others are shown. The pager takes its tab along to the new place
+     * by itself; the target from before is only a number and would now be another tab.
+     */
+    suspend fun tabsChanged() {
+        job?.cancel()
+        lead = Lead.PAGES
+        // The pager finds its tab when it is measured.
+        withFrameNanos { }
+        if (pager.currentPageOffsetFraction != 0f) pager.scrollToPage(pager.currentPage)
+    }
+
     private companion object {
         /** A thousandth of a page: less than a pixel. */
         const val PAGE_STEP = 0.0015f
     }
 }
 
+/** @param tabs what the pages of [pager] are, in their order. */
 @Composable
-internal fun rememberPagerSlide(pager: PagerState, reduceMotion: () -> Boolean): PagerSlide {
+internal fun rememberPagerSlide(pager: PagerState, tabs: List<Any>, reduceMotion: () -> Boolean): PagerSlide {
     val scope = rememberCoroutineScope()
-    return remember(pager, scope) { PagerSlide(pager, scope, reduceMotion) }
+    val slide = remember(pager, scope) { PagerSlide(pager, scope, reduceMotion) }
+    OnChange(tabs) { slide.tabsChanged() }
+    return slide
+}
+
+/** Runs [action] when [value] is another one than before, and not for the first one. */
+@Composable
+internal fun <T> OnChange(value: T, action: suspend () -> Unit) {
+    var before by remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (value == before) return@LaunchedEffect
+        before = value
+        action()
+    }
 }

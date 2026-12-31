@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
 import android.app.Application
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -100,8 +101,38 @@ class LibraryPageRenderShotsTest {
     @Test fun `no cover at all, light`() = still("no-cover-light", false, 0) { newestCover = null }
     @Test fun `another newest album, dark`() = still("blue-dark", true, 3) { newestCover = cover("l-g1") }
 
+    /** With a song that plays, as it is most of the time: the mini player takes its part of the low window. */
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
-    fun `on its side`() = still("landscape-dark", true, 1) { bars = 90.dp }
+    fun `on its side`() = still("landscape-dark", true, 1) { insets = Landscape }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, songs, light`() = still("landscape-songs-light", false, 0) { insets = Landscape }
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, dark`() = still("half-dark", true, 0) { insets = Landscape }
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, light`() = still("half-light", false, 3) { insets = Landscape }
+
+    /** Albums is tapped, then moved to the fourth place: the pill has to stand on it. */
+    @Test
+    fun `after the tabs got another order, dark`() {
+        val stage = LibraryPageStage()
+        show(stage, dark = true)
+        compose.onNodeWithTag("library").performTouchInput {
+            down(Offset(154.dp.toPx(), 148.dp.toPx()))
+            up()
+        }
+        compose.waitForIdle()
+        repeat(10) { compose.mainClock.advanceTimeBy(100) }
+        stage.tabs = listOf(LibraryTabId.SONGS, LibraryTabId.ARTISTS, LibraryTabId.PLAYLISTS, LibraryTabId.ALBUMS, LibraryTabId.LIKED, LibraryTabId.FOLDERS)
+        // The clock stands still, but the change must get around.
+        compose.waitForIdle()
+        repeat(4) { compose.mainClock.advanceTimeBy(100) }
+        capture("reordered-dark")
+    }
+
+    private val Landscape = PaddingValues(top = 24.dp, bottom = 24.dp)
 
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")
     fun `tablet`() = still("tablet-light", false, 3) { bars = 120.dp }

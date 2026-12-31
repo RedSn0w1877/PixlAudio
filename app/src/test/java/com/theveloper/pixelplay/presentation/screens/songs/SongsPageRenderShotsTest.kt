@@ -259,11 +259,69 @@ class SongsPageRenderShotsTest {
 
     // ---- Other windows
 
+    /** With a song that plays, as it is most of the time: the mini player takes its part of the low window. */
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
-    fun `on its side`() {
-        stage.bars = 90.dp
-        stage.insets = PaddingValues(top = 24.dp, bottom = 16.dp, start = 40.dp)
-        album("landscape-dark", true)
+    fun `on its side, dark`() = onItsSide("landscape-dark", true, Currents, CurrentsSongs)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, light`() = onItsSide("landscape-light", false, Igor, IgorSongs)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, a long name, light`() = onItsSide("landscape-two-lines-light", false, Currents.copy(title = "When We All Fall Asleep, Where Do We Go?", artist = "Billie Eilish", year = 2019), CurrentsSongs)
+
+    /** Before Android 14 the largest text makes these letters twice as large too. */
+    @Test @Config(sdk = [30], qualifiers = "w844dp-h390dp-land-xxhdpi", fontScale = 2f)
+    fun `on its side, the largest text, Android 11, dark`() = onItsSide("landscape-largest-text-dark", true, Currents.copy(title = "When We All Fall Asleep, Where Do We Go?", artist = "Billie Eilish", year = 2019), CurrentsSongs)
+
+    @Test @Config(qualifiers = "w640dp-h360dp-land-xxhdpi")
+    fun `on its side, a small phone, dark`() = onItsSide("landscape-small-dark", true, Igor.copy(title = "Hit Me Hard and Soft", artist = "Billie Eilish"), IgorSongs)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, choosing, dark`() {
+        stage.insets = OnItsSide
+        stage.show(Currents, CurrentsSongs)
+        show { stage.AlbumPage(true) }
+        compose.runOnUiThread { stage.selection.toggleSelection(CurrentsSongs[0]) }
+        settle()
+        capture("landscape-choosing-dark")
+    }
+
+    private fun onItsSide(name: String, dark: Boolean, album: Album, songs: List<Song>) {
+        stage.insets = OnItsSide
+        album(name, dark, album, songs)
+    }
+
+    private val OnItsSide = PaddingValues(top = 24.dp, bottom = 24.dp, start = 40.dp)
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, dark`() = half("half-dark", true)
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, light`() = half("half-light", false)
+
+    private fun half(name: String, dark: Boolean) {
+        stage.insets = PaddingValues(top = 24.dp, bottom = 24.dp)
+        album(name, dark)
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h740dp-xxhdpi", fontScale = 1.3f)
+    fun `choosing in Spanish, large text, dark`() {
+        stage.show(Currents, CurrentsSongs)
+        show { stage.AlbumPage(true) }
+        compose.runOnUiThread { CurrentsSongs.take(12).forEach(stage.selection::toggleSelection) }
+        settle()
+        capture("choosing-spanish-dark")
+    }
+
+    /** Playboi Carti is on one song: he is named there, and the album's own artist nowhere. */
+    @Test
+    fun `other artists on an album, light`() {
+        val songs = IgorSongs.mapIndexed { i, song -> if (i == 1) song.copy(artist = "Tyler, The Creator, Playboi Carti") else song }
+        stage.show(Igor, songs)
+        stage.clockOverCover = false
+        show { stage.AlbumPage(false) }
+        scrollBy(360)
+        capture("guests-light")
     }
 
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")

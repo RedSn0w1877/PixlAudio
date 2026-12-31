@@ -54,14 +54,8 @@ class QueueUndoStateHolder @Inject constructor() {
         if (removed.isEmpty()) return
         removed.sortBy { it.index }
 
-        // From the end, so the places before stay right, and neighbours in one go: each call is a message to the player.
-        var last = removed.lastIndex
-        while (last >= 0) {
-            var first = last
-            while (first > 0 && removed[first - 1].index == removed[first].index - 1) first--
-            controller.removeMediaItems(removed[first].index, removed[last].index + 1)
-            last = first - 1
-        }
+        // From the end, so the places before stay right.
+        for (run in removed.runs().asReversed()) controller.removeMediaItems(run.first().index, run.last().index + 1)
 
         updateUiState { it.copy(showQueueItemUndoBar = true, removedQueueSongs = removed.toImmutableList()) }
 
@@ -69,6 +63,16 @@ class QueueUndoStateHolder @Inject constructor() {
         queueItemUndoTimerJob = scope.launch {
             delay(4000L)
             if (getUiState().showQueueItemUndoBar) updateUiState(::withoutUndo)
+        }
+    }
+
+    /** Neighbours belong together: each call is a message to the player, and with one per song it would get thousands. */
+    private fun List<RemovedQueueSong>.runs(): List<List<RemovedQueueSong>> = buildList {
+        var from = 0
+        for (i in 1..this@runs.size) {
+            if (i < this@runs.size && this@runs[i].index == this@runs[i - 1].index + 1) continue
+            add(this@runs.subList(from, i))
+            from = i
         }
     }
 
@@ -87,8 +91,8 @@ class QueueUndoStateHolder @Inject constructor() {
 
         // Lowest place first: then each one lands exactly where it was.
         mediaController?.let { controller ->
-            for (item in removed) {
-                controller.addMediaItem(item.index.coerceAtMost(controller.mediaItemCount), MediaItemBuilder.build(item.song))
+            for (run in removed.runs()) {
+                controller.addMediaItems(run.first().index.coerceAtMost(controller.mediaItemCount), run.map { MediaItemBuilder.build(it.song) })
             }
         }
 

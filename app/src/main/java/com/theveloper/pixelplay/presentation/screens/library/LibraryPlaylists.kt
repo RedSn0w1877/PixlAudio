@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import android.util.LruCache
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -56,6 +57,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.RowPicture
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.TileGap
 import com.theveloper.pixelplay.presentation.components.newlook.countText
+import com.theveloper.pixelplay.presentation.components.newlook.emptyPlace
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverBox
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSwitchShare
 import com.theveloper.pixelplay.presentation.components.playlistFastScrollLabel
@@ -65,7 +67,9 @@ import com.theveloper.pixelplay.presentation.screens.getIconByName
 import com.theveloper.pixelplay.ui.theme.CoverBox
 import com.theveloper.pixelplay.utils.resolvePlaylistCoverContentColor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -156,8 +160,8 @@ private fun BoxScope.PlaylistTiles(
         items(playlists, key = { it.id }, contentType = { "playlist" }) { playlist ->
             val chosen = choice.of(playlist.id)
             val own = playlist.ownBox(colors)
-            val songs = if (own != null || playlist.coverImageUri != null) emptyList() else playlistSongs(playlist, songsOf)
-            val picture = playlist.coverImageUri ?: songs?.firstCover()
+            val shown = playlistPicture(playlist, songsOf)
+            val picture = shown?.uri
             PictureTile(
                 name = playlist.name,
                 pictureUri = picture,
@@ -170,7 +174,7 @@ private fun BoxScope.PlaylistTiles(
                 chosenNumber = choice.numberOf(playlist.id),
                 glyph = { ink ->
                     // Empty while its first songs are still being read: a sign would only flash.
-                    if (songs != null) PlaylistSign(playlist, ink)
+                    if (shown != null) PlaylistSign(playlist, ink)
                 },
             )
         }
@@ -247,7 +251,8 @@ private fun BoxScope.PlaylistRows(
         }
         items(rows, key = { it.id }, contentType = { "playlist" }) { playlist ->
             val chosen = choice.of(playlist.id)
-            val picture = playlist.coverImageUri ?: if (playlist.coverColorArgb != null) null else playlistSongs(playlist, songsOf)?.firstCover()
+            val shown = playlistPicture(playlist, songsOf)
+            val picture = shown?.uri
             ReorderableItem(reorder, key = playlist.id, enabled = chosen == null) { carried ->
                 PageRow(
                     title = playlist.name,
@@ -283,7 +288,8 @@ private fun BoxScope.PlaylistRows(
                     },
                 ) {
                     Box(Modifier.size(RowCoverSize)) {
-                        PlaylistPicture(playlist, picture, colors)
+                        if (shown != null) PlaylistPicture(playlist, picture, colors)
+                        else Box(Modifier.fillMaxSize().emptyPlace(RowCoverShape, colors))
                         if (chosen != null) ChosenMark(chosen, choice.numberOf(playlist.id), RowCoverShape, colors)
                     }
                 }
@@ -343,11 +349,31 @@ private fun PlaylistSign(playlist: Playlist, ink: ColorProducer) {
     else Icon(painterResource(R.drawable.player_queue_music_24), tint = ink, contentDescription = null, modifier = modifier)
 }
 
-/** The first few songs, for the picture of a playlist. Null while they are being read. */
+/** The picture that stands for a playlist, or that it has none. */
+@Immutable
+internal data class PlaylistFace(val uri: String?)
+
+/**
+ * The faces of the playlists that were on screen last. Reading one takes a moment, and in that moment a
+ * tile that scrolls in or comes back would stand there without its picture and in another colour.
+ */
+internal object PlaylistFaces {
+    private val faces = LruCache<String, PlaylistFace>(300)
+
+    fun of(playlistId: String): PlaylistFace? = faces.get(playlistId)
+    fun put(playlistId: String, face: PlaylistFace) {
+        faces.put(playlistId, face)
+    }
+}
+
+/** The cover its owner gave it, or the one of its first songs. Null while these are being read for the first time. */
 @Composable
-private fun playlistSongs(playlist: Playlist, songsOf: (List<String>) -> Flow<List<Song>>): List<Song>? {
+private fun playlistPicture(playlist: Playlist, songsOf: (List<String>) -> Flow<List<Song>>): PlaylistFace? {
     val ids = remember(playlist.songIds) { playlist.songIds.take(4) }
-    if (ids.isEmpty()) return emptyList()
-    val songs by remember(ids, songsOf) { songsOf(ids).map<_, List<Song>?> { it } }.collectAsStateWithLifecycle(null)
-    return songs
+    if (playlist.coverImageUri != null || playlist.coverColorArgb != null || ids.isEmpty()) return PlaylistFace(playlist.coverImageUri)
+    val faces = remember(playlist.id, ids, songsOf) {
+        songsOf(ids).map { songs -> PlaylistFace(songs.firstCover()) }.distinctUntilChanged().onEach { PlaylistFaces.put(playlist.id, it) }
+    }
+    val face by faces.collectAsStateWithLifecycle(remember(playlist.id) { PlaylistFaces.of(playlist.id) })
+    return face
 }

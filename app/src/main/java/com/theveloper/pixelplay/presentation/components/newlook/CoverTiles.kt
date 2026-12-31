@@ -24,10 +24,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -144,8 +147,13 @@ internal fun PictureTile(
     glyph: (@Composable (ColorProducer) -> Unit)? = null,
 ) {
     val target = colors.target
-    val fill = animateColorAsState(box?.fill ?: target.secondaryContainer, spring(stiffness = 300f), label = "tile")
-    val inkColor = box?.ink ?: target.onSecondaryContainer
+    // While the colours of another picture are being made it keeps the ones it has.
+    val last = remember { mutableStateOf<CoverBox?>(null) }
+    val worn = box ?: if (pictureUri == null) null else Snapshot.withoutReadObservation { last.value }
+    SideEffect { last.value = worn }
+    // The first colours it gets are there at once: fading in from the page's, every tile would flash.
+    val fill = key(worn == null) { animateColorAsState(worn?.fill ?: target.secondaryContainer, spring(stiffness = 300f), label = "tile") }
+    val inkColor = worn?.ink ?: target.onSecondaryContainer
     val ink = remember(inkColor) { ColorProducer { inkColor } }
     val alignment = remember(bias) { BiasAlignment(0f, bias) }
     Box(

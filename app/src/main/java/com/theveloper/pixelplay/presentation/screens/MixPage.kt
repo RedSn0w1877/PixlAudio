@@ -102,8 +102,7 @@ internal fun MixPage(
         ),
         cover = cover,
         listState = rememberAppListState(),
-        insets = frame.insets,
-        bars = frame.bars,
+        frame = frame,
         onBack = { nav.popBackStack() },
         bar = bar,
         // Saving stands beside "Play", unless mixing anew does.

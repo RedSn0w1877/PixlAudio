@@ -16,34 +16,34 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.data.model.LibraryTabId
 import com.theveloper.pixelplay.presentation.components.motion.LocalStaggers
 import com.theveloper.pixelplay.presentation.components.newlook.CoverPage
+import com.theveloper.pixelplay.presentation.components.newlook.HeadShape
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import com.theveloper.pixelplay.presentation.components.newlook.PageEdgesOverBars
 import com.theveloper.pixelplay.presentation.components.newlook.PageGroundFill
 import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.listBottom
+import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShape
+import kotlin.math.abs
 
 /** Between the head and the first row. A scrolled row fades out in here. */
 internal val LibraryTopFade = 18.dp
 
 /** Tiles stand a little further in than rows, whose own padding brings their covers to the same line. */
 internal val LibraryTileSide = 24.dp
-
-/** Under this height name, slider and buttons share one line. */
-private val LowWindow = 480.dp
 
 /** The places of what a page of the library shows: rows run to the page's side, tiles stand further in. */
 @Immutable
@@ -89,8 +89,7 @@ internal fun LibraryPage(
 ) {
     val colors = cover.colors
     val direction = LocalLayoutDirection.current
-    val density = LocalDensity.current
-    val low = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < LowWindow
+    val shape = rememberHeadShape()
     val start = insets.calculateStartPadding(direction)
     val end = insets.calculateEndPadding(direction)
     var listTop by remember { mutableIntStateOf(0) }
@@ -115,15 +114,11 @@ internal fun LibraryPage(
                     .onSizeChanged { listTop = it.height }
                     .padding(start = start, top = insets.calculateTopPadding(), end = end)
             ) {
-                LibraryHeader(chosen, colors, actions, beside, slider = if (low) slider else null)
-                if (!low && slider != null) {
-                    Spacer(Modifier.height(20.dp))
-                    slider(Modifier.padding(horizontal = PageSide))
-                } else if (slider == null) {
-                    Spacer(Modifier.height(if (low) 8.dp else 20.dp))
-                    compactTabs()
-                }
-                Spacer(Modifier.height(if (low) 8.dp else 14.dp))
+                val inLine = shape == HeadShape.LINE
+                LibraryHeader(chosen, colors, actions, beside, slider = if (inLine) slider else null)
+                if (slider == null || !inLine) Spacer(Modifier.height(if (shape == HeadShape.TALL) 20.dp else 8.dp))
+                if (slider == null) compactTabs() else if (!inLine) slider(Modifier.padding(horizontal = PageSide))
+                Spacer(Modifier.height(if (shape == HeadShape.TALL) 14.dp else 8.dp))
                 LibraryInfo(tabs, pager, tabAt, lineOf, colors, actions)
                 news()
             }
@@ -145,6 +140,7 @@ private fun LibraryPages(
     page: @Composable (LibraryTabId, LibraryPadding) -> Unit,
 ) {
     val openedAt = remember(pager) { pager.currentPage }
+    val librarySeen = LocalPageSeen.current
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxSize(),
@@ -152,8 +148,11 @@ private fun LibraryPages(
         beyondViewportPageCount = 1,
         key = key,
     ) { index ->
+        val seen = remember(pager, librarySeen, index) {
+            derivedStateOf { librarySeen.value && abs(pager.currentPage + pager.currentPageOffsetFraction - index) < 1f }
+        }
         // Only the tab the library opens with builds up. The others are pulled in, complete.
-        CompositionLocalProvider(LocalStaggers provides (index == openedAt)) {
+        CompositionLocalProvider(LocalStaggers provides (index == openedAt), LocalPageSeen provides seen) {
             tabs.getOrNull(tabAt(index))?.let { page(it, padding) }
         }
     }

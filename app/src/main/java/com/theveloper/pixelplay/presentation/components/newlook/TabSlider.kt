@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -138,12 +139,14 @@ internal fun TabSlider(
     // The two ends, for drawing. Written by the frame loop only.
     val pillStart = remember { mutableFloatStateOf(pill.start) }
     val pillEnd = remember { mutableFloatStateOf(pill.end) }
-
-    LaunchedEffect(pill, reduceMotion) {
-        fun show() {
+    val show = remember(pill) {
+        {
             pillStart.floatValue = pill.start
             pillEnd.floatValue = pill.end
         }
+    }
+
+    LaunchedEffect(pill, reduceMotion) {
         while (true) {
             snapshotFlow { currentPages.goal }.first { abs(it - pill.start) > STILL || abs(it - pill.end) > STILL }
             var tab = pill.end.roundToInt()
@@ -157,6 +160,13 @@ internal fun TabSlider(
                 moves
             }
         }
+    }
+
+    // The tabs have another order: the one under the pill stands somewhere else, but nothing has travelled.
+    OnChange(tabs) {
+        withFrameNanos { }
+        pill.jump(currentPages.goal)
+        show()
     }
 
     val nameStyle = PageText.tab()

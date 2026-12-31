@@ -9,12 +9,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -70,6 +72,17 @@ class QueuePageTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.5f)
     fun `the buttons at the top, on a narrow phone with large text`() = everyButtonWorks()
+
+    @Test
+    @Config(qualifiers = "w411dp-h450dp-xhdpi")
+    fun `on half of a screen the name and the number keep their place`() {
+        everyButtonWorks()
+        compose.onNodeWithText("Up next").assertIsDisplayed().assertWidthIsAtLeast(100.dp)
+        compose.onNodeWithText("Your Mix").assertIsDisplayed()
+        compose.onNodeWithText(" · 24 songs").assertIsDisplayed()
+        // Two songs after the playing one, still.
+        song("Espresso").assertIsDisplayed()
+    }
 
     private fun everyButtonWorks() {
         val stage = show(QueuePageStage(ApprovedQueue))
@@ -217,6 +230,37 @@ class QueuePageTest {
     }
 
     @Test
+    fun `another song begins while one is carried`() {
+        val stage = show(QueuePageStage(ApprovedQueue))
+        fun carry(title: String, rows: Int) = song(title).performTouchInput {
+            down(Offset(width - 28.dp.toPx(), centerY))
+            repeat(20) { moveBy(Offset(0f, rows * 66.dp.toPx() / 20)) }
+        }
+        fun card() = compose.onNode(hasStateDescription("Now playing"))
+        // The next one, down by one. It begins to play in the finger's hand.
+        carry("Kill Bill", rows = 1)
+        compose.waitForIdle()
+        assertTrue(stage.order.isCarrying)
+        stage.playing = 1
+        compose.waitForIdle()
+        card().assert(hasText("Kill Bill"))
+        song("Espresso").assertIsDisplayed()
+        compose.onNodeWithTag("queue").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), stage.done)
+        // A later one, up to the first place. It stays the next one.
+        carry("Nights", rows = -2)
+        compose.waitForIdle()
+        stage.playing = 2
+        compose.waitForIdle()
+        card().assert(hasText("Espresso"))
+        compose.onNodeWithTag("queue").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf("move 4 to 3"), stage.done)
+        assertEquals(listOf("q2", "q4", "q3"), stage.queue.drop(2).take(3).map { it.id })
+    }
+
+    @Test
     fun `without a finger, for TalkBack`() {
         val stage = show(QueuePageStage(ApprovedQueue))
         act("Espresso", "Move up")
@@ -314,6 +358,10 @@ class QueuePageTest {
         assertFalse(stage.selection.isActive)
         menu("Select songs")
         compose.onNodeWithContentDescription("Select All").performClick()
+        // The songs still to come, as many as the head says.
+        compose.onNodeWithText("24 songs selected").assertIsDisplayed()
+        song("Borderline").performClick()
+        compose.waitForIdle()
         assertEquals(ApprovedQueue.size, stage.selection.count)
         compose.onNodeWithContentDescription("Cancel").performClick()
         compose.waitForIdle()

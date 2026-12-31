@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import coil.size.Size
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.SmartImage
-import com.theveloper.pixelplay.presentation.components.player.newlook.inked
 import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
 import kotlin.math.max
 
@@ -194,13 +193,14 @@ internal fun PageSongRow(
     SongCover(coverUri, RowCoverSize, RowCoverShape, chosen, colors, chosenNumber)
 }
 
-/** Three bars that move while there is sound. */
+/** Three bars that move while there is sound, and while the page they are on is seen. */
 @Composable
 internal fun PlayingBars(moving: Boolean, ink: ColorProducer, modifier: Modifier = Modifier) {
     // Three bars of 4, 4 apart: 20 wide. The icon draws them from its left edge and keeps 8 free.
     PlayingEqIcon(
-        modifier = modifier.size(width = 28.dp, height = 24.dp).inked(ink),
-        color = Color.White,
+        ink = ink,
+        // A layer of their own: only the bars are drawn again for every frame, not the row they are in.
+        modifier = modifier.size(width = 28.dp, height = 24.dp).graphicsLayer { },
         isPlaying = moving,
         minHeightFraction = 0.4f,
         maxHeightFraction = 0.95f,

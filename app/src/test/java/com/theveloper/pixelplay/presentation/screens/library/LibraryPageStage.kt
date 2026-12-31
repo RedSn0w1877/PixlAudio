@@ -56,6 +56,7 @@ import com.theveloper.pixelplay.data.worker.SyncProgress
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.SmartImage
 import com.theveloper.pixelplay.presentation.components.newlook.Choice
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.countText
@@ -72,7 +73,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 
 /** What LibraryScreen does around the page, with plain values in place of the ViewModels. */
-internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private val startTab: Int = 0) {
+internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val startTab: Int = 0) {
+    var tabs by mutableStateOf(tabs)
     var songs by mutableStateOf(ApprovedSongs)
     var liked by mutableStateOf(ApprovedSongs.reversed())
     var albums by mutableStateOf(ApprovedAlbums)
@@ -98,6 +100,14 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
     var reduceMotion = false
     var connects = true
     var bars: Dp = 168.dp
+    var insets = PaddingValues(top = 46.dp, bottom = 24.dp)
+
+    /** Not while the open player covers the page. */
+    var seen by mutableStateOf(true)
+    var songsOf = SongsOf
+
+    /** The picture of the playlist that was opened last. */
+    var openedPicture: String? = null
 
     /** In place of the real length of the lists, to be like the approved picture. Empty: the real one. */
     var counts: Map<LibraryTabId, Int> = ApprovedCounts
@@ -160,6 +170,7 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
             CompositionLocalProvider(
                 LocalHighContrastText provides highContrastText,
                 LocalConnectSpotify provides if (connects) ({ done += "connect" }) else null,
+                LocalPageSeen provides remember { object : State<Boolean> { override val value get() = seen } },
             ) {
                 Box(Modifier.fillMaxSize().testTag("library")) { Inside(covers) }
             }
@@ -172,7 +183,7 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
         val cover = rememberCoverPage(newestCover, peek = schemes, make = { schemes(it) })
         val colors = cover.colors
         pager = if (compact) rememberPagerState(firstCirclePage(tabs.size, startTab)) { Int.MAX_VALUE } else rememberPagerState(startTab) { tabs.size }
-        slide = rememberPagerSlide(pager) { reduceMotion }
+        slide = rememberPagerSlide(pager, tabs) { reduceMotion }
         val lists = remember { LibraryLists() }
         val playback = remember { object : State<PlaybackRowState> { override val value get() = playing } }
         val tools = rememberSongListTools(
@@ -192,7 +203,7 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
             cover = cover,
             actions = actions,
             reduceMotion = reduceMotion,
-            insets = PaddingValues(top = 46.dp, bottom = 24.dp),
+            insets = insets,
             bars = bars,
             compactTabs = { CompactTabs(tabs[at(pager.currentPage)], tabs.size, at(pager.currentPage), false, { done += "tabs" }, colors) },
             beside = if (!sending) null else ({ WatchTransferPill(0.42f, true, { done += "watch" }, colors) }),
@@ -231,8 +242,12 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
 
                 LibraryTabId.PLAYLISTS -> LibraryPlaylists(
                     playlists, liked.size.takeIf { it > 0 }?.let { LikedTile(it, likedCover) }, playlistsAsList, isReading, order ?: SortOption.PlaylistDateCreated,
-                    AlbumArtPaletteStyle.TONAL_SPOT, songsOf = SongsOf, choice(chosenPlaylists),
-                    onOpen = { playlist, _ -> done += "open ${playlist.name}" }, onOpenLiked = { slide.goTo(tabs.indexOf(LibraryTabId.LIKED)) },
+                    AlbumArtPaletteStyle.TONAL_SPOT, songsOf = songsOf, choice(chosenPlaylists),
+                    onOpen = { playlist, picture ->
+                        done += "open ${playlist.name}"
+                        openedPicture = picture
+                    },
+                    onOpenLiked = { slide.goTo(tabs.indexOf(LibraryTabId.LIKED)) },
                     onChoose = { chosenPlaylists = chosenPlaylists.toggled(it.id) },
                     onOrder = { ids ->
                         done += "order ${ids.joinToString(" ")}"

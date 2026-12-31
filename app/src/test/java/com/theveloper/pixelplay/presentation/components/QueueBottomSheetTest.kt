@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -43,6 +44,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -71,6 +73,9 @@ class QueueBottomSheetTest {
     private var index by mutableIntStateOf(0)
     private var playing by mutableStateOf(false)
     private var visible by mutableStateOf(true)
+
+    /** Whether the pretended player does what it is asked for. */
+    private var removes = false
     private val uiState = MutableStateFlow(PlayerUiState())
     private val picks = MutableStateFlow(emptySet<String>())
     private val showPlayed = MutableStateFlow(false)
@@ -110,7 +115,13 @@ class QueueBottomSheetTest {
                         onDismiss = { done += "close" },
                         onSongInfoClick = { done += "options ${it.id}" },
                         onPlaySong = { song, at -> done += "play ${song.id} at $at" },
-                        onRemoveSongs = { spots -> done += "remove " + spots.joinToString(" ") { "${it.songId}@${it.index}" } },
+                        onRemoveSongs = { spots ->
+                            done += "remove " + spots.joinToString(" ") { "${it.songId}@${it.index}" }
+                            if (removes) {
+                                uiState.value = PlayerUiState(showQueueItemUndoBar = true, removedQueueSongs = spots.map { RemovedQueueSong(queue[it.index], it.index) }.toImmutableList())
+                                queue = queue.filterIndexed { i, _ -> spots.none { it.index == i } }
+                            }
+                        },
                         onReorder = { from, to -> done += "move $from to $to" },
                         onToggleRepeat = { done += "repeat" }, onToggleShuffle = { done += "shuffle" }, onClearQueue = { done += "clear" },
                         activeTimerValueDisplay = none, activeTimerDurationMinutes = mutableStateOf(null),
@@ -222,6 +233,33 @@ class QueueBottomSheetTest {
         visible = true
         compose.waitForIdle()
         compose.onNodeWithText("Up next").assertIsDisplayed()
+    }
+
+    @Test
+    fun `all are taken out but the playing song, and can be brought back`() {
+        removes = true
+        index = 1
+        showPlayed.value = true
+        show()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Select songs").performClick()
+        // On its own it cannot go: without it the player closes, and takes Undo along.
+        song("Kill Bill").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Remove from queue").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Select All").performClick()
+        song("Kill Bill").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("25 songs selected").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove from queue").performClick()
+        index = 0
+        compose.waitForIdle()
+        assertEquals(24, done.single().removePrefix("remove ").split(" ").size)
+        assertEquals(listOf("q1"), queue.map { it.id })
+        song("Kill Bill").assertIsDisplayed()
+        compose.onNodeWithText("24 songs removed").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        verify(exactly = 1) { viewModel.undoRemoveSongFromQueue() }
     }
 
     @Test

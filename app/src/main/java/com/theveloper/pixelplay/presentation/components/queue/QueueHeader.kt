@@ -33,6 +33,7 @@ import androidx.media3.common.Player
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.AskHostChip
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
+import com.theveloper.pixelplay.presentation.components.newlook.HeadShape
 import com.theveloper.pixelplay.presentation.components.newlook.IconToggleGroup
 import com.theveloper.pixelplay.presentation.components.newlook.PageButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
@@ -70,7 +71,7 @@ internal data class QueueHead(
  *
  * While songs are chosen the same places hold what can be done with them.
  *
- * @param low on a low window (a phone on its side): everything in one line.
+ * @param canRemove whether what is chosen can be taken out: the playing song cannot.
  * @param onAskHost only while Endless Listening is the queue's station.
  */
 @Composable
@@ -79,10 +80,11 @@ internal fun QueueHeader(
     selection: QueueSelection,
     colors: PageColors,
     actions: QueueActions,
-    low: Boolean,
+    shape: HeadShape,
     modifier: Modifier = Modifier,
     onGoToPlaying: () -> Unit,
     onChooseAll: () -> Unit,
+    canRemove: () -> Boolean,
     onAskHost: (() -> Unit)? = null,
 ) {
     val choosing = selection.isActive
@@ -96,12 +98,12 @@ internal fun QueueHeader(
         )
     }
     val buttons = @Composable {
-        if (choosing) ChosenButtons(selection, colors, actions, onChooseAll)
+        if (choosing) ChosenButtons(selection, colors, actions, onChooseAll, canRemove)
         else QueueButtons(head, selection, colors, actions, onGoToPlaying)
     }
     val modes = @Composable { if (!choosing) QueueModes(head, colors, actions) }
     Column(modifier.fillMaxWidth().padding(top = PageTopGap)) {
-        if (low) {
+        if (shape == HeadShape.LINE) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = PageSide).heightIn(min = NameRowHeight),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -117,7 +119,7 @@ internal fun QueueHeader(
                 close()
                 buttons()
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (shape == HeadShape.CLOSE) 6.dp else 16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = PageSide).heightIn(min = NameRowHeight),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -269,8 +271,7 @@ private fun QueueButtons(
 
 /** For the chosen songs: all of them, out of the queue, and everything the app can do with several songs. */
 @Composable
-private fun ChosenButtons(selection: QueueSelection, colors: PageColors, actions: QueueActions, onChooseAll: () -> Unit) {
-    val some = selection.count > 0
+private fun ChosenButtons(selection: QueueSelection, colors: PageColors, actions: QueueActions, onChooseAll: () -> Unit, canRemove: () -> Boolean) {
     PageButtonGroup {
         PageButton(
             icon = R.drawable.symbol_select_all_24,
@@ -285,7 +286,7 @@ private fun ChosenButtons(selection: QueueSelection, colors: PageColors, actions
             onClick = actions.onRemoveChosen,
             colors = colors,
             place = ConnectedPlace.MIDDLE,
-            enabled = some,
+            enabled = canRemove(),
         )
         PageButton(
             icon = R.drawable.symbol_more_horiz_24,
@@ -293,7 +294,7 @@ private fun ChosenButtons(selection: QueueSelection, colors: PageColors, actions
             onClick = actions.onMoreForChosen,
             colors = colors,
             place = ConnectedPlace.LAST,
-            enabled = some,
+            enabled = selection.count > 0,
         )
     }
 }

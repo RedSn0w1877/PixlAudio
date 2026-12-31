@@ -3,12 +3,13 @@ package com.theveloper.pixelplay.presentation.screens.songs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.FindInListState
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
@@ -55,7 +57,6 @@ internal fun SongsBarLine(bar: SongsBar, colors: PageColors, modifier: Modifier 
         when (bar) {
             is SongsBar.Choosing -> {
                 Words(stringResource(R.string.library_n_selected, bar.count), colors)
-                Spacer(Modifier.weight(1f))
                 PageButtonGroup {
                     PageButton(R.drawable.symbol_select_all_24, stringResource(R.string.common_select_all), bar.onAll, colors, place = ConnectedPlace.FIRST, overCover = true)
                     PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), bar.onMore, colors, place = ConnectedPlace.MIDDLE, overCover = true)
@@ -64,8 +65,7 @@ internal fun SongsBarLine(bar: SongsBar, colors: PageColors, modifier: Modifier 
             }
 
             is SongsBar.Doing -> {
-                Words(bar.words, colors, Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(1f))
+                Words(bar.words, colors)
                 PageButton(R.drawable.symbol_check_24, stringResource(R.string.common_done), bar.onDone, colors, overCover = true)
             }
 
@@ -96,23 +96,27 @@ internal fun SongsBarLine(bar: SongsBar, colors: PageColors, modifier: Modifier 
 
 private val WordsShape = RoundedCornerShape(24.dp)
 
+/** What is being done. It gets the room the buttons leave, and smaller letters when that is not enough. */
 @Composable
-private fun Words(text: String, colors: PageColors, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(WordsShape)
-            .drawBehind { drawRect(colors.coverButton()) }
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        BasicText(
-            text = text,
-            style = PageText.RowTitle,
-            color = colors.onCoverButton,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
+private fun RowScope.Words(text: String, colors: PageColors) {
+    Box(Modifier.weight(1f)) {
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clip(WordsShape)
+                .drawBehind { drawRect(colors.coverButton()) }
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicText(
+                text = text,
+                style = PageText.RowTitle,
+                color = colors.onCoverButton,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = PageText.RowTitle.fontSize, stepSize = 0.5.sp),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }

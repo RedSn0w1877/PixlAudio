@@ -42,6 +42,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.SheetTitle
 import com.theveloper.pixelplay.presentation.components.newlook.TabSliderHeight
 import com.theveloper.pixelplay.presentation.components.newlook.WordButton
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSwitchShare
@@ -127,7 +128,7 @@ internal fun LibraryTabsSheet(
             containerColor = colors.target.surfaceContainerLow,
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                BasicText(stringResource(R.string.library_tabs_sheet_title), style = PageText.name(), color = colors.title)
+                SheetTitle(stringResource(R.string.library_tabs_sheet_title))
                 BasicText(stringResource(R.string.library_tabs_sheet_subtitle), style = PageText.Subtitle, color = colors.quiet)
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 150.dp),

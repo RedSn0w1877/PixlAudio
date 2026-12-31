@@ -32,19 +32,46 @@ internal class AlbumDisc(val number: Int, val tracks: List<Pair<Song, AlbumTrack
  * A song has the number it has on the record. Where that is not known for all songs of a disc, or two of
  * them say the same, they are simply counted.
  */
-internal fun discsOf(songs: List<Song>, artist: String): List<AlbumDisc> = songs.groupBy { it.discNumber ?: 1 }.map { (disc, tracks) ->
-    val known = tracks.map { it.trackNumber }
-    val trusted = known.all { it > 0 } && known.distinct().size == known.size
-    AlbumDisc(
-        number = disc,
-        tracks = tracks.mapIndexed { i, song ->
-            song to AlbumTrack(
-                number = if (trusted) song.trackNumber else i + 1,
-                length = RollDefaults.clock((song.duration / 1000L).toInt()),
-                artist = song.displayArtist.takeUnless { it.isBlank() || it.startsWith(artist, ignoreCase = true) || song.artist.equals(artist, ignoreCase = true) },
-            )
-        },
-    )
+internal fun discsOf(songs: List<Song>, artist: String): List<AlbumDisc> {
+    val beside = ArtistsBeside(artist)
+    return songs.groupBy { it.discNumber ?: 1 }.map { (disc, tracks) ->
+        val known = tracks.map { it.trackNumber }
+        val trusted = known.all { it > 0 } && known.distinct().size == known.size
+        AlbumDisc(
+            number = disc,
+            tracks = tracks.mapIndexed { i, song ->
+                song to AlbumTrack(
+                    number = if (trusted) song.trackNumber else i + 1,
+                    length = RollDefaults.clock((song.duration / 1000L).toInt()),
+                    artist = beside.of(song),
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Who else is on a song of an album by [albumArtist]: "Travis Scott" for a song by SZA and him on an
+ * album by SZA, and everybody when the album names nobody.
+ *
+ * Whole names are compared: an album by Future has nothing to do with the Future Islands. What Spotify
+ * tells is one line with all names, so they are looked for in there.
+ */
+internal class ArtistsBeside(albumArtist: String) {
+    /** Two that made an album together stand in one line there. That line comes first: "Tyler, The Creator" is one name. */
+    private val own = (listOf(albumArtist) + albumArtist.split(Regex(BETWEEN, RegexOption.IGNORE_CASE)))
+        .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        .map { name ->
+            val whole = Regex.escape(name)
+            Regex("(?:^|$BETWEEN)$whole$|^$whole(?:$BETWEEN)|(?:$BETWEEN)$whole(?=$BETWEEN)", RegexOption.IGNORE_CASE)
+        }
+
+    /** Null when there is nothing to add. */
+    fun of(song: Song): String? = own.fold(song.displayArtist.trim()) { names, one -> names.replace(one, "") }.ifEmpty { null }
+
+    private companion object {
+        const val BETWEEN = """\s*[,;/&+]\s*|\s+(?:x|and|with|feat\.?|ft\.?|featuring)\s+"""
+    }
 }
 
 internal fun LazyListScope.albumSongs(

@@ -10,6 +10,7 @@ import com.theveloper.pixelplay.presentation.components.PlayerSchemeMaterialThem
 import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
 import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.accentFill
+import com.theveloper.pixelplay.ui.theme.offFill
 
 /**
  * The colours of one page of the new look, for all its parts. They come from a cover and fade when the
@@ -57,8 +58,8 @@ internal class PageColors(private val page: PageScheme, val dark: Boolean, priva
     }
     val onCoverButton = ColorProducer { if (dark) Color.White else scheme().onSecondaryContainer }
 
-    /** A switch that is off. In light the second fill would be louder than one that is on: only a shade of the accent. */
-    val off = ColorProducer { if (dark) scheme().secondaryContainer else scheme().accentFill.copy(alpha = 0.13f) }
+    /** A switch that is off. */
+    val off = ColorProducer { scheme().offFill(dark) }
 
     /**
      * On [off]. The app's own light schemes (not made from a cover) may write white or pink on their second

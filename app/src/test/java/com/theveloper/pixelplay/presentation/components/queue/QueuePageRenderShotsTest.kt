@@ -85,6 +85,12 @@ class QueuePageRenderShotsTest {
         picks = QueuePicks(notes = mapOf(1 to "Two from the nineties, then something brand new."), hostNotes = true)
     }
 
+    @Test fun `all chosen, dark`() = still("queue-choosing-all-dark", dark = true) {
+        order.follow(queue, 0)
+        selection.start()
+        selection.chooseAll(order.rows, from = 0, playing = 0)
+    }
+
     @Test fun `choosing, dark`() = choosing("queue-choosing-dark", dark = true)
     @Test fun `choosing, light`() = choosing("queue-choosing-light", dark = false)
 
@@ -93,6 +99,12 @@ class QueuePageRenderShotsTest {
 
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
     fun `on its side`() = still("queue-landscape-dark", dark = true) { shuffle = true }
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, dark`() = still("queue-half-dark", dark = true)
+
+    @Test @Config(qualifiers = "w411dp-h450dp-xxhdpi")
+    fun `half of a screen, light`() = still("queue-half-light", dark = false) { shuffle = true }
 
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")
     fun `tablet`() = still("queue-tablet-light", dark = false)
@@ -117,6 +129,23 @@ class QueuePageRenderShotsTest {
         }
     }
 
+    /** A song is carried down by one, and just then it begins to play (skipped to from the notification). */
+    @Test
+    fun `the song changes while one is carried`() {
+        val stage = QueuePageStage(ApprovedQueue)
+        show(stage, dark = true)
+        compose.onNodeWithTag("queue").performTouchInput {
+            // The handle of the second row, by a little more than a row.
+            down(Offset(346.dp.toPx(), 378.dp.toPx()))
+            repeat(18) { moveBy(Offset(0f, 5.dp.toPx())) }
+        }
+        repeat(5) { compose.mainClock.advanceTimeBy(100) }
+        capture("queue-carried-change-1")
+        stage.playing = 2
+        repeat(8) { compose.mainClock.advanceTimeBy(100) }
+        capture("queue-carried-change-2")
+    }
+
     private val suggestions: QueuePageStage.() -> Unit = {
         picks = QueuePicks(
             ids = setOf("q3", "q4", "q5", "q6"),
@@ -131,7 +160,7 @@ class QueuePageRenderShotsTest {
     }
 
     private fun choosing(name: String, dark: Boolean) = still(name, dark) {
-        order.follow(queue)
+        order.follow(queue, 0)
         selection.start()
         selection.toggle(order.rows.key(2))
         selection.toggle(order.rows.key(3))

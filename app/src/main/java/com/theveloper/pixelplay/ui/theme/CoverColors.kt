@@ -157,6 +157,12 @@ internal fun coverScheme(
  */
 internal val ColorScheme.accentFill: Color get() = surfaceTint
 
+/**
+ * A switch that is off, and the track of a slider. In light the second fill would be louder than what
+ * is switched on, so there it is a shade of the main colour: a fifth of it, as in the turned-up colours.
+ */
+internal fun ColorScheme.offFill(dark: Boolean): Color = if (dark) secondaryContainer else accentFill.copy(alpha = 0.20f)
+
 internal fun ColorScheme.withPlainAccent(): ColorScheme = if (surfaceTint == primary) this else copy(surfaceTint = primary)
 
 /**

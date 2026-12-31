@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -39,8 +42,11 @@ import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -188,6 +194,39 @@ class LibraryPageTest {
     }
 
     @Test
+    fun `the pill goes along when the tabs get another order`() {
+        val stage = show(LibraryPageStage())
+        tab("Albums").performClick()
+        compose.waitForIdle()
+        assertEquals(1f, stage.slide.goal, 0f)
+        stage.tabs = listOf(LibraryTabId.SONGS, LibraryTabId.ARTISTS, LibraryTabId.PLAYLISTS, LibraryTabId.ALBUMS, LibraryTabId.LIKED, LibraryTabId.FOLDERS)
+        compose.waitForIdle()
+        tab("Albums").assertIsSelected()
+        assertEquals(3, stage.pager.currentPage)
+        assertEquals(3f, stage.slide.goal, 0f)
+        // Also after a finger has let go of the slider.
+        slider {
+            down(Offset((16 + 4 + 48 * 3 + 55).dp.toPx(), centerY))
+            moveBy(Offset(viewConfiguration.touchSlop, 0f))
+            repeat(10) { moveBy(Offset(4.8f.dp.toPx(), 0f), 40) }
+            repeat(4) { moveBy(Offset.Zero, 60) }
+            up()
+        }
+        compose.waitForIdle()
+        tab("Liked").assertIsSelected()
+        stage.tabs = AllTabs.reversed()
+        compose.waitForIdle()
+        tab("Liked").assertIsSelected()
+        assertEquals(1, stage.pager.currentPage)
+        assertEquals(1f, stage.slide.goal, 0f)
+        // The tab that is shown is hidden: another one takes its place, and the pill is on it.
+        stage.tabs = AllTabs - LibraryTabId.LIKED
+        compose.waitForIdle()
+        assertEquals(stage.pager.currentPage.toFloat(), stage.slide.goal, 0f)
+        assertEquals(stage.slide.position, stage.slide.goal, 0f)
+    }
+
+    @Test
     fun `without animations the page is simply there`() {
         val stage = show(LibraryPageStage().apply { reduceMotion = true })
         compose.mainClock.autoAdvance = false
@@ -245,6 +284,23 @@ class LibraryPageTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.5f)
     fun `the buttons at the top, on a narrow phone with large text`() = everyButtonWorks()
+
+    /** Half of a phone's screen is as low as a phone on its side, but not as wide. */
+    @Test
+    @Config(qualifiers = "w411dp-h450dp-xhdpi")
+    fun `on half of a screen the tabs keep their size`() {
+        everyButtonWorks()
+        for (name in listOf("Albums", "Artists", "Playlists", "Liked", "Folders")) tab(name).assertIsDisplayed().assertWidthIsAtLeast(44.dp)
+        tab("Songs").assertWidthIsAtLeast(100.dp)
+        row("BIRDS OF A FEATHER").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h400dp-xhdpi")
+    fun `on half of a small screen, in German`() {
+        show(LibraryPageStage(AllTabs - LibraryTabId.FOLDERS))
+        for (name in listOf("Alben", "Playlists")) tab(name).assertIsDisplayed().assertWidthIsAtLeast(44.dp)
+    }
 
     private fun everyButtonWorks() {
         val stage = show(LibraryPageStage())
@@ -338,6 +394,35 @@ class LibraryPageTest {
         assertEquals(null, row("Espresso").state())
     }
 
+    /** With sound the bars never stand still, and a test would wait for them for ever. */
+    @Test
+    fun `the bars move only while their page is seen`() {
+        val stage = show(LibraryPageStage(startTab = 1).apply { playing = PlaybackRowState("l-n2", true) })
+        // The songs wait beside the albums, with their bars at rest: else this line would not be reached.
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        tab("Songs").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        fun picture(): List<Int> = row("Delilah").captureToImage().toPixelMap().let { map ->
+            // Where the bars are, left of the three dots.
+            (map.width - 100.dp.px() until map.width - 60.dp.px()).flatMap { x -> (0 until map.height).map { y -> map[x, y].toArgb() } }
+        }
+        fun moves(): Boolean {
+            val before = picture()
+            compose.mainClock.advanceTimeBy(500)
+            return before != picture()
+        }
+        assertTrue("Seen, they move", moves())
+        // The open player covers the page.
+        stage.seen = false
+        compose.mainClock.advanceTimeBy(100)
+        assertFalse("Covered, they do not", moves())
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private fun androidx.compose.ui.unit.Dp.px() = with(compose.density) { roundToPx() }
+
     @Test
     fun `albums and artists open, and albums are chosen in their order`() {
         val stage = show(LibraryPageStage(startTab = 1))
@@ -361,6 +446,27 @@ class LibraryPageTest {
         compose.waitForIdle()
         assertEquals(LibraryTabId.LIKED, stage.tabs[stage.pager.currentPage])
         tab("Liked").assertIsSelected()
+    }
+
+    @Test
+    fun `a playlist that comes back has its picture at once`() {
+        show(LibraryPageStage(startTab = 3))
+        assertEquals(cover("l-m1"), PlaylistFaces.of("p1")?.uri)
+        assertEquals("One without songs has none to read", null, PlaylistFaces.of("p6"))
+    }
+
+    @Test
+    fun `while its songs are read a playlist shows what it showed last`() {
+        PlaylistFaces.put("p1", PlaylistFace(cover("l-f3")))
+        // The database never answers.
+        val stage = show(LibraryPageStage(startTab = 3).apply { songsOf = { flow { awaitCancellation() } } })
+        compose.onNodeWithText("Sunday").performClick()
+        assertEquals(cover("l-f3"), stage.openedPicture)
+        stage.playlistsAsList = true
+        compose.waitForIdle()
+        stage.openedPicture = null
+        compose.onNodeWithText("Sunday").performClick()
+        assertEquals(cover("l-f3"), stage.openedPicture)
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -97,8 +98,7 @@ internal fun AlbumDetailScreen(
         ),
         cover = cover,
         listState = listState,
-        insets = frame.insets,
-        bars = frame.bars,
+        frame = frame,
         onBack = back,
         bar = bar,
         topButtons = { AlbumButtons(songs, viewModel::download, { menu = true }, colors) },
@@ -112,7 +112,7 @@ internal fun AlbumDetailScreen(
                 shuffleName = stringResource(R.string.common_shuffle_play_album),
                 colors = colors,
                 enabled = songs.isNotEmpty(),
-            ) { AlbumHeart(songs, playerViewModel, colors) }
+            ) { AlbumHeart(albumId, songs, playerViewModel, colors) }
         },
     ) {
         if (album == null) readingRows(cover) else albumSongs(discs, frame.playback, choice, tools, colors)
@@ -161,14 +161,15 @@ private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, onMore: () -
 }
 
 /**
- * The heart of an album is on when all its songs are liked, and likes them all. Switched off again right
- * away, only the ones it had liked lose their heart, and not those that had one before.
+ * The heart of an album is on when all its songs are liked, and likes them all. Switched off again, only
+ * the ones it had liked lose their heart, and not those that had one before.
  */
 @Composable
-private fun AlbumHeart(songs: List<Song>, player: PlayerViewModel, colors: PageColors) {
+private fun AlbumHeart(albumId: String, songs: List<Song>, player: PlayerViewModel, colors: PageColors) {
     val favorites by player.favoriteSongIds.collectAsStateWithLifecycle()
     val on = remember(songs, favorites) { songs.isNotEmpty() && songs.all { it.id in favorites } }
-    var liked by remember(songs) { mutableStateOf<List<Song>?>(null) }
+    // By their ids: every like makes new songs of them, which know that they are liked.
+    var liked by rememberSaveable(albumId) { mutableStateOf<List<String>?>(null) }
     SideButton(
         icon = R.drawable.player_favorite_24,
         iconOn = R.drawable.player_favorite_filled_24,
@@ -176,10 +177,12 @@ private fun AlbumHeart(songs: List<Song>, player: PlayerViewModel, colors: PageC
         on = on,
         onClick = {
             if (on) {
-                player.unlikeSelectedSongs(liked ?: songs)
+                val own = liked
+                player.unlikeSelectedSongs(if (own == null) songs else songs.filter { it.id in own })
                 liked = null
             } else {
-                liked = songs.filterNot { it.id in favorites }
+                // And not only the missing ones: a second tap can come while the first one is still at work.
+                liked = (liked.orEmpty() + songs.map { it.id }.filterNot { it in favorites }).distinct()
                 player.likeSelectedSongs(songs)
             }
         },

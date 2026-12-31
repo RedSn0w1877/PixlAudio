@@ -40,7 +40,10 @@ internal class SongsPageFrame(
     /** The same and the mini player, when there is one. */
     val bars: Dp,
     val playback: State<PlaybackRowState>,
-)
+) {
+    /** Always with a mini player: the cover must not shrink when the first song is played. */
+    val mostBars: Dp get() = maxOf(bars, menuBar + MiniPlayerHeight + MiniPlayerBottomSpacer)
+}
 
 @Composable
 internal fun rememberSongsPageFrame(player: PlayerViewModel): SongsPageFrame {

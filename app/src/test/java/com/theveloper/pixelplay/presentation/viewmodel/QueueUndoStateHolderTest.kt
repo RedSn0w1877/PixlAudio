@@ -37,7 +37,7 @@ class QueueUndoStateHolderTest {
         every { controller.mediaItemCount } answers { player.size }
         every { controller.getMediaItemAt(any()) } answers { item(player[firstArg()]) }
         every { controller.removeMediaItems(any(), any()) } answers { player.subList(firstArg(), secondArg()).clear() }
-        every { controller.addMediaItem(any<Int>(), any()) } answers { player.add(firstArg(), secondArg<MediaItem>().mediaId) }
+        every { controller.addMediaItems(any<Int>(), any()) } answers { player.addAll(firstArg(), secondArg<List<MediaItem>>().map { it.mediaId }) }
         mockkObject(MediaItemBuilder)
         every { MediaItemBuilder.build(any()) } answers { item(firstArg<Song>().id) }
     }
@@ -109,6 +109,21 @@ class QueueUndoStateHolderTest {
         verify(exactly = 2) { controller.removeMediaItems(any(), any()) }
         undo()
         assertEquals("abcdefgh", ids)
+        verify(exactly = 2) { controller.addMediaItems(any<Int>(), any()) }
+        verify(exactly = 0) { controller.addMediaItem(any<Int>(), any()) }
+    }
+
+    @Test
+    fun `thousands of songs are two messages to the player, there and back`() = runTest {
+        player += (0..2_000).map { "s$it" }
+        state = PlayerUiState(currentPlaybackQueue = player.map(::song).toImmutableList())
+        val before = player.toList()
+        remove(*(1..2_000).map { it to "s$it" }.toTypedArray())
+        assertEquals(listOf("s0"), player)
+        undo()
+        assertEquals(before, player)
+        verify(exactly = 1) { controller.removeMediaItems(any(), any()) }
+        verify(exactly = 1) { controller.addMediaItems(any<Int>(), any()) }
     }
 
     @Test

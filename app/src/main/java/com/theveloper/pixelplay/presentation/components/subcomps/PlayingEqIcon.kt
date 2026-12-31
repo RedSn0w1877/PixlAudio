@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.sin
@@ -23,6 +25,34 @@ import kotlin.math.sin
 fun PlayingEqIcon(
     modifier: Modifier = Modifier,
     color: Color,
+    isPlaying: Boolean = true,
+    bars: Int = 3,
+    minHeightFraction: Float = 0.28f,
+    maxHeightFraction: Float = 1.0f,
+    phaseDurationMillis: Int = 3600,
+    wanderDurationMillis: Int = 12000,
+    gapFraction: Float = 0.30f
+) = PlayingEqIcon(
+    ink = remember(color) { ColorProducer { color } },
+    modifier = modifier,
+    isPlaying = isPlaying,
+    bars = bars,
+    minHeightFraction = minHeightFraction,
+    maxHeightFraction = maxHeightFraction,
+    phaseDurationMillis = phaseDurationMillis,
+    wanderDurationMillis = wanderDurationMillis,
+    gapFraction = gapFraction,
+)
+
+/**
+ * The bars rest where they are while their page cannot be seen ([LocalPageSeen]).
+ *
+ * @param ink read while drawing, so a colour that fades composes nothing.
+ */
+@Composable
+internal fun PlayingEqIcon(
+    ink: ColorProducer,
+    modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
     bars: Int = 3,
     minHeightFraction: Float = 0.28f,
@@ -37,8 +67,9 @@ fun PlayingEqIcon(
     val fullRotation = (2f * PI).toFloat()
     val phaseAnim = remember { Animatable(0f) }
     val wanderAnim = remember { Animatable(0f) }
-    LaunchedEffect(isPlaying, phaseDurationMillis) {
-        if (!isPlaying) return@LaunchedEffect
+    val moves = isPlaying && LocalPageSeen.current.value
+    LaunchedEffect(moves, phaseDurationMillis) {
+        if (!moves) return@LaunchedEffect
         while (isActive) {
             val start = (phaseAnim.value % fullRotation).let { if (it < 0f) it + fullRotation else it }
             phaseAnim.snapTo(start)
@@ -49,8 +80,8 @@ fun PlayingEqIcon(
         }
     }
 
-    LaunchedEffect(isPlaying, wanderDurationMillis) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(moves, wanderDurationMillis) {
+        if (!moves) return@LaunchedEffect
         while (isActive) {
             val start = (wanderAnim.value % fullRotation).let { if (it < 0f) it + fullRotation else it }
             wanderAnim.snapTo(start)
@@ -73,6 +104,7 @@ fun PlayingEqIcon(
     val shifts = remember(bars) { List(bars) { i -> i * 0.9f } }
 
     Canvas(modifier = modifier) {
+        val color = ink()
         val phase = phaseAnim.value
         val wander = wanderAnim.value
         val w = size.width

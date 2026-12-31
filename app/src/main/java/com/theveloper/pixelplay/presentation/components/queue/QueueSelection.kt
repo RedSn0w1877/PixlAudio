@@ -27,9 +27,13 @@ internal class QueueSelection {
         keys = if (key in keys) keys - key else keys + key
     }
 
-    fun chooseAll(rows: QueueRows, from: Int) {
-        keys = (from until rows.size).mapTo(HashSet()) { rows.key(it) }
+    /** All but the playing song: what can be done with all of them is done with what is still to come. */
+    fun chooseAll(rows: QueueRows, from: Int, playing: Int) {
+        keys = (from until rows.size).filter { it != playing }.mapTo(HashSet()) { rows.key(it) }
     }
+
+    /** Whether there is something to take out of the queue: the playing song stays in it. */
+    fun hasOthersThan(order: QueueOrder): Boolean = keys.size > 1 || keys.isNotEmpty() && order.playingKey !in keys
 
     /** Songs that left the queue meanwhile are not chosen any more. */
     fun follow(rows: QueueRows) {

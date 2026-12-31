@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -25,8 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +73,10 @@ internal data class SongsHead(
 @Immutable
 internal data class SongsSign(val color: Int? = null, val icon: ImageVector? = null, @DrawableRes val plain: Int = R.drawable.player_queue_music_24)
 
-private val LineHeight = 22.dp
+private val LineHeight = SongsHeadMath.LINE.dp
+
+/** No cover needs to be read larger than this, however wide the window is. */
+private const val MAX_PICTURE_PX = 1600
 
 /**
  * The cover that melts into the page, the name in the player's stretched letters, one line about the list,
@@ -98,7 +104,9 @@ internal fun SongsHeader(
 ) {
     val colors = cover.colors
     val density = LocalDensity.current
-    val name = rememberWideName(head.name, with(density) { sizes.name.dp.roundToPx() })
+    // Beside the arrow back they make room for what is being done, as the names of other pages do.
+    val showName = showTop || sizes.pastBack == 0f
+    val name = with(density) { rememberWideName(head.name, sizes.name.dp.roundToPx(), sizes.nameRoom.dp.roundToPx()) }
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
@@ -120,7 +128,8 @@ internal fun SongsHeader(
                 MeltingCover(
                     uri = head.coverUri,
                     description = stringResource(R.string.album_cover_for, head.name),
-                    sidePx = with(density) { sizes.cover.dp.roundToPx() },
+                    // As wide as the window, which on its side is much more than the cover is high.
+                    sidePx = with(density) { maxOf(sizes.cover.dp.roundToPx(), LocalWindowInfo.current.containerSize.width) }.coerceAtMost(MAX_PICTURE_PX),
                     melt = melt,
                     topLight = cover.ground.grounds.current?.topLight ?: if (colors.dark) 0.3f else 0.8f,
                     modifier = Modifier.fillMaxSize(),
@@ -136,8 +145,9 @@ internal fun SongsHeader(
                     topButtons?.invoke()
                 }
             }
-            Box { WideName(head.name, name, colors.title) }
-            Box(Modifier.heightIn(min = LineHeight)) { NameLine(head, colors) }
+            Box { if (showName) WideName(head.name, name, colors.title) }
+            // It keeps its height, or the songs would jump.
+            Box(Modifier.heightIn(min = LineHeight).then(if (showName) Modifier else Modifier.alpha(0f).clearAndSetSemantics { })) { NameLine(head, colors) }
             Box { buttons() }
             Box { if (head.note != null) Note(head.noteLead, head.note, colors) }
         },
@@ -148,8 +158,9 @@ internal fun SongsHeader(
         fun loose(max: Int) = Constraints(maxWidth = max.coerceAtLeast(0))
         val side = SongsHeadMath.SIDE.dp.roundToPx()
         val left = side + startPadding.roundToPx()
+        val nameLeft = left + sizes.pastBack.dp.roundToPx()
         val right = (width - side - endPadding.roundToPx()).coerceAtLeast(left)
-        val nameWidth = sizes.name.dp.roundToPx().coerceAtMost(right - left)
+        val nameWidth = sizes.name.dp.roundToPx().coerceIn(0, (right - nameLeft).coerceAtLeast(0))
         val coverHeight = sizes.cover.dp.roundToPx()
         val stands = coverHeight + SongsHeadMath.NAME_UNDER_COVER.dp.roundToPx()
 
@@ -160,17 +171,18 @@ internal fun SongsHeader(
         val row = buttonsPart.measure(Constraints.fixedWidth(sizes.buttons.dp.roundToPx().coerceAtMost(right - left)))
         val note = notePart.measure(loose((right - left).coerceAtMost(MAX_NOTE.roundToPx())))
 
-        val lineTop = stands + 8.dp.roundToPx()
+        val lineTop = stands + SongsHeadMath.TO_LINE.dp.roundToPx()
         val lineEnd = lineTop + line.height
-        val rowTop = if (sizes.besides) lineEnd - row.height else lineEnd + 14.dp.roundToPx()
+        // Beside the name they end with one line of the text, however many it has: large text must not push them down.
+        val rowTop = if (sizes.besides) lineTop + LineHeight.roundToPx() - row.height else lineEnd + sizes.toButtons.dp.roundToPx()
         val noteTop = maxOf(lineEnd, rowTop + row.height) + if (note.height > 0) 14.dp.roundToPx() else 0
-        // The first song begins 20 below the buttons, 2 of them being the gap of the list.
-        val height = noteTop + note.height + 18.dp.roundToPx()
+        // The gap of the list comes on top.
+        val height = noteTop + note.height + sizes.below.dp.roundToPx()
         layout(width, height) {
             coverPlaced.place(0, 0)
             top.place(0, (topPadding + PageTopGap).roundToPx())
-            namePlaced.placeRelative(left, stands - namePlaced.height)
-            line.placeRelative(left, lineTop)
+            namePlaced.placeRelative(nameLeft, stands - namePlaced.height)
+            line.placeRelative(nameLeft, lineTop)
             row.placeRelative(if (sizes.besides) right - row.width else left, rowTop)
             note.placeRelative(left, noteTop)
         }

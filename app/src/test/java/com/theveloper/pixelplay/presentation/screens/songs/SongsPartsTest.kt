@@ -1,7 +1,10 @@
 package com.theveloper.pixelplay.presentation.screens.songs
 
+import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.data.cache.ListDownloader
 import com.theveloper.pixelplay.data.database.SongCacheState
+import com.theveloper.pixelplay.data.model.ArtistRef
+import com.theveloper.pixelplay.presentation.components.newlook.HeadShape
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -14,19 +17,60 @@ class SongsPartsTest {
 
     // ---- The head
 
-    private fun sizes(width: Float, height: Float, cutouts: Float = 0f) = SongsHeadMath.sizes(width, height, width - 2 * SongsHeadMath.SIDE - cutouts)
+    /** With the menu bar, the mini player and a system bar of 24. */
+    private fun sizes(width: Float, height: Float, cutouts: Float = 0f, top: Float = if (width > height) 24f else 46f, bars: Float = 182f) =
+        SongsHeadMath.sizes(HeadShape.of(width.dp, height.dp), width, height, width - 2 * SongsHeadMath.SIDE - cutouts, top, bars)
 
-    @Test
-    fun `the places of the approved picture`() {
-        assertEquals(SongsHeadMath.Sizes(cover = 430f, name = 342f, buttons = 342f, besides = false), sizes(390f, 844f))
+    /** Where the buttons begin and end, and where the first song begins. */
+    private fun SongsHeadMath.Sizes.places(): Triple<Float, Float, Float> {
+        val line = cover + SongsHeadMath.NAME_UNDER_COVER + SongsHeadMath.TO_LINE + SongsHeadMath.LINE
+        val end = if (besides) line else line + toButtons + 64f
+        return Triple(end - 64f, end, end + below + 2f)
     }
 
     @Test
-    fun `on its side the buttons stand beside the name`() {
-        val sizes = sizes(844f, 390f, cutouts = 40f)
-        assertTrue(sizes.besides)
-        assertTrue(sizes.cover < 390f * 0.55f)
-        assertTrue(sizes.name + sizes.buttons < 844f - 48f - 40f)
+    fun `the places of the approved picture`() {
+        val sizes = sizes(390f, 844f)
+        assertEquals(430f, sizes.cover)
+        assertEquals(342f, sizes.name)
+        assertEquals(342f, sizes.buttons)
+        assertEquals(0f, sizes.pastBack)
+        assertFalse(sizes.besides)
+        assertEquals(Triple(494f, 558f, 578f), sizes.places())
+        // Two lines, and more than that with large text.
+        assertTrue(sizes.nameRoom > 3 * 96f)
+    }
+
+    /** Half a phone's screen, small phones, phones on their side: Play is there, and a song to see. */
+    @Test
+    fun `nothing important is behind the mini player`() {
+        for ((width, height) in listOf(360f to 640f, 360f to 740f, 390f to 844f, 844f to 390f, 915f to 412f, 800f to 1280f, 1280f to 800f)) {
+            val (from, to, song) = sizes(width, height, cutouts = if (width > height) 40f else 0f).places()
+            val free = height - 182f
+            assertTrue(from >= (if (width > height) 24f else 46f) + 56f, "$width x $height: the buttons begin at $from")
+            assertTrue(to <= free, "$width x $height: the buttons end at $to of $free")
+            // The words of a song stand in the middle of its 56.
+            assertTrue(song + 38f <= free, "$width x $height: the first song begins at $song of $free")
+        }
+        val half = sizes(411f, 450f, top = 24f)
+        assertTrue(half.places().second <= 450f - 182f, "${half.places()}")
+        // The name stands under the buttons at the top.
+        assertTrue(half.nameRoom in 48f..56f, "${half.nameRoom}")
+    }
+
+    @Test
+    fun `on its side the buttons stand beside the name, and the name beside the arrow back`() {
+        for ((width, height) in listOf(844f to 390f, 640f to 360f)) {
+            val sizes = sizes(width, height, cutouts = 40f)
+            assertTrue(sizes.besides)
+            assertTrue(sizes.pastBack > 0f)
+            assertTrue(sizes.cover < height * 0.55f)
+            assertTrue(sizes.name >= 150f, "$width: ${sizes.name}")
+            assertTrue(sizes.buttons >= 240f)
+            assertTrue(sizes.pastBack + sizes.name + sizes.buttons < width - 48f - 40f)
+            // Two lines of it, up to the clock.
+            assertTrue(sizes.nameRoom >= 96f)
+        }
     }
 
     @Test
@@ -37,7 +81,7 @@ class SongsPartsTest {
 
     @Test
     fun `a window that is not there yet has no sizes, but no wrong ones either`() {
-        val sizes = sizes(0f, 0f)
+        val sizes = SongsHeadMath.sizes(HeadShape.CLOSE, 0f, 0f, -48f, 46f, 182f)
         assertEquals(0f, sizes.cover)
         assertEquals(0f, sizes.name)
         assertEquals(0f, sizes.buttons)
@@ -46,7 +90,7 @@ class SongsPartsTest {
     /** The rule of the player: even a pure white or black cover leaves the name 4.5 to 1. */
     @Test
     fun `little enough of the cover is behind the name`() {
-        for ((width, height) in listOf(390f to 844f, 412f to 915f, 360f to 640f, 320f to 568f, 844f to 390f, 800f to 1280f)) for (lines in 1..2) for (dark in listOf(true, false)) {
+        for ((width, height) in listOf(390f to 844f, 412f to 915f, 360f to 640f, 320f to 568f, 844f to 390f, 800f to 1280f, 411f to 450f)) for (lines in 1..2) for (dark in listOf(true, false)) {
             val cover = sizes(width, height).cover
             val stands = cover + SongsHeadMath.NAME_UNDER_COVER
             val top = stands - 48f * lines
@@ -90,12 +134,41 @@ class SongsPartsTest {
     }
 
     @Test
-    fun `an artist is only named when it is another one`() {
-        fun named(artist: String) = discsOf(listOf(song("a", artist = artist)), "SZA").single().tracks.single().second.artist
+    fun `who else is on a song is named`() {
+        fun named(artist: String, album: String = "SZA") = discsOf(listOf(song("a", artist = artist)), album).single().tracks.single().second.artist
         assertEquals(null, named("SZA"))
-        assertEquals(null, named("SZA, Travis Scott"))
+        assertEquals(null, named("sza"))
+        assertEquals("Travis Scott", named("SZA, Travis Scott"))
+        assertEquals("Travis Scott", named("Travis Scott, SZA"))
+        assertEquals("Travis Scott", named("SZA feat. Travis Scott"))
+        assertEquals("Ty Dolla ${'$'}ign, Travis Scott", named("Ty Dolla ${'$'}ign, SZA, Travis Scott"))
         assertEquals("Phoebe Bridgers", named("Phoebe Bridgers"))
         assertEquals(null, named(""))
+    }
+
+    @Test
+    fun `whole names are compared`() {
+        fun named(artist: String, album: String) = ArtistsBeside(album).of(song("a", artist = artist))
+        assertEquals("Future Islands", named("Future Islands", "Future"))
+        assertEquals("Future", named("Future, Future Islands", "Future Islands"))
+        // One name, whatever is in it.
+        assertEquals(null, named("Tyler, The Creator", "Tyler, The Creator"))
+        assertEquals("Kali Uchis", named("Tyler, The Creator, Kali Uchis", "Tyler, The Creator"))
+        assertEquals(null, named("AC/DC", "AC/DC"))
+        // Two that made the album together.
+        assertEquals(null, named("Future, Metro Boomin", "Future & Metro Boomin"))
+        assertEquals("The Weeknd", named("Future, Metro Boomin, The Weeknd", "Future & Metro Boomin"))
+        assertEquals(null, named("Future", "Future & Metro Boomin"))
+        // An album that names nobody hides nobody.
+        assertEquals("SZA, Travis Scott", named("SZA, Travis Scott", ""))
+        assertEquals("SZA", named("SZA", "Various Artists"))
+    }
+
+    @Test
+    fun `all artists of a song count, not only the first one`() {
+        val both = song("a").copy(artists = listOf(ArtistRef(2, "Travis Scott"), ArtistRef(1, "SZA", isPrimary = true)))
+        assertEquals("Travis Scott", ArtistsBeside("SZA").of(both))
+        assertEquals("SZA", ArtistsBeside("Travis Scott").of(both))
     }
 
     // ---- Downloads

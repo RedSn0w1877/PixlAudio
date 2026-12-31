@@ -197,7 +197,7 @@ internal fun ListSongRow(
 internal data class AlbumTrack(
     val number: Int,
     val length: String,
-    /** Only when it is not the album's own artist. */
+    /** Who is on it beside the album's own artist, if anybody. */
     val artist: String?,
 )
 

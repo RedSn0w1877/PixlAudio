@@ -3,6 +3,7 @@ package com.theveloper.pixelplay.presentation.components.queue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
@@ -68,6 +69,9 @@ internal class QueueRows(private val songs: List<Song>, private val order: IntAr
  * The order of the queue on screen. It follows the player's queue ([follow]), except while a row is
  * carried by a finger ([move]) and until the player has done the same ([release]): so nothing jumps back.
  *
+ * It also knows which row plays. While a row is carried that is not the player's own number: the row is
+ * found by its key.
+ *
  * Only plain work on arrays, so it can be tested without a screen: see QueueOrderTest. A crossing copies
  * two small arrays, which is nothing even for thousands of songs.
  */
@@ -77,9 +81,18 @@ internal class QueueOrder {
     var rows: QueueRows by mutableStateOf(QueueRows.NONE, referentialEqualityPolicy())
         private set
 
+    /** Where the playing song stands in [rows], -1 for nowhere. Changes with the song, not with a carried row. */
+    var playing: Int by mutableIntStateOf(-1)
+        private set
+
     /** The player's queue as it was heard of last, with the same keys. [rows] is this, or this with one song moved. */
     private var known = QueueRows.NONE
     private var latest: List<Song> = emptyList()
+
+    /** Where the playing song stands in [known], and its row. */
+    private var knownPlaying = -1
+    var playingKey: Long? by mutableStateOf(null)
+        private set
 
     /** The row under the finger, from the first row it crossed on. */
     private var carried: Long? = null
@@ -91,17 +104,41 @@ internal class QueueOrder {
     var isWaiting: Boolean by mutableStateOf(false)
         private set
 
-    fun follow(queue: List<Song>) {
-        if (queue === latest) return
-        latest = queue
-        if (isWaiting && rows.hasSameSongsAs(queue)) {
-            // Done as asked. From the rows on screen, so that two copies of one song keep their own keys.
-            known = rows.followedBy(queue, ::freshKey)
-            isWaiting = false
-        } else {
-            known = known.followedBy(queue, ::freshKey)
+    /** @param playing where the playing song stands in [queue], -1 for nowhere. */
+    fun follow(queue: List<Song>, playing: Int = -1) {
+        val at = if (playing in queue.indices) playing else -1
+        if (queue === latest && at == knownPlaying) return
+        if (queue !== latest) {
+            latest = queue
+            if (isWaiting && rows.hasSameSongsAs(queue)) {
+                // Done as asked. From the rows on screen, so that two copies of one song keep their own keys.
+                known = rows.followedBy(queue, ::freshKey)
+                isWaiting = false
+            } else {
+                known = known.followedBy(queue, ::freshKey)
+            }
         }
-        if (carried == null && !isWaiting) rows = known
+        val before = playingKey
+        knownPlaying = at
+        playingKey = if (at < 0) null else known.key(at)
+        val key = carried
+        when {
+            key == null -> if (!isWaiting) show(known) else show(rows)
+            // The list under the finger stands still.
+            playingKey == before -> show(rows)
+            // The song under the finger begins to play, or is gone: there is nothing to carry any more.
+            key == playingKey || known.indexOf(key) < 0 -> {
+                carried = null
+                show(known)
+            }
+            // Another song plays. What is under the finger is still to come, so it goes behind that one.
+            else -> show(known.moved(known.indexOf(key), placeOf(key)))
+        }
+    }
+
+    private fun show(next: QueueRows) {
+        rows = next
+        playing = playingKey?.let { next.indexOf(it, knownPlaying) } ?: -1
     }
 
     /** The row with key [moving] has crossed the one with key [over]. The hints are where the two were seen. */
@@ -109,6 +146,8 @@ internal class QueueOrder {
         val from = rows.indexOf(moving, movingHint)
         val to = rows.indexOf(over, overHint)
         if (from < 0 || to < 0 || from == to) return
+        // Only what is still to come can be moved. The finger may not know yet that the song has changed.
+        if (from <= playing || to <= playing) return
         if (isWaiting) {
             // Picked up again before the player answered: it will have done the first move by then.
             known = rows
@@ -124,26 +163,34 @@ internal class QueueOrder {
     fun release(): Move? {
         val key = carried ?: return null
         carried = null
-        // Not simply where it was picked up and dropped: the queue may have changed under the finger (a
-        // pick added, a song removed elsewhere). It goes behind the song it lies behind on screen.
+        val from = known.indexOf(key)
+        val to = if (from < 0) from else placeOf(key)
+        if (from == to) {
+            show(known)
+            return null
+        }
+        show(known.moved(from, to))
+        isWaiting = true
+        return Move(from, to)
+    }
+
+    /**
+     * Where the row with [key] belongs in the player's queue. Not simply where it was dropped: the queue
+     * may have changed under the finger (a pick added, a song removed elsewhere). It goes behind the song
+     * it lies behind on screen, but never before the playing one: there it would count as played.
+     */
+    private fun placeOf(key: Long): Int {
         val from = known.indexOf(key)
         val shownAt = rows.indexOf(key)
         val before = (shownAt - 1 downTo 0).firstNotNullOfOrNull { i -> known.indexOf(rows.key(i), i).takeIf { it >= 0 } } ?: -1
-        val to = if (before < from) before + 1 else before
-        if (from < 0 || from == to) {
-            rows = known
-            return null
-        }
-        rows = known.moved(from, to)
-        isWaiting = true
-        return Move(from, to)
+        return maxOf(if (before < from) before + 1 else before, if (knownPlaying < from) knownPlaying + 1 else knownPlaying)
     }
 
     /** The player never did it: back to what its queue really is. */
     fun giveUp() {
         if (!isWaiting) return
         isWaiting = false
-        rows = known
+        show(known)
     }
 
     private fun freshKey(): Long = nextKey++

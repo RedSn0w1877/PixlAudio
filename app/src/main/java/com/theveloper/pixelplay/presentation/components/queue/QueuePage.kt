@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -29,9 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -46,6 +43,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageScrollBar
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.goTo
+import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShape
 import com.theveloper.pixelplay.presentation.viewmodel.QueueWhy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,8 +69,8 @@ private val BottomFade = 66.dp
 /** Between the head and the first row. A scrolled row fades out in here. */
 private val TopFade = 18.dp
 
-/** Under this height the head takes one line instead of two. */
-private val LowWindow = 480.dp
+/** The first row on the page: the playing song, unless the played ones are shown too. */
+private fun QueueOrder.firstShown(showPlayed: Boolean): Int = if (showPlayed || playing < 0) 0 else playing
 
 /** How long the player may take to move a song before the list goes back to what the player says. */
 private const val MOVE_WAIT_MS = 1_500L
@@ -83,8 +81,7 @@ private const val MOVE_WAIT_MS = 1_500L
  *
  * Nothing in here follows the clock. With a song change only the rows that change are composed.
  *
- * @param playing where the playing song stands in the player's queue, -1 for nowhere.
- * @param showPlayed whether the songs before it are shown too.
+ * @param showPlayed whether the songs before the playing one are shown too.
  * @param moving whether there is sound and the page is seen: the bars on the card move.
  * @param insets the system bars.
  * @param autoplayLine "Autoplay" with its switch and three choices. It stands over the first suggestion
@@ -95,7 +92,6 @@ private const val MOVE_WAIT_MS = 1_500L
 @Composable
 internal fun QueuePage(
     order: QueueOrder,
-    playing: Int,
     showPlayed: Boolean,
     head: QueueHead,
     moving: Boolean,
@@ -113,14 +109,13 @@ internal fun QueuePage(
     autoplayLine: @Composable (withSuggestions: Boolean) -> Unit = {},
     onTop: @Composable BoxScope.() -> Unit = {},
 ) {
-    val from = if (showPlayed || playing < 0) 0 else playing
+    val from = order.firstShown(showPlayed)
     val scope = rememberCoroutineScope()
     val direction = LocalLayoutDirection.current
-    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < LowWindow
     val start = insets.calculateStartPadding(direction)
     val end = insets.calculateEndPadding(direction)
     var listTop by remember { mutableIntStateOf(0) }
-    val goToPlaying = { scope.launch { listState.goTo(playing - from) }; Unit }
+    val goToPlaying = { scope.launch { listState.goTo(order.playing - order.firstShown(showPlayed)) }; Unit }
 
     // Takes every touch, or one beside the rows would reach the player behind the queue.
     Box(modifier.fillMaxSize().semantics { isTraversalGroup = true }.pointerInput(Unit) { }) {
@@ -131,9 +126,10 @@ internal fun QueuePage(
                 selection = selection,
                 colors = colors,
                 actions = actions,
-                low = low,
+                shape = rememberHeadShape(),
                 onGoToPlaying = goToPlaying,
-                onChooseAll = { selection.chooseAll(order.rows, from) },
+                onChooseAll = { selection.chooseAll(order.rows, from, playing = order.playing) },
+                canRemove = { selection.hasOthersThan(order) },
                 onAskHost = onAskHost,
                 modifier = Modifier
                     .onSizeChanged { listTop = it.height }
@@ -144,8 +140,7 @@ internal fun QueuePage(
             if (!head.isEmpty) {
                 QueueList(
                     order = order,
-                    playing = playing,
-                    from = from,
+                    showPlayed = showPlayed,
                     moving = moving,
                     picks = picks,
                     selection = selection,
@@ -173,8 +168,7 @@ internal fun QueuePage(
 @Composable
 private fun QueueList(
     order: QueueOrder,
-    playing: Int,
-    from: Int,
+    showPlayed: Boolean,
     moving: Boolean,
     picks: QueuePicks,
     selection: QueueSelection,
@@ -194,6 +188,7 @@ private fun QueueList(
     ) { carried, over ->
         val moving = carried.key as? Long
         val crossed = over.key as? Long
+        val from = order.firstShown(showPlayed)
         if (moving != null && crossed != null) order.move(moving, crossed, from + carried.index, from + over.index)
     }
     LaunchedEffect(order, reorder) {
@@ -208,9 +203,8 @@ private fun QueueList(
         }
     }
     var asked by remember { mutableStateOf<Pair<Song, Long>?>(null) }
-    val playingNow by rememberUpdatedState(playing)
     val tools = remember(order, selection, reorder, colors, actions) {
-        QueueRowTools(order, selection, reorder, colors, actions, { song, key -> asked = song to key }, { playingNow })
+        QueueRowTools(order, selection, reorder, colors, actions, onAskBlocked = { song, key -> asked = song to key })
     }
     val listPull = rememberQueueListPull(
         pull = pull,
@@ -219,8 +213,8 @@ private fun QueueList(
         sheetOffset = sheetOffset,
     )
     // Suggestions ahead: then the line stands over the first of them.
-    val hasPicks by remember(order, picks, playing) {
-        derivedStateOf { picks.ids.isNotEmpty() && order.rows.let { rows -> (playing + 1 until rows.size).any { rows.song(it).id in picks.ids } } }
+    val hasPicks by remember(order, picks) {
+        derivedStateOf { picks.ids.isNotEmpty() && order.rows.let { rows -> (order.playing + 1 until rows.size).any { rows.song(it).id in picks.ids } } }
     }
     Box(modifier) {
         LazyColumn(
@@ -231,6 +225,8 @@ private fun QueueList(
         ) {
             // Read in here and not around the list: a crossed row only makes the list ask again.
             val rows = order.rows
+            val playing = order.playing
+            val from = order.firstShown(showPlayed)
             fun isPick(index: Int) = index > playing && index < rows.size && rows.song(index).id in picks.ids
             items(
                 count = (rows.size - from).coerceAtLeast(0),

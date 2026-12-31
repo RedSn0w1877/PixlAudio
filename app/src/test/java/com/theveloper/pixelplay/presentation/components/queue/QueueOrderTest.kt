@@ -13,7 +13,7 @@ class QueueOrderTest {
 
     private val order = QueueOrder()
     private fun queue(ids: String) = ids.map { queueSong(it.toString()) }
-    private fun follow(ids: String) = order.follow(queue(ids))
+    private fun follow(ids: String, playing: Int = -1) = order.follow(queue(ids), playing)
     private val shown get() = (0 until order.rows.size).joinToString("") { order.rows.song(it).id }
     private val keys get() = List(order.rows.size) { order.rows.key(it) }
 
@@ -164,6 +164,90 @@ class QueueOrderTest {
         assertFalse(order.isWaiting)
     }
 
+    // ---- Another song begins while one is carried
+
+    @Test
+    fun `the row that plays is found by its song, wherever it stands on screen`() {
+        follow("abcd", playing = 1)
+        assertEquals(1, order.playing)
+        // A song before it is taken out by somebody else, under the finger: nothing moves, and b still plays.
+        carry(2, 3)
+        follow("bcd", playing = 0)
+        assertEquals("abdc", shown)
+        assertEquals(1, order.playing)
+        val move = order.release()!!
+        assertEquals("bdc", "bcd".moved(move))
+        assertEquals(0, order.playing)
+    }
+
+    @Test
+    fun `the song under the finger begins to play, so it is let go`() {
+        follow("abcd", playing = 0)
+        carry(1, 2)
+        assertEquals("acbd", shown)
+        follow("abcd", playing = 1)
+        assertEquals("b", order.rows.song(order.playing).id, "Not the one that stood in its place")
+        assertEquals("abcd", shown)
+        assertFalse(order.isCarrying)
+        // The finger goes on for a moment. The playing song cannot be moved.
+        carry(1, 2)
+        assertEquals("abcd", shown)
+        assertNull(order.release())
+        assertFalse(order.isWaiting)
+    }
+
+    @Test
+    fun `a song carried to the first place stays the next one`() {
+        val songs = queue("abcd")
+        order.follow(songs, 0)
+        carry(3, 1)
+        assertEquals("adbc", shown)
+        // The same queue, only the player is one further.
+        order.follow(songs, 1)
+        assertEquals("abdc", shown)
+        assertEquals(1, order.playing)
+        assertTrue(order.isCarrying)
+        val move = order.release()!!
+        assertEquals(3 to 2, move.from to move.to)
+        assertEquals("abdc", "abcd".moved(move))
+        assertEquals(1, order.playing)
+    }
+
+    @Test
+    fun `a song the player has passed by is still to come when it is let go`() {
+        follow("abcde", playing = 0)
+        carry(1, 2)
+        assertEquals("acbde", shown)
+        follow("abcde", playing = 3)
+        assertEquals("acdbe", shown)
+        assertEquals(2, order.playing)
+        val move = order.release()!!
+        assertEquals("acdbe", "abcde".moved(move))
+    }
+
+    @Test
+    fun `the song changes before the player has moved the one that was dropped`() {
+        follow("abcd", playing = 0)
+        carry(3, 1)
+        val move = order.release()!!
+        follow("abcd", playing = 1)
+        assertEquals("adbc", shown)
+        assertEquals("b", order.rows.song(order.playing).id)
+        follow("abcd".moved(move), playing = 2)
+        assertEquals("adbc", shown)
+        assertEquals("b", order.rows.song(order.playing).id)
+        assertFalse(order.isWaiting)
+    }
+
+    @Test
+    fun `nothing is carried over the playing song`() {
+        follow("abcd", playing = 1)
+        carry(2, 1)
+        carry(0, 1)
+        assertEquals("abcd", shown)
+        assertNull(order.release())
+    }
+
     @Test
     fun `an old hint does no harm`() {
         follow("abcd")
@@ -191,10 +275,28 @@ class QueueOrderTest {
         assertEquals(listOf(2), selection.rowsIn(order.rows))
         follow("bab")
         assertEquals(listOf(1), selection.rowsIn(order.rows))
-        selection.chooseAll(order.rows, from = 1)
+        selection.chooseAll(order.rows, from = 1, playing = -1)
         assertEquals("ab", selection.songsIn(order.rows).joinToString("") { it.id })
         selection.stop()
         assertEquals(0, selection.count)
+    }
+
+    @Test
+    fun `all of them are all but the playing song`() {
+        follow("abcd", playing = 1)
+        val selection = QueueSelection()
+        selection.chooseAll(order.rows, from = 1, playing = order.playing)
+        assertEquals("cd", selection.songsIn(order.rows).joinToString("") { it.id })
+        selection.chooseAll(order.rows, from = 0, playing = order.playing)
+        assertEquals("acd", selection.songsIn(order.rows).joinToString("") { it.id })
+        assertTrue(selection.hasOthersThan(order))
+        selection.stop()
+        assertFalse(selection.hasOthersThan(order))
+        // It can be chosen (for a playlist), but there is nothing to take out then.
+        selection.toggle(keys[1])
+        assertFalse(selection.hasOthersThan(order))
+        selection.toggle(keys[2])
+        assertTrue(selection.hasOthersThan(order))
     }
 }
 
