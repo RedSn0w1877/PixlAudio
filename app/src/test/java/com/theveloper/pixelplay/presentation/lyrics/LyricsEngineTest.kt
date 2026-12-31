@@ -141,11 +141,11 @@ class LyricsEngineTest {
         frame()
         assertEquals(2, engine.scrollTargetRow)
         assertEquals(0f, engine.rowSigmaTargetDp(2), 0f)
-        assertEquals("just above", 2.4f, engine.rowSigmaTargetDp(1), 1e-5f)
-        assertEquals(3.2f, engine.rowSigmaTargetDp(0), 1e-5f)
-        assertEquals("next", 1.6f, engine.rowSigmaTargetDp(3), 1e-5f)
-        assertEquals(2.4f, engine.rowSigmaTargetDp(4), 1e-5f)
-        assertEquals(5.0f, engine.rowSigmaTargetDp(20), 1e-5f)
+        assertEquals("just above", 3f, engine.rowSigmaTargetDp(1), 1e-5f)
+        assertEquals(4f, engine.rowSigmaTargetDp(0), 1e-5f)
+        assertEquals("next", 2f, engine.rowSigmaTargetDp(3), 1e-5f)
+        assertEquals(3f, engine.rowSigmaTargetDp(4), 1e-5f)
+        assertEquals(4f, engine.rowSigmaTargetDp(20), 1e-5f)
     }
 
     @Test

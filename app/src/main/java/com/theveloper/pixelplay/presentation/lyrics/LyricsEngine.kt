@@ -88,8 +88,9 @@ object LyricsSprings {
 // =============================================================================================
 
 object LyricsBlurMath {
-    const val MAX_SIGMA_DP = 5f
-    const val SIGMA_PER_STEP_DP = 0.8f
+    // 2, 3, then 4 at most: the next two lines are measured in iPhone pictures (1.9 to 2.1 and 2.9 to 3.0).
+    const val MAX_SIGMA_DP = 4f
+    const val SIGMA_PER_STEP_DP = 1f
     // 1.5 px, not the spec's 0.25: every row's σ retargets on each line change, and at 0.25 px a
     // 400 ms tween minted a new BlurEffect every ~3 frames per blurred row (≈8 re-filters per
     // cascade frame). The eye can't resolve sub-2 px radius steps under that motion.
@@ -104,7 +105,7 @@ object LyricsBlurMath {
     /** A CSS text-shadow blur B (dp) has σ = B/2. */
     fun cssShadowBlurToRadiusPx(blurDp: Float, density: Float): Float = sigmaDpToRadiusPx(blurDp / 2f, density)
 
-    /** Depth blur for a line [distance] rows from the hot lines: `min(5, (1 + d) × 0.8) × strength` dp. */
+    /** Depth blur for a line [distance] rows from the hot lines: `min(4, 1 + d) × strength` dp. */
     fun depthSigmaDp(distance: Int, strength: Float): Float =
         if (distance <= 0) 0f else min(MAX_SIGMA_DP, (1 + distance) * SIGMA_PER_STEP_DP) * strength
 
@@ -159,7 +160,7 @@ object LyricsCascade {
  * @param blurSupported `RenderEffect` blur is available (API 31+). When false, depth is shown
  *   through [LyricRowMotion.depthAlpha] instead.
  * @param blurEnabled the `animatedLyricsBlurEnabled` preference (and not increased contrast).
- * @param blurStrength multiplier on the spec's σ table; 1 gives 1.6 / 2.4 / 3.2 / 4.0 / 4.8 dp.
+ * @param blurStrength multiplier on the spec's σ table; 1 gives 2 / 3 / 4 dp.
  * @param reducedMotion springs snap and the stagger is 0; activeness still fades.
  */
 @Immutable

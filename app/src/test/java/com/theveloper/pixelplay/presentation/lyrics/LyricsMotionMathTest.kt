@@ -123,8 +123,8 @@ class LyricsMotionMathTest {
         assertTrue(EmphasisMath.liftEm(1_500, 1_000, 500) > 0.025f) // ease-out is ahead of linear
 
         val du = 1_000f
-        assertEquals(0f, EmphasisMath.hopEm(600, 1_000f, du), 1e-6f)
-        assertEquals(0.05f, EmphasisMath.hopEm((600 + du * 1.4f / 2f).toLong(), 1_000f, du), 1e-4f)
+        assertEquals(0f, EmphasisMath.hopEm(1_000, 1_000f, du), 1e-6f) // not before it is sung
+        assertEquals(0.05f, EmphasisMath.hopEm((1_000 + du * 1.4f / 2f).toLong(), 1_000f, du), 1e-4f)
     }
 
     @Test
@@ -220,9 +220,9 @@ class LyricsMotionMathTest {
 
     @Test
     fun depthBlurTable() {
-        val expected = floatArrayOf(0f, 1.6f, 2.4f, 3.2f, 4.0f, 4.8f, 5.0f, 5.0f)
+        val expected = floatArrayOf(0f, 2f, 3f, 4f, 4f, 4f, 4f, 4f)
         for (d in expected.indices) assertEquals("d=$d", expected[d], LyricsBlurMath.depthSigmaDp(d, 1f), 1e-5f)
-        assertEquals(1.92f, LyricsBlurMath.depthSigmaDp(1, 1.2f), 1e-5f)
+        assertEquals(2.4f, LyricsBlurMath.depthSigmaDp(1, 1.2f), 1e-5f)
     }
 
     @Test

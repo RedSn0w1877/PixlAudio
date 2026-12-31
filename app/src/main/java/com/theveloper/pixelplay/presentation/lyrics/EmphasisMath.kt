@@ -28,8 +28,8 @@ object EmphasisMath {
 
     // ---- Sweep -----------------------------------------------------------------------------
 
-    /** Soft-edge width of the karaoke fill: half a line height (AMLL's iPad value). */
-    const val FADE_WIDTH_LINE_HEIGHTS = 0.5f
+    /** Soft-edge width of the karaoke fill: about 29 dp at the normal size (measured in iPhone pictures, iOS 18 to 27.3). */
+    const val FADE_WIDTH_LINE_HEIGHTS = 0.7f
 
     fun fadeWidthPx(lineHeightPx: Float): Float = FADE_WIDTH_LINE_HEIGHTS * lineHeightPx
 
@@ -75,7 +75,8 @@ object EmphasisMath {
     const val MAX_AMOUNT = 1.2f
     const val MAX_GLOW = 0.8f
     const val HOP_EM = 0.05f
-    const val HOP_LEAD_MS = 400f
+    /** A held letter starts to rise when it is sung, not before (AMLL dropped its 400 ms lead on 2026-11-05). */
+    const val HOP_LEAD_MS = 0f
     const val HOP_DURATION_FACTOR = 1.4f
 
     /** `f(v) = v > 1 ? √v : v³` — gentle for short words, slowly growing for long ones. */

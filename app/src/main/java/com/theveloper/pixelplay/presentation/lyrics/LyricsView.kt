@@ -93,7 +93,7 @@ import kotlin.math.roundToInt
  * @param textScale multiplier on the 34 sp main size (the user's lyrics text-size setting).
  * @param brightArt the artwork is bright (§1.2): normal blending, inactive alpha 0.50.
  * @param highContrast increased contrast (§1.2): normal blending, inactive 0.55, no gradient, no blur.
- * @param blurStrength multiplier on the §1.3 σ table (1 = the spec's 1.6 / 2.4 / … dp).
+ * @param blurStrength multiplier on the §1.3 σ table (1 = 2 / 3 / 4 dp).
  */
 @Immutable
 data class KaraokeLyricsAppearance(
@@ -851,7 +851,8 @@ private fun buildRenderStyle(
         ),
         emPx = emPx,
         density = density,
-        padVerticalPx = 15f * density,
+        // 66 dp from line to line, as measured in iPhone pictures (iOS 27 and 27.3).
+        padVerticalPx = 12.5f * density,
         padStartPx = 24f * density,
         padEndPx = 44f * density,
         extraGapPx = 4f * density,
