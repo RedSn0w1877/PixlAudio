@@ -27,7 +27,12 @@ internal fun PageButtonGroup(modifier: Modifier = Modifier, buttons: @Composable
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) { buttons() }
 }
 
-/** One button at the top of a page: 48 round when it stands alone, 52 wide in a group. */
+/**
+ * One button at the top of a page: 48 round when it stands alone, 52 wide in a group.
+ *
+ * @param state what it is set to, in words.
+ * @param overCover it lies on a cover and not on the page's ground.
+ */
 @Composable
 internal fun PageButton(
     @DrawableRes icon: Int,
@@ -38,19 +43,24 @@ internal fun PageButton(
     place: ConnectedPlace = ConnectedPlace.ALONE,
     iconSize: Dp = 24.dp,
     enabled: Boolean = true,
+    state: String? = null,
+    overCover: Boolean = false,
 ) {
+    val container = if (overCover) colors.coverButton else colors.topButton
+    val ink = if (overCover) colors.onCoverButton else colors.onBox
     val press = rememberButtonPress()
     val shapes = remember(place) { ConnectedShapes(place, MinButtonSize.value / 2f) }
     PressButton(
         press = press,
         onClick = onClick,
-        container = { colors.topButton() },
-        contentColor = colors.onBox,
+        container = { container() },
+        contentColor = ink,
         shape = { shapes.at(0f, press.amount) },
         name = name,
+        state = state,
         enabled = enabled,
         modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }.size(if (place == ConnectedPlace.ALONE) DpSize(MinButtonSize, MinButtonSize) else DpSize(52.dp, MinButtonSize)),
     ) {
-        Icon(painterResource(icon), tint = colors.onBox, contentDescription = null, modifier = Modifier.size(iconSize))
+        Icon(painterResource(icon), tint = ink, contentDescription = null, modifier = Modifier.size(iconSize))
     }
 }

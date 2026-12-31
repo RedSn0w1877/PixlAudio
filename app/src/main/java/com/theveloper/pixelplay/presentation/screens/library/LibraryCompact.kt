@@ -43,6 +43,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.TabSliderHeight
+import com.theveloper.pixelplay.presentation.components.newlook.WordButton
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSwitchShare
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress

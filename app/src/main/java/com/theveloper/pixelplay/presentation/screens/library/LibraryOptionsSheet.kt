@@ -1,26 +1,17 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
@@ -32,6 +23,7 @@ import com.theveloper.pixelplay.presentation.components.LibrarySortBottomSheet
 import com.theveloper.pixelplay.presentation.components.ToggleSegmentButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.SheetRow
 
 /** How the albums are shown. */
 internal enum class AlbumView { GRID, LIST, COVER_FLOW }
@@ -125,11 +117,11 @@ internal fun LibraryOptionsSheet(tab: LibraryTabId, options: LibraryOptions, onD
                     )
                 }
                 if (options.onGoToPlaying != null) {
-                    OptionRow(R.drawable.symbol_my_location_24, stringResource(R.string.library_cd_locate_current_song), andClose(options.onGoToPlaying))
+                    SheetRow(R.drawable.symbol_my_location_24, stringResource(R.string.library_cd_locate_current_song), andClose(options.onGoToPlaying))
                 }
                 if (tab == LibraryTabId.ALBUMS || tab == LibraryTabId.ARTISTS) {
                     val words = if (tab == LibraryTabId.ALBUMS) R.string.library_action_random_album else R.string.library_action_random_artist
-                    OptionRow(R.drawable.symbol_shuffle_24, stringResource(words), andClose(options.onRandom))
+                    SheetRow(R.drawable.symbol_shuffle_24, stringResource(words), andClose(options.onRandom))
                 }
             },
         )
@@ -157,22 +149,5 @@ private fun Choices(choices: List<OneChoice>) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun OptionRow(@DrawableRes icon: Int, words: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(words, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.LibraryTabId
 import com.theveloper.pixelplay.data.model.StorageFilter
+import com.theveloper.pixelplay.presentation.components.newlook.InPlaceOfList
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.screens.LocalConnectSpotify
 
@@ -18,7 +19,7 @@ internal fun LibraryNothing(tab: LibraryTabId, storageFilter: StorageFilter, col
         title = stringResource(title),
         text = stringResource(text),
         colors = colors,
-        padding = padding,
+        bottom = padding.bottom,
         action = if (connect == null) null else stringResource(R.string.library_connect_spotify),
         onAction = { connect?.invoke() },
     )

@@ -202,11 +202,13 @@ internal fun CalmingGroundFill(
  * together in a small layer of the strip's size: laid through the mask one after the other, the old one
  * would be seen for too long where the mask is half open.
  *
+ * @param share how much of all that, 0 to 1. Read while drawing.
  * @param strips made once per size, and whenever a state read in it changes.
  */
 internal fun Modifier.groundThrough(
     grounds: FadeTrack<CoverColors?>,
     look: GroundLook,
+    share: () -> Float = { 1f },
     strips: CacheDrawScope.() -> GroundStrips,
 ): Modifier = drawWithCache {
     if (size.isEmpty()) return@drawWithCache onDrawBehind { }
@@ -220,11 +222,14 @@ internal fun Modifier.groundThrough(
     }
     val layer = Paint()
     onDrawBehind {
+        val whole = share()
+        if (whole <= 0f) return@onDrawBehind
+        layer.alpha = whole
         val changing = passing.isNotEmpty() && grounds.alpha(stops.last().step) < 1f
         for (strip in at.strips) {
             if (!changing) {
-                if (last != null) drawRect(last, strip.topLeft, strip.size)
-                else drawRect(mask, strip.topLeft, strip.size, colorFilter = tint.filterFor(look.surface()))
+                if (last != null) drawRect(last, strip.topLeft, strip.size, whole)
+                else drawRect(mask, strip.topLeft, strip.size, whole, colorFilter = tint.filterFor(look.surface()))
                 continue
             }
             drawIntoCanvas { canvas ->
@@ -321,7 +326,8 @@ private fun meltMask(at: PlayerGroundMath.Melt): Shader = LinearGradient(
 
 private const val SCRIM_STEPS = 6
 
-private fun statusScrim(height: Float): Brush = Brush.verticalGradient(
+/** Black, from the upper edge down to [height], where it is gone. */
+internal fun statusScrim(height: Float): Brush = Brush.verticalGradient(
     *Array(SCRIM_STEPS + 1) { i ->
         val part = i / SCRIM_STEPS.toFloat()
         part to Color.Black.copy(alpha = PlayerGroundMath.statusScrimAt(part))

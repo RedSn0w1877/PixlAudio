@@ -68,16 +68,16 @@ import com.theveloper.pixelplay.data.worker.SyncProgress
 import com.theveloper.pixelplay.presentation.components.AdaptiveAlertDialog
 import com.theveloper.pixelplay.presentation.components.AlbumMultiSelectionOptionSheet
 import com.theveloper.pixelplay.presentation.components.CreateAiPlaylistDialog
-import com.theveloper.pixelplay.presentation.components.EditMultipleSongsSheet
 import com.theveloper.pixelplay.presentation.components.MiniPlayerBottomSpacer
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.MultiSelectionBottomSheet
-import com.theveloper.pixelplay.presentation.components.PlaylistBottomSheet
 import com.theveloper.pixelplay.presentation.components.PlaylistCreationTypeDialog
 import com.theveloper.pixelplay.presentation.components.PlaylistMultiSelectionBottomSheet
 import com.theveloper.pixelplay.presentation.components.ReorderTabsSheet
-import com.theveloper.pixelplay.presentation.components.SongInfoBottomSheet
+import com.theveloper.pixelplay.presentation.components.newlook.Choice
+import com.theveloper.pixelplay.presentation.components.newlook.PageHint
+import com.theveloper.pixelplay.presentation.components.newlook.PageHints
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
@@ -88,7 +88,6 @@ import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 import com.theveloper.pixelplay.presentation.navigation.navigateSafelyReplacing
 import com.theveloper.pixelplay.presentation.screens.coverflow.CoverFlowAlbumsPage
 import com.theveloper.pixelplay.presentation.screens.library.AlbumView
-import com.theveloper.pixelplay.presentation.screens.library.Choice
 import com.theveloper.pixelplay.presentation.screens.library.CompactTabs
 import com.theveloper.pixelplay.presentation.screens.library.FirstReading
 import com.theveloper.pixelplay.presentation.screens.library.LibraryActions
@@ -108,11 +107,12 @@ import com.theveloper.pixelplay.presentation.screens.library.LikedTile
 import com.theveloper.pixelplay.presentation.screens.library.SyncNews
 import com.theveloper.pixelplay.presentation.screens.library.WatchTransferPill
 import com.theveloper.pixelplay.presentation.screens.library.WatchTransferProgressDialog
-import com.theveloper.pixelplay.presentation.screens.library.countText
 import com.theveloper.pixelplay.presentation.screens.library.firstCirclePage
 import com.theveloper.pixelplay.presentation.screens.library.inFolderOrder
 import com.theveloper.pixelplay.presentation.screens.library.nearestCirclePage
 import com.theveloper.pixelplay.presentation.screens.library.orderName
+import com.theveloper.pixelplay.presentation.screens.songs.SongSheetsHost
+import com.theveloper.pixelplay.presentation.screens.songs.rememberSongSheets
 import com.theveloper.pixelplay.presentation.viewmodel.AiAvailability
 import com.theveloper.pixelplay.presentation.viewmodel.LibraryViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
@@ -199,7 +199,6 @@ fun LibraryScreen(
     // La recolección de estados de alto nivel se mantiene mínima.
     val context = LocalContext.current
     val lastTabIndex by playerViewModel.lastLibraryTabIndexFlow.collectAsStateWithLifecycle()
-    val favoriteIds by playerViewModel.favoriteSongIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     // Cover Flow (owner item 5): turning a phone to landscape on Library > Albums expands it full screen, like the
@@ -231,10 +230,7 @@ fun LibraryScreen(
     // NOTE: syncProgress is NOT collected here. It is collected inside SyncNews and FirstReading
     // to avoid triggering recomposition of the entire LibraryScreen on every progress tick.
 
-    var showSongInfoBottomSheet by remember { mutableStateOf(false) }
-    var showPlaylistBottomSheet by remember { mutableStateOf(false) }
-    var playlistSheetSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    val selectedSongForInfo by playerViewModel.selectedSongForInfo.collectAsStateWithLifecycle()
+    val songSheets = rememberSongSheets(playerViewModel)
     val tabTitles by playerViewModel.libraryTabsFlow.collectAsStateWithLifecycle()
     val currentTabId by playerViewModel.currentLibraryTabId.collectAsStateWithLifecycle()
     val libraryNavigationMode by playerViewModel.libraryNavigationMode.collectAsStateWithLifecycle()
@@ -298,12 +294,10 @@ fun LibraryScreen(
     val selectedSongs by multiSelectionState.selectedSongs.collectAsStateWithLifecycle()
     val isSelectionMode by multiSelectionState.isSelectionMode.collectAsStateWithLifecycle()
     val selectedSongIds by multiSelectionState.selectedSongIds.collectAsStateWithLifecycle()
-    var showMultiSelectionSheet by remember { mutableStateOf(false) }
     var selectedAlbums by remember { mutableStateOf<List<Album>>(emptyList()) }
     val selectedAlbumIds = remember(selectedAlbums) { selectedAlbums.map { it.id }.toSet() }
     val isAlbumSelectionMode = selectedAlbums.isNotEmpty()
     var showAlbumMultiSelectionSheet by remember { mutableStateOf(false) }
-    var showBatchEditSheet by remember { mutableStateOf(false) }
 
     val songChoice = remember(isSelectionMode, selectedSongIds) {
         Choice(isSelectionMode, selectedSongIds, multiSelectionState::getSelectionIndex)
@@ -338,12 +332,6 @@ fun LibraryScreen(
         Choice(isPlaylistSelectionMode, selectedPlaylistIds) { id -> selectedPlaylists.indexOfFirst { it.id == id } + 1 }
     }
 
-    val stableOnMoreOptionsClick: (Song) -> Unit = remember {
-        { song ->
-            playerViewModel.selectSongForInfo(song)
-            showSongInfoBottomSheet = true
-        }
-    }
     // Pull-to-refresh uses incremental sync for speed. The spinner gives manual
     // refreshes a short tactile confirmation, then longer work hands off to the
     // inline sync indicator.
@@ -464,7 +452,7 @@ fun LibraryScreen(
                     LibraryTabId.LIKED,
                     LibraryTabId.FOLDERS -> {
                         multiSelectionState.clearSelection()
-                        showMultiSelectionSheet = false
+                        songSheets.chosen = false
                     }
 
                     LibraryTabId.ARTISTS -> Unit
@@ -527,7 +515,7 @@ fun LibraryScreen(
         multiSelectionState.clearSelection()
         playlistMultiSelectionState.clearSelection()
         selectedAlbums = emptyList()
-        showMultiSelectionSheet = false
+        songSheets.chosen = false
         showPlaylistMultiSelectionSheet = false
         showAlbumMultiSelectionSheet = false
     }
@@ -631,12 +619,12 @@ fun LibraryScreen(
     val songTools = rememberSongListTools(
         onPlay = playerViewModel::showAndPlaySongFromLibrary,
         onChoose = multiSelectionState::toggleSelection,
-        onMore = stableOnMoreOptionsClick,
+        onMore = songSheets::openMenu,
     )
     val likedTools = rememberSongListTools(
         onPlay = playerViewModel::showAndPlaySongFromFavorites,
         onChoose = multiSelectionState::toggleSelection,
-        onMore = stableOnMoreOptionsClick,
+        onMore = songSheets::openMenu,
     )
     val folderName = playerUiState.currentFolder?.name ?: stringResource(R.string.library_folder_name_fallback)
     val folderSongs = remember(playerUiState.currentFolder, playerUiState.currentFolderSortOption) {
@@ -645,7 +633,7 @@ fun LibraryScreen(
     val folderTools = rememberSongListTools(
         onPlay = { playerViewModel.showAndPlaySong(it, folderSongs, folderName) },
         onChoose = multiSelectionState::toggleSelection,
-        onMore = stableOnMoreOptionsClick,
+        onMore = songSheets::openMenu,
     )
     val playLiked: suspend () -> Unit = {
         (lists.first(LibraryTabId.LIKED) ?: playerViewModel.getSongsForCurrentFavoriteSelection().firstOrNull())
@@ -700,7 +688,7 @@ fun LibraryScreen(
                 when (currentTabId) {
                     LibraryTabId.PLAYLISTS -> showPlaylistMultiSelectionSheet = true
                     LibraryTabId.ALBUMS -> showAlbumMultiSelectionSheet = true
-                    else -> showMultiSelectionSheet = true
+                    else -> songSheets.chosen = true
                 }
             },
             onStopChoosing = {
@@ -835,7 +823,12 @@ fun LibraryScreen(
                     order = playerUiState.currentAlbumSortOption,
                     storageFilter = playerUiState.currentStorageFilter,
                     choice = albumChoice,
-                    onOpen = { navController.navigateSafelyReplacing(Screen.AlbumDetail.createRoute(it.id), Screen.AlbumDetail.route) },
+                    onOpen = { album ->
+                        val picture = album.albumArtUriString?.takeIf { it.isNotBlank() }
+                        PageHints.putAlbum(album.id.toString(), PageHint(album.title, picture))
+                        if (picture != null) themes.preparePageColors(picture)
+                        navController.navigateSafelyReplacing(Screen.AlbumDetail.createRoute(album.id), Screen.AlbumDetail.route)
+                    },
                     onChoose = toggleAlbumSelection,
                     colors = colors,
                     padding = padding,
@@ -872,7 +865,11 @@ fun LibraryScreen(
                     style = themes.paletteStyle,
                     songsOf = playerViewModel::observeSongs,
                     choice = playlistChoice,
-                    onOpen = { navController.navigateSafely(Screen.PlaylistDetail.createRoute(it.id)) },
+                    onOpen = { playlist, picture ->
+                        PageHints.putPlaylist(playlist.id, PageHint(playlist.name, picture))
+                        if (picture != null) themes.preparePageColors(picture)
+                        navController.navigateSafely(Screen.PlaylistDetail.createRoute(playlist.id))
+                    },
                     onOpenLiked = {
                         val at = tabs.indexOf(LibraryTabId.LIKED)
                         if (isCompactNavigation) scope.launch { pagerState.animateScrollToPage(nearestCirclePage(pagerState.currentPage, at, tabs.size)) }
@@ -1054,153 +1051,14 @@ fun LibraryScreen(
         )
     }
 
-    if (showSongInfoBottomSheet && selectedSongForInfo != null) {
-        val currentSong = selectedSongForInfo
-        val isFavorite = remember(currentSong?.id, favoriteIds) { derivedStateOf { currentSong?.let {
-            favoriteIds.contains(
-                it.id)
-        } } }.value ?: false
-
-        if (currentSong != null) {
-            SongInfoBottomSheet(
-                song = currentSong,
-                isFavorite = isFavorite,
-                onToggleFavorite = {
-                    playerViewModel.toggleFavoriteSpecificSong(currentSong)
-                },
-                onDismiss = { showSongInfoBottomSheet = false },
-                onPlaySong = {
-                    playerViewModel.showAndPlaySong(currentSong)
-                },
-                onAddToQueue = {
-                    playerViewModel.addSongToQueue(currentSong)
-                    playerViewModel.sendToast(context.getString(R.string.library_toast_added_to_queue))
-                },
-                onAddNextToQueue = {
-                    playerViewModel.addSongNextToQueue(currentSong)
-                    playerViewModel.sendToast(context.getString(R.string.library_toast_playing_next))
-                },
-                onAddToPlayList = {
-                    playlistSheetSongs = listOf(currentSong)
-                    showPlaylistBottomSheet = true
-                },
-                onDeleteFromDevice = playerViewModel::deleteFromDevice,
-                onNavigateToAlbum = {
-                    navController.navigateSafelyReplacing(
-                        route = Screen.AlbumDetail.createRoute(currentSong.albumId),
-                        patternToPop = Screen.AlbumDetail.route
-                    )
-                    showSongInfoBottomSheet = false
-                },
-                onNavigateToArtist = {
-                    navController.navigateSafelyReplacing(
-                        route = Screen.ArtistDetail.createRoute(currentSong.artistId),
-                        patternToPop = Screen.ArtistDetail.route
-                    )
-                    showSongInfoBottomSheet = false
-                },
-                onNavigateToArtistById = { artistId ->
-                    navController.navigateSafelyReplacing(
-                        route = Screen.ArtistDetail.createRoute(artistId),
-                        patternToPop = Screen.ArtistDetail.route
-                    )
-                    showSongInfoBottomSheet = false
-                },
-                onNavigateToGenre = {
-                    currentSong.genre?.let {
-                        navController.navigateSafelyReplacing(
-                            route = Screen.GenreDetail.createRoute(java.net.URLEncoder.encode(it, "UTF-8")),
-                            patternToPop = Screen.GenreDetail.route
-                        )
-                    }
-                    showSongInfoBottomSheet = false
-                },
-                onEditSong = { newTitle, newArtist, newAlbum, newAlbumArtist, newComposer, newGenre, newLyrics, newTrackNumber, newDiscNumber, replayGainTrackGainDb, replayGainAlbumGainDb, coverArtUpdate ->
-                    playerViewModel.editSongMetadata(
-                        currentSong,
-                        newTitle,
-                        newArtist,
-                        newAlbum,
-                        newAlbumArtist,
-                        newComposer,
-                        newGenre,
-                        newLyrics,
-                        newTrackNumber,
-                        newDiscNumber,
-                        replayGainTrackGainDb,
-                        replayGainAlbumGainDb,
-                        coverArtUpdate
-                    )
-                },
-                removeFromListTrigger = {},
-                songInfoViewModel = songInfoBottomSheetViewModel
-            )
-        }
-    }
-
-    if (showPlaylistBottomSheet) {
-        val playlistUiState by playlistViewModel.uiState.collectAsStateWithLifecycle()
-
-        PlaylistBottomSheet(
-            playlistUiState = playlistUiState,
-            songs = playlistSheetSongs,
-            onDismiss = { showPlaylistBottomSheet = false },
-            bottomBarHeight = bottomBarHeightDp,
-            playerViewModel = playerViewModel,
-        )
-    }
-
-    // Multi-Selection Bottom Sheet
-    if (showMultiSelectionSheet && selectedSongs.isNotEmpty()) {
-        val activity = context as? android.app.Activity
-
-        MultiSelectionBottomSheet(
-            selectedSongs = selectedSongs,
-            favoriteSongIds = favoriteIds,
-            onDismiss = { showMultiSelectionSheet = false },
-            onPlayAll = {
-                playerViewModel.playSelectedSongs(selectedSongs)
-                showMultiSelectionSheet = false
-            },
-            onAddToQueue = {
-                playerViewModel.addSelectedToQueue(selectedSongs)
-                showMultiSelectionSheet = false
-            },
-            onPlayNext = {
-                playerViewModel.addSelectedAsNext(selectedSongs)
-                showMultiSelectionSheet = false
-            },
-            onAddToPlaylist = {
-                playlistSheetSongs = selectedSongs
-                showMultiSelectionSheet = false
-                showPlaylistBottomSheet = true
-            },
-            onToggleLikeAll = { shouldLike ->
-                if (shouldLike) {
-                    playerViewModel.likeSelectedSongs(selectedSongs)
-                } else {
-                    playerViewModel.unlikeSelectedSongs(selectedSongs)
-                }
-                showMultiSelectionSheet = false
-            },
-            onShareAll = {
-                playerViewModel.shareSelectedAsZip(selectedSongs)
-                showMultiSelectionSheet = false
-            },
-            onDeleteAll = { _, onComplete ->
-                activity?.let {
-                    playerViewModel.deleteSelectedFromDevice(it, selectedSongs) {
-                        showMultiSelectionSheet = false
-                        onComplete(true)
-                    }
-                }
-            },
-            onBatchEdit = {
-                showMultiSelectionSheet = false
-                showBatchEditSheet = true
-            }
-        )
-    }
+    SongSheetsHost(
+        sheets = songSheets,
+        player = playerViewModel,
+        playlists = playlistViewModel,
+        nav = navController,
+        bottomBarHeight = bottomBarHeightDp,
+        info = songInfoBottomSheetViewModel,
+    )
 
     // Album Multi-Selection Option Sheet
     if (showAlbumMultiSelectionSheet && selectedAlbums.isNotEmpty()) {
@@ -1226,8 +1084,7 @@ fun LibraryScreen(
             onAddToPlaylist = {
                 scope.launch {
                     val songs = playerViewModel.getSongsForAlbums(selectedAlbums)
-                    playlistSheetSongs = songs
-                    showPlaylistBottomSheet = true
+                    songSheets.forPlaylist = songs
                     selectedAlbums = emptyList()
                     showAlbumMultiSelectionSheet = false
                 }
@@ -1360,32 +1217,6 @@ fun LibraryScreen(
                 }) {
                     Text(stringResource(R.string.common_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }
-        )
-    }
-
-    // Batch Edit Sheet
-    if (showBatchEditSheet && selectedSongs.isNotEmpty()) {
-        EditMultipleSongsSheet(
-            visible = showBatchEditSheet,
-            songs = selectedSongs,
-            onDismiss = { showBatchEditSheet = false },
-            onSave = { songs, title, artist, album, albumArtist, composer, genre, lyrics, trackNumber, discNumber, replayGainTrackGainDb, replayGainAlbumGainDb, coverArtUpdate ->
-                playerViewModel.saveBatchMetadata(
-                    songs = songs,
-                    title = title,
-                    artist = artist,
-                    album = album,
-                    albumArtist = albumArtist,
-                    composer = composer,
-                    genre = genre,
-                    lyrics = lyrics,
-                    trackNumber = trackNumber,
-                    discNumber = discNumber,
-                    replayGainTrackGainDb = replayGainTrackGainDb,
-                    replayGainAlbumGainDb = replayGainAlbumGainDb,
-                    coverArtUpdate = coverArtUpdate
-                )
             }
         )
     }

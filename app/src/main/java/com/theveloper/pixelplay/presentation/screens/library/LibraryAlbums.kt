@@ -20,6 +20,7 @@ import com.theveloper.pixelplay.presentation.components.albumFastScrollLabel
 import com.theveloper.pixelplay.presentation.components.artistFastScrollLabel
 import com.theveloper.pixelplay.presentation.components.motion.rememberFirstAppearanceStagger
 import com.theveloper.pixelplay.presentation.components.motion.rememberStaggerIn
+import com.theveloper.pixelplay.presentation.components.newlook.Choice
 import com.theveloper.pixelplay.presentation.components.newlook.CoverTile
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyRow
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyTile
@@ -33,6 +34,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.RowCoverSize
 import com.theveloper.pixelplay.presentation.components.newlook.RowPicture
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.TileGap
+import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.rememberAppGridState
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 

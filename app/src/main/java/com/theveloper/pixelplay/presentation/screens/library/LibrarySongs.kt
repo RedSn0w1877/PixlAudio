@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
@@ -19,6 +18,7 @@ import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.motion.rememberFirstAppearanceStagger
 import com.theveloper.pixelplay.presentation.components.motion.rememberStaggerIn
 import com.theveloper.pixelplay.presentation.components.newlook.AskBlocked
+import com.theveloper.pixelplay.presentation.components.newlook.Choice
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyRow
 import com.theveloper.pixelplay.presentation.components.newlook.ListSongRow
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
@@ -29,14 +29,6 @@ import com.theveloper.pixelplay.presentation.components.newlook.goTo
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import com.theveloper.pixelplay.presentation.components.songFastScrollLabel
 import kotlinx.coroutines.flow.Flow
-
-/** What is chosen in a list. [placeOf] says as which one, counted from 1. */
-@Immutable
-internal class Choice<T>(val isActive: Boolean, val ids: Set<T>, val placeOf: (T) -> Int?) {
-    /** Null while nobody is choosing. */
-    fun of(id: T): Boolean? = if (isActive) id in ids else null
-    fun numberOf(id: T): Int? = if (isActive && id in ids) placeOf(id) else null
-}
 
 /** The songs of the library, or the liked ones: read page by page, a row as every list of songs has it. */
 @Composable

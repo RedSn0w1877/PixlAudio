@@ -110,19 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="other">%1$d곡 • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">재생</string>
     <string name="daily_mix_cd_ai_playlist_generator">AI 플레이리스트 생성기</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Daily Mix가 빌드되는 방법</string>
-    <string name="daily_mix_how_body">Daily Mix는 즐겨찾기 및 가장 많이 재생한 곡을 기반으로 구축됩니다. 또한 회원님이 좋아할 만한 아티스트와 장르의 트랙을 추가하여 새로운 음악을 발견할 수 있도록 도와줍니다.</string>
-    <string name="daily_mix_prompt_label">오늘 듣고 싶은 분위기를 AI에게 알려주세요</string>
-    <string name="daily_mix_cost_hint">비용을 낮게 유지하기 위해 소량의 샘플을 사용합니다</string>
-    <string name="daily_mix_updating">업데이트 중…</string>
-    <string name="daily_mix_update">Daily Mix 업데이트</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">완벽하게 큐레이팅된</string>

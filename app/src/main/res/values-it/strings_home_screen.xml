@@ -110,20 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d brano • %2$s</item>
-        <item quantity="other">%1$d brani • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">Riproduci</string>
     <string name="daily_mix_cd_ai_playlist_generator">Generatore di playlist AI</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Come viene creato il tuo Daily Mix</string>
-    <string name="daily_mix_how_body">Il tuo Daily Mix è creato dai tuoi brani preferiti e più ascoltati. Aggiungiamo anche tracce di artisti e generi che ti piacciono per farti scoprire nuova musica.</string>
-    <string name="daily_mix_prompt_label">Dì all\'AI cosa vuoi ascoltare oggi</string>
-    <string name="daily_mix_cost_hint">Usiamo un piccolo campione per contenere i costi</string>
-    <string name="daily_mix_updating">Aggiornamento…</string>
-    <string name="daily_mix_update">Aggiorna Daily Mix</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">Perfettamente curata</string>

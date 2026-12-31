@@ -62,6 +62,7 @@ class BaselineProfileCoverageTest {
             "$app/presentation/screens/LibraryScreenKt;",
             "$app/presentation/screens/library/LibraryPageKt;",
             "$app/presentation/screens/AlbumDetailScreenKt;",
+            "$app/presentation/screens/songs/SongsPageKt;",
             "$app/presentation/screens/SettingsCategoryScreenKt;",
             "$app/data/recommendation/MusicRecommendationEngine;",
             "$app/data/stream/CloudStreamProxy;",

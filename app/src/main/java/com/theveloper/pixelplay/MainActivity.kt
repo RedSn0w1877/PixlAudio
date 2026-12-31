@@ -809,13 +809,12 @@ class MainActivity : ComponentActivity() {
                 Screen.Settings.route,
                 Screen.Plus.route,
                 Screen.Accounts.route,
-                // PlaylistDetail and ArtistDetail keep the split-pill nav (parent tab selected)
+                // AlbumDetail, PlaylistDetail and ArtistDetail keep the split-pill nav (parent tab selected)
                 // with the mini player above it, as in the new UI's mockups. So do the mix pages (batch 3).
                 // Endless Listening's intro is a full screen of its own (no nav, no mini player); the station plays in the normal player.
                 Screen.EndlessIntro.route,
                 Screen.RecentlyPlayed.route,
                 Screen.GenreDetail.route,
-                Screen.AlbumDetail.route,
                 Screen.NavBarCrRad.route,
                 Screen.About.route,
                 Screen.OpenSourceLicenses.route,

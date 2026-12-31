@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disk %d</string>
     <string name="album_cover_for">Cover for %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Spilleliste ikke funnet.</string>
     <string name="playlist_empty_title">Denne spillelisten er tom.</string>
-    <string name="playlist_empty_add_hint">Trykk på \'Legg til sanger\' for å starte.</string>
     <string name="playlist_empty_folder_label">Denne mappen inneholder ingen sanger.</string>
     <string name="playlist_sort_songs_title">Sorter sanger</string>
     <string name="playlist_more_options_title">Flere alternativer</string>
-    <string name="playlist_options_title">Alternativer for spilleliste</string>
     <string name="playlist_action_edit_playlist">Rediger spilleliste</string>
     <string name="playlist_action_delete_playlist">Slett spilleliste</string>
     <string name="playlist_dialog_delete_title">Slett spilleliste?</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">Eksporter spilleliste</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Spill den</string>
-    <string name="playlist_action_add_songs">Legg til</string>
     <string name="playlist_cd_add_songs">Legg til sanger</string>
-    <string name="playlist_action_remove_songs">Fjern</string>
     <string name="playlist_cd_remove_songs">Fjern sanger</string>
-    <string name="playlist_action_reorder_songs">Endre rekkefølge</string>
     <string name="playlist_cd_reorder_songs">Endre rekkefølge på sanger</string>
 
     <!-- EditTransitionScreen -->

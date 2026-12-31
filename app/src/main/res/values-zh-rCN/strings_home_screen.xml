@@ -110,20 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d 首歌曲 • %2$s</item>
-        <item quantity="other">%1$d 首歌曲 • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">播放</string>
     <string name="daily_mix_cd_ai_playlist_generator">AI 播放列表生成器</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">您的 Daily Mix 是如何生成的</string>
-    <string name="daily_mix_how_body">您的 Daily Mix 由您最喜爱和播放次数最多的歌曲组成。我们还会添加您喜欢的艺术家和流派的曲目，让您发现新音乐。</string>
-    <string name="daily_mix_prompt_label">告诉 AI 您今天想听什么</string>
-    <string name="daily_mix_cost_hint">我们使用小样本以保持较低的成本</string>
-    <string name="daily_mix_updating">正在更新…</string>
-    <string name="daily_mix_update">更新 Daily Mix</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">完美精选</string>

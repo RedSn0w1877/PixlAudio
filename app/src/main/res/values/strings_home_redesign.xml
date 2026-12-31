@@ -129,16 +129,11 @@
     <string name="home_stats_link">Your stats</string>
 
     <!-- Mix page -->
-    <string name="mix_tag_daily">DAILY MIX</string>
-    <string name="mix_tag_your">YOUR MIX</string>
-    <string name="mix_tag_made_for_you">MADE FOR YOU</string>
     <string name="mix_made_for_you">Made for you</string>
     <plurals name="mix_song_count">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
-    <string name="mix_duration_hours">%1$d h %2$d min</string>
-    <string name="mix_duration_minutes">%1$d min</string>
     <string name="mix_why_these">Why these?</string>
     <plurals name="mix_why_new">
         <item quantity="one">Picked from what you play, plus %d song you haven\'t heard yet.</item>
@@ -147,8 +142,6 @@
     <string name="mix_why_familiar">Picked from what you play, all songs you know.</string>
     <string name="mix_remix">Remix this mix</string>
     <string name="mix_save_cd">Save mix to a playlist</string>
-    <string name="mix_more_cd">More options</string>
-    <string name="mix_play_cd">Play %1$s</string>
 
     <!-- Endless Listening intro (three pages) -->
     <string name="endless_eyebrow">ENDLESS LISTENING</string>

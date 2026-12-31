@@ -108,16 +108,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disco %d</string>
     <string name="album_cover_for">Portada de %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Lista de reproducción no encontrada.</string>
     <string name="playlist_empty_title">Esta lista de reproducción está vacía.</string>
-    <string name="playlist_empty_add_hint">Toca en \'Añadir canciones\' para comenzar.</string>
     <string name="playlist_empty_folder_label">Esta carpeta no contiene canciones.</string>
     <string name="playlist_sort_songs_title">Ordenar canciones</string>
     <string name="playlist_more_options_title">Más opciones</string>
-    <string name="playlist_options_title">Opciones de la lista</string>
     <string name="playlist_action_edit_playlist">Editar lista de reproducción</string>
     <string name="playlist_action_delete_playlist">Eliminar lista de reproducción</string>
     <string name="playlist_dialog_delete_title">¿Eliminar lista de reproducción?</string>
@@ -126,17 +123,12 @@
     <string name="playlist_action_export_playlist">Exportar lista</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Reproducir</string>
-    <string name="playlist_action_add_songs">Añadir</string>
     <string name="playlist_cd_add_songs">Añadir canciones</string>
-    <string name="playlist_action_remove_songs">Quitar</string>
     <string name="playlist_cd_remove_songs">Quitar canciones</string>
-    <string name="playlist_action_reorder_songs">Reordenar</string>
     <string name="playlist_cd_reorder_songs">Reordenar canciones</string>
-    <string name="playlist_header_meta">%1$s · %2$s</string>
     <string name="playlist_owner_ai">Hecha con IA</string>
     <string name="playlist_owner_spotify">De Spotify</string>
     <string name="playlist_cd_shuffle_play">Reproducir la lista en aleatorio</string>
-    <string name="playlist_cd_cover">Portada de %1$s</string>
 
     <!-- EditTransitionScreen -->
     <string name="transition_title_global">Transiciones globales</string>

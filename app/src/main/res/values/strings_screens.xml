@@ -140,16 +140,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disc %d</string>
     <string name="album_cover_for">Cover of %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Playlist not found.</string>
     <string name="playlist_empty_title">This playlist is empty.</string>
-    <string name="playlist_empty_add_hint">Tap on \'Add Songs\' to begin.</string>
     <string name="playlist_empty_folder_label">This folder doesn\'t contain songs.</string>
     <string name="playlist_sort_songs_title">Sort Songs</string>
     <string name="playlist_more_options_title">More Options</string>
-    <string name="playlist_options_title">Playlist options</string>
     <string name="playlist_action_edit_playlist">Edit playlist</string>
     <string name="playlist_action_delete_playlist">Delete playlist</string>
     <string name="playlist_dialog_delete_title">Delete playlist?</string>
@@ -158,18 +155,13 @@
     <string name="playlist_action_export_playlist">Export Playlist</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Play it</string>
-    <string name="playlist_action_add_songs">Add</string>
     <string name="playlist_cd_add_songs">Add songs</string>
-    <string name="playlist_action_remove_songs">Remove</string>
     <string name="playlist_cd_remove_songs">Remove songs</string>
-    <string name="playlist_action_reorder_songs">Reorder</string>
     <string name="playlist_cd_reorder_songs">Reorder songs</string>
     <!-- %1$s and %2$s: two parts of the playlist hero's meta line, e.g. "30 songs" and "1 h 52 min" -->
-    <string name="playlist_header_meta">%1$s · %2$s</string>
     <string name="playlist_owner_ai">Made with AI</string>
     <string name="playlist_owner_spotify">From Spotify</string>
     <string name="playlist_cd_shuffle_play">Shuffle play playlist</string>
-    <string name="playlist_cd_cover">Cover of %1$s</string>
 
     <!-- EditTransitionScreen -->
     <string name="transition_title_global">Global transitions</string>

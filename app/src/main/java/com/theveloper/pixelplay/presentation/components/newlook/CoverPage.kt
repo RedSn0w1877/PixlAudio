@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,9 @@ internal class CoverPage(val colors: PageColors, val ground: PageGround)
 /** A cover whose colours are made. Without schemes the page has the app's own colours. */
 @Immutable
 private class WornCover(val uri: String?, val schemes: ColorSchemePair?)
+
+/** This long after a page was opened it is still sliding in: its colours may simply be there. */
+private const val OPENING_NANOS = 450_000_000L
 
 /**
  * The page follows [coverUri]: another cover fades in as soon as its colours are made, ground and buttons
@@ -57,7 +61,14 @@ internal fun rememberCoverPage(
         // A cover that cannot be had changes nothing: the page keeps what it wears.
         if (schemes != null || coverUri == null) worn = WornCover(coverUri, schemes)
     }
-    val change = remember(reduceMotion) { { PlayerGroundMath.changeOf(live = true, reduceMotion = reduceMotion) } }
+    // The first colours of a page that has just been opened do not fade in: that would look like a flash.
+    val opened = remember { System.nanoTime() }
+    var isWorn by remember { mutableStateOf(worn.schemes != null) }
+    val change = remember(reduceMotion) {
+        { PlayerGroundMath.changeOf(live = isWorn || System.nanoTime() - opened > OPENING_NANOS, reduceMotion = reduceMotion) }
+    }
+    // After ground and buttons have both asked, or one of them would fade.
+    SideEffect { if (worn.schemes != null) isWorn = true }
     val scheme = rememberPageScheme(
         key = Triple(worn, dark, colorful),
         target = {

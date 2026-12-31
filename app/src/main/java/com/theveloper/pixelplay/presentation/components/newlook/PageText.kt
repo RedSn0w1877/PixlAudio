@@ -5,6 +5,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.ui.theme.FlexSpec
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
@@ -17,6 +18,13 @@ internal object PageText {
 
     /** The reason under a suggestion, the note over a row. */
     val RowSmall = style(12, 16, FontWeight.Medium)
+
+    /** Beside the songs of an album: the number, and the length with figures that stand under one another. */
+    val RowNumber = style(15, 20, FontWeight.SemiBold)
+    val RowLength = style(13, 20, FontWeight.Normal).copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End)
+
+    /** The line under a name in stretched letters: the artist in bold, then the rest. */
+    val NameLine = style(15, 22, FontWeight.Normal)
 
     /** The line under a page's name. */
     val Subtitle = style(14, 20, FontWeight.Normal)

@@ -110,22 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d песня • %2$s</item>
-        <item quantity="few">%1$d песни • %2$s</item>
-        <item quantity="many">%1$d песен • %2$s</item>
-        <item quantity="other">%1$d песни • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">Воспроизвести</string>
     <string name="daily_mix_cd_ai_playlist_generator">Генератор плейлистов ИИ</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Как создаётся ваш Daily Mix</string>
-    <string name="daily_mix_how_body">Ваш Daily Mix формируется на основе любимых и самых часто прослушиваемых песен. Мы также добавляем треки исполнителей и жанров, которые вам нравятся, чтобы помочь открыть новую музыку.</string>
-    <string name="daily_mix_prompt_label">Расскажите ИИ, что вы хотите послушать сегодня</string>
-    <string name="daily_mix_cost_hint">Мы используем небольшую выборку, чтобы снизить расходы</string>
-    <string name="daily_mix_updating">Обновление…</string>
-    <string name="daily_mix_update">Обновить Daily Mix</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">Идеально подобранный</string>

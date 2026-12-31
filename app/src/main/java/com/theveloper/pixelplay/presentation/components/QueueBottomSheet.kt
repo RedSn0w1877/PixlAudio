@@ -1,17 +1,13 @@
 package com.theveloper.pixelplay.presentation.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,14 +44,12 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -92,8 +86,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -129,7 +121,6 @@ import com.theveloper.pixelplay.presentation.components.queue.QueueSelection
 import com.theveloper.pixelplay.presentation.components.queue.QueueSheetPull
 import com.theveloper.pixelplay.presentation.components.queue.QueueUndoBar
 import com.theveloper.pixelplay.presentation.components.queue.rememberQueueActions
-import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
 import com.theveloper.pixelplay.presentation.utils.LocalBlockedArtistsUi
 import com.theveloper.pixelplay.presentation.utils.LocalBrainUi
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
@@ -873,194 +864,3 @@ fun SaveQueueAsPlaylistSheet(
             }
         }
     }
-
-/** A song row of the playlist page in its old look, until that page gets its new one. */
-@Composable
-fun QueuePlaylistSongItem(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-    song: Song,
-    isCurrentSong: Boolean,
-    isPlaying: Boolean? = null,
-    isDragging: Boolean,
-    onRemoveClick: () -> Unit,
-    dragHandle: @Composable () -> Unit,
-    isReorderModeEnabled: Boolean,
-    onMoreOptionsClick: (song: Song) -> Unit,
-    isDragHandleVisible: Boolean,
-    isRemoveButtonVisible: Boolean,
-    isFromPlaylist: Boolean,
-) {
-    val colors = MaterialTheme.colorScheme
-    // Blocked artist: dimmed with a badge; a tap offers "Play anyway".
-    val blockedUi = LocalBlockedArtistsUi.current
-    val isBlockedSong = remember(song.id, song.artist, song.artistId, blockedUi?.index) {
-        blockedUi?.index?.isBlocked(song) == true
-    }
-    var showPlayAnywayDialog by remember { mutableStateOf(false) }
-    if (showPlayAnywayDialog) {
-        PlayBlockedSongDialog(
-            song = song,
-            onPlayAnyway = {
-                showPlayAnywayDialog = false
-                blockedUi?.allowOnce?.invoke(song.id)
-                onClick()
-            },
-            onDismiss = { showPlayAnywayDialog = false }
-        )
-    }
-
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isCurrentSong) 60.dp else 22.dp,
-        label = "cornerRadiusAnimation"
-    )
-
-    val itemShape = RoundedCornerShape(cornerRadius)
-
-    val albumCornerRadius by animateDpAsState(
-        targetValue = if (isCurrentSong) 60.dp else 8.dp,
-        label = "cornerRadiusAnimation"
-    )
-
-    val albumShape = RoundedCornerShape(albumCornerRadius)
-
-    val elevation by animateDpAsState(
-        targetValue = if (isDragging) 4.dp else 1.dp,
-        label = "elevationAnimation"
-    )
-
-    val backgroundColor = colors.surfaceContainerLowest
-    val mvContainerColor = if (isCurrentSong) colors.tertiaryContainer else colors.surfaceContainerHigh
-    val mvContentColor = if (isCurrentSong) colors.onTertiaryContainer else colors.onSurface
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        val rowInteraction = remember { MutableInteractionSource() }
-        Surface(
-            modifier = Modifier
-                .then(if (isBlockedSong) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
-                .padding(horizontal = 12.dp)
-                .clip(itemShape)
-                .clickable(
-                    interactionSource = rowInteraction,
-                    indication = LocalIndication.current
-                ) {
-                    if (isBlockedSong) showPlayAnywayDialog = true else onClick()
-                },
-            shape = itemShape,
-            color = backgroundColor,
-            tonalElevation = elevation,
-            shadowElevation = elevation
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AnimatedVisibility(visible = isDragHandleVisible) {
-                    dragHandle()
-                }
-
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val albumArtPadding by animateDpAsState(
-                        targetValue = if (isDragHandleVisible) 6.dp else 12.dp,
-                        label = "albumArtPadding"
-                    )
-                    Spacer(Modifier.width(albumArtPadding))
-
-                    SmartImage(
-                        model = song.albumArtUriString,
-                        shape = albumShape,
-                        contentDescription = stringResource(R.string.common_album_art_for_title, song.title),
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(albumShape),
-                        contentScale = ContentScale.Crop,
-                        targetSize = SmartImageCompactListTargetSize
-                    )
-
-                    Spacer(Modifier.width(16.dp))
-
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            song.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (isCurrentSong) colors.primary else colors.onSurface,
-                            fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                            // Not a paler primary: on this row that would fall under 4.5:1.
-                            color = colors.onSurfaceVariant
-                        )
-                        if (isBlockedSong) {
-                            BlockedBadge(modifier = Modifier.padding(top = 2.dp))
-                        }
-                    }
-
-                    if (isCurrentSong) {
-                        if (isPlaying != null) {
-                            PlayingEqIcon(
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .size(width = 18.dp, height = 16.dp),
-                                color = colors.secondary,
-                                isPlaying = isPlaying
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            if (!isRemoveButtonVisible) {
-                                Spacer(Modifier.width(8.dp))
-                            }
-                        }
-                    } else {
-                        Spacer(Modifier.width(8.dp))
-                    }
-
-                    if (isFromPlaylist) {
-                        FilledIconButton(
-                            onClick = { onMoreOptionsClick(song) },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = mvContainerColor,
-                                contentColor = mvContentColor
-                            ),
-                            modifier = Modifier
-                                .size(36.dp)
-                                .padding(end = 14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(
-                                    R.string.queue_more_options_for_song,
-                                    song.title
-                                ),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = isRemoveButtonVisible) {
-                        FilledIconButton(
-                            onClick = onRemoveClick,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = colors.surfaceContainer,
-                                contentColor = colors.onSurface
-                            ),
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(40.dp)
-                                .padding(start = 4.dp, end = 8.dp)
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(18.dp),
-                                painter = painterResource(R.drawable.rounded_close_24),
-                                contentDescription = stringResource(R.string.queue_cd_remove_from_playlist),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

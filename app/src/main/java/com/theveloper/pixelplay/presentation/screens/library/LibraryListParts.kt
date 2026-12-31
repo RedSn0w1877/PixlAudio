@@ -1,26 +1,15 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -34,31 +23,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
-import com.theveloper.pixelplay.presentation.components.newlook.ConnectedShapes
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyRow
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyTile
 import com.theveloper.pixelplay.presentation.components.newlook.EmptyTileKind
+import com.theveloper.pixelplay.presentation.components.newlook.InPlaceOfList
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
-import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.TileGap
-import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
-import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
-import java.text.NumberFormat
 import kotlinx.coroutines.flow.first
 
 // ---- Tiles
@@ -161,35 +140,6 @@ internal fun LoadingTiles(kind: EmptyTileKind, colors: PageColors, padding: Libr
     }
 }
 
-/**
- * In place of a list: nothing there yet, or something went wrong. An icon on the page's second colour, a
- * line, an explanation, and what can be done about it.
- */
-@Composable
-internal fun InPlaceOfList(
-    @DrawableRes icon: Int,
-    title: String,
-    text: String,
-    colors: PageColors,
-    padding: LibraryPadding,
-    action: String? = null,
-    onAction: () -> Unit = {},
-) {
-    Box(Modifier.fillMaxSize().padding(bottom = padding.bottom), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 40.dp, vertical = LibraryTopFade).widthIn(max = 360.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.size(72.dp).drawBehind { drawCircle(colors.box()) }, contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), tint = colors.onBox, contentDescription = null, modifier = Modifier.size(32.dp))
-            }
-            BasicText(title, Modifier.padding(top = 16.dp), style = PageText.PlayingTitle.copy(textAlign = TextAlign.Center), color = colors.title)
-            BasicText(text, Modifier.padding(top = 4.dp), style = PageText.Subtitle.copy(textAlign = TextAlign.Center), color = colors.quiet)
-            if (action != null) WordButton(action, onAction, colors, Modifier.padding(top = 20.dp))
-        }
-    }
-}
-
 @Composable
 internal fun Trouble(@StringRes title: Int, items: LazyPagingItems<*>, colors: PageColors, padding: LibraryPadding) {
     val error = (items.loadState.refresh as? LoadState.Error)?.error
@@ -198,33 +148,8 @@ internal fun Trouble(@StringRes title: Int, items: LazyPagingItems<*>, colors: P
         title = stringResource(title),
         text = error?.localizedMessage ?: stringResource(R.string.common_error_unknown),
         colors = colors,
-        padding = padding,
+        bottom = padding.bottom,
         action = stringResource(R.string.library_action_retry),
         onAction = { items.retry() },
     )
-}
-
-/** A word on the page's main colour. */
-@Composable
-internal fun WordButton(text: String, onClick: () -> Unit, colors: PageColors, modifier: Modifier = Modifier) {
-    val press = rememberButtonPress()
-    val shapes = remember { ConnectedShapes(ConnectedPlace.ALONE, 24f) }
-    PressButton(
-        press = press,
-        onClick = onClick,
-        container = { colors.accent() },
-        contentColor = colors.onAccent,
-        shape = { shapes.at(0f, press.amount) },
-        modifier = modifier.heightIn(min = 48.dp),
-    ) {
-        BasicText(text, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = PageText.RowTitle, color = colors.onAccent)
-    }
-}
-
-/** "1,204 songs": the number as it is written here. */
-@Composable
-internal fun countText(@PluralsRes words: Int, count: Int): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val number = remember(locale, count) { NumberFormat.getIntegerInstance(locale).format(count) }
-    return pluralStringResource(words, count, number)
 }

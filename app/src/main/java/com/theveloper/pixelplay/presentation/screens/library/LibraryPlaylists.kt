@@ -43,6 +43,7 @@ import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.data.model.StorageFilter
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.presentation.components.PlaylistCover
+import com.theveloper.pixelplay.presentation.components.newlook.Choice
 import com.theveloper.pixelplay.presentation.components.newlook.ChosenMark
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageRow
@@ -54,6 +55,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.RowCoverSize
 import com.theveloper.pixelplay.presentation.components.newlook.RowPicture
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
 import com.theveloper.pixelplay.presentation.components.newlook.TileGap
+import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverBox
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSwitchShare
 import com.theveloper.pixelplay.presentation.components.playlistFastScrollLabel
@@ -82,6 +84,7 @@ private const val LIKED_BIAS = -0.56f
  *
  * @param liked null when the user has no such tab to go to.
  * @param songsOf songs by their ids, for the covers.
+ * @param onOpen gets the picture too that stands for the playlist here.
  */
 @Composable
 internal fun LibraryPlaylists(
@@ -93,7 +96,7 @@ internal fun LibraryPlaylists(
     style: AlbumArtPaletteStyle,
     songsOf: (List<String>) -> Flow<List<Song>>,
     choice: Choice<String>,
-    onOpen: (Playlist) -> Unit,
+    onOpen: (Playlist, picture: String?) -> Unit,
     onOpenLiked: () -> Unit,
     onChoose: (Playlist) -> Unit,
     onOrder: (List<String>) -> Unit,
@@ -120,7 +123,7 @@ private fun BoxScope.PlaylistTiles(
     style: AlbumArtPaletteStyle,
     songsOf: (List<String>) -> Flow<List<Song>>,
     choice: Choice<String>,
-    onOpen: (Playlist) -> Unit,
+    onOpen: (Playlist, picture: String?) -> Unit,
     onOpenLiked: () -> Unit,
     onChoose: (Playlist) -> Unit,
     colors: PageColors,
@@ -160,7 +163,7 @@ private fun BoxScope.PlaylistTiles(
                 pictureUri = picture,
                 box = own ?: rememberCoverBox(picture, style, colors.dark),
                 colors = colors,
-                onClick = { if (chosen != null) onChoose(playlist) else onOpen(playlist) },
+                onClick = { if (chosen != null) onChoose(playlist) else onOpen(playlist, picture) },
                 onLongClick = { onChoose(playlist) },
                 onLongClickLabel = choose,
                 chosen = chosen,
@@ -184,7 +187,7 @@ private fun BoxScope.PlaylistRows(
     order: SortOption,
     songsOf: (List<String>) -> Flow<List<Song>>,
     choice: Choice<String>,
-    onOpen: (Playlist) -> Unit,
+    onOpen: (Playlist, picture: String?) -> Unit,
     onOpenLiked: () -> Unit,
     onChoose: (Playlist) -> Unit,
     onOrder: (List<String>) -> Unit,
@@ -244,12 +247,13 @@ private fun BoxScope.PlaylistRows(
         }
         items(rows, key = { it.id }, contentType = { "playlist" }) { playlist ->
             val chosen = choice.of(playlist.id)
+            val picture = playlist.coverImageUri ?: if (playlist.coverColorArgb != null) null else playlistSongs(playlist, songsOf)?.firstCover()
             ReorderableItem(reorder, key = playlist.id, enabled = chosen == null) { carried ->
                 PageRow(
                     title = playlist.name,
                     second = countText(R.plurals.library_count_songs, playlist.songIds.size),
                     colors = colors,
-                    onClick = { if (chosen != null) onChoose(playlist) else onOpen(playlist) },
+                    onClick = { if (chosen != null) onChoose(playlist) else onOpen(playlist, picture) },
                     onLongClick = { onChoose(playlist) },
                     onLongClickLabel = choose,
                     lift = rememberSwitchShare(carried),
@@ -279,7 +283,7 @@ private fun BoxScope.PlaylistRows(
                     },
                 ) {
                     Box(Modifier.size(RowCoverSize)) {
-                        PlaylistPicture(playlist, songsOf, colors)
+                        PlaylistPicture(playlist, picture, colors)
                         if (chosen != null) ChosenMark(chosen, choice.numberOf(playlist.id), RowCoverShape, colors)
                     }
                 }
@@ -321,11 +325,10 @@ private fun Playlist.ownBox(colors: PageColors): CoverBox? {
 
 /** The picture of a playlist in the list: the cover its owner made, in the shape it was given, else its first song's. */
 @Composable
-private fun PlaylistPicture(playlist: Playlist, songsOf: (List<String>) -> Flow<List<Song>>, colors: PageColors) {
+private fun PlaylistPicture(playlist: Playlist, picture: String?, colors: PageColors) {
     if (playlist.coverImageUri != null || playlist.coverColorArgb != null) {
         PageTheme(colors) { PlaylistCover(playlist, emptyList(), size = RowCoverSize) }
     } else {
-        val picture = playlistSongs(playlist, songsOf)?.firstCover()
         RowPicture(picture, R.drawable.player_queue_music_24, RowCoverSize, RowCoverShape, colors)
     }
 }

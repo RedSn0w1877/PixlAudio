@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disco %d</string>
     <string name="album_cover_for">Copertina di %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Playlist non trovata.</string>
     <string name="playlist_empty_title">Questa playlist è vuota.</string>
-    <string name="playlist_empty_add_hint">Tocca su \'Aggiungi brani\' per iniziare.</string>
     <string name="playlist_empty_folder_label">Questa cartella non contiene brani.</string>
     <string name="playlist_sort_songs_title">Ordina brani</string>
     <string name="playlist_more_options_title">Altre opzioni</string>
-    <string name="playlist_options_title">Opzioni playlist</string>
     <string name="playlist_action_edit_playlist">Modifica playlist</string>
     <string name="playlist_action_delete_playlist">Elimina playlist</string>
     <string name="playlist_dialog_delete_title">Eliminare playlist?</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">Esporta playlist</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Riproduci</string>
-    <string name="playlist_action_add_songs">Aggiungi</string>
     <string name="playlist_cd_add_songs">Aggiungi brani</string>
-    <string name="playlist_action_remove_songs">Rimuovi</string>
     <string name="playlist_cd_remove_songs">Rimuovi brani</string>
-    <string name="playlist_action_reorder_songs">Riordina</string>
     <string name="playlist_cd_reorder_songs">Riordina brani</string>
 
     <!-- EditTransitionScreen -->

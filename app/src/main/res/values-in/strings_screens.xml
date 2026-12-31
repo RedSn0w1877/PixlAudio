@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disc %d</string>
     <string name="album_cover_for">Sampul %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Playlist tidak ditemukan.</string>
     <string name="playlist_empty_title">Playlist ini kosong.</string>
-    <string name="playlist_empty_add_hint">Ketuk \'Tambah Lagu\' untuk memulai.</string>
     <string name="playlist_empty_folder_label">Folder ini tidak berisi lagu.</string>
     <string name="playlist_sort_songs_title">Urutkan Lagu</string>
     <string name="playlist_more_options_title">Opsi Lainnya</string>
-    <string name="playlist_options_title">Opsi playlist</string>
     <string name="playlist_action_edit_playlist">Edit playlist</string>
     <string name="playlist_action_delete_playlist">Hapus playlist</string>
     <string name="playlist_dialog_delete_title">Hapus playlist?</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">Ekspor Playlist</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Putar</string>
-    <string name="playlist_action_add_songs">Tambah</string>
     <string name="playlist_cd_add_songs">Tambah lagu</string>
-    <string name="playlist_action_remove_songs">Hapus</string>
     <string name="playlist_cd_remove_songs">Hapus lagu</string>
-    <string name="playlist_action_reorder_songs">Urutkan ulang</string>
     <string name="playlist_cd_reorder_songs">Urutkan ulang lagu</string>
 
     <!-- EditTransitionScreen -->

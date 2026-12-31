@@ -536,7 +536,7 @@
         <item quantity="one">Exported %1$d playlist to %2$s</item>
         <item quantity="other">Exported %1$d playlists to %2$s</item>
     </plurals>
-    <string name="playlist_download_all_none">No streamed songs in this playlist to download.</string>
+    <string name="playlist_download_all_none">Nothing to download: these songs are files on your phone.</string>
     <plurals name="playlist_download_all_queued">
         <item quantity="one">Downloading %d song…</item>
         <item quantity="other">Downloading %d songs…</item>

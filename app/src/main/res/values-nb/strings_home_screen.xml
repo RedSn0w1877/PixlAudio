@@ -110,20 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d sang • %2$s</item>
-        <item quantity="other">%1$d sanger • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">Spill den</string>
     <string name="daily_mix_cd_ai_playlist_generator">AI-spillelistegenerator</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Hvordan din Daily Mix bygges</string>
-    <string name="daily_mix_how_body">Din Daily Mix bygges fra dine favoritter og mest spilte sanger. Vi legger også til spor fra artister og sjangere du liker, slik at du kan oppdage ny musikk.</string>
-    <string name="daily_mix_prompt_label">Fortell AI-en hva du vil høre på i dag</string>
-    <string name="daily_mix_cost_hint">Vi bruker et lite utvalg for å holde kostnadene lave</string>
-    <string name="daily_mix_updating">Oppdaterer…</string>
-    <string name="daily_mix_update">Oppdater Daily Mix</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">Perfekt kuratert</string>

@@ -1,0 +1,11 @@
+<!-- Material Symbols Rounded "sort", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:autoMirrored="true"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M157.1 736.3Q137.9 736.3 124.9 723.1Q111.9 709.9 111.9 690.7Q111.9 671.5 124.9 658.5Q137.9 645.5 157.1 645.5L318.8 645.5Q338 645.5 351.1 658.7Q364.1 671.8 364.1 691.1Q364.1 710.3 351.1 723.3Q338 736.3 318.8 736.3ZM157.1 525.5Q137.9 525.5 124.9 512.3Q111.9 499.2 111.9 479.9Q111.9 460.7 124.9 447.7Q137.9 434.7 157.1 434.7L560.7 434.7Q580 434.7 593 447.9Q606 461.1 606 480.3Q606 499.5 593 512.5Q580 525.5 560.7 525.5ZM157.1 314.7Q137.9 314.7 124.9 301.6Q111.9 288.4 111.9 269.2Q111.9 250 125 237Q138.2 224 157.4 224L802.9 224Q822.1 224 835.1 237.2Q848.1 250.3 848.1 269.5Q848.1 288.7 835 301.7Q821.8 314.7 802.6 314.7Z" />
+</vector>

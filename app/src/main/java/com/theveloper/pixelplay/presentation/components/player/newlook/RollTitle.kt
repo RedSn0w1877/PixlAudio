@@ -563,6 +563,9 @@ private class SmallLines(private val measurer: TextMeasurer, private val style: 
 // Setting the title
 // ---------------------------------------------------------------------------------------------
 
+/** How long the end of a title takes to fade out when even its smallest letters are too long. */
+internal val TitleEndFade = 32.dp
+
 /** The letters of a line and their places in it. Joined scripts and right-to-left text: its words. */
 internal class LinePieces(val layouts: List<TextLayoutResult>, val x: FloatArray, val top: FloatArray) {
     val count: Int get() = layouts.size
@@ -584,6 +587,13 @@ internal class SetLine(
     val pieces: LinePieces by lazy(LazyThreadSafetyMode.PUBLICATION, cut)
 }
 
+/** The colour of a line that is too long: it fades out over the last [soft] px before the [edge] of its title. */
+internal fun SetLine.fadingEnd(ink: Color, edge: Float, soft: Float): Brush {
+    val clear = ink.copy(alpha = 0f)
+    return if (rightToLeft) Brush.horizontalGradient(listOf(clear, ink), startX = edge, endX = edge + soft)
+    else Brush.horizontalGradient(listOf(ink, clear), startX = edge - soft, endX = edge)
+}
+
 internal class SetTitle(val width: Int, val lines: List<SetLine>) {
     val height: Int = lines.sumOf { it.height }
 }
@@ -603,8 +613,11 @@ internal class TitleSetter(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SetTitle>) = size > KEPT
     }
 
+    /** The title if it is set already. */
+    fun peek(text: String, width: Int): SetTitle? = synchronized(titles) { titles[text] }?.takeIf { it.width == width }
+
     fun title(text: String, width: Int): SetTitle {
-        synchronized(titles) { titles[text] }?.let { if (it.width == width) return it }
+        peek(text, width)?.let { return it }
         return set(text, width).also { synchronized(titles) { titles[text] = it } }
     }
 
@@ -1118,13 +1131,7 @@ private class DrumPainter(private val graphics: GraphicsContext) {
     private fun DrawScope.endFade(line: SetLine, ink: Color): Brush {
         val edge = if (line.rightToLeft) -line.left else size.width - line.left
         endFade?.let { if (endFadeColor == ink && endFadeAt == edge) return it }
-        val soft = END_FADE.toPx()
-        val clear = ink.copy(alpha = 0f)
-        val brush = if (line.rightToLeft) {
-            Brush.horizontalGradient(listOf(clear, ink), startX = edge, endX = edge + soft)
-        } else {
-            Brush.horizontalGradient(listOf(ink, clear), startX = edge - soft, endX = edge)
-        }
+        val brush = line.fadingEnd(ink, edge, END_FADE.toPx())
         endFade = brush
         endFadeColor = ink
         endFadeAt = edge
@@ -1144,7 +1151,7 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         /** The soft edge begins just under the descenders (g, y), so they do not change at the end. */
         val SHADE_START = 3.dp
         val SHADE_END = 19.dp
-        val END_FADE = 32.dp
+        val END_FADE = TitleEndFade
         val LINE_FADE = 24.dp
 
         /** Tilted and blurred letters at the ends of the title. */

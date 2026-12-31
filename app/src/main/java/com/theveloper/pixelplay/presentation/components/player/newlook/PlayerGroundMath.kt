@@ -23,9 +23,10 @@ import kotlin.math.sqrt
  */
 internal object PlayerGroundMath {
 
-    /** The sharp cover, in shares of its own height: whole down to here, most of it here, gone at 1. */
-    private const val MELT_START = 0.64f
-    private const val MELT_KNEE = 0.79f
+    /** The sharp cover, in shares of its own height: whole down to [start], most of it at [knee], gone at 1. */
+    class MeltShape(val start: Float, val knee: Float)
+
+    val PLAYER_MELT = MeltShape(start = 0.64f, knee = 0.79f)
     private const val KNEE_SHARE = 0.733f
 
     /**
@@ -60,19 +61,19 @@ internal object PlayerGroundMath {
      * artist at [artistTop] (0 = below a full-size title of one line) would stand on too much of the
      * cover: next to nothing in the approved picture, more with two lines on a short screen.
      */
-    fun melt(coverHeight: Float, titleTop: Float, artistTop: Float, density: Float, dark: Boolean): Melt {
+    fun melt(coverHeight: Float, titleTop: Float, artistTop: Float, density: Float, dark: Boolean, shape: MeltShape = PLAYER_MELT): Melt {
         val most = if (dark) DARK_MOST else LIGHT_MOST
         // 0 = not laid out yet.
         val lift = if (titleTop <= 0f) 0f else maxOf(
             0f,
-            heightWith(most.title) * coverHeight - titleTop,
-            heightWith(most.artist) * coverHeight - if (artistTop > 0f) artistTop else titleTop + ARTIST_BELOW_TITLE_DP * density,
+            shape.heightWith(most.title) * coverHeight - titleTop,
+            shape.heightWith(most.artist) * coverHeight - if (artistTop > 0f) artistTop else titleTop + ARTIST_BELOW_TITLE_DP * density,
         )
-        return Melt(MELT_START * coverHeight - lift, MELT_KNEE * coverHeight - lift, coverHeight - lift)
+        return Melt(shape.start * coverHeight - lift, shape.knee * coverHeight - lift, coverHeight - lift)
     }
 
     /** The height, as a share of the cover's, where only [share] of it is left. Below the knee. */
-    private fun heightWith(share: Float): Float = 1f - (1f - MELT_KNEE) * share / KNEE_SHARE
+    private fun MeltShape.heightWith(share: Float): Float = 1f - (1f - knee) * share / KNEE_SHARE
 
     // ---- The status bar
 

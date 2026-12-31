@@ -427,6 +427,11 @@ class ThemeStateHolder @Inject constructor(
         return forPlayer(uriString, base).vivid
     }
 
+    /** The same ahead of time: a page that wears this cover is about to open. */
+    fun preparePageColors(uriString: String) {
+        scope?.launch { pageSchemes(uriString) }
+    }
+
     fun ensureAlbumColorScheme(uriString: String) {
         if (uriString.isBlank()) return
 

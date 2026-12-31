@@ -166,6 +166,7 @@ internal fun ColorScheme.withPlainAccent(): ColorScheme = if (surfaceTint == pri
 internal object CoverColorsCache {
     /** The cover is read this small: the ground is blurred far beyond that anyway. */
     private const val COVER_TEXELS = 96
+    private const val PLAIN = "colour:"
 
     // Two pictures of 13 KB each.
     private val made = LruCache<String, CoverColors>(48)
@@ -175,6 +176,9 @@ internal object CoverColorsCache {
     private val fewAtOnce = Dispatchers.Default.limitedParallelism(2)
     private val inWork = ConcurrentHashMap<String, Deferred<CoverColors?>>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Stands for a picture that is one plain colour: some playlists have a colour in place of a cover. */
+    fun plain(argb: Int): String = PLAIN + argb
 
     /** Whatever is there already; fine on the main thread. */
     fun peek(uri: String?): CoverColors? = if (uri.isNullOrBlank()) null else made.get(uri)
@@ -231,7 +235,9 @@ internal object CoverColorsCache {
     fun clear() = made.evictAll()
 
     private suspend fun make(context: Context, uri: String): CoverColors? = try {
-        ArtworkSpriteBaker.decodeArt(context, uri, COVER_TEXELS)?.let { put(uri, it, COVER_TEXELS) }
+        val pixels = uri.removePrefix(PLAIN).takeIf { uri.startsWith(PLAIN) }?.toIntOrNull()?.let { argb -> IntArray(COVER_TEXELS * COVER_TEXELS) { argb } }
+            ?: ArtworkSpriteBaker.decodeArt(context, uri, COVER_TEXELS)
+        pixels?.let { put(uri, it, COVER_TEXELS) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

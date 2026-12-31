@@ -38,7 +38,7 @@ import kotlinx.collections.immutable.toImmutableList
 val MixCoverGap: Dp = 2.dp
 
 /**
- * The mix's covers in [covers] (already picked: [rememberMixCovers] or the plan's list). [viewSizePx] is the longest side of the
+ * The mix's covers in [covers] (already picked: [mixCoversOf] or the plan's list). [viewSizePx] is the longest side of the
  * area in pixels, so each cell asks Coil for exactly what it shows; 0 = not known, Coil then reads the size from the layout.
  * [placeholderColor] is what a cover shows while it loads (the mix's container colour, so the card never flashes grey).
  */
@@ -84,10 +84,6 @@ fun MixCoverArt(
         }
     }
 }
-
-/** The covers of [songs] by [MixCoverPick] (album id, artwork URI), worked out once per list. */
-@Composable
-fun rememberMixCovers(songs: List<Song>): ImmutableList<String> = remember(songs) { mixCoversOf(songs) }
 
 /** [MixCoverPick] over songs, as an immutable list (for a remember or a state holder). */
 fun mixCoversOf(songs: List<Song>): ImmutableList<String> {

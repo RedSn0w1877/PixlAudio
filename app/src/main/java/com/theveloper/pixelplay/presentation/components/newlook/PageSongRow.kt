@@ -51,10 +51,10 @@ import kotlin.math.max
 internal val SongRowHeight = 64.dp
 internal val SongRowGap = 2.dp
 
-private val RowShape = RoundedCornerShape(22.dp)
+internal val RowShape = RoundedCornerShape(22.dp)
 internal val RowCoverSize = 52.dp
 internal val RowCoverShape = RoundedCornerShape(14.dp)
-private val NotLifted: () -> Float = { 0f }
+internal val NotLifted: () -> Float = { 0f }
 
 /**
  * One line of a list: a picture ([lead]), a title and a second line, and at the [end] whatever the list
@@ -70,6 +70,9 @@ private val NotLifted: () -> Float = { 0f }
  * @param playing null unless this is the song that plays; else whether there is sound, for the bars.
  * @param dimmed for a song that would not play just like that (a blocked artist).
  * @param under a third line below the second.
+ * @param second may be empty: then the title stands alone.
+ * @param leadGap from the picture to the words.
+ * @param bars whether the row draws the moving bars itself, before its [end]. Else [lead] does.
  */
 @Composable
 internal fun PageRow(
@@ -87,12 +90,18 @@ internal fun PageRow(
     endPadding: Dp = 4.dp,
     under: (@Composable () -> Unit)? = null,
     end: (@Composable (ink: ColorProducer) -> Unit)? = null,
-    lead: @Composable () -> Unit,
+    shape: Shape = RowShape,
+    minHeight: Dp = SongRowHeight,
+    leadGap: Dp = 16.dp,
+    bars: Boolean = true,
+    lead: @Composable (ink: ColorProducer) -> Unit,
 ) {
     val boxed = animateFloatAsState(if (chosen == true) 1f else 0f, spring(stiffness = 700f), label = "chosen")
     val filled = rememberSwitchShare(playing != null)
     val ink = remember(colors, filled) { ColorProducer { lerp(colors.title(), colors.onAccent(), filled()) } }
-    val quiet = remember(colors, filled) { ColorProducer { lerp(colors.quiet(), colors.onAccentQuiet(), filled()) } }
+    // Without a second line nothing on the fill has to stand back.
+    val quietOnFill = if (second.isEmpty()) colors.onAccent else colors.onAccentQuiet
+    val quiet = remember(colors, filled, quietOnFill) { ColorProducer { lerp(colors.quiet(), quietOnFill(), filled()) } }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -101,7 +110,7 @@ internal fun PageRow(
                 scaleX = 1f + 0.03f * up
                 scaleY = scaleX
                 shadowElevation = 10.dp.toPx() * up
-                shape = RowShape
+                this.shape = shape
                 clip = true
                 alpha = if (dimmed) 0.5f else 1f
             }
@@ -121,13 +130,13 @@ internal fun PageRow(
                 onClick = onClick,
             )
             .then(if (chosen != null) Modifier.semantics { selected = chosen } else Modifier)
-            .heightIn(min = SongRowHeight)
+            .heightIn(min = minHeight)
             .padding(start = 8.dp, end = endPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        lead()
+        lead(quiet)
         Column(
-            modifier = Modifier.weight(1f).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.weight(1f).padding(start = leadGap, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             BasicText(
@@ -139,10 +148,10 @@ internal fun PageRow(
                 // A long title of the playing song passes by a few times, then it rests.
                 modifier = if (playing != null) Modifier.basicMarquee() else Modifier,
             )
-            BasicText(second, style = PageText.RowSecond, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (second.isNotEmpty()) BasicText(second, style = PageText.RowSecond, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
             under?.invoke()
         }
-        if (playing != null) PlayingBars(playing, ink, Modifier.padding(horizontal = 4.dp))
+        if (playing != null && bars) PlayingBars(playing, ink, Modifier.padding(horizontal = 4.dp))
         end?.invoke(quiet)
     }
 }

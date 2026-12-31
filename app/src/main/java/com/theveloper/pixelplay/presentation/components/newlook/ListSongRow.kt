@@ -6,10 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -91,6 +95,10 @@ internal fun rememberSongListTools(onPlay: (Song) -> Unit, onChoose: (Song) -> U
  *
  * @param playback what plays, collected once for the list.
  * @param chosen null while nobody is choosing songs. [number] is the place in the order then.
+ * @param track on the page of its album: its number stands in place of the cover, and its length at the end.
+ * @param under lines below the artist, for what the list has to say about the song.
+ * @param more a button of the list, left of the three dots.
+ * @param instead in place of the three dots: a handle to drag, a button that takes the song out.
  */
 @Composable
 internal fun ListSongRow(
@@ -101,6 +109,11 @@ internal fun ListSongRow(
     colors: PageColors,
     tools: SongListTools,
     modifier: Modifier = Modifier,
+    track: AlbumTrack? = null,
+    lift: () -> Float = NotLifted,
+    under: (@Composable () -> Unit)? = null,
+    more: (@Composable (ink: ColorProducer) -> Unit)? = null,
+    instead: (@Composable (ink: ColorProducer) -> Unit)? = null,
 ) {
     val current by rememberIsCurrentSong(playback, song.id)
     val sounds by rememberIsSongPlaying(playback, song.id)
@@ -109,15 +122,15 @@ internal fun ListSongRow(
     val mark = rememberSongMark(song.spotifyId)
     val nowPlaying = stringResource(R.string.queue_now_playing)
     val moreName = stringResource(R.string.common_more_options_for, song.title)
+    val playing = if (current && chosen == null) sounds else null
 
     val swipe = remember { mutableFloatStateOf(0f) }
     val host = LocalPlayerGestureHost.current
-    val swipes = LocalPlayerGestures.current.rowSwipeQueue && host != null && chosen == null
+    val swipes = LocalPlayerGestures.current.rowSwipeQueue && host != null && chosen == null && instead == null
 
-    PageSongRow(
+    PageRow(
         title = song.title,
-        artist = song.displayArtist,
-        coverUri = song.albumArtUriString,
+        second = if (track == null) song.displayArtist else track.artist.orEmpty(),
         colors = colors,
         onClick = {
             when {
@@ -128,12 +141,17 @@ internal fun ListSongRow(
         },
         onLongClick = { tools.onChoose(song) },
         onLongClickLabel = stringResource(R.string.library_action_select),
+        lift = lift,
         chosen = chosen,
-        chosenNumber = number,
-        playing = if (current && chosen == null) sounds else null,
+        playing = playing,
         dimmed = blocked,
-        endPadding = 0.dp,
-        under = if (!blocked) null else ({ PageTheme(colors) { BlockedBadge(Modifier.padding(top = 2.dp)) } }),
+        endPadding = if (track == null) 0.dp else 2.dp,
+        under = if (!blocked && under == null) null else {
+            {
+                under?.invoke()
+                if (blocked) PageTheme(colors) { BlockedBadge(Modifier.padding(top = 2.dp)) }
+            }
+        },
         end = if (chosen != null) null else {
             { ink ->
                 if (mark != null) {
@@ -144,13 +162,58 @@ internal fun ListSongRow(
                         modifier = Modifier.padding(start = 4.dp).size(18.dp),
                     )
                 }
-                RowButton(R.drawable.symbol_more_horiz_24, moreName, ink) { tools.onMore(song) }
+                if (track != null) {
+                    BasicText(
+                        text = track.length,
+                        style = PageText.RowLength,
+                        color = ink,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp).widthIn(min = 36.dp),
+                    )
+                }
+                if (instead != null) {
+                    instead(ink)
+                } else {
+                    more?.invoke(ink)
+                    RowButton(R.drawable.symbol_more_horiz_24, moreName, ink) { tools.onMore(song) }
+                }
             }
         },
         modifier = modifier
             .then(if (swipes) Modifier.queueSwipe(song, host, swipe) else Modifier)
             .then(if (current) Modifier.semantics { stateDescription = nowPlaying } else Modifier),
-    )
+        shape = if (track == null) RowShape else TrackShape,
+        minHeight = if (track == null) SongRowHeight else TrackHeight,
+        leadGap = if (track == null) 16.dp else 12.dp,
+        bars = track == null,
+    ) { ink ->
+        if (track == null) SongCover(song.albumArtUriString, RowCoverSize, RowCoverShape, chosen, colors, number)
+        else TrackNumber(track.number, playing, chosen, number, ink, colors)
+    }
+}
+
+/** A song on the page of its album. */
+@Immutable
+internal data class AlbumTrack(
+    val number: Int,
+    val length: String,
+    /** Only when it is not the album's own artist. */
+    val artist: String?,
+)
+
+private val TrackShape = RoundedCornerShape(28.dp)
+private val TrackHeight = 56.dp
+private val NumberSide = 36.dp
+
+/** The number of a track, which turns into the moving bars while it plays, and into a tick when it is chosen. */
+@Composable
+private fun TrackNumber(track: Int, playing: Boolean?, chosen: Boolean?, number: Int?, ink: ColorProducer, colors: PageColors) {
+    Box(Modifier.size(NumberSide), contentAlignment = Alignment.Center) {
+        // The bars are 20 wide and stand at the left of their 28.
+        if (playing != null) PlayingBars(playing, colors.onAccent, Modifier.padding(start = 8.dp))
+        else BasicText(track.toString(), style = PageText.RowNumber, color = ink, maxLines = 1, softWrap = false)
+        if (chosen != null) ChosenMark(chosen, number, CircleShape, colors)
+    }
 }
 
 /** An icon at the end of a row, 48 wide and high. */

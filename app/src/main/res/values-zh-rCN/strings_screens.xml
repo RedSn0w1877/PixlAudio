@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">唱片 %d</string>
     <string name="album_cover_for">%1$s 的封面</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">未找到播放列表。</string>
     <string name="playlist_empty_title">此播放列表为空。</string>
-    <string name="playlist_empty_add_hint">点击“添加歌曲”开始。</string>
     <string name="playlist_empty_folder_label">此文件夹不包含歌曲。</string>
     <string name="playlist_sort_songs_title">对歌曲排序</string>
     <string name="playlist_more_options_title">更多选项</string>
-    <string name="playlist_options_title">播放列表选项</string>
     <string name="playlist_action_edit_playlist">编辑播放列表</string>
     <string name="playlist_action_delete_playlist">删除播放列表</string>
     <string name="playlist_dialog_delete_title">删除播放列表？</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">导出播放列表</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">播放</string>
-    <string name="playlist_action_add_songs">添加</string>
     <string name="playlist_cd_add_songs">添加歌曲</string>
-    <string name="playlist_action_remove_songs">移除</string>
     <string name="playlist_cd_remove_songs">移除歌曲</string>
-    <string name="playlist_action_reorder_songs">重新排序</string>
     <string name="playlist_cd_reorder_songs">重新排序歌曲</string>
 
     <!-- EditTransitionScreen -->

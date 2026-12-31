@@ -55,8 +55,10 @@ import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.data.worker.SyncProgress
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.SmartImage
+import com.theveloper.pixelplay.presentation.components.newlook.Choice
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
+import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
@@ -230,7 +232,7 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
                 LibraryTabId.PLAYLISTS -> LibraryPlaylists(
                     playlists, liked.size.takeIf { it > 0 }?.let { LikedTile(it, likedCover) }, playlistsAsList, isReading, order ?: SortOption.PlaylistDateCreated,
                     AlbumArtPaletteStyle.TONAL_SPOT, songsOf = SongsOf, choice(chosenPlaylists),
-                    onOpen = { done += "open ${it.name}" }, onOpenLiked = { slide.goTo(tabs.indexOf(LibraryTabId.LIKED)) },
+                    onOpen = { playlist, _ -> done += "open ${playlist.name}" }, onOpenLiked = { slide.goTo(tabs.indexOf(LibraryTabId.LIKED)) },
                     onChoose = { chosenPlaylists = chosenPlaylists.toggled(it.id) },
                     onOrder = { ids ->
                         done += "order ${ids.joinToString(" ")}"
@@ -331,13 +333,13 @@ internal class LibraryPageStage(var tabs: List<LibraryTabId> = AllTabs, private 
 
 /** Stand-ins for the status bar, the mini player and the menu bar, where the approved picture has them. They get their new look in a later step. */
 @Composable
-private fun BoxScope.Bars(colors: PageColors) {
+internal fun BoxScope.Bars(colors: PageColors, clock: Color = colors.target.onSurface, title: String = "Borderline", picture: String = "s2") {
     val scheme = colors.target
-    Text("9:41", color = scheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.offset(32.dp, 17.dp))
+    Text("9:41", color = clock, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.offset(32.dp, 17.dp))
     Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 100.dp).fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp)).background(scheme.secondaryContainer)) {
-        SmartImage(cover("s2"), null, Modifier.offset(10.dp, 10.dp).size(48.dp).clip(RoundedCornerShape(16.dp)))
+        SmartImage(cover(picture), null, Modifier.offset(10.dp, 10.dp).size(48.dp).clip(RoundedCornerShape(16.dp)))
         Column(Modifier.padding(start = 70.dp, top = 12.dp)) {
-            Text("Borderline", color = scheme.onSurface, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = scheme.onSurface, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
             Text("Tame Impala", color = scheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Box(Modifier.align(Alignment.CenterEnd).padding(end = 62.dp).size(56.dp, 48.dp).background(colors.accent(), RoundedCornerShape(16.dp)), Alignment.Center) {

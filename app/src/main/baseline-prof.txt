@@ -50,6 +50,8 @@ HSPLcom/theveloper/pixelplay/presentation/screens/HomeScreen**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/screens/Library**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/screens/library/**->**(**)**
 Lcom/theveloper/pixelplay/presentation/screens/library/**;
+HSPLcom/theveloper/pixelplay/presentation/screens/songs/**->**(**)**
+Lcom/theveloper/pixelplay/presentation/screens/songs/**;
 HSPLcom/theveloper/pixelplay/presentation/screens/SearchScreen**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/viewmodel/**->**(**)**
 HSPLcom/theveloper/pixelplay/data/preferences/**->**(**)**

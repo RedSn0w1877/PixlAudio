@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disk %d</string>
     <string name="album_cover_for">%1$s kapağı</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Çalma listesi bulunamadı.</string>
     <string name="playlist_empty_title">Bu çalma listesi boş.</string>
-    <string name="playlist_empty_add_hint">Başlamak için \'Şarkı Ekle\' seçeneğine dokunun.</string>
     <string name="playlist_empty_folder_label">Bu klasör şarkı içermiyor.</string>
     <string name="playlist_sort_songs_title">Şarkıları Sırala</string>
     <string name="playlist_more_options_title">Daha Fazla Seçenek</string>
-    <string name="playlist_options_title">Çalma listesi seçenekleri</string>
     <string name="playlist_action_edit_playlist">Çalma listesini düzenle</string>
     <string name="playlist_action_delete_playlist">Çalma listesini sil</string>
     <string name="playlist_dialog_delete_title">Çalma listesi silinsin mi?</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">Çalma Listesini Dışa Aktar</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Çal</string>
-    <string name="playlist_action_add_songs">Ekle</string>
     <string name="playlist_cd_add_songs">Şarkı ekle</string>
-    <string name="playlist_action_remove_songs">Kaldır</string>
     <string name="playlist_cd_remove_songs">Şarkıları kaldır</string>
-    <string name="playlist_action_reorder_songs">Yeniden sırala</string>
     <string name="playlist_cd_reorder_songs">Şarkıları yeniden sırala</string>
 
     <!-- EditTransitionScreen -->

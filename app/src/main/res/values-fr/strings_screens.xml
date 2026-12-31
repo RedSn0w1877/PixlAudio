@@ -95,16 +95,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disque %d</string>
     <string name="album_cover_for">Couverture de %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Liste de lecture non trouvée.</string>
     <string name="playlist_empty_title">Cette liste de lecture est vide.</string>
-    <string name="playlist_empty_add_hint">Appuyez sur « Ajouter des chansons » pour commencer.</string>
     <string name="playlist_empty_folder_label">Ce dossier ne contient pas de chansons.</string>
     <string name="playlist_sort_songs_title">Trier les chansons</string>
     <string name="playlist_more_options_title">Plus d\'options</string>
-    <string name="playlist_options_title">Options de la liste de lecture</string>
     <string name="playlist_action_edit_playlist">Modifier la liste de lecture</string>
     <string name="playlist_action_delete_playlist">Supprimer la liste de lecture</string>
     <string name="playlist_dialog_delete_title">Supprimer la liste de lecture ?</string>
@@ -113,11 +110,8 @@
     <string name="playlist_action_export_playlist">Exporter la liste de lecture</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Lancer</string>
-    <string name="playlist_action_add_songs">Ajouter</string>
     <string name="playlist_cd_add_songs">Ajouter des chansons</string>
-    <string name="playlist_action_remove_songs">Retirer</string>
     <string name="playlist_cd_remove_songs">Retirer des chansons</string>
-    <string name="playlist_action_reorder_songs">Réorganiser</string>
     <string name="playlist_cd_reorder_songs">Réorganiser les chansons</string>
 
     <!-- EditTransitionScreen -->

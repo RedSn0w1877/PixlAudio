@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.player.newlook.FadeTrack
 import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
 import com.theveloper.pixelplay.presentation.components.player.newlook.GroundStrips
@@ -69,6 +70,43 @@ internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom
                     Rect(0f, from, size.width, topEnd),
                     Rect(0f, bottomStart, size.width, size.height),
                 ).filter { it.height > 0f },
+            )
+        }
+    )
+}
+
+/** The list ends this far above the mini player on, and is gone this far below its top. */
+private val FadeAboveBars = 26.dp
+private val GoneBelowBars = 59.dp
+
+/** What a list needs below its last row, so that this one can be scrolled out of the fade. */
+internal fun listBottom(bars: Dp): Dp = bars + FadeAboveBars + 8.dp
+
+/**
+ * [PageEdges] for a page with the menu bar and the mini player: together they take [bars] from the lower
+ * edge of the page, the system bar included.
+ */
+@Composable
+internal fun PageEdgesOverBars(ground: PageGround, listTopPx: () -> Int, top: Dp, bars: Dp, modifier: Modifier = Modifier) =
+    PageEdges(ground, listTopPx, top, bars + FadeAboveBars, modifier, gone = (bars - GoneBelowBars).coerceAtLeast(0.dp))
+
+/**
+ * The upper edge of a page that scrolls as a whole: nothing is left of it down to [solid], and it is all
+ * there again from [end] on. For pages that begin with a cover, where [share] says how far that is gone.
+ */
+@Composable
+internal fun PageTopFade(ground: PageGround, share: () -> Float, solid: Dp, end: Dp, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier.groundThrough(ground.grounds, ground.look, share) {
+            val to = end.toPx().coerceIn(1f, size.height)
+            GroundStrips(
+                mask = LinearGradient(
+                    0f, 0f, 0f, to,
+                    intArrayOf(OPAQUE, OPAQUE, 0),
+                    floatArrayOf(0f, (solid.toPx() / to).coerceIn(0f, 1f), 1f),
+                    Shader.TileMode.CLAMP,
+                ),
+                strips = listOf(Rect(0f, 0f, size.width, to)),
             )
         }
     )

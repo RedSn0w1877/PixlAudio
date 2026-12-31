@@ -1,843 +1,199 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.theveloper.pixelplay.presentation.screens
 
-import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
-import com.theveloper.pixelplay.presentation.components.rememberAppListState
-import com.theveloper.pixelplay.presentation.components.rememberIsSongPlaying
-import com.theveloper.pixelplay.presentation.components.rememberIsCurrentSong
-import com.theveloper.pixelplay.presentation.components.rememberPlaybackRowState
-import com.theveloper.pixelplay.presentation.components.ScreenLayer
-import com.theveloper.pixelplay.presentation.navigation.navigateSafely
-import com.theveloper.pixelplay.presentation.navigation.navigateSafelyReplacing
-
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeExtendedFloatingActionButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextGeometricTransform
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
-import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
-import com.theveloper.pixelplay.ui.theme.PixelPlayStatusBarStyle
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.common.util.UnstableApi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import coil.compose.AsyncImagePainter
-import coil.size.Size
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Album
-import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
-import com.theveloper.pixelplay.presentation.components.WithCollapsingHeader
-import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
-import com.theveloper.pixelplay.presentation.components.ExpressiveScrollBar
-import com.theveloper.pixelplay.ui.theme.LocalShowScrollbar
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.PlaylistBottomSheet
-import com.theveloper.pixelplay.presentation.components.SmartImage
-import com.theveloper.pixelplay.presentation.components.SongInfoBottomSheet
-import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
-import com.theveloper.pixelplay.presentation.components.subcomps.EnhancedSongListItem
-import com.theveloper.pixelplay.presentation.navigation.Screen
+import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.newlook.AskBlocked
+import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
+import com.theveloper.pixelplay.presentation.components.newlook.PageButton
+import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.PageHints
+import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.PlayButtons
+import com.theveloper.pixelplay.presentation.components.newlook.SideButton
+import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
+import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
+import com.theveloper.pixelplay.presentation.components.rememberAppListState
+import com.theveloper.pixelplay.presentation.screens.songs.ActionsSheet
+import com.theveloper.pixelplay.presentation.screens.songs.BackEnds
+import com.theveloper.pixelplay.presentation.screens.songs.NoSongsPage
+import com.theveloper.pixelplay.presentation.screens.songs.OfflineState
+import com.theveloper.pixelplay.presentation.screens.songs.SheetAction
+import com.theveloper.pixelplay.presentation.screens.songs.SongSheetsHost
+import com.theveloper.pixelplay.presentation.screens.songs.SongsHead
+import com.theveloper.pixelplay.presentation.screens.songs.SongsPage
+import com.theveloper.pixelplay.presentation.screens.songs.SongsPageFrame
+import com.theveloper.pixelplay.presentation.screens.songs.SongsSign
+import com.theveloper.pixelplay.presentation.screens.songs.albumSongs
+import com.theveloper.pixelplay.presentation.screens.songs.discsOf
+import com.theveloper.pixelplay.presentation.screens.songs.readingRows
+import com.theveloper.pixelplay.presentation.screens.songs.rememberChosenSongs
+import com.theveloper.pixelplay.presentation.screens.songs.rememberOfflineState
+import com.theveloper.pixelplay.presentation.screens.songs.rememberSongSheets
+import com.theveloper.pixelplay.presentation.screens.songs.rememberSongsPageFrame
+import com.theveloper.pixelplay.presentation.screens.songs.songsLine
+import com.theveloper.pixelplay.presentation.utils.LocalBrainUi
 import com.theveloper.pixelplay.presentation.viewmodel.AlbumDetailViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
-import com.theveloper.pixelplay.utils.formatSongCount
-import com.theveloper.pixelplay.utils.shapes.RoundedStarShape
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource
 
-private const val UseSharedCollapsibleTopBarProbe = true
-
-/**
- * The header's shuffle FAB shape, shared so the per-frame header recomposition hands the FAB the
- * same instance (RoundedStarShape has no equals) and its 360-step outline is built once per size.
- */
-private val ShuffleFabShape = RoundedStarShape(sides = 8, curve = 0.05, rotation = 0f)
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** An album: [SongsPage] with numbered songs. */
 @Composable
-fun AlbumDetailScreen(
+internal fun AlbumDetailScreen(
     albumId: String,
     navController: NavController,
     playerViewModel: PlayerViewModel,
     viewModel: AlbumDetailViewModel = hiltViewModel(),
-    playlistViewModel: PlaylistViewModel = hiltViewModel()
+    playlistViewModel: PlaylistViewModel = hiltViewModel(),
+    frame: SongsPageFrame = rememberSongsPageFrame(playerViewModel),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val playbackRowState = rememberPlaybackRowState(playerViewModel.stablePlayerState)
-    val favoriteIds by playerViewModel.favoriteSongIds.collectAsStateWithLifecycle()
-    val navBarCompactMode by playerViewModel.navBarCompactMode.collectAsStateWithLifecycle()
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    val hint = remember(albumId) { PageHints.ofAlbum(albumId) }
+    val album = ui.album
+    val songs = ui.songs
+    val coverUri = if (album == null) hint?.coverUri else album.albumArtUriString?.takeIf { it.isNotBlank() }
+    val themes = playerViewModel.themeStateHolder
+    val cover = rememberCoverPage(coverUri, peek = themes::peekPlayerSchemes, make = themes::pageSchemes)
+    val colors = cover.colors
+    val back: () -> Unit = remember(navController) { { navController.popBackStack() } }
 
-    var showSongInfoBottomSheet by remember { mutableStateOf(false) }
-    val selectedSongForInfo by playerViewModel.selectedSongForInfo.collectAsStateWithLifecycle()
-    val systemNavBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomBarHeightDp = resolveNavBarOccupiedHeight(systemNavBarInset, navBarCompactMode)
-    var showPlaylistBottomSheet by remember { mutableStateOf(false) }
-    val isDarkTheme = LocalPixelPlayDarkTheme.current
-    val baseColorScheme = MaterialTheme.colorScheme
-    val albumArtUri = uiState.album?.albumArtUriString?.takeIf { it.isNotBlank() }
-    val albumColorSchemeFlow = remember(albumArtUri) {
-        albumArtUri?.let { playerViewModel.themeStateHolder.getAlbumColorSchemeFlow(it, eager = false) }
+    val problem = ui.error
+    if (problem != null && album == null) {
+        NoSongsPage(stringResource(R.string.common_error), problem, cover, frame.insets, frame.bars, back)
+        return
     }
-    val albumColorSchemePair = albumColorSchemeFlow?.collectAsStateWithLifecycle()?.value
-    val albumColorScheme = remember(albumColorSchemePair, isDarkTheme, baseColorScheme) {
-        albumColorSchemePair?.let { pair -> if (isDarkTheme) pair.dark else pair.light }
-            ?: baseColorScheme
-    }
-    var headerArtworkLoaded by remember(albumArtUri) { mutableStateOf(albumArtUri == null) }
-    var themeRequestIssued by remember(albumArtUri) { mutableStateOf(albumArtUri == null) }
-    LaunchedEffect(albumArtUri, headerArtworkLoaded, themeRequestIssued) {
-        if (!themeRequestIssued && headerArtworkLoaded && albumArtUri != null) {
-            themeRequestIssued = true
-            playerViewModel.themeStateHolder.ensureAlbumColorScheme(albumArtUri)
-        }
-    }
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val coroutineScope = rememberCoroutineScope()
 
-    MaterialTheme(
-        colorScheme = albumColorScheme,
-        typography = MaterialTheme.typography,
-        shapes = MaterialTheme.shapes
+    val sheets = rememberSongSheets(playerViewModel)
+    val (choice, bar) = rememberChosenSongs(playerViewModel, songs, sheets)
+    val tools = rememberSongListTools(
+        onPlay = { playerViewModel.showAndPlaySong(it, songs, album?.title.orEmpty()) },
+        onChoose = playerViewModel.multiSelectionStateHolder::toggleSelection,
+        onMore = sheets::openMenu,
+    )
+    val discs = remember(songs, album?.artist) { discsOf(songs, album?.artist.orEmpty()) }
+    var menu by remember { mutableStateOf(false) }
+    val listState = rememberAppListState()
+    BackEnds(bar)
+
+    SongsPage(
+        head = SongsHead(
+            name = album?.title ?: hint?.name.orEmpty(),
+            coverUri = coverUri,
+            by = album?.artist,
+            line = if (album == null) "" else listOfNotNull(album.year.takeIf { it > 0 }?.toString(), songsLine(songs)).joinToString(" · "),
+            sign = SongsSign(plain = R.drawable.symbol_album_24),
+            isReading = album == null,
+        ),
+        cover = cover,
+        listState = listState,
+        insets = frame.insets,
+        bars = frame.bars,
+        onBack = back,
+        bar = bar,
+        topButtons = { AlbumButtons(songs, viewModel::download, { menu = true }, colors) },
+        buttons = {
+            PlayButtons(
+                onPlay = {
+                    playerViewModel.playSongs(songs, songs.first(), album?.title.orEmpty())
+                    if (playerViewModel.stablePlayerState.value.isShuffleEnabled) playerViewModel.toggleShuffle()
+                },
+                onShuffle = { playerViewModel.playSongsShuffled(songs, album?.title.orEmpty(), startAtZero = true) },
+                shuffleName = stringResource(R.string.common_shuffle_play_album),
+                colors = colors,
+                enabled = songs.isNotEmpty(),
+            ) { AlbumHeart(songs, playerViewModel, colors) }
+        },
     ) {
+        if (album == null) readingRows(cover) else albumSongs(discs, frame.playback, choice, tools, colors)
+    }
+    AskBlocked(tools, colors)
 
-        val isMiniPlayerVisible by remember(playbackRowState) {
-            derivedStateOf { playbackRowState.value.hasCurrentSong }
+    PageTheme(colors) {
+        if (menu && album != null) {
+            ActionsSheet(album.title, albumActions(album, songs, playerViewModel, onAddToPlaylist = { sheets.forPlaylist = songs }), onDismiss = { menu = false })
         }
-        val fabBottomPadding by animateDpAsState(
-            targetValue = if (isMiniPlayerVisible) MiniPlayerHeight + 16.dp else 16.dp,
-            label = "fabPadding"
+        SongSheetsHost(
+            sheets = sheets,
+            player = playerViewModel,
+            playlists = playlistViewModel,
+            nav = navController,
+            bottomBarHeight = frame.menuBar,
+            onRemoved = { removed -> viewModel.update(songs.filterNot { it.id == removed.id }) },
         )
-
-        when {
-            uiState.isLoading && uiState.album == null -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    ContainedLoadingIndicator()
-                }
-            }
-
-            uiState.error != null && uiState.album == null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = uiState.error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            }
-
-            uiState.album != null -> {
-                val album = uiState.album!!
-                val songs = uiState.songs
-                val songsByDisc = remember(songs) {
-                    songs.groupBy { it.discNumber ?: 1 }
-                }
-                val lazyListState = rememberAppListState()
-
-                val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val minTopBarHeight = 64.dp + statusBarHeight
-                val maxTopBarHeight = 300.dp
-
-                val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-                val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
-                val headerImageRequestSize = remember(
-                    configuration.screenWidthDp,
-                    density.density,
-                    maxTopBarHeightPx
-                ) {
-                    Size(
-                        width = with(density) { configuration.screenWidthDp.dp.roundToPx() },
-                        height = maxTopBarHeightPx.roundToInt()
-                    )
-                }
-
-                val topBarHeight = remember { CollapsingHeaderHeight(maxTopBarHeightPx) }
-                // Read only inside derivedStateOf and WithCollapsingHeader: the per-frame header
-                // height never recomposes the list.
-                val collapseFractionState =
-                    rememberCollapseFraction(topBarHeight, minTopBarHeightPx, maxTopBarHeightPx)
-                val collapseFraction by collapseFractionState
-
-                val nestedScrollConnection = remember {
-                    object : NestedScrollConnection {
-                        override fun onPreScroll(
-                            available: Offset,
-                            source: NestedScrollSource
-                        ): Offset {
-                            val delta = available.y
-                            val isScrollingDown = delta < 0
-
-                            if (!isScrollingDown && (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0)) {
-                                return Offset.Zero
-                            }
-
-                            val previousHeight = topBarHeight.value
-                            val newHeight =
-                                (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                            val consumed = newHeight - previousHeight
-
-                            if (consumed.roundToInt() != 0) {
-                                topBarHeight.snapTo(newHeight)
-                            }
-
-                            val canConsumeScroll = !(isScrollingDown && newHeight == minTopBarHeightPx)
-                            return if (canConsumeScroll) Offset(0f, consumed) else Offset.Zero
-                        }
-
-                        override suspend fun onPostFling(
-                            consumed: Velocity,
-                            available: Velocity
-                        ): Velocity {
-                            return super.onPostFling(consumed, available)
-                        }
-                    }
-                }
-
-                LaunchedEffect(lazyListState.isScrollInProgress) {
-                    if (!lazyListState.isScrollInProgress) {
-                        val shouldExpand =
-                            topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-                        val canExpand =
-                            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
-
-                        val targetValue = if (shouldExpand && canExpand) {
-                            maxTopBarHeightPx
-                        } else {
-                            minTopBarHeightPx
-                        }
-
-                        if (topBarHeight.value != targetValue) {
-                            coroutineScope.launch {
-                                topBarHeight.animateTo(
-                                    targetValue,
-                                    spring(stiffness = Spring.StiffnessMedium)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            color = MaterialTheme.colorScheme.surface
-                        )
-                        .nestedScroll(nestedScrollConnection)
-                ) {
-                    ScreenLayer {
-                        val isScrollbarEnabled = LocalShowScrollbar.current
-                        val showScrollBar by remember(isScrollbarEnabled) {
-                            derivedStateOf {
-                                isScrollbarEnabled &&
-                                collapseFraction > 0.95f &&
-                                    (lazyListState.canScrollForward || lazyListState.canScrollBackward)
-                            }
-                        }
-
-                        LazyColumn(
-                            state = lazyListState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .offset {
-                                    val extraHeight =
-                                        (topBarHeight.value - minTopBarHeightPx).roundToInt()
-                                    IntOffset(0, extraHeight)
-                                },
-                            contentPadding = PaddingValues(
-                                top = minTopBarHeight + 8.dp,
-                                start = 16.dp,
-                                end = if (showScrollBar) 24.dp else 16.dp,
-                                bottom = fabBottomPadding + 80.dp // To account for FAB
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            songsByDisc.forEach { (discNumber, discSongs) ->
-                                if (songsByDisc.size > 1) {
-                                    item(key = "disc_header_$discNumber") {
-                                        Text(
-                                            text = stringResource(R.string.album_disc_number_header, discNumber),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier
-                                                .padding(top = 16.dp, bottom = 8.dp, start = 8.dp)
-                                        )
-                                    }
-                                }
-                                items(
-                                    items = discSongs,
-                                    key = { song -> "album_song_${song.id}" },
-                                    contentType = { "album_song" }
-                                ) { song ->
-                                    EnhancedSongListItem(
-                                        song = song,
-                                        isCurrentSong = rememberIsCurrentSong(playbackRowState, song.id).value,
-                                        isPlaying = rememberIsSongPlaying(playbackRowState, song.id).value,
-                                        showAlbumArt = false,
-                                        onMoreOptionsClick = {
-                                            playerViewModel.selectSongForInfo(song)
-                                            showSongInfoBottomSheet = true
-                                        },
-                                        onClick = { playerViewModel.showAndPlaySong(song, songs) }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (showScrollBar) {
-                            ExpressiveScrollBar(
-                                listState = lazyListState,
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(
-                                        top = minTopBarHeight + 12.dp,
-                                        bottom = fabBottomPadding + 80.dp
-                                    )
-                            )
-                        }
-
-                        WithCollapsingHeader(topBarHeight, collapseFractionState) { fraction, headerHeight ->
-                            val brainUi = com.theveloper.pixelplay.presentation.utils.LocalBrainUi.current
-                            if (UseSharedCollapsibleTopBarProbe) {
-                                SharedAlbumTopBarProbe(
-                                    onStartStation = if (brainUi != null && songs.isNotEmpty()) {
-                                        { brainUi.startAlbumStation(album.title, songs) }
-                                    } else null,
-                                    album = album,
-                                    songsCount = songs.size,
-                                    collapseFraction = fraction,
-                                    headerHeight = headerHeight,
-                                    headerImageRequestSize = headerImageRequestSize,
-                                    onHeaderArtworkState = { state ->
-                                        if (state is AsyncImagePainter.State.Success) {
-                                            headerArtworkLoaded = true
-                                        }
-                                    },
-                                    onBackPressed = { navController.popBackStack() },
-                                    onPlayClick = {
-                                        if (songs.isNotEmpty()) {
-                                            val randomSong = songs.random()
-                                            playerViewModel.showAndPlaySong(randomSong, songs)
-                                        }
-                                    }
-                                )
-                            } else {
-                                CollapsingAlbumTopBar(
-                                    album = album,
-                                    songsCount = songs.size,
-                                    collapseFraction = fraction,
-                                    headerHeight = headerHeight,
-                                    headerImageRequestSize = headerImageRequestSize,
-                                    onHeaderArtworkState = { state ->
-                                        if (state is AsyncImagePainter.State.Success) {
-                                            headerArtworkLoaded = true
-                                        }
-                                    },
-                                    onBackPressed = { navController.popBackStack() },
-                                    onPlayClick = {
-                                        if (songs.isNotEmpty()) {
-                                            val randomSong = songs.random()
-                                            playerViewModel.showAndPlaySong(randomSong, songs)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (showSongInfoBottomSheet && selectedSongForInfo != null) {
-            val currentSong = selectedSongForInfo
-            val isFavorite = remember(currentSong?.id, favoriteIds) {
-                derivedStateOf { currentSong?.let { favoriteIds.contains(it.id) } }
-            }.value ?: false
-
-            if (currentSong != null) {
-                val removeFromListTrigger = remember(uiState.songs) {
-                    {
-                        viewModel.update(uiState.songs.filterNot { it.id == currentSong.id })
-                    }
-                }
-                SongInfoBottomSheet(
-                    song = currentSong,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = {
-                        playerViewModel.toggleFavoriteSpecificSong(currentSong)
-                    },
-                    onDismiss = { showSongInfoBottomSheet = false },
-                    onPlaySong = {
-                        playerViewModel.showAndPlaySong(currentSong)
-                    },
-                    onAddToQueue = {
-                        playerViewModel.addSongToQueue(currentSong)
-                    },
-                    onAddNextToQueue = {
-                        playerViewModel.addSongNextToQueue(currentSong)
-                    },
-                    onAddToPlayList = {
-                        showPlaylistBottomSheet = true;
-                    },
-                    onDeleteFromDevice = playerViewModel::deleteFromDevice,
-                    onNavigateToAlbum = {
-                        navController.navigateSafelyReplacing(
-                            route = Screen.AlbumDetail.createRoute(currentSong.albumId),
-                            patternToPop = Screen.AlbumDetail.route
-                        )
-                        showSongInfoBottomSheet = false
-                    },
-                    onNavigateToArtist = {
-                        navController.navigateSafelyReplacing(
-                            route = Screen.ArtistDetail.createRoute(currentSong.artistId),
-                            patternToPop = Screen.ArtistDetail.route
-                        )
-                        showSongInfoBottomSheet = false
-                    },
-                    onNavigateToArtistById = { artistId ->
-                        navController.navigateSafelyReplacing(
-                            route = Screen.ArtistDetail.createRoute(artistId),
-                            patternToPop = Screen.ArtistDetail.route
-                        )
-                        showSongInfoBottomSheet = false
-                    },
-                    onNavigateToGenre = {
-                        currentSong.genre?.let {
-                            navController.navigateSafelyReplacing(
-                                route = Screen.GenreDetail.createRoute(java.net.URLEncoder.encode(it, "UTF-8")),
-                                patternToPop = Screen.GenreDetail.route
-                            )
-                        }
-                        showSongInfoBottomSheet = false
-                    },
-                    onEditSong = { newTitle, newArtist, newAlbum, newAlbumArtist, newComposer, newGenre, newLyrics, newTrackNumber, newDiscNumber, replayGainTrackGainDb, replayGainAlbumGainDb, coverArtUpdate ->
-                        playerViewModel.editSongMetadata(
-                            currentSong,
-                            newTitle,
-                            newArtist,
-                            newAlbum,
-                            newAlbumArtist,
-                            newComposer,
-                            newGenre,
-                            newLyrics,
-                            newTrackNumber,
-                            newDiscNumber,
-                            replayGainTrackGainDb,
-                            replayGainAlbumGainDb,
-                            coverArtUpdate
-                        )
-                    },
-                    removeFromListTrigger = removeFromListTrigger
-                )
-                if (showPlaylistBottomSheet) {
-                    val playlistUiState by playlistViewModel.uiState.collectAsStateWithLifecycle()
-
-                    PlaylistBottomSheet(
-                        playlistUiState = playlistUiState,
-                        songs = listOf(currentSong),
-                        onDismiss = { showPlaylistBottomSheet = false },
-                        bottomBarHeight = bottomBarHeightDp,
-                        playerViewModel = playerViewModel
-                    )
-                }
-            }
-        }
     }
 }
 
+/** Download and more. The first one shows how far that has come. */
 @Composable
-private fun SharedAlbumTopBarProbe(
-    album: Album,
-    songsCount: Int,
-    collapseFraction: Float,
-    headerHeight: Dp,
-    headerImageRequestSize: Size,
-    onHeaderArtworkState: ((AsyncImagePainter.State) -> Unit)? = null,
-    onBackPressed: () -> Unit,
-    onPlayClick: () -> Unit,
-    onStartStation: (() -> Unit)? = null,
-) {
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val statusBarColor =
-        if (LocalPixelPlayDarkTheme.current) Color.Black.copy(alpha = 0.6f)
-        else Color.White.copy(alpha = 0.4f)
-    val solidAlpha = (collapseFraction * 2f).coerceIn(0f, 1f)
-    val expandedContentAlpha = 1f - solidAlpha
-    val expandedContentAlphaState = rememberUpdatedState(expandedContentAlpha)
-    val headerOverlayBrush = remember(surfaceColor, expandedContentAlpha) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                surfaceColor.copy(alpha = 0.22f * expandedContentAlpha),
-                surfaceColor.copy(alpha = 0.82f * expandedContentAlpha),
-                surfaceColor
-            )
+private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, onMore: () -> Unit, colors: PageColors) {
+    val offline = rememberOfflineState(songs)
+    PageButtonGroup {
+        PageButton(
+            icon = when (offline) {
+                OfflineState.ALL -> R.drawable.symbol_download_done_24
+                OfflineState.ON_THE_WAY -> R.drawable.symbol_downloading_24
+                else -> R.drawable.symbol_download_24
+            },
+            name = stringResource(R.string.playlist_download_all_label),
+            state = when (offline) {
+                OfflineState.ALL -> stringResource(R.string.song_offline_downloaded)
+                OfflineState.ON_THE_WAY -> stringResource(R.string.song_offline_downloading)
+                else -> null
+            },
+            onClick = onDownload,
+            colors = colors,
+            place = ConnectedPlace.FIRST,
+            overCover = true,
         )
-    }
-    val statusBarBrush = remember(statusBarColor) {
-        Brush.verticalGradient(colors = listOf(statusBarColor, Color.Transparent))
-    }
-    val expandedStatusBarFallback = remember(statusBarColor, surfaceColor) {
-        statusBarColor.compositeOver(surfaceColor)
-    }
-    val fallbackStatusBarColor = remember(expandedStatusBarFallback, surfaceColor, solidAlpha) {
-        lerpColor(expandedStatusBarFallback, surfaceColor, solidAlpha)
-    }
-    val titleVerticalBias = lerp(1f, -1f, collapseFraction)
-    val shuffleAlignment = BiasAlignment(horizontalBias = 1f, verticalBias = titleVerticalBias)
-
-    PixelPlayStatusBarStyle(color = fallbackStatusBarColor)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(headerHeight)
-            .clipToBounds()
-    ) {
-        if (expandedContentAlpha > 0.01f) {
-            SmartImage(
-                model = album.albumArtUriString,
-                contentDescription = stringResource(R.string.album_cover_for, album.title),
-                contentScale = ContentScale.Crop,
-                targetSize = headerImageRequestSize,
-                allowHardware = true,
-                crossfadeDurationMillis = 0,
-                onState = onHeaderArtworkState,
-                // The fade is a layer property read at draw time, so the image's params stay
-                // equal and it skips while the header collapses (one bitmap: same pixels).
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = expandedContentAlphaState.value }
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(headerOverlayBrush)
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(80.dp)
-                .background(statusBarBrush)
-                .align(Alignment.TopCenter)
-        )
-
-        CollapsibleCommonTopBar(
-            title = album.title,
-            subtitle = "${album.artist} • ${formatSongCount(songsCount)}",
-            collapseFraction = collapseFraction,
-            headerHeight = headerHeight,
-            onBackClick = onBackPressed,
-            containerColor = surfaceColor.copy(alpha = solidAlpha),
-            collapsedTitleStartPadding = 68.dp,
-            expandedTitleStartPadding = 24.dp,
-            collapsedTitleEndPadding = 24.dp,
-            expandedTitleEndPadding = 136.dp,
-            containerHeightRange = 112.dp to 56.dp,
-            titleStyle = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = GoogleSansRounded,
-                fontWeight = FontWeight.SemiBold,
-                textGeometricTransform = TextGeometricTransform(scaleX = 1.08f)
-            ),
-            titleScaleRange = 1f to 1f,
-            titleFontSizeRange = 30.sp to 18.sp,
-            maxLines = if (collapseFraction < 0.5f) 2 else 1,
-            collapsedSubtitleMaxLines = 1,
-            expandedSubtitleMaxLines = 2,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            fadeSubtitleOnCollapse = false,
-            syncStatusBarWithContainer = false
-        )
-
-            LargeExtendedFloatingActionButton(
-                onClick = onPlayClick,
-                shape = ShuffleFabShape,
-                modifier = Modifier
-                    .align(shuffleAlignment)
-                    .statusBarsPadding()
-                    .padding(end = 16.dp)
-                    .graphicsLayer {
-                        scaleX = expandedContentAlpha
-                        scaleY = expandedContentAlpha
-                        alpha = expandedContentAlpha
-                    }
-            ) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.common_shuffle_play_album))
-        }
-
-            // Music brain (8.3): a station seeded by three of this album's songs.
-            if (onStartStation != null) {
-                androidx.compose.material3.FilledTonalIconButton(
-                    onClick = onStartStation,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 6.dp, end = 12.dp)
-                        .graphicsLayer {
-                            scaleX = expandedContentAlpha
-                            scaleY = expandedContentAlpha
-                            alpha = expandedContentAlpha
-                        }
-                ) {
-                    Icon(Icons.Rounded.Radio, contentDescription = stringResource(R.string.brain_start_album_station))
-                }
-            }
+        PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), onMore, colors, place = ConnectedPlace.LAST, iconSize = 26.dp, overCover = true)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The heart of an album is on when all its songs are liked, and likes them all. Switched off again right
+ * away, only the ones it had liked lose their heart, and not those that had one before.
+ */
 @Composable
-private fun CollapsingAlbumTopBar(
-    album: Album,
-    songsCount: Int,
-    collapseFraction: Float,
-    headerHeight: Dp,
-    headerImageRequestSize: Size,
-    onHeaderArtworkState: ((AsyncImagePainter.State) -> Unit)? = null,
-    onBackPressed: () -> Unit,
-    onPlayClick: () -> Unit
-) {
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val statusBarColor =
-        if (LocalPixelPlayDarkTheme.current) Color.Black.copy(alpha = 0.6f) else Color.White.copy(
-            alpha = 0.4f
-        )
-
-    // Animation Values
-    val fabScale = 1f - collapseFraction
-    val backgroundAlpha = collapseFraction
-    val headerContentAlpha = 1f - (collapseFraction * 2).coerceAtMost(1f)
-    val showExpandedArtwork = headerContentAlpha > 0.01f
-    val headerOverlayBrush = remember(surfaceColor, headerContentAlpha) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                surfaceColor.copy(alpha = 0.30f * headerContentAlpha),
-                surfaceColor.copy(alpha = 0.90f * headerContentAlpha),
-                surfaceColor.copy(alpha = headerContentAlpha)
-            )
-        )
-    }
-    val statusBarBrush = remember(statusBarColor) {
-        Brush.verticalGradient(
-            colors = listOf(
-                statusBarColor,
-                Color.Transparent
-            )
-        )
-    }
-    val solidAlpha = (collapseFraction * 2f).coerceIn(0f, 1f)
-    val expandedStatusBarFallback = remember(statusBarColor, surfaceColor) {
-        statusBarColor.compositeOver(surfaceColor)
-    }
-    val fallbackStatusBarColor = remember(expandedStatusBarFallback, surfaceColor, solidAlpha) {
-        lerpColor(expandedStatusBarFallback, surfaceColor, solidAlpha)
-    }
-
-    // Title animation
-    val titleScale = lerp(1f, 0.75f, collapseFraction)
-    val titlePaddingStart = lerp(24.dp, 58.dp, collapseFraction)
-    val titleMaxLines = if (collapseFraction < 0.5f) 2 else 1
-    val titleVerticalBias = lerp(1f, -1f, collapseFraction)
-    val animatedTitleAlignment =
-        BiasAlignment(horizontalBias = -1f, verticalBias = titleVerticalBias)
-    val titleContainerHeight = lerp(88.dp, 56.dp, collapseFraction)
-    val yOffsetCorrection = lerp((titleContainerHeight / 2) - 64.dp, 0.dp, collapseFraction)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(headerHeight)
-            .clipToBounds()
-    ) {
-        PixelPlayStatusBarStyle(color = fallbackStatusBarColor)
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(headerHeight)
-                .background(surfaceColor.copy(alpha = backgroundAlpha))
-        ) {
-            if (showExpandedArtwork) {
-                SmartImage(
-                    model = album.albumArtUriString,
-                    contentDescription = stringResource(R.string.album_cover_for, album.title),
-                    contentScale = ContentScale.Crop,
-                    targetSize = headerImageRequestSize,
-                    allowHardware = true,
-                    crossfadeDurationMillis = 0,
-                    alpha = headerContentAlpha,
-                    onState = onHeaderArtworkState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(headerOverlayBrush)
-                )
+private fun AlbumHeart(songs: List<Song>, player: PlayerViewModel, colors: PageColors) {
+    val favorites by player.favoriteSongIds.collectAsStateWithLifecycle()
+    val on = remember(songs, favorites) { songs.isNotEmpty() && songs.all { it.id in favorites } }
+    var liked by remember(songs) { mutableStateOf<List<Song>?>(null) }
+    SideButton(
+        icon = R.drawable.player_favorite_24,
+        iconOn = R.drawable.player_favorite_filled_24,
+        name = stringResource(R.string.common_favorite),
+        on = on,
+        onClick = {
+            if (on) {
+                player.unlikeSelectedSongs(liked ?: songs)
+                liked = null
+            } else {
+                liked = songs.filterNot { it.id in favorites }
+                player.likeSelectedSongs(songs)
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(80.dp)
-                    .background(statusBarBrush)
-                    .align(Alignment.TopCenter)
-            )
+        },
+        colors = colors,
+        enabled = songs.isNotEmpty(),
+    )
+}
 
-            // Top bar content (buttons, title, etc.)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-            ) {
-                FilledIconButton(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = 4.dp),
-                    onClick = onBackPressed,
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
-                }
-
-                Box(
-                    modifier = Modifier
-                        .align(animatedTitleAlignment)
-                        .height(titleContainerHeight)
-                        .fillMaxWidth()
-                        .offset(y = yOffsetCorrection)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = titlePaddingStart, end = 120.dp)
-                            .graphicsLayer {
-                                scaleX = titleScale
-                                scaleY = titleScale
-                            },
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = album.title,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 26.sp,
-                                textGeometricTransform = TextGeometricTransform(scaleX = 1.2f),
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = titleMaxLines,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.album_detail_meta_line,
-                                album.artist,
-                                formatSongCount(songsCount)
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                LargeExtendedFloatingActionButton(
-                    onClick = onPlayClick,
-                    shape = ShuffleFabShape,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp)
-                        .graphicsLayer {
-                            scaleX = fabScale
-                            scaleY = fabScale
-                            alpha = fabScale
-                        }
-                ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.common_shuffle_play_album))
-                }
-            }
-        }
-    }
+@Composable
+private fun albumActions(album: Album, songs: List<Song>, player: PlayerViewModel, onAddToPlaylist: () -> Unit): List<SheetAction> = buildList {
+    if (songs.isEmpty()) return@buildList
+    add(SheetAction(R.drawable.symbol_play_next_24, stringResource(R.string.row_action_play_next)) { player.addSelectedAsNext(songs) })
+    add(SheetAction(R.drawable.player_queue_music_24, stringResource(R.string.row_action_add_to_queue)) { player.addSelectedToQueue(songs) })
+    add(SheetAction(R.drawable.symbol_playlist_add_24, stringResource(R.string.song_info_cd_add_to_playlist)) { onAddToPlaylist() })
+    val brain = LocalBrainUi.current
+    if (brain != null) add(SheetAction(R.drawable.symbol_radio_24, stringResource(R.string.brain_start_album_station)) { brain.startAlbumStation(album.title, songs) })
 }

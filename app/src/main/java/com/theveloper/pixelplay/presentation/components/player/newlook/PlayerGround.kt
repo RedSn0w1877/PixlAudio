@@ -278,8 +278,9 @@ private fun GraphicsLayerScope.followDrag(dragPx: Float) {
 
 /**
  * White status bar icons while [open], in both themes: the player has a cover and a dark scrim
- * there. Afterwards the page behind gets back what it asked for last. Call it once, with [open]
- * false while the player is closed or something else (the lyrics) covers its top.
+ * there, and so do the pages of albums and playlists. Afterwards whatever is behind gets back what
+ * it asked for last. Call it once per player or page, with [open] false while the player is closed or
+ * something else (the lyrics) covers its top.
  */
 @Composable
 internal fun PlayerStatusBarIcons(open: Boolean) {

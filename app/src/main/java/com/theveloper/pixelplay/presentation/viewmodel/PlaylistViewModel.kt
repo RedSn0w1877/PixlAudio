@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.theveloper.pixelplay.data.DailyMixManager
-import com.theveloper.pixelplay.data.cache.AudioCacheManager
+import com.theveloper.pixelplay.data.cache.ListDownloader
 import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.SmartPlaylistRule
 import com.theveloper.pixelplay.data.model.Song
@@ -84,7 +84,7 @@ class PlaylistViewModel @Inject constructor(
     private val dailyMixManager: DailyMixManager,
     private val aiPlaylistGenerator: AiPlaylistGenerator,
     private val m3uManager: M3uManager,
-    private val audioCacheManager: AudioCacheManager,
+    private val listDownloader: ListDownloader,
     private val workManager: WorkManager,
     private val brainSession: BrainSessionStateHolder,
     @ApplicationContext private val context: Context
@@ -1258,26 +1258,8 @@ class PlaylistViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Queues an explicit download for every song in the current playlist that streams from
-     * Spotify — local on-device files are already "downloaded" by definition, so they're
-     * skipped. [AudioCacheManager.requestDownload] enqueues onto [SongDownloadWorker]'s single
-     * shared serial queue, so this doesn't flood the local stream proxy with parallel requests.
-     */
-    fun downloadAllSongsInCurrentPlaylist() {
-        val songs = _uiState.value.currentPlaylistSongs
-        val streamedIds = songs.mapNotNull { it.spotifyId?.takeIf(String::isNotBlank) }.distinct()
-        if (streamedIds.isEmpty()) {
-            Toast.makeText(context, context.getString(R.string.playlist_download_all_none), Toast.LENGTH_SHORT).show()
-            return
-        }
-        streamedIds.forEach(audioCacheManager::requestDownload)
-        Toast.makeText(
-            context,
-            context.resources.getQuantityString(R.plurals.playlist_download_all_queued, streamedIds.size, streamedIds.size),
-            Toast.LENGTH_SHORT
-        ).show()
-    }
+    /** Every song of the open playlist that is not on the phone yet. */
+    fun downloadAllSongsInCurrentPlaylist() = listDownloader.download(_uiState.value.currentPlaylistSongs)
 
     /**
      * "Process all on-device": queues on-device stem separation for every song in the current

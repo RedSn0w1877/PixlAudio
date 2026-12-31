@@ -30,20 +30,17 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.data.model.LibraryTabId
 import com.theveloper.pixelplay.presentation.components.motion.LocalStaggers
 import com.theveloper.pixelplay.presentation.components.newlook.CoverPage
-import com.theveloper.pixelplay.presentation.components.newlook.PageEdges
+import com.theveloper.pixelplay.presentation.components.newlook.PageEdgesOverBars
 import com.theveloper.pixelplay.presentation.components.newlook.PageGroundFill
 import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
+import com.theveloper.pixelplay.presentation.components.newlook.listBottom
 
 /** Between the head and the first row. A scrolled row fades out in here. */
 internal val LibraryTopFade = 18.dp
 
 /** Tiles stand a little further in than rows, whose own padding brings their covers to the same line. */
 internal val LibraryTileSide = 24.dp
-
-/** The list fades out from this far above the mini player on, and is gone this far below its top. */
-private val FadeAboveBars = 26.dp
-private val GoneBelowBars = 59.dp
 
 /** Under this height name, slider and buttons share one line. */
 private val LowWindow = 480.dp
@@ -98,7 +95,7 @@ internal fun LibraryPage(
     val end = insets.calculateEndPadding(direction)
     var listTop by remember { mutableIntStateOf(0) }
     val padding = remember(start, end, bars) {
-        val bottom = bars + FadeAboveBars + 8.dp
+        val bottom = listBottom(bars)
         LibraryPadding(
             rows = PaddingValues(start = PageSide + start, top = LibraryTopFade, end = PageSide + end, bottom = bottom),
             tiles = PaddingValues(start = LibraryTileSide + start, top = LibraryTopFade, end = LibraryTileSide + end, bottom = bottom),
@@ -134,7 +131,7 @@ internal fun LibraryPage(
                 if (instead != null) instead() else LibraryPages(tabs, pager, tabAt, key = if (slide == null) null else ({ tabs.getOrNull(it) ?: it }), padding, page)
             }
         }
-        PageEdges(cover.ground, { listTop }, LibraryTopFade, bars + FadeAboveBars, Modifier.fillMaxSize(), gone = (bars - GoneBelowBars).coerceAtLeast(0.dp))
+        PageEdgesOverBars(cover.ground, { listTop }, LibraryTopFade, bars, Modifier.fillMaxSize())
     }
 }
 

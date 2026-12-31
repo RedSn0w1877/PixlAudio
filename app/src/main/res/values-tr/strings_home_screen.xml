@@ -110,20 +110,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Günlük Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d şarkı • %2$s</item>
-        <item quantity="other">%1$d şarkı • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">Oynat</string>
     <string name="daily_mix_cd_ai_playlist_generator">Yapay Zeka Çalma Listesi Oluşturucu</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Günlük Mix\'iniz nasıl oluşturulur</string>
-    <string name="daily_mix_how_body">Günlük Mix\'iniz en sevdiğiniz ve en çok çaldığınız şarkılardan oluşturulur. Yeni müzikler keşfetmeniz için beğendiğiniz sanatçı ve türlerden de parçalar ekliyoruz.</string>
-    <string name="daily_mix_prompt_label">Yapay zekaya bugün ne dinlemek istediğinizi söyleyin</string>
-    <string name="daily_mix_cost_hint">Maliyetleri düşük tutmak için küçük bir örnek kullanıyoruz</string>
-    <string name="daily_mix_updating">Güncelleniyor…</string>
-    <string name="daily_mix_update">Günlük Mix\'i Güncelle</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">Mükemmel Küratörlük</string>
