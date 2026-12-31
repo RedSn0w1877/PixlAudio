@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlin.math.roundToInt
 
 private val QueueModesHeight = 52.dp
@@ -161,7 +162,7 @@ private fun RowScope.ModeButton(
     val press = rememberButtonPress()
     // Both are read while drawing: switching repaints the button and lays nothing out again.
     val opened = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "modeShape")
-    val container = animateColorAsState(if (on) colors.primary else colors.secondaryContainer, label = "modeContainer")
+    val container = animateColorAsState(if (on) colors.accentFill else colors.secondaryContainer, label = "modeContainer")
     val ink = animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, label = "modeInk")
     val inkOf = remember(ink) { ColorProducer { ink.value } }
     val shapes = remember(place, height) { ModeShapes(place, height.value / 2f) }

@@ -2294,7 +2294,8 @@ fun QueuePlaylistSongItem(
                         Text(
                             song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = if (redesign) RedesignType.RowSubtitle else MaterialTheme.typography.bodyMedium,
-                            color = if (isCurrentSong) colors.primary.copy(alpha = 0.8f) else colors.onSurfaceVariant
+                            // Not a paler primary: on this row that would fall under 4.5:1.
+                            color = colors.onSurfaceVariant
                         )
                         if (whyLine != null) {
                             WhyLineLabel(text = whyLine, onClick = onWhyClick)

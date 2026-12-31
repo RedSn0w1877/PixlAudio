@@ -192,6 +192,8 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
         val fullPlayerScheme = remember(albumSchemeState, targetSchemeState) {
             { if (isFullPlayerOnScreen.value) albumSchemeState.value else targetSchemeState.value }
         }
+        // The page itself fades with its cover, so it asks for the goal only.
+        val fullPlayerTarget = remember(targetSchemeState) { { targetSchemeState.value } }
         val lyricsScheme = remember(lyricsSchemeState, lyricsTargetSchemeState) {
             { if (isFullPlayerOnScreen.value) lyricsSchemeState.value else lyricsTargetSchemeState.value }
         }
@@ -288,7 +290,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     onRepeatToggle = onRepeatToggle,
                     onFavoriteToggle = onFavoriteToggle,
                     onOpenEqualizer = onOpenEqualizer,
-                    schemeProvider = fullPlayerScheme,
+                    targetSchemeProvider = fullPlayerTarget,
                     lyricsSchemeProvider = lyricsScheme,
                     coverGround = coverGround
                 )
@@ -380,7 +382,7 @@ internal fun UnifiedPlayerPrewarmLayer(
                 onRepeatToggle = onRepeatToggle,
                 onFavoriteToggle = onFavoriteToggle,
                 onOpenEqualizer = {},
-                schemeProvider = prewarmScheme,
+                targetSchemeProvider = prewarmScheme,
                 lyricsSchemeProvider = prewarmLyricsScheme,
                 coverGround = coverGround,
                 isPrewarm = true

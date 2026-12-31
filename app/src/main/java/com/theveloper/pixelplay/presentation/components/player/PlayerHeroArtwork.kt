@@ -58,14 +58,16 @@ internal fun rememberPlayerCoverSidePx(): Int {
 
 /**
  * Warms the next and previous songs' covers (Coil, at the cover's size), their blurred copies
- * ([PlayerCoverBlurBaker]) and their grounds ([CoverColorsCache]), so a skip or a swipe shows the
- * new cover at once instead of a placeholder.
+ * ([PlayerCoverBlurBaker]), their grounds ([CoverColorsCache]) and the colours of text and buttons,
+ * so a skip or a swipe shows the new song at once instead of a placeholder.
  */
 @Composable
 internal fun PrefetchHeroNeighbors(
     queue: ImmutableList<Song>,
     currentIndex: Int?,
     albumArtQuality: AlbumArtQuality,
+    /** Makes the buttons' colours from the cover at this address, off the main thread. */
+    prepareColors: suspend (String) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val coverSidePx = rememberPlayerCoverSidePx()
@@ -92,6 +94,7 @@ internal fun PrefetchHeroNeighbors(
             )
             PlayerCoverBlurBaker.bake(context, uri)
             CoverColorsCache.get(context, uri)
+            prepareColors(uri)
         }
     }
 }

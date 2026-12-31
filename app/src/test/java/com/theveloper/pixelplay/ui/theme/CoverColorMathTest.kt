@@ -94,6 +94,7 @@ class CoverColorMathTest {
 
     private fun pairs(s: ColorScheme) = buildMap {
         put("primary", s.onPrimary to s.primary)
+        put("a filled button", s.onPrimary to s.accentFill)
         put("primaryContainer", s.onPrimaryContainer to s.primaryContainer)
         put("secondary", s.onSecondary to s.secondary)
         put("secondaryContainer", s.onSecondaryContainer to s.secondaryContainer)
@@ -109,6 +110,8 @@ class CoverColorMathTest {
         for ((name, surface) in surfaces) {
             put("text on $name", s.onSurface to surface)
             put("quiet text on $name", s.onSurfaceVariant to surface)
+            // The reason line of the queue, Material's text buttons, the name of a chosen field.
+            put("primary on $name", s.primary to surface)
         }
     }
 
@@ -117,6 +120,21 @@ class CoverColorMathTest {
         under.green + (ink.green - under.green) * share,
         under.blue + (ink.blue - under.blue) * share,
     ).toArgb()
+
+    @Test
+    fun `fills keep the approved main colour, words get a darker one in light only`() {
+        val base = generateColorSchemeFromSeed(Color(0xFF3366AA))
+        for ((name, palette) in palettes) for (dark in listOf(true, false)) {
+            val roles = CoverColorMath.roles(palette.main, dark)
+            val scheme = coverScheme(if (dark) base.dark else base.light, palette, AlbumArtPaletteStyle.TONAL_SPOT, dark)
+            assertEquals(Color(roles.primary), scheme.accentFill, name)
+            if (dark) assertEquals(scheme.accentFill, scheme.primary, name)
+            else assertTrue(CoverColorMath.luminance(roles.primaryText) < CoverColorMath.luminance(roles.primary), name)
+        }
+        // Not made from a cover: one colour for both, whatever the generator put into the tint.
+        val plain = base.light.copy(surfaceTint = Color.Red).withPlainAccent()
+        assertEquals(base.light.primary, plain.accentFill)
+    }
 
     // ---- The approved recipe
 

@@ -92,8 +92,10 @@ import com.theveloper.pixelplay.data.spotify.connect.SpotifyConnectReducer
 import com.theveloper.pixelplay.presentation.components.PlayerSchemeMaterialTheme
 import com.theveloper.pixelplay.presentation.components.ProvidePlayerScheme
 import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
+import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGate
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGround
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageActions
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageLandscape
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPagePlaces
@@ -108,6 +110,7 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerTur
 import com.theveloper.pixelplay.presentation.components.player.newlook.RollDefaults
 import com.theveloper.pixelplay.presentation.components.player.newlook.RollSong
 import com.theveloper.pixelplay.presentation.components.player.newlook.SkipPrediction
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPageScheme
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerPageActions
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerProgressState
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberRollState
@@ -224,11 +227,8 @@ fun FullPlayerContent(
     onFavoriteToggle: () -> Unit,
     /** Opens the equalizer screen; the player goes down first. */
     onOpenEqualizer: () -> Unit,
-    /**
-     * The song's colours, fading after a skip. Read while drawing: reading them in this body would
-     * recompose the whole player on every frame of the fade.
-     */
-    schemeProvider: () -> ColorScheme,
+    /** The song's colours, without any fade: the page fades by itself, together with the cover. */
+    targetSchemeProvider: () -> ColorScheme,
     /** What the lyrics and their editor wear: the calmer scheme they always had. */
     lyricsSchemeProvider: () -> ColorScheme,
     /** The page stands on the cover's own colours. False = on the scheme's plain surface. */
@@ -351,7 +351,7 @@ fun FullPlayerContent(
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val darkTheme = LocalPixelPlayDarkTheme.current
-    val scheme = schemeProvider
+    val reduceMotion = rememberReduceMotion()
 
     // Lógica para el botón de Lyrics en el reproductor expandido
     val onLyricsClick = {
@@ -388,20 +388,6 @@ fun FullPlayerContent(
             onDismissRequest = { showTaizoSheet = false },
             sheetState = taizoSheetState
         )
-    }
-
-    // Spatial audio (cloud-audio-spec §6.5) and the way to the equalizer: the sound button and the
-    // song options sheet's row open it; it wears the album-art colours.
-    if (showSpatialSheet) {
-        PlayerSchemeMaterialTheme(scheme = scheme) {
-            SpatialAudioSheet(
-                onDismissRequest = { showSpatialSheet = false },
-                onEqualizerClick = {
-                    showSpatialSheet = false
-                    onOpenEqualizer()
-                }
-            )
-        }
     }
 
     if (showFetchLyricsDialog) {
@@ -563,6 +549,39 @@ fun FullPlayerContent(
     val turn = remember { PlayerTurn<Song> { it.id } }
     turn.moveTo(currentPlaybackQueue, shownIndex, shownSong.id, hint = skipTarget?.way ?: 0)
 
+    // Open, in full view and nothing on top: only then a new song rolls in and TalkBack hears of it.
+    val awake = allowRealtimeUpdates && !playerCovered
+    val songChange = { PlayerGroundMath.changeOf(live = awake, reduceMotion = reduceMotion) }
+    // The buttons' colours change with the tap, as cover and title do, where the song's colours are
+    // made already (the next and the previous song's are). Else they follow when the player has them.
+    val themes = playerViewModel.themeStateHolder
+    val pageScheme = rememberPageScheme(
+        key = Triple(shownSong.albumArtUriString, darkTheme, coverGround),
+        target = {
+            // Read in any case, so whatever changes there is noticed.
+            val following = targetSchemeProvider()
+            val ready = if (coverGround) themes.peekPlayerSchemes(shownSong.albumArtUriString) else null
+            if (ready == null) following else if (darkTheme) ready.dark else ready.light
+        },
+        change = songChange
+    )
+    // Changes on every frame of a fade: read it while drawing, or it recomposes the whole player.
+    val scheme = pageScheme.now
+
+    // Spatial audio (cloud-audio-spec §6.5) and the way to the equalizer: the sound button and the
+    // song options sheet's row open it; it wears the album-art colours.
+    if (showSpatialSheet) {
+        PlayerSchemeMaterialTheme(scheme = scheme) {
+            SpatialAudioSheet(
+                onDismissRequest = { showSpatialSheet = false },
+                onEqualizerClick = {
+                    showSpatialSheet = false
+                    onOpenEqualizer()
+                }
+            )
+        }
+    }
+
     val albumCoverSection: @Composable (Modifier) -> Unit = { modifier ->
         FullPlayerAlbumCoverSection(
             song = song,
@@ -596,7 +615,6 @@ fun FullPlayerContent(
         showAudioFileInfo = showPlayerFileInfo && LocalDeveloperMode.current,
         fallbackTierLabel = audioQuality.youTubeLabel
     )
-    val reduceMotion = rememberReduceMotion()
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val pageSizes = PlayerPageSizes.of(windowHeight.value, isLandscape)
     val latestLiveUpdates by rememberUpdatedState(allowRealtimeUpdates)
@@ -610,8 +628,6 @@ fun FullPlayerContent(
         isLive = { latestLiveUpdates },
         reduceMotion = reduceMotion
     )
-    // Open, in full view and nothing on top: only then a new song rolls in and TalkBack hears of it.
-    val awake = allowRealtimeUpdates && !playerCovered
     val shownLengthMs = if (shownSong.id == song.id) progressState.durationMs else shownSong.duration
     val rollState = rememberRollState(
         song = RollSong(
@@ -809,7 +825,7 @@ fun FullPlayerContent(
                     // Portrait draws no ambient background: there the cover fills the whole player
                     // (owner 2026-12-04, 2026-12-09). Landscape keeps the picked ambient style.
                     ground = {
-                        FullPlayerSideGround(playerViewModel, song.albumArtUriString, groundLook, scheme, isPlayingProvider)
+                        FullPlayerSideGround(playerViewModel, shownSong.albumArtUriString, groundLook, pageScheme, songChange, isPlayingProvider)
                     },
                     cover = { albumCoverSection(Modifier) },
                     tools = tools,
@@ -824,7 +840,8 @@ fun FullPlayerContent(
                 PrefetchHeroNeighbors(
                     queue = currentPlaybackQueue,
                     currentIndex = shownIndex,
-                    albumArtQuality = albumArtQuality
+                    albumArtQuality = albumArtQuality,
+                    prepareColors = themes::prepareSkipColors
                 )
                 val heroDrag = remember { mutableFloatStateOf(0f) }
                 val places = remember { PlayerPagePlaces() }
@@ -846,8 +863,7 @@ fun FullPlayerContent(
                             look = groundLook,
                             titleTopPx = { places.titleTop },
                             direction = { turn.direction },
-                            animateChanges = { awake },
-                            reduceMotion = reduceMotion,
+                            change = songChange,
                             dragOffsetPx = { heroDrag.floatValue },
                             artistTopPx = { places.artistTop }
                         )
@@ -990,16 +1006,17 @@ private fun FullPlayerSideGround(
     playerViewModel: PlayerViewModel,
     albumArtUri: String?,
     look: GroundLook,
-    scheme: () -> ColorScheme,
+    scheme: PageScheme,
+    songChange: () -> PlayerGroundMath.Change,
     isPlayingProvider: () -> Boolean
 ) {
     val style by playerViewModel.playerAmbientStyle.collectAsStateWithLifecycle()
-    PlayerSideGround(albumArtUri, look, scheme, style) { modifier ->
+    PlayerSideGround(albumArtUri, look, scheme, songChange, style) { modifier ->
         val audioSessionId by playerViewModel.audioSessionId.collectAsStateWithLifecycle()
         PlayerAmbientBackground(
             style = style,
             albumArtUri = albumArtUri,
-            colorScheme = LocalMaterialTheme.current,
+            colorScheme = scheme.now,
             audioSessionIdProvider = { audioSessionId },
             isPlayingProvider = isPlayingProvider,
             modifier = modifier

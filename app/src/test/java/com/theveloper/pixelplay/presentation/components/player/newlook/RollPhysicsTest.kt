@@ -252,38 +252,53 @@ class RollPhysicsTest {
         assertEquals(0.4f, RollDrum.fadeInsteadOfBlur(12f), 0.001f)
     }
 
-    /** As DrumPainter groups them: letters side by side with the same step share a layer. */
-    private fun blurredLayers(roll: RollPhysics, letters: Int): Int {
-        var layers = 0
-        for (position in roll.first..roll.last) {
-            var before = 0
-            for (i in 0 until letters) {
-                val at = (i + 0.5f) / letters
-                if (!RollDrum.place(roll.offset(position, at), roll.speed(at), 0f, 38.4f, RollDrum.TITLE_BLUR, pose)) continue
-                val step = RollDrum.blurStep(pose.blur)
-                if (step != before && step > 0) layers++
-                before = step
+    /**
+     * As DrumPainter groups them: all letters of the title with the same step share a layer, and so
+     * do the two texts of an artist or a time. RollLayersTest counts what it really makes.
+     */
+    private fun blurredLayers(roll: RollPhysics, letters: Int, lines: Int): Int {
+        val steps = BooleanArray(RollDrum.blurStepCount)
+        val radius = 48f * if (lines > 1) RollDrum.RADIUS_TWO_LINES else RollDrum.RADIUS
+        for (position in roll.first..roll.last) for (line in 0 until lines) for (i in 0 until letters) {
+            val at = (i + 0.5f) / letters
+            val late = line < lines - 1
+            if (!RollDrum.place(roll.offset(position, at, late), roll.speed(at, late), 0f, radius, RollDrum.TITLE_BLUR, pose)) continue
+            steps[RollDrum.blurStep(pose.blur)] = true
+        }
+        val title = steps.drop(1).count { it }
+        val small = listOf(RollDefaults.ARTIST_AT, RollDefaults.ELAPSED_AT, RollDefaults.LENGTH_AT).count { at ->
+            (roll.first..roll.last).any {
+                RollDrum.place(roll.offset(it, at), roll.speed(at), 0f, 17f, RollDrum.SMALL_BLUR, pose) && RollDrum.blurStep(pose.blur) > 0
             }
         }
-        return layers
+        return title + small
     }
 
+    /** Everything that rolls: one or two lines, the artist, both times; one skip and three quick ones. */
     @Test
-    fun aTitleNeedsAHandfulOfBlurredLayers() {
-        for (direction in listOf(1, -1)) for (letters in listOf(9, 16, 24)) {
+    fun aRollNeedsAHandfulOfBlurredLayers() {
+        for (direction in listOf(1, -1)) for (letters in listOf(9, 16, 24)) for (lines in 1..2) for (skips in listOf(1, 3)) {
             val roll = RollPhysics()
-            roll.turn(direction)
             var most = 0
             var sum = 0
             var frames = 0
-            run(roll) {
-                val now = blurredLayers(roll, letters)
+            fun count() {
+                val now = blurredLayers(roll, letters, lines)
                 most = maxOf(most, now)
                 sum += now
                 frames++
             }
-            assertTrue("$letters letters: $most layers", most <= 9)
-            assertTrue("$letters letters: ${sum / frames.toFloat()} on average", sum / frames.toFloat() <= 4.5f)
+            repeat(skips) {
+                roll.turn(direction)
+                repeat(6) {
+                    roll.advance(FRAME)
+                    count()
+                }
+            }
+            run(roll) { count() }
+            val what = "$letters letters, $lines lines, $skips skips"
+            assertTrue("$what: $most layers", most <= 7)
+            assertTrue("$what: ${sum / frames.toFloat()} on average", sum / frames.toFloat() <= 4.5f)
         }
     }
 

@@ -9,31 +9,27 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +46,7 @@ import com.theveloper.pixelplay.data.preferences.AlbumArtQuality
 import com.theveloper.pixelplay.data.preferences.CarouselStyle
 import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
 import com.theveloper.pixelplay.presentation.components.AlbumCarouselSection
+import com.theveloper.pixelplay.presentation.components.OptimizedAlbumArt
 import com.theveloper.pixelplay.presentation.components.player.PlayerAmbientBackground
 import com.theveloper.pixelplay.presentation.components.player.PlayerCoverBlurBaker
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
@@ -71,6 +68,9 @@ internal class PlayerPageStage(index: Int) {
     var waiting by mutableStateOf(false)
     var liked = true
     var landscape = false
+
+    /** Off for pictures in the middle of a skip: with the clock stopped, a carousel on the move never comes to rest. */
+    var carousel = true
     var badge: String? = null
     var highContrastText = false
     var background = PlayerAmbientStyle.OFF
@@ -82,7 +82,13 @@ internal class PlayerPageStage(index: Int) {
     fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
         PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = schemesOf(Songs[index])) {
             val song = Songs[index]
-            val scheme = rememberFadingScheme(SheetSchemes.of(schemesOf(song), dark, highContrastText).player)
+            val songChange = { PlayerGroundMath.Change.ROLL }
+            val pageScheme = rememberPageScheme(
+                key = song.id to dark,
+                target = { SheetSchemes.of(schemesOf(song), dark, highContrastText).player },
+                change = songChange,
+            )
+            val scheme = pageScheme.now
             val look = remember(scheme, dark) { GroundLook(colorful = !highContrastText, darkTheme = dark, surface = { scheme().surface }) }
             val turn = remember { PlayerTurn<Song> { it.id } }
             turn.moveTo(Songs, index, song.id)
@@ -125,12 +131,13 @@ internal class PlayerPageStage(index: Int) {
                         song = page, actions = actions, scheme = scheme, darkTheme = dark, reduceMotion = false,
                         sizes = sizes, insets = PaddingValues(top = 24.dp, bottom = 24.dp),
                         ground = {
-                            PlayerSideGround(song.albumArtUriString, look, scheme, background) { modifier ->
-                                PlayerAmbientBackground(background, song.albumArtUriString, scheme(), { 0 }, { playing }, modifier)
+                            PlayerSideGround(song.albumArtUriString, look, pageScheme, songChange, background) { modifier ->
+                                PlayerAmbientBackground(background, song.albumArtUriString, scheme, { 0 }, { playing }, modifier)
                             }
                         },
                         cover = {
-                            AlbumCarouselSection(
+                            if (!carousel) OptimizedAlbumArt(song.albumArtUriString, song.title, Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
+                            else AlbumCarouselSection(
                                 currentSong = song,
                                 queue = remember { Songs.toImmutableList() },
                                 expansionFraction = 1f,
@@ -156,8 +163,7 @@ internal class PlayerPageStage(index: Int) {
                                 look = look,
                                 titleTopPx = { places.titleTop },
                                 direction = { turn.direction },
-                                animateChanges = { true },
-                                reduceMotion = false,
+                                change = songChange,
                                 dragOffsetPx = { drag.floatValue },
                                 artistTopPx = { places.artistTop },
                             )
@@ -178,6 +184,7 @@ internal const val EARFQUAKE = 2
 internal const val FEELS_LIKE = 3
 internal const val MY_EYES = 4
 internal const val WHITE_COVER = 5
+internal const val NO_COVER = 6
 
 internal val Songs = listOf(
     song("s1", "Kill Bill", "SZA", 153),
@@ -187,6 +194,7 @@ internal val Songs = listOf(
     song("s5", "MY EYES", "Travis Scott", 251),
     // The worst cover for a white clock, and more names than the line can hold.
     song("s6", "Feels", "Calvin Harris, Pharrell Williams, Katy Perry, Big Sean", 223),
+    song("s7", "Voice Memo", "Unknown artist", 61).copy(albumArtUriString = null),
 )
 
 private fun song(id: String, title: String, artist: String, seconds: Long) = Song(
@@ -194,36 +202,6 @@ private fun song(id: String, title: String, artist: String, seconds: Long) = Son
     contentUriString = "", albumArtUriString = "https://covers.test/$id", duration = seconds * 1000L,
     mimeType = null, bitrate = null, sampleRate = null,
 )
-
-/** The colours fade on the same spring as in the app, whose own fade is private to its sheet. */
-@Composable
-private fun rememberFadingScheme(target: ColorScheme): () -> ColorScheme {
-    var from by remember { mutableStateOf(target) }
-    val progress = remember { Animatable(1f) }
-    val to by rememberUpdatedState(target)
-    LaunchedEffect(target) {
-        if (from.surface == target.surface) return@LaunchedEffect
-        progress.snapTo(0f)
-        progress.animateTo(1f, spring(stiffness = 400f))
-        from = target
-    }
-    return remember {
-        {
-            val a = from
-            val b = to
-            val p = progress.value
-            if (p >= 1f || a.surface == b.surface) b else b.copy(
-                surface = lerp(a.surface, b.surface, p),
-                onSurface = lerp(a.onSurface, b.onSurface, p),
-                onSurfaceVariant = lerp(a.onSurfaceVariant, b.onSurfaceVariant, p),
-                primary = lerp(a.primary, b.primary, p),
-                onPrimary = lerp(a.onPrimary, b.onPrimary, p),
-                secondaryContainer = lerp(a.secondaryContainer, b.secondaryContainer, p),
-                onSecondaryContainer = lerp(a.onSecondaryContainer, b.onSecondaryContainer, p),
-            )
-        }
-    }
-}
 
 // ---- Covers
 
@@ -236,14 +214,17 @@ internal class PlayerPageCovers {
     /** Hands them to Coil and bakes their blurred copies, so a test never waits for either. */
     fun install() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val covers = Songs.associate { it.albumArtUriString!! to cover(it.id) }
+        val covered = Songs.filter { it.albumArtUriString != null }
+        val covers = covered.associate { it.albumArtUriString!! to cover(it.id) }
         val n = PlayerFullBleed.BLUR_TEXELS
         covers.forEach { (uri, picture) ->
             val pixels = IntArray(n * n)
             Bitmap.createScaledBitmap(picture, n, n, true).getPixels(pixels, 0, n, 0, 0, n, n)
             PlayerCoverBlurBaker.bakePixels(uri, pixels, n)
         }
-        schemes = Songs.associate { song ->
+        // Without a cover the player wears the app's own colours.
+        val app = generateColorSchemeFromSeed(Color(0xFF6750A4))
+        schemes = Songs.filter { it.albumArtUriString == null }.associate { it.id to app } + covered.associate { song ->
             val uri = song.albumArtUriString!!
             val picture = covers.getValue(uri)
             val pixels = IntArray(COVER_TEXELS * COVER_TEXELS)

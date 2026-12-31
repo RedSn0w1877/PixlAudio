@@ -59,7 +59,10 @@ internal object CoverColorMath {
     class Roles(
         val text: Int,
         val quietText: Int,
+        /** The play button and everything else that is filled or drawn as a shape. */
         val primary: Int,
+        /** The same colour for words on any surface: in light [primary] itself is a shade too bright for that. */
+        val primaryText: Int,
         val onPrimary: Int,
         val container: Int,
         val onContainer: Int,
@@ -100,6 +103,7 @@ internal object CoverColorMath {
                 text = of(0.97, 0.018),
                 quietText = of(0.87, 0.05),
                 primary = of(0.82, v.coerceIn(0.09, 0.15)),
+                primaryText = of(0.82, v.coerceIn(0.09, 0.15)),
                 onPrimary = of(0.24, 0.07),
                 container = of(0.435, (v * 0.8).coerceIn(0.07, 0.12)),
                 onContainer = of(0.96, 0.03),
@@ -109,6 +113,7 @@ internal object CoverColorMath {
                 text = of(0.21, 0.06),
                 quietText = of(0.37, 0.085),
                 primary = of(0.47, (v * 1.25).coerceIn(0.11, 0.19)),
+                primaryText = of(0.42, (v * 1.25).coerceIn(0.11, 0.19)),
                 onPrimary = WHITE,
                 container = of(0.815, (v * 0.84).coerceIn(0.09, 0.12)),
                 onContainer = of(0.25, 0.085),

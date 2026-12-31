@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
+import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -160,7 +161,7 @@ internal fun TransportRow(
                     glyph.onPlayTap()
                     onPlayPause()
                 },
-                container = { currentScheme().primary },
+                container = { currentScheme().accentFill },
                 contentColor = playContent,
                 shape = { corners.get(PushRowMath.playCorner(height.value, open.value, play.amount).dp) },
                 // The name is what a tap does, so it carries the state too.

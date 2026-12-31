@@ -345,13 +345,13 @@ class ColorSchemeProcessor @Inject constructor(
         paletteStyle: AlbumArtPaletteStyle
     ): ColorSchemePair {
         val colors = CoverColorsCache.get(context, albumArtUri) ?: return pair
-        return pair.copy(vivid = colors.schemes(pair, paletteStyle))
+        // The callers are on the main thread, right when a song change starts to move.
+        return withContext(Dispatchers.Default) { pair.copy(vivid = colors.schemes(pair, paletteStyle)) }
     }
 
-    /** Makes the colours of a cover ahead of time (the next and the previous song). */
-    internal suspend fun prepareVividColors(albumArtUri: String) {
-        CoverColorsCache.get(context, albumArtUri)
-    }
+    /** What [withVividColors] would add, if it is there already. */
+    internal fun peekVividColors(albumArtUri: String, paletteStyle: AlbumArtPaletteStyle): ColorSchemePair? =
+        CoverColorsCache.peek(albumArtUri)?.peekSchemes(paletteStyle)
 
     /**
      * Clears the in-memory cache.

@@ -132,7 +132,9 @@ internal object PlayerGroundMath {
     /** Travel sideways and growth of a cover that is one whole song away. */
     const val COVER_TRAVEL_DP = 14f
     const val COVER_GROWTH = 0.09f
-    private const val COVER_STIFFNESS = 120f
+
+    /** The spring of the change, critically damped. Ground and buttons run on it too ([FadeTrack]). */
+    const val COVER_STIFFNESS = 120f
     const val FADE_SECONDS = 0.2f
 
     /** The higher step lies on top and fades, the lower one stays full under it: no gap between them. */
@@ -211,6 +213,13 @@ internal object PlayerGroundMath {
         ROLL,
     }
 
+    /** [live] = the player is open and nothing covers it. Else (closed, prewarmed) the new song is just there. */
+    fun changeOf(live: Boolean, reduceMotion: Boolean): Change = when {
+        !live -> Change.CUT
+        reduceMotion -> Change.FADE
+        else -> Change.ROLL
+    }
+
     /**
      * Which covers are on screen and where the change between them stands. [current] is always the
      * playing song; [passing] holds the ones on the way out or passed by, and is empty at rest.
@@ -242,6 +251,9 @@ internal object PlayerGroundMath {
         /** Changes every frame of a change: read it while drawing only. */
         val position: Float get() = positionState.floatValue
 
+        /** Songs per second of a [plain] fade. */
+        private var plainSpeed = 0f
+
         /**
          * The playing cover changed. [direction] below 0 = back, else on. [text] is where the old
          * song's text stands; [videoShows] = the moving cover of [videoStop] is on screen.
@@ -260,10 +272,13 @@ internal object PlayerGroundMath {
                     settle()
                 }
                 Change.FADE -> {
+                    // A tap during a fade goes on from what is on screen.
+                    val from = if (plain) position else old.step.toFloat()
                     plain = true
-                    passing = listOf(leaving)
+                    passing = (passing + leaving).filter { it.step >= floor(from) }
                     current = Stop(old.step + 1, cover)
-                    moveTo(old.step.toFloat())
+                    moveTo(from)
+                    plainSpeed = (current.step - from) / FADE_SECONDS
                 }
                 Change.ROLL -> {
                     plain = false
@@ -290,7 +305,7 @@ internal object PlayerGroundMath {
             val target = current.step.toFloat()
             if (passing.isEmpty() && position == target) return false
             if (plain) {
-                positionState.floatValue = min(target, position + max(0f, seconds) / FADE_SECONDS)
+                positionState.floatValue = min(target, position + max(0f, seconds) * plainSpeed)
                 if (position < target) return true
             } else {
                 spring.advance(target, seconds)

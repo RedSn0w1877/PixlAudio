@@ -35,11 +35,28 @@ internal class CoverColors(private val palette: CoverColorMath.Palette) {
     /** The tiny picture to draw over a whole page. */
     fun ground(dark: Boolean): Bitmap = if (dark) darkGround else lightGround
 
-    /** Light and dark scheme in the cover's colours; the few roles they do not decide come from [base]. */
-    fun schemes(base: ColorSchemePair, style: AlbumArtPaletteStyle): ColorSchemePair = ColorSchemePair(
-        light = coverScheme(base.light, palette, style, dark = false),
-        dark = coverScheme(base.dark, palette, style, dark = true),
-    )
+    private class Built(val style: AlbumArtPaletteStyle, val base: ColorSchemePair, val schemes: ColorSchemePair)
+
+    /** One per style that was asked for, the last one first. */
+    @Volatile
+    private var built: List<Built> = emptyList()
+
+    /** The schemes in [style] if they are built already; fine on the main thread. */
+    fun peekSchemes(style: AlbumArtPaletteStyle): ColorSchemePair? = built.firstOrNull { it.style == style }?.schemes
+
+    /**
+     * Light and dark scheme in the cover's colours; the few roles they do not decide come from
+     * [base]. Built once and kept. Blocking: the first time not on the main thread.
+     */
+    fun schemes(base: ColorSchemePair, style: AlbumArtPaletteStyle): ColorSchemePair = synchronized(this) {
+        built.firstOrNull { it.style == style && it.base.hasSameColorsAs(base) }?.schemes ?: ColorSchemePair(
+            light = coverScheme(base.light, palette, style, dark = false),
+            dark = coverScheme(base.dark, palette, style, dark = true),
+        ).also { schemes ->
+            // Without [base]'s own turned-up copy, which would only be kept alive by this.
+            built = listOf(Built(style, base.copy(vivid = null), schemes)) + built.filter { it.style != style }
+        }
+    }
 
     private fun pictureOf(ground: IntArray): Bitmap = Bitmap.createBitmap(
         ground, CoverColorMath.GROUND_WIDTH, CoverColorMath.GROUND_HEIGHT, Bitmap.Config.ARGB_8888,
@@ -81,7 +98,8 @@ internal fun coverScheme(
 
     val other = CoverColorMath.roles(main, !dark)
     return base.copy(
-        primary = Color(roles.primary),
+        // For words and for Material's own buttons. Filled shapes of the new look take [accentFill].
+        primary = Color(roles.primaryText),
         onPrimary = Color(roles.onPrimary),
         primaryContainer = Color(roles.container),
         onPrimaryContainer = Color(roles.text),
@@ -100,13 +118,13 @@ internal fun coverScheme(
         onSurface = Color(roles.text),
         surfaceVariant = if (dark) surface(0.37) else surface(0.835),
         onSurfaceVariant = Color(roles.quietText),
-        surfaceTint = Color(roles.primary),
+        surfaceTint = Color(roles.primary), // [accentFill]
         inverseSurface = if (dark) surface(0.90) else surface(0.32),
         inverseOnSurface = Color(other.text),
         outline = if (dark) tone(0.72, 0.05) else tone(0.50, 0.08),
         outlineVariant = if (dark) tone(0.48, 0.06) else tone(0.74, 0.08),
         surfaceBright = if (dark) surface(0.40) else surface(0.935),
-        surfaceDim = if (dark) surface(0.235) else surface(0.815),
+        surfaceDim = if (dark) surface(0.235) else surface(0.83),
         surfaceContainerLowest = if (dark) surface(0.225) else surface(0.94),
         surfaceContainerLow = if (dark) surface(0.265) else surface(0.905),
         surfaceContainer = if (dark) surface(0.30) else surface(0.88),
@@ -114,6 +132,17 @@ internal fun coverScheme(
         surfaceContainerHighest = if (dark) surface(0.37) else surface(0.84),
     )
 }
+
+/**
+ * The approved main colour of the player as a fill: play, the played part of the line, the heart,
+ * a switch that is on. [ColorScheme.primary] also has to read as text on every surface, so in light
+ * it is a shade darker. It travels as `surfaceTint`, Material's own name for "the main colour that
+ * is not text"; a scheme that is not made from a cover wears the same colour in both
+ * ([withPlainAccent]).
+ */
+internal val ColorScheme.accentFill: Color get() = surfaceTint
+
+internal fun ColorScheme.withPlainAccent(): ColorScheme = if (surfaceTint == primary) this else copy(surfaceTint = primary)
 
 /**
  * The [CoverColors] of the last covers, by picture address. Each is made once, off the main thread,

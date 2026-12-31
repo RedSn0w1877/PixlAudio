@@ -725,9 +725,9 @@ private fun rememberDrumPainter(): DrumPainter {
 }
 
 /**
- * Draws the texts of one line on the drum. Letters side by side with about the same speed share one
- * blurred layer: eight at the peak for a title of 16 letters, four on average (RollPhysicsTest). The
- * layers live only while the text rolls.
+ * Draws the texts of one place on the drum. All letters with about the same speed share one blurred
+ * layer, whichever line or song they are from: four at most for a title, one for a small text,
+ * however many songs are skipped at once (RollLayersTest). The layers live only while it rolls.
  */
 private class DrumPainter(private val graphics: GraphicsContext) {
     private val layers = ArrayList<GraphicsLayer>()
@@ -742,6 +742,11 @@ private class DrumPainter(private val graphics: GraphicsContext) {
     private var alpha = FloatArray(0)
     private var blurStep = IntArray(0)
 
+    /** Whose letter it is, for a title: its line, its place in it, and the top of the line. */
+    private var lines = arrayOfNulls<SetLine>(0)
+    private var piece = IntArray(0)
+    private var lineTop = FloatArray(0)
+
     private val plain = Paint()
     private var shade: Brush? = null
     private var shadeHeight = -1f
@@ -755,6 +760,7 @@ private class DrumPainter(private val graphics: GraphicsContext) {
     fun release() {
         for (layer in layers) graphics.releaseGraphicsLayer(layer)
         layers.clear()
+        lines.fill(null)
     }
 
     private fun DrawScope.begin() {
@@ -812,15 +818,18 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         // One layer for the soft edge that hides letters where the artist stands.
         val canvas = drawContext.canvas
         canvas.saveLayer(Rect(-side, top, size.width + side, bottom), plain)
+        var letters = 0
         for (position in rope.first..rope.last) {
             val title = state.setter.title((state.songAt(position) ?: continue).title, width)
-            var lineTop = size.height - title.height
+            var top = size.height - title.height
             for (i in title.lines.indices) {
                 val line = title.lines[i]
-                drawRolling(line, rope, position, late = i < title.lines.lastIndex, lineTop, title.lines.size, ink)
-                lineTop += line.height
+                letters = place(line, rope, position, late = i < title.lines.lastIndex, top, title.lines.size, letters)
+                top += line.height
             }
         }
+        // The sharp ones last: they are the ones that face the reader.
+        for (step in RollDrum.blurStepCount - 1 downTo 0) drawStep(step, letters, ink)
         drawRect(
             brush = shade(),
             topLeft = Offset(-side, top),
@@ -830,21 +839,22 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         canvas.restore()
     }
 
-    private fun DrawScope.drawRolling(
+    /** Puts the letters of [line] that can be seen behind the first [count] ones; the new count. */
+    private fun DrawScope.place(
         line: SetLine,
         rope: RollPhysics,
         position: Int,
         late: Boolean,
         top: Float,
         lineCount: Int,
-        ink: Color,
-    ) {
+        count: Int,
+    ): Int {
         val pieces = line.pieces
-        ensureRoom(pieces.count)
+        ensureRoom(count + pieces.count)
         val radius = line.height / density * if (lineCount > 1) RollDrum.RADIUS_TWO_LINES else RollDrum.RADIUS
         val reach = RollDrum.SLOPE_REACH.dp.toPx() / size.width
+        var next = count
         for (i in 0 until pieces.count) {
-            blurStep[i] = HIDDEN
             val middle = line.left + pieces.x[i] + pieces.layouts[i].size.width / 2f
             val seen = if (line.overflows) endAlpha(line, middle) else 1f
             if (seen <= 0f) continue
@@ -854,51 +864,44 @@ private class DrumPainter(private val graphics: GraphicsContext) {
                 rope.offset(position, at, late), rope.speed(at, late), slope, radius, RollDrum.TITLE_BLUR, pose,
             )
             if (!inFront) continue
-            keepPose(i, seen)
+            keepPose(next, seen)
+            lines[next] = line
+            piece[next] = i
+            lineTop[next] = top
+            next++
         }
-
-        var from = 0
-        while (from < pieces.count) {
-            val step = blurStep[from]
-            if (step == HIDDEN) {
-                from++
-                continue
-            }
-            var to = from + 1
-            while (to < pieces.count && (blurStep[to] == step || blurStep[to] == HIDDEN)) to++
-            drawRun(line, from, to, step, top, ink)
-            from = to
-        }
+        return next
     }
 
-    private fun DrawScope.drawRun(line: SetLine, from: Int, to: Int, step: Int, top: Float, ink: Color) {
-        val pieces = line.pieces
-        if (step == 0) {
-            for (i in from until to) if (blurStep[i] != HIDDEN) drawPiece(line, i, top, ink)
-            return
-        }
+    /** All letters of one blur step, in one layer. */
+    private fun DrawScope.drawStep(step: Int, count: Int, ink: Color) {
         var left = Float.MAX_VALUE
         var right = -Float.MAX_VALUE
         var high = Float.MAX_VALUE
         var low = -Float.MAX_VALUE
-        for (i in from until to) {
-            if (blurStep[i] == HIDDEN) continue
-            val x = line.left + pieces.x[i]
-            left = minOf(left, x)
-            right = maxOf(right, x + pieces.layouts[i].size.width)
-            high = minOf(high, y[i])
-            low = maxOf(low, y[i])
+        for (i in 0 until count) {
+            if (blurStep[i] != step) continue
+            val line = lines[i]!!
+            // Room for letters that reach out of their box, tilted or stretched.
+            val room = line.height * 0.4f
+            val x = line.left + line.pieces.x[piece[i]]
+            val y = lineTop[i] + y[i]
+            left = minOf(left, x - room)
+            right = maxOf(right, x + line.pieces.layouts[piece[i]].size.width + room)
+            high = minOf(high, y - room)
+            low = maxOf(low, y + line.height + room)
         }
-        // Room for letters that reach out of their box, tilted or stretched.
-        val room = line.height * 0.4f
-        blurred(step, left - room, top + high - room, right + room, top + line.height + low + room) {
-            for (i in from until to) if (blurStep[i] != HIDDEN) drawPiece(line, i, top, ink)
+        if (left > right) return
+        blurred(step, left, high, right, low) {
+            for (i in 0 until count) if (blurStep[i] == step) drawPiece(i, ink)
         }
     }
 
-    private fun DrawScope.drawPiece(line: SetLine, i: Int, top: Float, ink: Color) {
+    private fun DrawScope.drawPiece(i: Int, ink: Color) {
+        val line = lines[i]!!
         val pieces = line.pieces
-        drawPosed(pieces.layouts[i], line.left + pieces.x[i], top, pieces.top[i], line.height, i, ink)
+        val at = piece[i]
+        drawPosed(pieces.layouts[at], line.left + pieces.x[at], lineTop[i], pieces.top[at], line.height, i, ink)
     }
 
     // --- Artist and times -------------------------------------------------------------------
@@ -924,18 +927,35 @@ private class DrumPainter(private val graphics: GraphicsContext) {
         val fade = state.fade
         if (rope.moving) {
             begin()
-            ensureRoom(1)
+            ensureRoom(rope.last - rope.first + 1)
             val fades = (rope.first..rope.last).any { tooLong(lines[textAt(it)]) }
             withSoftEnds(fades, atRight, run, above = radius * density + size.height * 0.4f) {
+                // The text that goes and the one that comes share one layer, blurred as the faster one.
+                var step = HIDDEN
+                var start = Float.MAX_VALUE
+                var end = -Float.MAX_VALUE
+                var high = Float.MAX_VALUE
+                var low = -Float.MAX_VALUE
                 for (position in rope.first..rope.last) {
+                    val i = position - rope.first
                     val line = lines[textAt(position)]
-                    if (!RollDrum.place(rope.offset(position, at), rope.speed(at), 0f, radius, RollDrum.SMALL_BLUR, pose)) continue
-                    keepPose(0, 1f)
+                    val inFront = RollDrum.place(rope.offset(position, at), rope.speed(at), 0f, radius, RollDrum.SMALL_BLUR, pose)
+                    if (inFront) keepPose(i, 1f) else blurStep[i] = HIDDEN
+                    if (!inFront) continue
+                    step = maxOf(step, blurStep[i])
+                    val room = line.size.height * 0.4f
                     val x = left(line, position)
-                    val height = line.size.height
-                    val room = height * 0.4f
-                    blurred(blurStep[0], x - room, y[0] - room, x + line.size.width + room, y[0] + height + room) {
-                        drawPosed(line, x, 0f, 0f, height, 0, ink)
+                    start = minOf(start, x - room)
+                    end = maxOf(end, x + line.size.width + room)
+                    high = minOf(high, y[i] - room)
+                    low = maxOf(low, y[i] + line.size.height + room)
+                }
+                if (step != HIDDEN) blurred(step, start, high, end, low) {
+                    for (position in rope.first..rope.last) {
+                        val i = position - rope.first
+                        if (blurStep[i] == HIDDEN) continue
+                        val line = lines[textAt(position)]
+                        drawPosed(line, left(line, position), 0f, 0f, line.size.height, i, ink)
                     }
                 }
             }
@@ -1007,13 +1027,18 @@ private class DrumPainter(private val graphics: GraphicsContext) {
 
     // --- Shared -----------------------------------------------------------------------------
 
+    /** Keeps what is there: a title puts its lines behind one another. */
     private fun ensureRoom(count: Int) {
         if (y.size >= count) return
-        y = FloatArray(count)
-        scaleY = FloatArray(count)
-        tilt = FloatArray(count)
-        alpha = FloatArray(count)
-        blurStep = IntArray(count)
+        val size = maxOf(count, 2 * y.size)
+        y = y.copyOf(size)
+        scaleY = scaleY.copyOf(size)
+        tilt = tilt.copyOf(size)
+        alpha = alpha.copyOf(size)
+        blurStep = blurStep.copyOf(size)
+        lines = lines.copyOf(size)
+        piece = piece.copyOf(size)
+        lineTop = lineTop.copyOf(size)
     }
 
     private fun DrawScope.keepPose(i: Int, seen: Float) {

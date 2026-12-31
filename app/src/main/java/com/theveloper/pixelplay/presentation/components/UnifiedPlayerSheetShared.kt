@@ -71,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
+import com.theveloper.pixelplay.ui.theme.accentFill
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MotionScheme
@@ -147,7 +148,7 @@ internal fun MiniPlayerContentInternal(
     val miniPlayerIndication = remember { ripple(bounded = false) }
 
     val lineTrackColor = scheme.onPrimaryContainer.copy(alpha = 0.16f)
-    val lineColor = scheme.primary
+    val lineColor = scheme.accentFill
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -304,7 +305,7 @@ internal fun MiniPlayerContentInternal(
                         shape = cornerShapes.get(playCorner.value)
                         clip = true
                     }
-                    .background(scheme.primary)
+                    .background(scheme.accentFill)
                     .clickable(
                         interactionSource = playPauseInteraction,
                         indication = miniPlayerIndication,

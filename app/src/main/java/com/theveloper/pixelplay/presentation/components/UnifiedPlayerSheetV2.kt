@@ -72,6 +72,8 @@ import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetPredic
 import com.theveloper.pixelplay.presentation.components.scoped.QueueSheetRuntimeEffects
 import com.theveloper.pixelplay.presentation.components.scoped.SheetMotionController
 import com.theveloper.pixelplay.presentation.components.scoped.miniPlayerDismissHorizontalGesture
+import com.theveloper.pixelplay.presentation.components.scoped.playerCard
+import com.theveloper.pixelplay.presentation.components.scoped.playerCardPage
 import com.theveloper.pixelplay.presentation.components.scoped.playerSheetVerticalDragGesture
 import com.theveloper.pixelplay.presentation.components.scoped.rememberFullPlayerCompositionPolicy
 import com.theveloper.pixelplay.presentation.components.scoped.rememberCastSheetState
@@ -736,32 +738,11 @@ fun UnifiedPlayerSheetV2(
                                 transformOrigin = TransformOrigin(0.5f, 1f)
                                 renderEffect = sheetBlur.effect()
                             }
-                            // outerLayout:
-                            // Measures downstream chain with innerWidth and targetHeightPx.
-                            // Places child at startPaddingPx to center it horizontally.
-                            // Reports full screen width to parent to satisfy fillMaxWidth() constraints.
-                            .layout { measurable, constraints ->
-                                val targetHeightPx = playerContentAreaHeightPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val startPaddingPx = currentHorizontalPaddingStartPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val endPaddingPx = currentHorizontalPaddingEndPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val innerWidth = (constraints.maxWidth - startPaddingPx - endPaddingPx)
-                                    .coerceAtLeast(0)
-                                
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = innerWidth,
-                                        maxWidth = innerWidth,
-                                        minHeight = targetHeightPx,
-                                        maxHeight = targetHeightPx
-                                    )
-                                )
-                                layout(constraints.maxWidth, targetHeightPx) {
-                                    placeable.placeRelative(startPaddingPx, 0)
-                                }
-                            }
+                            .playerCard(
+                                heightPx = playerContentAreaHeightPxProvider,
+                                startPx = currentHorizontalPaddingStartPxProvider,
+                                endPx = currentHorizontalPaddingEndPxProvider
+                            )
                             // Modifier.shadow's layer, with the elevation read at draw time
                             // (0 renders nothing). The layer is always present, so the chain
                             // never restructures when the elevation crosses 0 during
@@ -773,33 +754,13 @@ fun UnifiedPlayerSheetV2(
                             }
                     val cardInnerModifier = Modifier
                             .clip(sheetInteractionState.playerShadowShape)
-                            // innerLayout:
-                            // Measures the actual player content with full screen height targetContentHeightPx
-                            // so that it can render correctly, while reporting targetHeightPx to the outer
-                            // clip/background/shadow so that they are perfectly constrained to the miniplayer card bounds.
-                            // During drag/animation, we measure at stable full-screen constraints to prevent jank.
-                            .layout { measurable, constraints ->
-                                val targetContentHeightPx = containerHeight.roundToPx()
-                                val fraction = playerContentExpansionFraction.value
-                                val startPaddingPx = currentHorizontalPaddingStartPxProvider().toInt()
-                                val measureWidth = if (fraction > 0f) {
-                                    screenWidthPx.roundToInt()
-                                } else {
-                                    constraints.maxWidth
-                                }
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = measureWidth,
-                                        maxWidth = measureWidth,
-                                        minHeight = targetContentHeightPx,
-                                        maxHeight = targetContentHeightPx
-                                    )
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    val xOffset = if (fraction > 0f) -startPaddingPx else 0
-                                    placeable.placeRelative(xOffset, 0)
-                                }
-                            }
+                            // The real content at its full size, cut by the card around it.
+                            .playerCardPage(
+                                pageHeightPx = with(density) { containerHeight.roundToPx() },
+                                expansion = { playerContentExpansionFraction.value },
+                                startPx = currentHorizontalPaddingStartPxProvider,
+                                endPx = currentHorizontalPaddingEndPxProvider
+                            )
                             .horizontalIntentSwipe(
                                 enabled = currentSheetContentState == PlayerSheetState.COLLAPSED && miniGestures.miniSwipeSkip && gestureHost != null,
                                 threshold = 56.dp,

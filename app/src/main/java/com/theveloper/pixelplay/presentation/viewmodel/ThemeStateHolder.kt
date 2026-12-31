@@ -148,7 +148,7 @@ class ThemeStateHolder @Inject constructor(
                         paletteStyle = style,
                         colorAccuracyLevel = accuracy
                     )
-                    _currentAlbumArtColorSchemePair.value = refreshedScheme?.let { forPlayer(uri, it) }
+                    publishForPlayer(uri, refreshedScheme)
                     synchronized(individualAlbumColorSchemes) { individualAlbumColorSchemes[uri] }?.value = refreshedScheme
                 }
         }
@@ -195,8 +195,7 @@ class ThemeStateHolder @Inject constructor(
                 _currentAlbumArtUri.value = uriString
 
                 if (calmPair != null && vividPair == null) {
-                    val late = forPlayer(uriString, calmPair)
-                    if (_currentAlbumArtUri.value == uriString) _currentAlbumArtColorSchemePair.value = late
+                    publishForPlayer(uriString, calmPair)
                 }
             }
         } catch (e: CancellationException) {
@@ -210,6 +209,16 @@ class ThemeStateHolder @Inject constructor(
         } finally {
             Trace.endSection()
         }
+    }
+
+    /**
+     * Another pair for the cover that is playing. The turned-up colours take a moment, and the song
+     * can change in it: only then is it clear whether [uriString] is still the one on screen.
+     */
+    private suspend fun publishForPlayer(uriString: String, pair: ColorSchemePair?) {
+        if (_currentAlbumArtUri.value != uriString) return
+        val ready = pair?.let { forPlayer(uriString, it) }
+        if (_currentAlbumArtUri.value == uriString) _currentAlbumArtColorSchemePair.value = ready
     }
 
     /** The playing song's pair: the only one that also carries the turned-up colours. */
@@ -376,8 +385,32 @@ class ThemeStateHolder @Inject constructor(
     fun preparePlayerColors(uriString: String) {
         ensureAlbumColorScheme(uriString)
         if (uriString.isBlank()) return
-        scope?.launch { colorSchemeProcessor.prepareVividColors(uriString) }
+        scope?.launch {
+            try {
+                // Joins the request above; both are kept, so a skip has nothing left to build.
+                getOrGenerateColorScheme(uriString)?.let { forPlayer(uriString, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The song itself asks again when it plays.
+            }
+        }
     }
+
+    /**
+     * The turned-up schemes alone, for quick skips: [preparePlayerColors] waits until the listener
+     * stands still, and the calm scheme it makes first takes long. The cover decides all the page
+     * shows, so any other calm scheme does as their base until its own is there.
+     */
+    suspend fun prepareSkipColors(uriString: String) {
+        if (peekPlayerSchemes(uriString) != null) return
+        val base = peekMemoryScheme(uriString) ?: _currentAlbumArtColorSchemePair.value ?: return
+        forPlayer(uriString, base)
+    }
+
+    /** The turned-up schemes of a cover, if they are made already: for the page to change with the tap. */
+    fun peekPlayerSchemes(uriString: String?): ColorSchemePair? =
+        if (uriString.isNullOrBlank()) null else colorSchemeProcessor.peekVividColors(uriString, currentPaletteStyle)
 
     fun ensureAlbumColorScheme(uriString: String) {
         if (uriString.isBlank()) return
@@ -450,14 +483,8 @@ class ThemeStateHolder @Inject constructor(
              activeFlow.value = newScheme
          }
          
-         // Also update the main current album art scheme if it matches the one we are tracking
-         // We use equality check. If they are the same string object or equal content.
-         if (_currentAlbumArtUri.value == uriString) {
-             android.util.Log.d("ThemeStateHolder", "Updating global color scheme flow directly.")
-             _currentAlbumArtColorSchemePair.value = newScheme?.let { forPlayer(uriString, it) }
-         } else {
-             android.util.Log.d("ThemeStateHolder", "Global URI did not match. Skipping global update.")
-         }
+         // Also update the main current album art scheme if it matches the one we are tracking.
+         publishForPlayer(uriString, newScheme)
     }
 
     @Suppress("DEPRECATION")

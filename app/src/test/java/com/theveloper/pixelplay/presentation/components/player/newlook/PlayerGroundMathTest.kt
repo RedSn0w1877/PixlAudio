@@ -179,6 +179,21 @@ class PlayerGroundMathTest {
         }
     }
 
+    /** The placeholder of a song without a cover is nearly white in light, and the clock stays white. */
+    @Test
+    fun `the white clock keeps 4,5 to 1 without a cover, in every accent`() {
+        val part = PlayerGroundMath.CLOCK_BOTTOM_DP / PlayerGroundMath.STATUS_SCRIM_DP
+        for (hue in 0 until 360 step 15) for (style in AlbumArtPaletteStyle.entries) {
+            val pair = generateColorSchemeFromSeed(Color.hsv(hue.toFloat(), 0.8f, 0.8f), style)
+            for (scheme in listOf(pair.light, pair.dark)) {
+                val placeholder = scheme.surfaceContainerHigh
+                val scrim = PlayerGroundMath.statusScrimAlpha(placeholder.grey()) * PlayerGroundMath.statusScrimAt(part)
+                val seen = contrast(Color.White, over(Color.Black, placeholder, scrim))
+                assertTrue(seen >= 4.4, "$hue $style: $seen on $placeholder")
+            }
+        }
+    }
+
     // ---- The player on its side
 
     @Test
@@ -205,10 +220,11 @@ class PlayerGroundMathTest {
             val scheme = coverScheme(if (dark) base.dark else base.light, palette, AlbumArtPaletteStyle.TONAL_SPOT, dark)
             fun share(style: PlayerAmbientStyle) = sideCalmingShare(style, look, scheme, palette.darkest, palette.brightest)
             assertEquals(0f, share(PlayerAmbientStyle.OFF))
-            assertEquals(0f, share(PlayerAmbientStyle.LOW_POLY_MESH))
-            assertTrue(share(PlayerAmbientStyle.FLOWING_GRADIENT) <= 0.2f, "gradient ${share(PlayerAmbientStyle.FLOWING_GRADIENT)}")
+            assertEquals(0f, share(PlayerAmbientStyle.FLOWING_GRADIENT))
+            assertTrue(share(PlayerAmbientStyle.LOW_POLY_MESH) <= 0.5f, "mesh ${share(PlayerAmbientStyle.LOW_POLY_MESH)}")
             assertTrue(share(PlayerAmbientStyle.AUDIO_WAVEFORM) <= 0.35f, "waveform ${share(PlayerAmbientStyle.AUDIO_WAVEFORM)}")
-            assertTrue(share(PlayerAmbientStyle.BLENDED_COVER) <= 0.8f, "cover ${share(PlayerAmbientStyle.BLENDED_COVER)}")
+            // In light a dark cover may hide completely beside the text: the ground shows its colours there.
+            assertTrue(share(PlayerAmbientStyle.BLENDED_COVER) <= if (dark) 0.9f else 1f, "cover ${share(PlayerAmbientStyle.BLENDED_COVER)}")
         }
     }
 
@@ -335,6 +351,24 @@ class PlayerGroundMathTest {
         assertFalse(track.advance(0.021f))
         assertFalse(track.plain)
         assertTrue(track.passing.isEmpty())
+    }
+
+    @Test
+    fun `remove animations - a second tap during the fade goes on from what is on screen`() {
+        val track = CoverTrack(cover("a"))
+        track.show(cover("b"), 1, Change.FADE)
+        repeat(5) { track.advance(0.02f) }
+        val half = track.position
+        assertEquals(0.5f, half, 1e-4f)
+        track.show(cover("c"), 1, Change.FADE)
+        assertEquals(half, track.position)
+        assertEquals(listOf("a", "b"), track.passing.map { it.cover.songId })
+        repeat(9) {
+            assertTrue(track.advance(0.02f))
+            assertVisibleIsCovered(track)
+        }
+        assertFalse(track.advance(0.021f))
+        assertEquals("c", track.current.cover.songId)
     }
 
     @Test

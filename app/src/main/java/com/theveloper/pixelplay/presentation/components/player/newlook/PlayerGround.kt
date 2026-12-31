@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
@@ -44,6 +43,7 @@ import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCov
 import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverBlur
 import com.theveloper.pixelplay.presentation.components.player.rememberPlayerCoverSidePx
 import com.theveloper.pixelplay.presentation.viewmodel.AnimatedCoverStateHolder
+import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -55,7 +55,7 @@ internal object PlayerInk {
     fun quiet(scheme: ColorScheme): Color = scheme.onSurfaceVariant
 
     /** The heart when it is on, the played part of the seek bar. */
-    fun accent(scheme: ColorScheme): Color = scheme.primary
+    fun accent(scheme: ColorScheme): Color = scheme.accentFill
 
     /** The part of the seek bar that is still to come. */
     fun rest(scheme: ColorScheme): Color = scheme.onSurface.copy(alpha = 0.22f)
@@ -85,7 +85,7 @@ internal class GroundLook(val colorful: Boolean, val darkTheme: Boolean, val sur
  *   short screen pull the melt up so the text keeps 4.5:1 on any cover.
  * @param artistTopPx the same for the artist line; 0 = it stands below one full-size title line.
  * @param direction which way the last change went: -1 back, else on.
- * @param animateChanges false while the player is closed, prewarmed or covered: the cover just swaps.
+ * @param change how a new song comes in, see [PlayerGroundMath.changeOf].
  */
 @Composable
 internal fun PlayerGround(
@@ -96,8 +96,7 @@ internal fun PlayerGround(
     look: GroundLook,
     titleTopPx: () -> Int,
     direction: () -> Int,
-    animateChanges: () -> Boolean,
-    reduceMotion: Boolean,
+    change: () -> PlayerGroundMath.Change,
     dragOffsetPx: () -> Float,
     modifier: Modifier = Modifier,
     artistTopPx: () -> Int = { 0 },
@@ -112,15 +111,10 @@ internal fun PlayerGround(
     val track = remember(cover) {
         covers.also {
             Snapshot.withoutReadObservation {
-                val change = when {
-                    !animateChanges() -> PlayerGroundMath.Change.CUT
-                    reduceMotion -> PlayerGroundMath.Change.FADE
-                    else -> PlayerGroundMath.Change.ROLL
-                }
                 it.show(
                     cover = cover,
                     direction = direction(),
-                    change = change,
+                    change = change(),
                     // Not laid out for the new song yet: this is where the old text stands.
                     text = PlayerGroundMath.TextPlace(titleTopPx(), artistTopPx()),
                     videoShows = video.of(it.videoStop.cover.songId) > 0f,
@@ -128,14 +122,7 @@ internal fun PlayerGround(
             }
         }
     }
-    LaunchedEffect(track, track.run) {
-        var last = withFrameNanos { it }
-        do {
-            val moving = withFrameNanos { now ->
-                track.advance((now - last) / 1e9f).also { last = now }
-            }
-        } while (moving)
-    }
+    LaunchedEffect(track, track.run) { everyFrame(track::advance) }
 
     val textPlace = { stop: PlayerGroundMath.Stop -> stop.text ?: PlayerGroundMath.TextPlace(titleTopPx(), artistTopPx()) }
     val stillAspect = rememberPlayerCoverAspect()
@@ -244,7 +231,7 @@ private fun CoverPlace(
                 }
             }
     ) {
-        GroundFill(ground, look.colorful, look.darkTheme, look.surface, Modifier.fillMaxSize(), melt)
+        GroundFill(ground, look, melt, Modifier.fillMaxSize())
         // A drag carries the picture along; the ground stays. The still and the video blur alike:
         // the video is a TextureView, which Compose draws into this layer (unlike a SurfaceView).
         Box(
@@ -268,7 +255,7 @@ private fun CoverPlace(
                 )
             }
         }
-        CoverMelt(ground, look.colorful, look.darkTheme, look.surface, melt, Modifier.fillMaxSize())
+        CoverMelt(ground, look, melt, Modifier.fillMaxSize())
     }
 }
 

@@ -8,8 +8,9 @@ import android.graphics.PorterDuff
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -24,9 +26,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.hero.ScrimTint
+import com.theveloper.pixelplay.ui.theme.CoverColorMath
 import com.theveloper.pixelplay.ui.theme.CoverColors
 import com.theveloper.pixelplay.ui.theme.CoverColorsCache
 import kotlin.math.min
@@ -38,33 +43,22 @@ import kotlin.math.min
  * Shaders are built once per size and cover. A frame only draws rects with them.
  */
 
-private const val GROUND_FADE_MS = 320
-
-/** The colours of one cover on their way in. */
+/** The colours of one cover. When they are made only now, they fade in over the plain surface. */
 @Stable
 internal class CoverGround(colors: CoverColors?) {
     var colors by mutableStateOf(colors)
         private set
 
-    /** The colours before these, for a page that keeps its place while the song changes. */
-    var before by mutableStateOf<CoverColors?>(null)
-        private set
-
     private val fade = Animatable(1f)
 
-    /** 0 = still what was there before, 1 = these colours alone. Read it while drawing. */
-    val share: Float get() = if (colors == null && before == null) 0f else fade.value
+    /** 0 = still the plain surface, 1 = these colours alone. Read it while drawing. */
+    val share: Float get() = if (colors == null) 0f else fade.value
 
-    internal suspend fun fadeTo(next: CoverColors?) {
-        if (next === colors) return
-        before = colors
-        colors = next
+    internal suspend fun arrive(made: CoverColors) {
         fade.snapTo(0f)
-        try {
-            fade.animateTo(1f, tween(GROUND_FADE_MS))
-        } finally {
-            before = null
-        }
+        colors = made
+        // The buttons get the same colours in the same moment, on the same spring.
+        fade.animateTo(1f, spring(stiffness = PlayerGroundMath.COVER_STIFFNESS, visibilityThreshold = 0.002f))
     }
 }
 
@@ -74,50 +68,122 @@ internal fun rememberCoverGround(uri: String?): CoverGround {
     val context = LocalContext.current.applicationContext
     val ground = remember(uri) { CoverGround(CoverColorsCache.peek(uri)) }
     LaunchedEffect(ground) {
-        if (ground.colors == null && !uri.isNullOrBlank()) ground.fadeTo(CoverColorsCache.get(context, uri))
-    }
-    return ground
-}
-
-/** For a page that stays: the old colours turn into the new ones. */
-@Composable
-internal fun rememberFadingCoverGround(uri: String?): CoverGround {
-    val context = LocalContext.current.applicationContext
-    val ground = remember { CoverGround(CoverColorsCache.peek(uri)) }
-    LaunchedEffect(uri) {
-        ground.fadeTo(if (uri.isNullOrBlank()) null else CoverColorsCache.get(context, uri))
+        if (ground.colors == null && !uri.isNullOrBlank()) CoverColorsCache.get(context, uri)?.let { ground.arrive(it) }
     }
     return ground
 }
 
 /**
- * The bare ground. Upright the cover lies over it, so only a drag or a cover that is still loading
- * shows it there: with [melt] it ends where the cover's own [CoverMelt] takes over.
+ * For a page that stays while the song changes: the old colours turn into the new ones once those
+ * are made. Null among them stands for the plain surface: a song without a cover.
+ */
+@Composable
+internal fun rememberPassingGrounds(uri: String?, change: () -> PlayerGroundMath.Change): FadeTrack<CoverColors?> {
+    val context = LocalContext.current.applicationContext
+    val grounds = remember { FadeTrack(CoverColorsCache.peek(uri)) }
+    fun show(colors: CoverColors?) {
+        if (colors !== grounds.current) grounds.show(colors, change())
+    }
+    // During composition, as for the buttons' colours: an effect would come a frame later than they do.
+    val ready = remember(uri) {
+        val made = CoverColorsCache.peek(uri)
+        (made != null || uri.isNullOrBlank()).also { if (it) Snapshot.withoutReadObservation { show(made) } }
+    }
+    LaunchedEffect(uri) {
+        if (!ready && uri != null) show(CoverColorsCache.get(context, uri))
+    }
+    LaunchedEffect(grounds, grounds.run) { everyFrame(grounds::advance) }
+    return grounds
+}
+
+/**
+ * The bare ground under a cover, which only a drag or a cover that is still loading shows: it ends
+ * at [melt], where the cover's own [CoverMelt] takes over.
  */
 @Composable
 internal fun GroundFill(
     ground: CoverGround,
-    colorful: Boolean,
-    darkTheme: Boolean,
-    surface: () -> Color,
+    look: GroundLook,
+    melt: (Size) -> PlayerGroundMath.Melt,
     modifier: Modifier = Modifier,
-    melt: ((Size) -> PlayerGroundMath.Melt)? = null,
 ) {
     Spacer(
         modifier.drawWithCache {
             if (size.isEmpty()) return@drawWithCache onDrawBehind { }
-            val now = if (colorful) ground.colors?.let { groundBrush(it, darkTheme, size) } else null
-            val before = if (colorful) ground.before?.let { groundBrush(it, darkTheme, size) } else null
-            val upper = melt?.let { Size(size.width, it(size).end.coerceIn(0f, size.height)) } ?: size
+            val colored = if (look.colorful) ground.colors?.let { groundBrush(it, look.darkTheme, size) } else null
+            val upper = Size(size.width, melt(size).end.coerceIn(0f, size.height))
             onDrawBehind {
-                val share = if (now == null && before == null) 0f else ground.share
-                if (share >= 1f && now != null) {
-                    drawRect(now, size = upper)
-                    return@onDrawBehind
+                val share = if (colored == null) 0f else ground.share
+                if (share < 1f) drawRect(look.surface(), size = upper)
+                if (colored != null) drawRect(colored, size = upper, alpha = share)
+            }
+        }
+    )
+}
+
+/** The grounds of a page that stays, over all of it. */
+@Composable
+internal fun PassingGroundFill(grounds: FadeTrack<CoverColors?>, look: GroundLook, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier.drawWithCache {
+            if (size.isEmpty()) return@drawWithCache onDrawBehind { }
+            val stops = grounds.stops
+            val brushes = stops.map { stop ->
+                if (look.colorful) stop.value?.let { groundBrush(it, look.darkTheme, size) } else null
+            }
+            onDrawBehind {
+                // Everything under the last opaque one is out of sight.
+                val from = stops.indexOfLast { grounds.alpha(it.step) >= 1f }.coerceAtLeast(0)
+                for (i in from until stops.size) {
+                    val alpha = grounds.alpha(stops[i].step)
+                    if (alpha <= 0f) continue
+                    val brush = brushes[i]
+                    if (brush != null) drawRect(brush, alpha = alpha) else drawRect(look.surface(), alpha = alpha)
                 }
-                drawRect(surface())
-                if (before != null) drawRect(before, alpha = if (now != null) 1f else 1f - share)
-                if (now != null) drawRect(now, alpha = share)
+            }
+        }
+    )
+}
+
+/**
+ * The same grounds once more, over a background that would take text and buttons their contrast:
+ * nothing at the cover's side, [share] of them (read while drawing) from the middle of the page on.
+ */
+@Composable
+internal fun CalmingGroundFill(
+    grounds: FadeTrack<CoverColors?>,
+    look: GroundLook,
+    share: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val tint = remember { ScrimTint() }
+    Spacer(
+        modifier.drawWithCache {
+            if (size.isEmpty()) return@drawWithCache onDrawBehind { }
+            val toRight = layoutDirection == LayoutDirection.Ltr
+            val mask = LinearGradient(
+                if (toRight) 0f else size.width, 0f, if (toRight) size.width else 0f, 0f,
+                intArrayOf(0, 0, 0xFF shl 24, 0xFF shl 24),
+                floatArrayOf(0f, 0.26f, 0.52f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            val plain = ShaderBrush(mask)
+            val stops = grounds.stops
+            val brushes = stops.map { stop ->
+                if (look.colorful) stop.value?.let { maskedGround(it, look.darkTheme, size, mask) } else null
+            }
+            onDrawBehind {
+                val whole = share()
+                if (whole <= 0f) return@onDrawBehind
+                for (i in stops.indices) {
+                    // What lies over it takes its part, so that all of them together make [whole].
+                    val above = if (i < stops.lastIndex) grounds.alpha(stops[i + 1].step) else 0f
+                    val alpha = grounds.alpha(stops[i].step) * whole * (1f - above) / (1f - whole * above)
+                    if (above >= 1f || alpha <= 0f) continue
+                    val brush = brushes[i]
+                    if (brush != null) drawRect(brush, alpha = alpha)
+                    else drawRect(plain, alpha = alpha, colorFilter = tint.filterFor(look.surface()))
+                }
             }
         }
     )
@@ -130,13 +196,14 @@ internal fun GroundFill(
 @Composable
 internal fun CoverMelt(
     ground: CoverGround,
-    colorful: Boolean,
-    darkTheme: Boolean,
-    surface: () -> Color,
+    look: GroundLook,
     melt: (Size) -> PlayerGroundMath.Melt,
     modifier: Modifier = Modifier,
 ) {
     val tint = remember { ScrimTint() }
+    // Without its colours there is most likely no picture either, but its light placeholder
+    // (OptimizedAlbumArt). The clock over it is white all the same.
+    val bareScrim = PlayerGroundMath.statusScrimAlpha(MaterialTheme.colorScheme.surfaceContainerHigh.grey())
     Spacer(
         modifier.drawWithCache {
             if (size.isEmpty()) return@drawWithCache onDrawBehind { }
@@ -144,9 +211,8 @@ internal fun CoverMelt(
             val mask = meltMask(at)
             val plain = ShaderBrush(mask)
             val colors = ground.colors
-            val colored = if (colorful && colors != null) {
-                // ComposeShader(dst, src, DST_IN): the ground's colour, the mask's alpha.
-                ShaderBrush(ComposeShader(groundShader(colors, darkTheme, size), mask, PorterDuff.Mode.DST_IN))
+            val colored = if (look.colorful && colors != null) {
+                maskedGround(colors, look.darkTheme, size, mask)
             } else {
                 null
             }
@@ -154,22 +220,28 @@ internal fun CoverMelt(
             val rest = Size(size.width, size.height - top)
             val scrimHeight = min(PlayerGroundMath.STATUS_SCRIM_DP.dp.toPx(), size.height)
             val scrim = statusScrim(scrimHeight)
-            val scrimAlpha = colors?.let { PlayerGroundMath.statusScrimAlpha(it.topLight) }
+            val scrimAlpha = colors?.let { PlayerGroundMath.statusScrimAlpha(it.topLight) } ?: bareScrim
             onDrawBehind {
                 val share = if (colored == null) 0f else ground.share
                 if (share < 1f) {
-                    drawRect(plain, Offset(0f, top), rest, alpha = 1f - share, colorFilter = tint.filterFor(surface()))
+                    drawRect(plain, Offset(0f, top), rest, alpha = 1f - share, colorFilter = tint.filterFor(look.surface()))
                 }
                 if (colored != null) drawRect(colored, Offset(0f, top), rest, alpha = share)
-                val calm = PlayerGroundMath.STATUS_SCRIM_ALPHA
-                val dark = if (scrimAlpha == null) calm else calm + (scrimAlpha - calm) * ground.share
+                val dark = bareScrim + (scrimAlpha - bareScrim) * ground.share
                 drawRect(scrim, size = Size(size.width, scrimHeight), alpha = dark)
             }
         }
     )
 }
 
+/** The grey, 0..1 as the screen counts, that is as bright as this colour. */
+internal fun Color.grey(): Float = CoverColorMath.greyOf(CoverColorMath.luminance(toArgb())).toFloat()
+
 private fun groundBrush(colors: CoverColors, dark: Boolean, size: Size): Brush = ShaderBrush(groundShader(colors, dark, size))
+
+/** ComposeShader(dst, src, DST_IN): the ground's colour, the mask's alpha. */
+private fun maskedGround(colors: CoverColors, dark: Boolean, size: Size, mask: Shader): Brush =
+    ShaderBrush(ComposeShader(groundShader(colors, dark, size), mask, PorterDuff.Mode.DST_IN))
 
 /** The tiny ground drawn over all of [size]. The enlarging is part of its blur. */
 private fun groundShader(colors: CoverColors, dark: Boolean, size: Size): Shader {

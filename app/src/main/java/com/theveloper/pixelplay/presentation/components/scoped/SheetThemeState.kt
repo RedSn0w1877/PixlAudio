@@ -23,6 +23,7 @@ import com.theveloper.pixelplay.data.preferences.ThemePreference
 import com.theveloper.pixelplay.presentation.viewmodel.ColorSchemePair
 import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.hasSameColorsAs
+import com.theveloper.pixelplay.ui.theme.withPlainAccent
 
 /**
  * Theme state for the player sheet.
@@ -63,9 +64,12 @@ internal class SheetSchemes(val player: ColorScheme, val lyrics: ColorScheme) {
          */
         fun of(pair: ColorSchemePair, isDarkTheme: Boolean, highContrastText: Boolean): SheetSchemes {
             val calm = if (isDarkTheme) pair.dark else pair.light
-            val vivid = pair.vivid?.takeUnless { highContrastText } ?: return SheetSchemes(calm, calm)
+            val vivid = pair.vivid?.takeUnless { highContrastText } ?: return plain(calm)
             return SheetSchemes(player = if (isDarkTheme) vivid.dark else vivid.light, lyrics = calm)
         }
+
+        /** Not made from a cover: the player's fills have the colour of the accented words. */
+        fun plain(scheme: ColorScheme) = SheetSchemes(player = scheme.withPlainAccent(), lyrics = scheme)
     }
 }
 
@@ -142,7 +146,7 @@ internal fun rememberSheetThemeState(
     // Capture nullable var for smart-cast
     val lastAlbumSchemeSnapshot = lastAlbumScheme
 
-    val systemSchemes = remember(systemColorScheme) { SheetSchemes(systemColorScheme, systemColorScheme) }
+    val systemSchemes = remember(systemColorScheme) { SheetSchemes.plain(systemColorScheme) }
 
     // Cross-song fallback is only valid while a new track with usable album art is still loading.
     // Tracks without art must resolve directly to the system scheme, otherwise previous colors stick.

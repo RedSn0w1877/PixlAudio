@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
@@ -24,11 +23,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
 import com.theveloper.pixelplay.presentation.components.SmartImage
+import com.theveloper.pixelplay.presentation.components.player.newlook.SideBackground
+import com.theveloper.pixelplay.presentation.components.player.newlook.glows
+import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 import timber.log.Timber
@@ -45,7 +49,8 @@ import timber.log.Timber
 fun PlayerAmbientBackground(
     style: PlayerAmbientStyle,
     albumArtUri: String?,
-    colorScheme: ColorScheme,
+    /** Read while drawing: the colours fade when the song changes. */
+    colorScheme: () -> ColorScheme,
     audioSessionIdProvider: () -> Int,
     isPlayingProvider: () -> Boolean,
     modifier: Modifier = Modifier
@@ -59,7 +64,7 @@ fun PlayerAmbientBackground(
                 modifier = modifier
                     .fillMaxSize()
                     .blur(72.dp)
-                    .graphicsLayer { alpha = 0.5f },
+                    .graphicsLayer { alpha = SideBackground.COVER },
                 targetSize = coil.size.Size(200, 200),
                 allowHardware = false
             )
@@ -82,18 +87,17 @@ fun PlayerAmbientBackground(
 }
 
 /**
- * A slow-moving multi-color gradient built from the current Material scheme's own roles — no
- * separate palette extraction needed, this just re-uses what [ColorSchemeProcessor] already
- * derived from the album art. Two radial blobs drift in a loose Lissajous path; period is
- * measured in tens of seconds on purpose so it reads as "ambient", not as an obvious loop.
+ * A slow-moving gradient in the page's own hues ([glows]): three round glows drift in a loose
+ * Lissajous path. The period is tens of seconds on purpose, so it reads as "ambient" and not as an
+ * obvious loop.
  */
 @Composable
 private fun PlayerFlowingGradient(
-    colorScheme: ColorScheme,
+    colorScheme: () -> ColorScheme,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "PlayerFlowingGradient")
-    val time by infiniteTransition.animateFloat(
+    val time = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -102,90 +106,77 @@ private fun PlayerFlowingGradient(
         ),
         label = "time"
     )
-
-    // Alpha roughly doubled and a mid-gradient stop added per blob (instead of a single
-    // color->transparent fade) so each one reads as a solid, saturated blob with a soft edge,
-    // rather than a faint halo — that softness was the "not visible/noticeable enough" gap.
-    // Three colors instead of two for a fuller "flowing colors" look rather than two dots.
-    // The container tones, not the accents: title, artist and times stand on this, and accents
-    // there would have to be covered up again until nothing of them is left. Not at full strength
-    // either, or the buttons in the same tone would lose their edges.
-    val colorA = colorScheme.primaryContainer.copy(alpha = 0.40f)
-    val colorB = colorScheme.tertiaryContainer.copy(alpha = 0.40f)
-    val colorC = colorScheme.secondaryContainer.copy(alpha = 0.34f)
+    val glows = remember { GlowBrushes() }
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val angleA = time * 2f * Math.PI.toFloat()
-        val angleB = time * 2f * Math.PI.toFloat() * 0.63f + 1.7f
-        val angleC = time * 2f * Math.PI.toFloat() * 0.47f + 3.4f
-
-        val centerA = Offset(
-            x = w * (0.5f + 0.32f * cos(angleA)),
-            y = h * (0.32f + 0.22f * sin(angleA * 1.3f))
-        )
-        val centerB = Offset(
-            x = w * (0.5f + 0.30f * cos(angleB + Math.PI.toFloat())),
-            y = h * (0.68f + 0.20f * sin(angleB))
-        )
-        val centerC = Offset(
-            x = w * (0.5f + 0.26f * cos(angleC + 2.1f)),
-            y = h * (0.5f + 0.26f * sin(angleC))
-        )
-        // Blobs cover more of the frame — larger and more overlap is what turns three
-        // separate glows into one continuous field of moving color.
+        val angleA = time.value * 2f * Math.PI.toFloat()
+        val angleB = time.value * 2f * Math.PI.toFloat() * 0.63f + 1.7f
+        val angleC = time.value * 2f * Math.PI.toFloat() * 0.47f + 3.4f
+        // They reach far over one another: that turns three spots into one field of moving colour.
         val radius = min(w, h) * 0.78f
+        val (brushA, brushB, brushC) = glows.of(colorScheme(), radius)
 
-        fun blob(color: Color, center: Offset) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0f to color,
-                        0.55f to color.copy(alpha = color.alpha * 0.7f),
-                        1f to Color.Transparent
-                    ),
-                    center = center,
-                    radius = radius
-                ),
-                radius = radius,
-                center = center
-            )
-        }
+        fun glow(brush: Brush, x: Float, y: Float) = translate(x, y) { drawCircle(brush, radius, Offset.Zero) }
 
-        blob(colorC, centerC)
-        blob(colorB, centerB)
-        blob(colorA, centerA)
+        glow(brushC, w * (0.5f + 0.26f * cos(angleC + 2.1f)), h * (0.5f + 0.26f * sin(angleC)))
+        glow(brushB, w * (0.5f + 0.30f * cos(angleB + Math.PI.toFloat())), h * (0.68f + 0.20f * sin(angleB)))
+        glow(brushA, w * (0.5f + 0.32f * cos(angleA)), h * (0.32f + 0.22f * sin(angleA * 1.3f)))
     }
 }
 
-private data class MeshPoint(val phaseX: Float, val phaseY: Float, val speed: Float, val baseX: Float, val baseY: Float)
+/** The glows stand around zero and are moved about: a frame builds no gradient. */
+private class GlowBrushes {
+    private var scheme: ColorScheme? = null
+    private var radius = 0f
+    private var brushes: List<Brush> = emptyList()
+
+    fun of(scheme: ColorScheme, radius: Float): List<Brush> {
+        if (scheme !== this.scheme || radius != this.radius) {
+            this.scheme = scheme
+            this.radius = radius
+            brushes = scheme.glows().map { color ->
+                Brush.radialGradient(
+                    0f to color.copy(alpha = SideBackground.GLOW),
+                    SideBackground.GLOW_SHOULDER to color.copy(alpha = SideBackground.GLOW * SideBackground.GLOW_AT_SHOULDER),
+                    1f to color.copy(alpha = 0f),
+                    center = Offset.Zero,
+                    radius = radius
+                )
+            }
+        }
+        return brushes
+    }
+}
+
+private class MeshPoint(val phaseX: Float, val phaseY: Float, val speed: Float, val baseX: Float, val baseY: Float)
 
 /**
- * A sparse low-poly "constellation": a handful of points drifting slowly, connected by thin
- * lines when they're close enough. Point positions are computed straight from the animated
- * time value inside the draw call — no per-point state, so the whole thing is one
- * [Canvas]/`drawBehind` allocation.
+ * A sparse low-poly "constellation": a handful of points drifting slowly, joined by thin lines
+ * where they are close enough. The places are worked out from the animated time while drawing.
  */
 @Composable
 private fun PlayerLowPolyMesh(
-    colorScheme: ColorScheme,
+    colorScheme: () -> ColorScheme,
     modifier: Modifier = Modifier
 ) {
     val points = remember {
         val random = kotlin.random.Random(1337)
-        List(11) {
+        List(SideBackground.MESH_POINTS) { i ->
             MeshPoint(
                 phaseX = random.nextFloat() * 6.28f,
                 phaseY = random.nextFloat() * 6.28f,
                 speed = 0.6f + random.nextFloat() * 0.8f,
-                baseX = random.nextFloat(),
-                baseY = random.nextFloat()
+                baseX = (i % SideBackground.MESH_COLUMNS + random.nextFloat()) / SideBackground.MESH_COLUMNS,
+                baseY = (i / SideBackground.MESH_COLUMNS + random.nextFloat()) / SideBackground.MESH_ROWS
             )
         }
     }
+    val xs = remember { FloatArray(SideBackground.MESH_POINTS) }
+    val ys = remember { FloatArray(SideBackground.MESH_POINTS) }
     val infiniteTransition = rememberInfiniteTransition(label = "PlayerLowPolyMesh")
-    val time by infiniteTransition.animateFloat(
+    val time = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -194,40 +185,32 @@ private fun PlayerLowPolyMesh(
         ),
         label = "meshTime"
     )
-    val lineColor = colorScheme.tertiary.copy(alpha = 0.18f)
-    val dotColor = colorScheme.tertiaryContainer.copy(alpha = 0.35f)
 
     Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val t = time * 2f * Math.PI.toFloat()
-        val positions = points.map { p ->
-            Offset(
-                x = w * (p.baseX + 0.06f * cos(t * p.speed + p.phaseX)).coerceIn(0f, 1f),
-                y = h * (p.baseY + 0.06f * sin(t * p.speed + p.phaseY)).coerceIn(0f, 1f)
-            )
+        val scheme = colorScheme()
+        val t = time.value * 2f * Math.PI.toFloat()
+        for (i in points.indices) {
+            val p = points[i]
+            xs[i] = size.width * (p.baseX + 0.06f * cos(t * p.speed + p.phaseX)).coerceIn(0f, 1f)
+            ys[i] = size.height * (p.baseY + 0.06f * sin(t * p.speed + p.phaseY)).coerceIn(0f, 1f)
         }
-        val connectDistance = min(w, h) * 0.28f
-        for (i in positions.indices) {
-            for (j in i + 1 until positions.size) {
-                val a = positions[i]
-                val b = positions[j]
-                val dx = a.x - b.x
-                val dy = a.y - b.y
-                val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-                if (dist < connectDistance) {
-                    drawLine(
-                        color = lineColor,
-                        start = a,
-                        end = b,
-                        strokeWidth = 1.dp.toPx(),
-                        alpha = 1f - (dist / connectDistance)
-                    )
-                }
+        val reach = SideBackground.meshReach(size.width, size.height)
+        val thickness = SideBackground.MESH_LINE_DP.dp.toPx()
+        for (i in points.indices) {
+            for (j in i + 1 until points.size) {
+                val distance = hypot(xs[i] - xs[j], ys[i] - ys[j])
+                if (distance >= reach) continue
+                drawLine(
+                    color = scheme.tertiary,
+                    start = Offset(xs[i], ys[i]),
+                    end = Offset(xs[j], ys[j]),
+                    strokeWidth = thickness,
+                    alpha = SideBackground.MESH_LINE * SideBackground.meshLine(distance, reach)
+                )
             }
         }
-        positions.forEach { p ->
-            drawCircle(color = dotColor, radius = 2.5.dp.toPx(), center = p)
+        for (i in points.indices) {
+            drawCircle(scheme.tertiaryContainer, SideBackground.MESH_DOT_DP.dp.toPx(), Offset(xs[i], ys[i]), SideBackground.MESH_DOT)
         }
     }
 }
@@ -245,7 +228,7 @@ private fun PlayerLowPolyMesh(
 private fun PlayerAudioWaveform(
     audioSessionIdProvider: () -> Int,
     isPlayingProvider: () -> Boolean,
-    colorScheme: ColorScheme,
+    colorScheme: () -> ColorScheme,
     modifier: Modifier = Modifier
 ) {
     var waveform by remember { mutableStateOf(FloatArray(48) { 0f }) }
@@ -300,10 +283,10 @@ private fun PlayerAudioWaveform(
     val isPlaying = isPlayingProvider()
     val displayedWaveform = if (isPlaying) waveform else FloatArray(waveform.size) { waveform[it] * 0.3f }
 
-    val barColorTop = colorScheme.primary.copy(alpha = 0.35f)
-    val barColorBottom = colorScheme.tertiary.copy(alpha = 0.12f)
-
     Canvas(modifier = modifier) {
+        val scheme = colorScheme()
+        val barColorTop = scheme.accentFill.copy(alpha = SideBackground.WAVE_TOP)
+        val barColorBottom = scheme.tertiary.copy(alpha = SideBackground.WAVE_FOOT)
         val w = size.width
         val h = size.height
         val bars = displayedWaveform.size

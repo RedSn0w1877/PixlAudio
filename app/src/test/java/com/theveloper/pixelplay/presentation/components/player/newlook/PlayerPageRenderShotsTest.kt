@@ -22,6 +22,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.MiniPlayerContentInternal
+import com.theveloper.pixelplay.presentation.components.QueuePlaylistSongItem
 import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import org.junit.Before
@@ -64,6 +65,8 @@ class PlayerPageRenderShotsTest {
     @Test fun `black cover, light`() = still("my-eyes-light", MY_EYES, dark = false)
     @Test fun `white cover, light`() = still("white-cover-light", WHITE_COVER, dark = false)
     @Test fun `white cover, dark`() = still("white-cover-dark", WHITE_COVER, dark = true)
+    @Test fun `no cover, light`() = still("no-cover-light", NO_COVER, dark = false)
+    @Test fun `no cover, dark`() = still("no-cover-dark", NO_COVER, dark = true)
     @Test fun `high contrast text, dark`() = still("high-contrast-dark", BORDERLINE, dark = true) { highContrastText = true }
     @Test fun `high contrast text, light`() = still("high-contrast-light", BORDERLINE, dark = false) { highContrastText = true }
     @Test fun `with the quality text`() = still("quality-text-dark", BORDERLINE, dark = true) { badge = "High • 48 kHz" }
@@ -128,9 +131,52 @@ class PlayerPageRenderShotsTest {
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
     fun `on its side, waveform`() = background("landscape-waveform-dark", KILL_BILL, PlayerAmbientStyle.AUDIO_WAVEFORM, dark = true)
 
-    private fun background(name: String, index: Int, style: PlayerAmbientStyle, dark: Boolean) = still(name, index, dark) {
-        landscape = true
-        background = style
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, a bright cover, light`() = background("landscape-gradient-pink-light", EARFQUAKE, PlayerAmbientStyle.FLOWING_GRADIENT, dark = false)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, many colours, light`() = background("landscape-gradient-park-light", FEELS_LIKE, PlayerAmbientStyle.FLOWING_GRADIENT, dark = false)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, blue, dark`() = background("landscape-gradient-blue-dark", KILL_BILL, PlayerAmbientStyle.FLOWING_GRADIENT, dark = true)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, high contrast text, light`() =
+        background("landscape-gradient-plain-light", BORDERLINE, PlayerAmbientStyle.FLOWING_GRADIENT, dark = false) { highContrastText = true }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, flowing gradient, high contrast text, dark`() =
+        background("landscape-gradient-plain-dark", BORDERLINE, PlayerAmbientStyle.FLOWING_GRADIENT, dark = true) { highContrastText = true }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, mesh, light`() = background("landscape-mesh-light", KILL_BILL, PlayerAmbientStyle.LOW_POLY_MESH, dark = false)
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, blended cover, light`() = background("landscape-blended-light", BORDERLINE, PlayerAmbientStyle.BLENDED_COVER, dark = false)
+
+    private fun background(name: String, index: Int, style: PlayerAmbientStyle, dark: Boolean, set: PlayerPageStage.() -> Unit = {}) =
+        still(name, index, dark) {
+            landscape = true
+            background = style
+            set()
+        }
+
+    /** The second skip comes 128 ms after the first. */
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun `on its side, two quick skips, light`() {
+        val stage = PlayerPageStage(KILL_BILL).apply {
+            landscape = true
+            carousel = false
+        }
+        show(stage, dark = false)
+        stage.index = BORDERLINE
+        compose.mainClock.advanceTimeBy(128)
+        capture("landscape-two-skips-light-1")
+        stage.index = EARFQUAKE
+        for (i in 2..6) {
+            compose.mainClock.advanceTimeBy(if (i == 2) 16 else 112)
+            capture("landscape-two-skips-light-$i")
+        }
     }
 
     @Test
@@ -162,6 +208,38 @@ class PlayerPageRenderShotsTest {
             }
         }
         compose.waitForIdle()
+        capture(name)
+    }
+
+    @Test fun `rows of the queue with their reason line, light`() = queueRows("queue-reason-line-light", dark = false)
+    @Test fun `rows of the queue with their reason line, dark`() = queueRows("queue-reason-line-dark", dark = true)
+
+    /** Today's queue rows, the playing song and a suggestion, in the colours of three songs. */
+    private fun queueRows(name: String, dark: Boolean) {
+        // The bars of the playing song never stand still.
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Column(Modifier.width(390.dp).testTag("player")) {
+                for (index in listOf(KILL_BILL, MY_EYES, FEELS_LIKE)) {
+                    val pair = covers.schemes(Songs[index]).vivid
+                    PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = pair) {
+                        Column(
+                            Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            for (playing in listOf(true, false)) QueuePlaylistSongItem(
+                                onClick = {}, song = Songs[index], isCurrentSong = playing, isPlaying = true.takeIf { playing },
+                                isDragging = false, onRemoveClick = {}, dragHandle = {}, isReorderModeEnabled = true,
+                                onMoreOptionsClick = {}, isDragHandleVisible = true, isRemoveButtonVisible = false, isFromPlaylist = true,
+                                whyLine = "Because you played Borderline".takeIf { !playing },
+                                groupedShape = RoundedCornerShape(12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
         capture(name)
     }
 
