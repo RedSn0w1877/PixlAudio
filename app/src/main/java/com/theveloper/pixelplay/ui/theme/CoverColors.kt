@@ -19,11 +19,14 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /** What [CoverColorMath] makes of one cover, ready to use: the ground as pictures, the roles as schemes. */
 @Immutable
 internal class CoverColors(private val palette: CoverColorMath.Palette) {
+    val main: CoverColorMath.MainColor get() = palette.main
+
     private val darkGround = pictureOf(palette.darkGround)
     private val lightGround = pictureOf(palette.lightGround)
 
@@ -72,6 +75,18 @@ internal fun CoverColorMath.MainColor.styled(style: AlbumArtPaletteStyle): Cover
     AlbumArtPaletteStyle.VIBRANT -> strongest()
     AlbumArtPaletteStyle.EXPRESSIVE -> turned(240.0)
     AlbumArtPaletteStyle.FRUIT_SALAD -> turned(-50.0)
+}
+
+/**
+ * What a tile that is a picture wears: the second fill of that picture's own page, and what is written
+ * on it.
+ */
+@Immutable
+internal data class CoverBox(val fill: Color, val ink: Color)
+
+internal fun coverBox(main: CoverColorMath.MainColor, style: AlbumArtPaletteStyle, dark: Boolean): CoverBox {
+    val roles = CoverColorMath.roles(main.styled(style), dark)
+    return CoverBox(fill = Color(roles.container), ink = Color(roles.onContainer))
 }
 
 /**
@@ -154,6 +169,10 @@ internal object CoverColorsCache {
 
     // Two pictures of 13 KB each.
     private val made = LruCache<String, CoverColors>(48)
+
+    /** Two numbers each, for a grid full of pictures: it must not push out the grounds above. */
+    private val mains = LruCache<String, CoverColorMath.MainColor>(512)
+    private val fewAtOnce = Dispatchers.Default.limitedParallelism(2)
     private val inWork = ConcurrentHashMap<String, Deferred<CoverColors?>>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -174,13 +193,39 @@ internal object CoverColorsCache {
         return shared.await()
     }
 
+    /** The main colour alone, if it is there already; fine on the main thread. */
+    fun peekMain(uri: String?): CoverColorMath.MainColor? = if (uri.isNullOrBlank()) null else mains.get(uri)
+
+    /** The main colour alone: a fraction of the work of [get], for [CoverBox]es. */
+    suspend fun main(context: Context, uri: String): CoverColorMath.MainColor? {
+        if (uri.isBlank()) return null
+        peekMain(uri)?.let { return it }
+        val appContext = context.applicationContext
+        return withContext(fewAtOnce) {
+            try {
+                peekMain(uri) ?: ArtworkSpriteBaker.decodeArt(appContext, uri, COVER_TEXELS)?.let { pixels ->
+                    CoverColorMath.mainColor(pixels, COVER_TEXELS).also { mains.put(uri, it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "No main colour from the cover")
+                null
+            }
+        }
+    }
+
     /** [pixels] is a cover that is in memory already, [size] x [size]. Blocking. */
     fun put(uri: String, pixels: IntArray, size: Int): CoverColors =
-        CoverColors(CoverColorMath.palette(pixels, size)).also { made.put(uri, it) }
+        CoverColors(CoverColorMath.palette(pixels, size)).also {
+            made.put(uri, it)
+            mains.put(uri, it.main)
+        }
 
     /** The picture behind [uri] was changed. */
     fun forget(uri: String) {
         made.remove(uri)
+        mains.remove(uri)
     }
 
     fun clear() = made.evictAll()

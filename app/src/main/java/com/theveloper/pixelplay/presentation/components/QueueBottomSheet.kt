@@ -114,6 +114,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPageColors
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPageGround
+import com.theveloper.pixelplay.presentation.components.newlook.goTo
 import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPageScheme
@@ -127,7 +128,6 @@ import com.theveloper.pixelplay.presentation.components.queue.QueueRemoved
 import com.theveloper.pixelplay.presentation.components.queue.QueueSelection
 import com.theveloper.pixelplay.presentation.components.queue.QueueSheetPull
 import com.theveloper.pixelplay.presentation.components.queue.QueueUndoBar
-import com.theveloper.pixelplay.presentation.components.queue.goTo
 import com.theveloper.pixelplay.presentation.components.queue.rememberQueueActions
 import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
 import com.theveloper.pixelplay.presentation.utils.LocalBlockedArtistsUi

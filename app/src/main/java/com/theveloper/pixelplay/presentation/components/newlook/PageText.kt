@@ -24,11 +24,27 @@ internal object PageText {
     val PlayingTitle = style(18, 24, FontWeight.Bold)
     val PlayingSecond = style(14, 20, FontWeight.Normal)
 
+    /** Under a cover in a grid. */
+    val CoverTitle = style(15, 20, FontWeight.SemiBold)
+    val CoverSecond = style(13, 18, FontWeight.Normal)
+    val ArtistName = style(14, 18, FontWeight.SemiBold)
+
     private val Name = style(32, 36, FontWeight.Bold)
+    private val TabName = style(15, 20, FontWeight.SemiBold)
+    private val BigTile = style(26, 31, FontWeight.Bold)
+    private val SmallTile = style(18, 22, FontWeight.Bold)
 
     /** The name of a page: 32, bold, normal width. Stretched letters are for songs, albums and artists. */
     @Composable
     fun name(): TextStyle = flexStyle(Name, FlexSpec(weight = 700f, width = 100f))
+
+    /** The name of a tab in a slider. */
+    @Composable
+    fun tab(): TextStyle = flexStyle(TabName, FlexSpec(weight = 650f, width = 100f))
+
+    /** What a tile with a picture is called: the big one, and the small ones. */
+    @Composable
+    fun tile(big: Boolean): TextStyle = flexStyle(if (big) BigTile else SmallTile, FlexSpec(weight = 700f, width = 100f))
 
     private fun style(size: Int, line: Int, weight: FontWeight) = TextStyle(
         fontFamily = GoogleSansRounded,

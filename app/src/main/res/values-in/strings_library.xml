@@ -6,6 +6,34 @@
     <string name="library_tabs_sheet_subtitle">Lompat langsung ke tab mana pun atau urutkan ulang.</string>
     <string name="library_reorder_tabs_label">Urutkan ulang tab</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="other">%1$s lagu</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="other">%1$s album</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="other">%1$s artis</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="other">%1$s playlist</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="other">%1$s folder</item>
+    </plurals>
+    <string name="library_sort_recently_added">Baru ditambahkan</string>
+    <string name="library_liked_songs">Lagu yang Disukai</string>
+    <string name="library_action_new_playlist">Playlist baru</string>
+    <string name="library_action_import_playlist">Impor playlist</string>
+    <string name="library_action_random_album">Putar album acak</string>
+    <string name="library_action_random_artist">Putar artis acak</string>
+    <string name="library_action_select">Pilih</string>
+    <string name="library_filter_instrumental">Instrumental</string>
+    <string name="library_n_selected">%1$d dipilih</string>
+    <string name="library_instrumentalized_filter_off">Hanya tampilkan lagu dengan versi instrumental</string>
+    <string name="library_connect_spotify">Hubungkan Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Lagu</string>
     <string name="library_tab_albums">Album</string>
@@ -25,13 +53,10 @@
     <string name="library_cd_watch_transfer">Transfer jam tangan</string>
     <string name="library_cd_open_settings">Pengaturan</string>
     <string name="library_tab_edit">Edit</string>
-    <string name="library_cd_reorder_tabs">Urutkan ulang tab</string>
-    <string name="library_cd_expand_tab_menu">Perluas menu</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Anda dapat memilih hingga %1$d album</string>
     <string name="library_folder_name_fallback">Folder</string>
-    <string name="library_cd_folder">Folder</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Urutkan berdasarkan</string>
@@ -59,8 +84,6 @@
     <string name="library_action_retry">Coba lagi</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Tidak ada lagu ditemukan di pustaka Anda.</string>
-    <string name="library_cd_no_songs_in_library">Tidak ada lagu ditemukan</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Baru</string>

@@ -175,6 +175,7 @@ class PlayerViewModelTest {
         every { mockLibraryStateHolder.isLoadingCategories } returns MutableStateFlow(false)
         every { mockLibraryStateHolder.genres } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.albums } returns MutableStateFlow(persistentListOf())
+        every { mockLibraryStateHolder.newestAlbumCover } returns MutableStateFlow(null)
         every { mockLibraryStateHolder.artists } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.musicFolders } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.currentSongSortOption } returns MutableStateFlow<SortOption>(SortOption.SongTitleAZ)

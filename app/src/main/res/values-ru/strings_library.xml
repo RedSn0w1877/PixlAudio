@@ -6,6 +6,49 @@
     <string name="library_tabs_sheet_subtitle">Быстро переходите между вкладками и меняйте их порядок.</string>
     <string name="library_reorder_tabs_label">Изменить порядок вкладок</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s трек</item>
+        <item quantity="few">%1$s трека</item>
+        <item quantity="many">%1$s треков</item>
+        <item quantity="other">%1$s трека</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s альбом</item>
+        <item quantity="few">%1$s альбома</item>
+        <item quantity="many">%1$s альбомов</item>
+        <item quantity="other">%1$s альбома</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s исполнитель</item>
+        <item quantity="few">%1$s исполнителя</item>
+        <item quantity="many">%1$s исполнителей</item>
+        <item quantity="other">%1$s исполнителя</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s плейлист</item>
+        <item quantity="few">%1$s плейлиста</item>
+        <item quantity="many">%1$s плейлистов</item>
+        <item quantity="other">%1$s плейлиста</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s папка</item>
+        <item quantity="few">%1$s папки</item>
+        <item quantity="many">%1$s папок</item>
+        <item quantity="other">%1$s папки</item>
+    </plurals>
+    <string name="library_sort_recently_added">Недавно добавленные</string>
+    <string name="library_liked_songs">Любимые треки</string>
+    <string name="library_action_new_playlist">Новый плейлист</string>
+    <string name="library_action_import_playlist">Импортировать плейлист</string>
+    <string name="library_action_random_album">Включить случайный альбом</string>
+    <string name="library_action_random_artist">Включить случайного исполнителя</string>
+    <string name="library_action_select">Выбрать</string>
+    <string name="library_filter_instrumental">Инструментал</string>
+    <string name="library_n_selected">Выбрано: %1$d</string>
+    <string name="library_instrumentalized_filter_off">Показывать только треки с инструментальной версией</string>
+    <string name="library_connect_spotify">Подключить Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Песни</string>
     <string name="library_tab_albums">Альбомы</string>
@@ -25,13 +68,10 @@
     <string name="library_cd_watch_transfer">Просмотр передачи</string>
     <string name="library_cd_open_settings">Настройки</string>
     <string name="library_tab_edit">Изменить</string>
-    <string name="library_cd_reorder_tabs">Изменить порядок вкладок</string>
-    <string name="library_cd_expand_tab_menu">Развернуть меню</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Можно выбрать не более %1$d альбомов</string>
     <string name="library_folder_name_fallback">Папка</string>
-    <string name="library_cd_folder">Папка</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Сортировать по</string>
@@ -59,8 +99,6 @@
     <string name="library_action_retry">Повторить</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">В вашей библиотеке не найдено треков.</string>
-    <string name="library_cd_no_songs_in_library">Треки не найдены</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Создать</string>

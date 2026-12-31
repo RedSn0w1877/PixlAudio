@@ -45,8 +45,8 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PageScrollBar
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.SongRowGap
+import com.theveloper.pixelplay.presentation.components.newlook.goTo
 import com.theveloper.pixelplay.presentation.viewmodel.QueueWhy
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -76,9 +76,6 @@ private val LowWindow = 480.dp
 
 /** How long the player may take to move a song before the list goes back to what the player says. */
 private const val MOVE_WAIT_MS = 1_500L
-
-/** Further than this the list jumps instead of rolling there. */
-private const val FAR_ROWS = 20
 
 /**
  * The queue: what plays now as the one filled card, and the songs after it, to drag, swipe away and tap.
@@ -279,10 +276,4 @@ private fun QueueList(
             )
         }
     }
-}
-
-/** Rolls to a row, or jumps when it is far. */
-internal suspend fun LazyListState.goTo(index: Int) {
-    if (index < 0) return
-    if (abs(index - firstVisibleItemIndex) > FAR_ROWS) scrollToItem(index) else animateScrollToItem(index)
 }

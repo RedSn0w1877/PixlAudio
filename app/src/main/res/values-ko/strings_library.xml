@@ -6,6 +6,34 @@
     <string name="library_tabs_sheet_subtitle">원하는 탭으로 바로 이동하거나 순서를 변경하세요.</string>
     <string name="library_reorder_tabs_label">탭 순서 변경</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="other">%1$s곡</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="other">%1$s개 앨범</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="other">%1$s명의 아티스트</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="other">%1$s개 플레이리스트</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="other">%1$s개 폴더</item>
+    </plurals>
+    <string name="library_sort_recently_added">최근 추가됨</string>
+    <string name="library_liked_songs">좋아요 표시한 곡</string>
+    <string name="library_action_new_playlist">새 플레이리스트</string>
+    <string name="library_action_import_playlist">플레이리스트 가져오기</string>
+    <string name="library_action_random_album">무작위 앨범 재생</string>
+    <string name="library_action_random_artist">무작위 아티스트 재생</string>
+    <string name="library_action_select">선택</string>
+    <string name="library_filter_instrumental">연주곡</string>
+    <string name="library_n_selected">%1$d개 선택됨</string>
+    <string name="library_instrumentalized_filter_off">연주곡 버전이 있는 곡만 표시</string>
+    <string name="library_connect_spotify">Spotify 연결</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">곡</string>
     <string name="library_tab_albums">앨범</string>
@@ -25,13 +53,10 @@
     <string name="library_cd_watch_transfer">워치 전송</string>
     <string name="library_cd_open_settings">설정</string>
     <string name="library_tab_edit">편집</string>
-    <string name="library_cd_reorder_tabs">탭 순서 변경</string>
-    <string name="library_cd_expand_tab_menu">메뉴 확장</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">최대 %1$d개의 앨범을 선택할 수 있습니다</string>
     <string name="library_folder_name_fallback">폴더</string>
-    <string name="library_cd_folder">폴더</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">정렬 기준</string>
@@ -59,8 +84,6 @@
     <string name="library_action_retry">재시도</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">라이브러리에 곡이 없습니다.</string>
-    <string name="library_cd_no_songs_in_library">곡을 찾을 수 없음</string>
 
     <!-- Library action row -->
     <string name="library_action_new">새로 만들기</string>

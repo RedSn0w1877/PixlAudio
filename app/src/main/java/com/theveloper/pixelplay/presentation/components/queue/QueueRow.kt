@@ -211,7 +211,7 @@ private fun QueueSong(
                 if (blocked) PageTheme(colors) { BlockedBadge(Modifier.padding(top = 2.dp)) }
             }
         },
-        end = if (movable) handle else null,
+        end = if (movable) ({ handle() }) else null,
         modifier = if (movable) Modifier.rowActions(rowKey, song, tools) else Modifier,
     )
 }

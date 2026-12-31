@@ -6,6 +6,34 @@
     <string name="library_tabs_sheet_subtitle">直接跳转到任意选项卡或对它们进行重新排序。</string>
     <string name="library_reorder_tabs_label">重新排序选项卡</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="other">%1$s 首歌曲</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="other">%1$s 张专辑</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="other">%1$s 位艺术家</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="other">%1$s 个播放列表</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="other">%1$s 个文件夹</item>
+    </plurals>
+    <string name="library_sort_recently_added">最近添加</string>
+    <string name="library_liked_songs">已点赞的歌曲</string>
+    <string name="library_action_new_playlist">新建播放列表</string>
+    <string name="library_action_import_playlist">导入播放列表</string>
+    <string name="library_action_random_album">随机播放一张专辑</string>
+    <string name="library_action_random_artist">随机播放一位艺术家</string>
+    <string name="library_action_select">选择</string>
+    <string name="library_filter_instrumental">伴奏</string>
+    <string name="library_n_selected">已选择 %1$d 项</string>
+    <string name="library_instrumentalized_filter_off">仅显示有伴奏版本的歌曲</string>
+    <string name="library_connect_spotify">连接 Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">歌曲</string>
     <string name="library_tab_albums">专辑</string>
@@ -25,13 +53,10 @@
     <string name="library_cd_watch_transfer">手表传输</string>
     <string name="library_cd_open_settings">设置</string>
     <string name="library_tab_edit">编辑</string>
-    <string name="library_cd_reorder_tabs">重新排序选项卡</string>
-    <string name="library_cd_expand_tab_menu">展开菜单</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">您最多可以选择 %1$d 张专辑</string>
     <string name="library_folder_name_fallback">文件夹</string>
-    <string name="library_cd_folder">文件夹</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">排序方式</string>
@@ -59,8 +84,6 @@
     <string name="library_action_retry">重试</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">在您的媒体库中未找到歌曲。</string>
-    <string name="library_cd_no_songs_in_library">未找到歌曲</string>
 
     <!-- Library action row -->
     <string name="library_action_new">新建</string>

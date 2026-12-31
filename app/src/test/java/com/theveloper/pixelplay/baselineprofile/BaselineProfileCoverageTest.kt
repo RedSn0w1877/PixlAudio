@@ -59,6 +59,8 @@ class BaselineProfileCoverageTest {
             "$app/presentation/components/ShimmerBoxKt;",
             "$app/presentation/components/subcomps/EnhancedSongListItemKt;",
             "$app/presentation/screens/search/GenreCategoriesGridKt;",
+            "$app/presentation/screens/LibraryScreenKt;",
+            "$app/presentation/screens/library/LibraryPageKt;",
             "$app/presentation/screens/AlbumDetailScreenKt;",
             "$app/presentation/screens/SettingsCategoryScreenKt;",
             "$app/data/recommendation/MusicRecommendationEngine;",

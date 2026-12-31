@@ -1,17 +1,8 @@
 package com.theveloper.pixelplay.presentation.components
 
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
-import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,17 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.Topic
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,18 +30,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +46,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -75,49 +55,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
-import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Playlist
 import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.model.SortOption
-import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.screens.PlayerSheetCollapsedCornerRadius
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistUiState
-import com.theveloper.pixelplay.presentation.viewmodel.PlaylistSelectionStateHolder
 import com.theveloper.pixelplay.utils.formatSongCount
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import com.theveloper.pixelplay.ui.theme.LocalShowScrollbar
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/** The playlists to put songs into, each with a tick. The library shows its playlists by itself (LibraryPlaylists). */
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaylistContainer(
     playlistUiState: PlaylistUiState,
-    isRefreshing: Boolean,
-    onRefresh: () -> Unit,
     bottomBarHeight: Dp,
-    currentSong: Song? = null,
-    navController: NavController?,
     playerViewModel: PlayerViewModel,
-    isAddingToPlaylist: Boolean = false,
-    selectedPlaylists: SnapshotStateMap<String, Boolean>? = null,
+    selectedPlaylists: SnapshotStateMap<String, Boolean>,
     filteredPlaylists: List<Playlist> = playlistUiState.playlists,
-    currentSortOption: SortOption? = null,
-    isSelectionMode: Boolean = false,
-    selectedPlaylistIds: Set<String> = emptySet(),
-    onPlaylistLongPress: (Playlist) -> Unit = {},
-    onPlaylistSelectionToggle: (Playlist) -> Unit = {},
-    playlistSelectionStateHolder: PlaylistSelectionStateHolder? = null,
-    /** Only meaningful (and only rendered as draggable) under [SortOption.PlaylistCustomOrder] — see [PlaylistItems]. */
-    onReorderPlaylists: (orderedPlaylistIds: List<String>) -> Unit = { _ -> }
 ) {
-
     Column(modifier = Modifier.fillMaxSize()) {
         if (playlistUiState.isLoading && filteredPlaylists.isEmpty()) {
             Box(
@@ -181,47 +141,12 @@ fun PlaylistContainer(
                 }
             }
         } else {
-            if (isAddingToPlaylist) {
-                PlaylistItems(
-                    currentSong = currentSong,
-                    bottomBarHeight = bottomBarHeight,
-                    navController = navController,
-                    playerViewModel = playerViewModel,
-                    isAddingToPlaylist = true,
-                    filteredPlaylists = filteredPlaylists,
-                    selectedPlaylists = selectedPlaylists,
-                    currentSortOption = currentSortOption
-                )
-            } else {
-                val playlistPullToRefreshState = rememberPullToRefreshState()
-                PullToRefreshBox(
-                    isRefreshing = isRefreshing,
-                    onRefresh = onRefresh,
-                    state = playlistPullToRefreshState,
-                    modifier = Modifier.fillMaxSize(),
-                    indicator = {
-                        PullToRefreshDefaults.LoadingIndicator(
-                            state = playlistPullToRefreshState,
-                            isRefreshing = isRefreshing,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                        )
-                    }
-                ) {
-                    PlaylistItems(
-                        bottomBarHeight = bottomBarHeight,
-                        navController = navController,
-                        playerViewModel = playerViewModel,
-                        filteredPlaylists = filteredPlaylists,
-                        currentSortOption = currentSortOption,
-                        isSelectionMode = isSelectionMode,
-                        selectedPlaylistIds = selectedPlaylistIds,
-                        onPlaylistLongPress = onPlaylistLongPress,
-                        onPlaylistSelectionToggle = onPlaylistSelectionToggle,
-                        // Persist visible IDs; the repository merges them with hidden members.
-                        onReorderPlaylists = onReorderPlaylists
-                    )
-                }
-            }
+            PlaylistItems(
+                bottomBarHeight = bottomBarHeight,
+                playerViewModel = playerViewModel,
+                filteredPlaylists = filteredPlaylists,
+                selectedPlaylists = selectedPlaylists,
+            )
 
             Box(
                 modifier = Modifier
@@ -242,91 +167,18 @@ fun PlaylistContainer(
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun PlaylistItems(
+private fun PlaylistItems(
     bottomBarHeight: Dp,
-    navController: NavController?,
-    currentSong: Song? = null,
     playerViewModel: PlayerViewModel,
-    isAddingToPlaylist: Boolean = false,
     filteredPlaylists: List<Playlist>,
-    currentSortOption: SortOption? = null,
-    selectedPlaylists: SnapshotStateMap<String, Boolean>? = null,
-    isSelectionMode: Boolean = false,
-    selectedPlaylistIds: Set<String> = emptySet(),
-    onPlaylistLongPress: (Playlist) -> Unit = {},
-    onPlaylistSelectionToggle: (Playlist) -> Unit = {},
-    onReorderPlaylists: (orderedPlaylistIds: List<String>) -> Unit = { _ -> }
+    selectedPlaylists: SnapshotStateMap<String, Boolean>,
 ) {
-    // Playlists are always drag-reorderable (outside of add/selection mode) rather than gated
-    // behind first picking "Custom Order" from the sort menu — that extra step made reordering
-    // undiscoverable (no handle ever showed up unless you already knew to change the sort).
-    // Dragging still flips the active sort to PlaylistCustomOrder on drop, same as before, so
-    // the manual order the user just set is what they see afterward.
-    val isReorderable = !isAddingToPlaylist && !isSelectionMode
-
-    // Live-reorder locally as the drag moves (so the list visibly follows the finger), and
-    // only push the persisted order once when the drag actually ends — writing to the DB (and
-    // triggering a Room Flow re-emission) on every intermediate onMove would fire many times
-    // per drag gesture. Mirrors PlaylistDetailScreen's song-reorder pattern.
-    var localReorderablePlaylists by remember { mutableStateOf(filteredPlaylists) }
-    var lastMovedFrom by remember { mutableStateOf<Int?>(null) }
-    var lastMovedTo by remember { mutableStateOf<Int?>(null) }
-    val displayedPlaylists = if (isReorderable) localReorderablePlaylists else filteredPlaylists
-
     val hasCurrentSong by remember(playerViewModel) {
         playerViewModel.stablePlayerState
             .map { it.currentSong != null && it.currentSong != Song.emptySong() }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
     val listState = rememberAppListState()
-    val playlistFastScrollLabelProvider = remember(displayedPlaylists, currentSortOption) {
-        { index: Int ->
-            playlistFastScrollLabel(
-                playlist = displayedPlaylists.getOrNull(index),
-                sortOption = currentSortOption
-            )
-        }
-    }
-    var lastHandledPlaylistSortKey by remember { mutableStateOf(currentSortOption?.storageKey) }
-    var pendingPlaylistSortScrollReset by remember { mutableStateOf(false) }
-
-    LaunchedEffect(currentSortOption) {
-        val currentSortKey = currentSortOption?.storageKey ?: return@LaunchedEffect
-        if (currentSortKey == lastHandledPlaylistSortKey) return@LaunchedEffect
-        lastHandledPlaylistSortKey = currentSortKey
-        pendingPlaylistSortScrollReset = true
-        listState.scrollToItem(0)
-    }
-
-    LaunchedEffect(filteredPlaylists, pendingPlaylistSortScrollReset) {
-        if (!pendingPlaylistSortScrollReset) return@LaunchedEffect
-        listState.scrollToItem(0)
-        pendingPlaylistSortScrollReset = false
-    }
-
-    val reorderableState = rememberReorderableLazyListState(lazyListState = listState) { from, to ->
-        // Layout indices may lag a local move or a refreshed list. Stable keys identify
-        // the actual rows being dragged, as in the playlist-song and queue screens.
-        val fromIndex = localReorderablePlaylists.indexOfFirst { it.id == from.key }
-        val toIndex = localReorderablePlaylists.indexOfFirst { it.id == to.key }
-        if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
-            localReorderablePlaylists = localReorderablePlaylists.toMutableList().apply {
-                add(toIndex, removeAt(fromIndex))
-            }
-            if (lastMovedFrom == null) lastMovedFrom = fromIndex
-            lastMovedTo = toIndex
-        }
-    }
-
-    LaunchedEffect(reorderableState.isAnyItemDragging, filteredPlaylists) {
-        if (!reorderableState.isAnyItemDragging && lastMovedFrom != null && lastMovedTo != null) {
-            onReorderPlaylists(localReorderablePlaylists.map { it.id })
-            lastMovedFrom = null
-            lastMovedTo = null
-        } else if (!reorderableState.isAnyItemDragging) {
-            localReorderablePlaylists = filteredPlaylists
-        }
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -345,75 +197,19 @@ fun PlaylistItems(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = bottomBarHeight + MiniPlayerHeight + 30.dp)
         ) {
-            itemsIndexed(displayedPlaylists, key = { _, item -> item.id }) { _, playlist ->
-                val rememberedOnClick = remember(playlist.id) {
-                    {
-                        if (isAddingToPlaylist && currentSong != null && selectedPlaylists != null) {
-                            val currentSelection = selectedPlaylists[playlist.id] ?: false
-                            selectedPlaylists[playlist.id] = !currentSelection
-                        } else if (isSelectionMode) {
-                            onPlaylistSelectionToggle(playlist)
-                        } else {
-                            navController?.navigateSafely(Screen.PlaylistDetail.createRoute(playlist.id))
-                        }
-                    }
-                }
-                val selectionIndex = remember(playlist.id, selectedPlaylistIds) {
-                    if (selectedPlaylistIds.contains(playlist.id)) {
-                        selectedPlaylistIds.toList().indexOf(playlist.id)
-                    } else {
-                        -1
-                    }
-                }
-                if (isReorderable) {
-                    ReorderableItem(state = reorderableState, key = playlist.id) {
-                        PlaylistItem(
-                            playlist = playlist,
-                            playerViewModel = playerViewModel,
-                            onClick = { rememberedOnClick() },
-                            isAddingToPlaylist = isAddingToPlaylist,
-                            selectedPlaylists = selectedPlaylists,
-                            isSelectionMode = isSelectionMode,
-                            isSelected = selectedPlaylistIds.contains(playlist.id),
-                            selectionIndex = selectionIndex,
-                            onLongPress = { onPlaylistLongPress(playlist) },
-                            onPlaylistSelectionToggle = { onPlaylistSelectionToggle(playlist) },
-                            dragHandle = {
-                                IconButton(
-                                    onClick = {},
-                                    modifier = Modifier
-                                        .draggableHandle()
-                                        .size(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DragIndicator,
-                                        contentDescription = stringResource(R.string.playlist_container_reorder_handle),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        )
-                    }
-                } else {
-                    PlaylistItem(
-                        playlist = playlist,
-                        playerViewModel = playerViewModel,
-                        onClick = { rememberedOnClick() },
-                        isAddingToPlaylist = isAddingToPlaylist,
-                        selectedPlaylists = selectedPlaylists,
-                        isSelectionMode = isSelectionMode,
-                        isSelected = selectedPlaylistIds.contains(playlist.id),
-                        selectionIndex = selectionIndex,
-                        onLongPress = { onPlaylistLongPress(playlist) },
-                        onPlaylistSelectionToggle = { onPlaylistSelectionToggle(playlist) }
-                    )
-                }
+            items(filteredPlaylists, key = { it.id }) { playlist ->
+                PlaylistItem(
+                    playlist = playlist,
+                    playerViewModel = playerViewModel,
+                    selected = selectedPlaylists[playlist.id] ?: false,
+                    onSelect = { selectedPlaylists[playlist.id] = it }
+                )
             }
         }
-        
-        val bottomPadding = if (hasCurrentSong) 
-            bottomBarHeight + MiniPlayerHeight + 16.dp 
-        else 
+
+        val bottomPadding = if (hasCurrentSong)
+            bottomBarHeight + MiniPlayerHeight + 16.dp
+        else
             bottomBarHeight + 16.dp
 
         ExpressiveScrollBar(
@@ -421,25 +217,18 @@ fun PlaylistItems(
                 .align(Alignment.CenterEnd)
                 .padding(end = 4.dp, top = 16.dp, bottom = bottomPadding),
             listState = listState,
-            dragLabelProvider = playlistFastScrollLabelProvider
+            dragLabelProvider = remember(filteredPlaylists) { { index -> playlistFastScrollLabel(filteredPlaylists.getOrNull(index), null) } }
         )
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun PlaylistItem(
+private fun PlaylistItem(
     playlist: Playlist,
     playerViewModel: PlayerViewModel,
-    onClick: () -> Unit,
-    isAddingToPlaylist: Boolean,
-    selectedPlaylists: SnapshotStateMap<String, Boolean>? = null,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-    selectionIndex: Int = -1,
-    onLongPress: () -> Unit = {},
-    onPlaylistSelectionToggle: () -> Unit = {},
-    dragHandle: (@Composable () -> Unit)? = null
+    selected: Boolean,
+    onSelect: (Boolean) -> Unit,
 ) {
     val playlistPreviewSongIds = remember(playlist.songIds) {
         playlist.songIds.take(4)
@@ -452,65 +241,11 @@ fun PlaylistItem(
             .map<List<Song>, List<Song>?> { it }
     }.collectAsStateWithLifecycle(initialValue = playlistSongsInitialValue)
 
-    val selectionScale by animateFloatAsState(
-        targetValue = if (isSelected) 0.98f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "playlistSelectionScaleAnimation"
-    )
-
-    val selectionBorderWidth by animateDpAsState(
-        targetValue = if (isSelected) 2.5.dp else 0.dp,
-        animationSpec = tween(durationMillis = 250),
-        label = "playlistSelectionBorderAnimation"
-    )
-
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isAddingToPlaylist -> MaterialTheme.colorScheme.surfaceContainerHigh
-            isSelected -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = tween(durationMillis = 300),
-        label = "playlistContainerColorAnimation"
-    )
-
-    val selectionBorderColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0f),
-        animationSpec = tween(durationMillis = 250),
-        label = "playlistBorderColorAnimation"
-    )
-
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .scale(selectionScale)
-            .then(
-                if (isSelected && !isAddingToPlaylist) {
-                    Modifier.border(
-                        width = selectionBorderWidth,
-                        color = selectionBorderColor,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .combinedClickable(
-                onClick = {
-                    if (isSelectionMode) {
-                        onPlaylistSelectionToggle()
-                    } else {
-                        onClick()
-                    }
-                },
-                onLongClick = {
-                    onLongPress()
-                }
-            ),
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+        onClick = { onSelect(!selected) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = CardDefaults.shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -563,47 +298,8 @@ fun PlaylistItem(
                 )
             }
 
-            if (isSelected && isSelectionMode) {
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (selectionIndex >= 0) {
-                        Text(
-                            text = (selectionIndex + 1).toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = stringResource(R.string.common_selected),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            if (isAddingToPlaylist && selectedPlaylists != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Checkbox(
-                    checked = selectedPlaylists[playlist.id] ?: false,
-                    onCheckedChange = { isChecked -> selectedPlaylists[playlist.id] = isChecked }
-                )
-            }
-
-            if (dragHandle != null) {
-                Spacer(modifier = Modifier.width(4.dp))
-                dragHandle()
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Checkbox(checked = selected, onCheckedChange = onSelect)
         }
     }
 }

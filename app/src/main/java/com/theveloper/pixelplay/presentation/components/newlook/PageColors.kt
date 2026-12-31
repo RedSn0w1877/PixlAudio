@@ -48,15 +48,24 @@ internal class PageColors(private val page: PageScheme, val dark: Boolean, priva
     val box = ColorProducer { scheme().secondaryContainer }
     val onBox = ColorProducer { scheme().onSecondaryContainer }
 
-    /** Buttons at the top of a page. */
-    val topButton = ColorProducer { scheme().secondaryContainer.copy(alpha = 0.82f) }
+    /** Buttons at the top of a page. The app's own light fill is only dark enough for its white when nothing shines through. */
+    val topButton = ColorProducer { scheme().run { if (strongText || isAppsOwnLight()) secondaryContainer else secondaryContainer.copy(alpha = 0.82f) } }
 
     /** A switch that is off. In light the second fill would be louder than one that is on: only a shade of the accent. */
     val off = ColorProducer { if (dark) scheme().secondaryContainer else scheme().accentFill.copy(alpha = 0.13f) }
 
+    /**
+     * On [off]. The app's own light schemes (not made from a cover) may write white or pink on their second
+     * fill, which nobody could read on that shade.
+     */
+    val onOff = ColorProducer { scheme().run { if (isAppsOwnLight()) onSurface else onSecondaryContainer } }
+
     /** Swiped away, deleted. The approved reds, the same on every page. */
     val remove: Color = if (dark) Color(0xFFFF5449) else Color(0xFFBA1A1A)
     val onRemove: Color = if (dark) Color(0xFF2D0001) else Color.White
+
+    /** A light scheme that was not made from a cover. */
+    private fun ColorScheme.isAppsOwnLight() = !dark && accentFill == primary
 }
 
 @Composable

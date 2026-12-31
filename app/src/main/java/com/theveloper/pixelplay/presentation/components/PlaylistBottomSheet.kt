@@ -188,13 +188,8 @@ fun PlaylistBottomSheet(
 
                 PlaylistContainer(
                     playlistUiState = playlistUiState,
-                    isRefreshing = false,
-                    onRefresh = { },
                     bottomBarHeight = bottomBarHeight,
-                    navController = null,
                     playerViewModel = playerViewModel,
-                    isAddingToPlaylist = true,
-                    currentSong = songs.firstOrNull() ?: Song.emptySong(), // Fallback safe
                     filteredPlaylists = filteredPlaylists,
                     selectedPlaylists = selectedPlaylists
                 )

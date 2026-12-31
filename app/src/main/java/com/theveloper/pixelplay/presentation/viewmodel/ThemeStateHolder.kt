@@ -412,6 +412,21 @@ class ThemeStateHolder @Inject constructor(
     fun peekPlayerSchemes(uriString: String?): ColorSchemePair? =
         if (uriString.isNullOrBlank()) null else colorSchemeProcessor.peekVividColors(uriString, currentPaletteStyle)
 
+    /** The style picked in the settings, for tiles that wear the colour of their own cover. */
+    val paletteStyle: AlbumArtPaletteStyle get() = currentPaletteStyle
+
+    /**
+     * The turned-up schemes for a page that wears one cover (the library, an album). The cover decides
+     * all such a page shows, so the app's own scheme does as their base: nothing has to be generated.
+     * Null when the cover cannot be had.
+     */
+    suspend fun pageSchemes(uriString: String): ColorSchemePair? {
+        if (uriString.isBlank()) return null
+        peekPlayerSchemes(uriString)?.let { return it }
+        val base = peekMemoryScheme(uriString) ?: accentScheme.value?.pair ?: ColorSchemePair(LightColorScheme, DarkColorScheme)
+        return forPlayer(uriString, base).vivid
+    }
+
     fun ensureAlbumColorScheme(uriString: String) {
         if (uriString.isBlank()) return
 

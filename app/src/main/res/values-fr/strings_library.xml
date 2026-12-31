@@ -6,6 +6,39 @@
     <string name="library_tabs_sheet_subtitle">Accédez directement à n\'importe quel onglet ou réorganisez-les.</string>
     <string name="library_reorder_tabs_label">Réorganiser les onglets</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s chanson</item>
+        <item quantity="other">%1$s chansons</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s album</item>
+        <item quantity="other">%1$s albums</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s artiste</item>
+        <item quantity="other">%1$s artistes</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s playlist</item>
+        <item quantity="other">%1$s playlists</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s dossier</item>
+        <item quantity="other">%1$s dossiers</item>
+    </plurals>
+    <string name="library_sort_recently_added">Ajouts récents</string>
+    <string name="library_liked_songs">Titres likés</string>
+    <string name="library_action_new_playlist">Nouvelle playlist</string>
+    <string name="library_action_import_playlist">Importer une playlist</string>
+    <string name="library_action_random_album">Lire un album au hasard</string>
+    <string name="library_action_random_artist">Lire un artiste au hasard</string>
+    <string name="library_action_select">Sélectionner</string>
+    <string name="library_filter_instrumental">Instrumental</string>
+    <string name="library_n_selected">%1$d sélectionnés</string>
+    <string name="library_instrumentalized_filter_off">Afficher uniquement les titres avec version instrumentale</string>
+    <string name="library_connect_spotify">Connecter Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Chansons</string>
     <string name="library_tab_albums">Albums</string>
@@ -25,13 +58,10 @@
     <string name="library_cd_watch_transfer">Transfert vers la montre</string>
     <string name="library_cd_open_settings">Paramètres</string>
     <string name="library_tab_edit">Modifier</string>
-    <string name="library_cd_reorder_tabs">Réorganiser les onglets</string>
-    <string name="library_cd_expand_tab_menu">Développer le menu</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Vous pouvez sélectionner jusqu\'à %1$d albums</string>
     <string name="library_folder_name_fallback">Dossier</string>
-    <string name="library_cd_folder">Dossier</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Trier par</string>
@@ -59,8 +89,6 @@
     <string name="library_action_retry">Réessayer</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Aucun titre trouvé dans votre bibliothèque.</string>
-    <string name="library_cd_no_songs_in_library">Aucun titre trouvé</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Nouveau</string>

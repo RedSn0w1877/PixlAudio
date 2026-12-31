@@ -6,6 +6,39 @@
     <string name="library_tabs_sheet_subtitle">Doğrudan herhangi bir sekmeye atlayın veya onları yeniden sıralayın.</string>
     <string name="library_reorder_tabs_label">Sekmeleri yeniden sırala</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s şarkı</item>
+        <item quantity="other">%1$s şarkı</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s albüm</item>
+        <item quantity="other">%1$s albüm</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s sanatçı</item>
+        <item quantity="other">%1$s sanatçı</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s çalma listesi</item>
+        <item quantity="other">%1$s çalma listesi</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s klasör</item>
+        <item quantity="other">%1$s klasör</item>
+    </plurals>
+    <string name="library_sort_recently_added">Son eklenenler</string>
+    <string name="library_liked_songs">Beğenilen Şarkılar</string>
+    <string name="library_action_new_playlist">Yeni çalma listesi</string>
+    <string name="library_action_import_playlist">Çalma listesi içe aktar</string>
+    <string name="library_action_random_album">Rastgele bir albüm çal</string>
+    <string name="library_action_random_artist">Rastgele bir sanatçı çal</string>
+    <string name="library_action_select">Seç</string>
+    <string name="library_filter_instrumental">Enstrümantal</string>
+    <string name="library_n_selected">%1$d seçildi</string>
+    <string name="library_instrumentalized_filter_off">Yalnızca enstrümantal sürümü olan şarkıları göster</string>
+    <string name="library_connect_spotify">Spotify\'ı bağla</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Şarkılar</string>
     <string name="library_tab_albums">Albümler</string>
@@ -25,13 +58,10 @@
     <string name="library_cd_watch_transfer">Saate aktarım</string>
     <string name="library_cd_open_settings">Ayarlar</string>
     <string name="library_tab_edit">Düzenle</string>
-    <string name="library_cd_reorder_tabs">Sekmeleri yeniden sırala</string>
-    <string name="library_cd_expand_tab_menu">Menüyü genişlet</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">En fazla %1$d albüm seçebilirsiniz</string>
     <string name="library_folder_name_fallback">Klasör</string>
-    <string name="library_cd_folder">Klasör</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Sıralama ölçütü</string>
@@ -59,8 +89,6 @@
     <string name="library_action_retry">Yeniden Dene</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Kitaplığınızda şarkı bulunamadı.</string>
-    <string name="library_cd_no_songs_in_library">Şarkı bulunamadı</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Yeni</string>

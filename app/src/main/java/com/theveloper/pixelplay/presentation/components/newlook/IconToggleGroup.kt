@@ -66,7 +66,7 @@ internal class IconToggleScope(private val row: RowScope, private val colors: Pa
         // Read while drawing: switching repaints the button and lays nothing out again.
         val opened = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "toggle")
         val container = remember(colors) { { lerp(colors.off(), colors.accent(), opened.value.coerceIn(0f, 1f)) } }
-        val ink = remember(colors) { ColorProducer { lerp(colors.onBox(), colors.onAccent(), opened.value.coerceIn(0f, 1f)) } }
+        val ink = remember(colors) { ColorProducer { lerp(colors.onOff(), colors.onAccent(), opened.value.coerceIn(0f, 1f)) } }
         val shapes = remember(place) { ConnectedShapes(place, ToggleHeight.value / 2f) }
         PressButton(
             press = press,

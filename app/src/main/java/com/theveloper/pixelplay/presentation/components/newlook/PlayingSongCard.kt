@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ripple
@@ -15,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -23,8 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.theveloper.pixelplay.presentation.components.player.newlook.inked
-import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
 
 private val CardShape = RoundedCornerShape(28.dp)
 private val CardCoverShape = RoundedCornerShape(18.dp)
@@ -81,14 +77,6 @@ internal fun PlayingSongCard(
             BasicText(title, style = PageText.PlayingTitle, color = colors.onAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(artist, style = PageText.PlayingSecond, color = colors.onAccentQuiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // Three bars of 4, 4 apart: 20 wide. The icon draws them from its left edge and keeps 8 free.
-        PlayingEqIcon(
-            modifier = Modifier.padding(end = 8.dp).size(width = 28.dp, height = 24.dp).inked(colors.onAccent),
-            color = Color.White,
-            isPlaying = moving,
-            minHeightFraction = 0.4f,
-            maxHeightFraction = 0.95f,
-            gapFraction = 1f,
-        )
+        PlayingBars(moving, colors.onAccent, Modifier.padding(end = 8.dp))
     }
 }

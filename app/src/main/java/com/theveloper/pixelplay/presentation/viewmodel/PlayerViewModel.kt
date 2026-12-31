@@ -2019,6 +2019,8 @@ class PlayerViewModel @Inject constructor(
 
         // Initialize LibraryStateHolder
         libraryStateHolder.initialize(viewModelScope)
+        // The library page wears its newest album: made ahead, it has its colours from the first frame on.
+        viewModelScope.launch { libraryStateHolder.newestAlbumCover.collect { cover -> if (cover != null) themeStateHolder.pageSchemes(cover) } }
 
         // Sync library folders and loading states
         viewModelScope.launch {

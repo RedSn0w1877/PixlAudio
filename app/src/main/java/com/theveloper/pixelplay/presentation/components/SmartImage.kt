@@ -62,6 +62,8 @@ fun SmartImage(
     errorResId: Int = R.drawable.ic_music_placeholder,
     shape: Shape = RectangleShape,
     contentScale: ContentScale = ContentScale.Crop,
+    /** Which part of the picture stays when it is cropped. */
+    alignment: Alignment = Alignment.Center,
     crossfadeDurationMillis: Int = 300,
     useDiskCache: Boolean = true,
     useMemoryCache: Boolean = true,
@@ -188,6 +190,7 @@ fun SmartImage(
                 loadState = state
                 onState(state)
             },
+            alignment = alignment,
             contentScale = contentScale,
             colorFilter = colorFilter,
             alpha = alpha
@@ -248,6 +251,7 @@ fun SmartImage(
             model = request,
             contentDescription = contentDescription,
             modifier = clippedModifier,
+            alignment = alignment,
             contentScale = contentScale,
             colorFilter = colorFilter,
             alpha = alpha,
