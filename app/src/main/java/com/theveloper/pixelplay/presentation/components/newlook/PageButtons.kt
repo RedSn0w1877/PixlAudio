@@ -1,0 +1,56 @@
+package com.theveloper.pixelplay.presentation.components.newlook
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
+import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
+
+/** How far the buttons at the top of a page stand from its sides, and from the status bar. */
+internal val PageSide = 16.dp
+internal val PageTopGap = 8.dp
+
+/** Buttons at the top of a page that belong together: [PageButton]s with their places, 2 apart. */
+@Composable
+internal fun PageButtonGroup(modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) { buttons() }
+}
+
+/** One button at the top of a page: 48 round when it stands alone, 52 wide in a group. */
+@Composable
+internal fun PageButton(
+    @DrawableRes icon: Int,
+    name: String,
+    onClick: () -> Unit,
+    colors: PageColors,
+    modifier: Modifier = Modifier,
+    place: ConnectedPlace = ConnectedPlace.ALONE,
+    iconSize: Dp = 24.dp,
+    enabled: Boolean = true,
+) {
+    val press = rememberButtonPress()
+    val shapes = remember(place) { ConnectedShapes(place, MinButtonSize.value / 2f) }
+    PressButton(
+        press = press,
+        onClick = onClick,
+        container = { colors.topButton() },
+        contentColor = colors.onBox,
+        shape = { shapes.at(0f, press.amount) },
+        name = name,
+        enabled = enabled,
+        modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }.size(if (place == ConnectedPlace.ALONE) DpSize(MinButtonSize, MinButtonSize) else DpSize(52.dp, MinButtonSize)),
+    ) {
+        Icon(painterResource(icon), tint = colors.onBox, contentDescription = null, modifier = Modifier.size(iconSize))
+    }
+}

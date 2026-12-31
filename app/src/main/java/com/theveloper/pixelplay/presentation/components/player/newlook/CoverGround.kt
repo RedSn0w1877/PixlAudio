@@ -20,12 +20,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
@@ -188,6 +193,58 @@ internal fun CalmingGroundFill(
         }
     )
 }
+
+/**
+ * Paints the grounds of a page over whatever is there already, inside [strips] and as opaque as the
+ * mask is there (only its alpha counts): the same picture as if the things under it faded out.
+ *
+ * At rest that is one rectangle per strip. While one ground turns into the next, the two are first put
+ * together in a small layer of the strip's size: laid through the mask one after the other, the old one
+ * would be seen for too long where the mask is half open.
+ *
+ * @param strips made once per size, and whenever a state read in it changes.
+ */
+internal fun Modifier.groundThrough(
+    grounds: FadeTrack<CoverColors?>,
+    look: GroundLook,
+    strips: CacheDrawScope.() -> GroundStrips,
+): Modifier = drawWithCache {
+    if (size.isEmpty()) return@drawWithCache onDrawBehind { }
+    val at = strips()
+    val mask = ShaderBrush(at.mask)
+    val tint = ScrimTint()
+    val stops = grounds.stops
+    val last = stops.last().value?.takeIf { look.colorful }?.let { maskedGround(it, look.darkTheme, size, at.mask) }
+    val passing = if (stops.size < 2) emptyList() else stops.map { stop ->
+        if (look.colorful) stop.value?.let { groundBrush(it, look.darkTheme, size) } else null
+    }
+    val layer = Paint()
+    onDrawBehind {
+        val changing = passing.isNotEmpty() && grounds.alpha(stops.last().step) < 1f
+        for (strip in at.strips) {
+            if (!changing) {
+                if (last != null) drawRect(last, strip.topLeft, strip.size)
+                else drawRect(mask, strip.topLeft, strip.size, colorFilter = tint.filterFor(look.surface()))
+                continue
+            }
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(strip, layer)
+                for (i in stops.indices) {
+                    val alpha = grounds.alpha(stops[i].step)
+                    if (alpha <= 0f) continue
+                    val brush = passing[i]
+                    if (brush != null) drawRect(brush, strip.topLeft, strip.size, alpha = alpha)
+                    else drawRect(look.surface(), strip.topLeft, strip.size, alpha = alpha)
+                }
+                drawRect(mask, strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+                canvas.restore()
+            }
+        }
+    }
+}
+
+/** Where a ground is painted once more, see [groundThrough]. */
+internal class GroundStrips(val mask: Shader, val strips: List<Rect>)
 
 /**
  * What lies over a cover: the ground rising through it from below, and the scrim that carries the

@@ -32,6 +32,8 @@ class BaselineProfileCoverageTest {
         val base = "Lcom/theveloper/pixelplay/presentation/components"
         val mustBeCovered = listOf(
             "$base/QueueBottomSheetKt;",
+            "$base/queue/QueuePageKt;",
+            "$base/newlook/PageSongRowKt;",
             "$base/LyricsSheetKt;",
             "$base/LyricsFloatingToolbarKt;",
             "$base/CastBottomSheetKt;",

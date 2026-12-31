@@ -22,7 +22,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.theveloper.pixelplay.data.preferences.PlayerAmbientStyle
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.MiniPlayerContentInternal
-import com.theveloper.pixelplay.presentation.components.QueuePlaylistSongItem
 import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import org.junit.Before
@@ -187,10 +186,10 @@ class PlayerPageRenderShotsTest {
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun `tablet, on its side`() = still("tablet-landscape-dark", BORDERLINE, dark = true) { landscape = true }
 
-    @Test fun `shuffle, repeat and timer, dark`() = modes("queue-and-menu-modes-dark", dark = true)
-    @Test fun `shuffle, repeat and timer, light`() = modes("queue-and-menu-modes-light", dark = false)
+    @Test fun `shuffle and repeat in the menu, dark`() = modes("menu-modes-dark", dark = true)
+    @Test fun `shuffle and repeat in the menu, light`() = modes("menu-modes-light", dark = false)
 
-    /** The group at the top of the queue in three states, and the pair in the song's menu in two. */
+    /** The pair in the song's menu in two states. The queue's switches are in QueuePageRenderShotsTest. */
     private fun modes(name: String, dark: Boolean) {
         val pair = covers.schemes(Songs[BORDERLINE]).vivid
         compose.setContent {
@@ -199,47 +198,12 @@ class PlayerPageRenderShotsTest {
                     Modifier.width(390.dp).background(MaterialTheme.colorScheme.surfaceContainer).testTag("player").padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    PlayerQueueModes(false, false, Player.REPEAT_MODE_OFF, false, {}, {}, {})
-                    PlayerQueueModes(true, false, Player.REPEAT_MODE_ALL, false, {}, {}, {})
-                    PlayerQueueModes(false, false, Player.REPEAT_MODE_ONE, true, {}, {}, {})
                     PlayerMenuModes(false, false, Player.REPEAT_MODE_OFF, {}, {})
                     PlayerMenuModes(true, false, Player.REPEAT_MODE_ONE, {}, {})
                 }
             }
         }
         compose.waitForIdle()
-        capture(name)
-    }
-
-    @Test fun `rows of the queue with their reason line, light`() = queueRows("queue-reason-line-light", dark = false)
-    @Test fun `rows of the queue with their reason line, dark`() = queueRows("queue-reason-line-dark", dark = true)
-
-    /** Today's queue rows, the playing song and a suggestion, in the colours of three songs. */
-    private fun queueRows(name: String, dark: Boolean) {
-        // The bars of the playing song never stand still.
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            Column(Modifier.width(390.dp).testTag("player")) {
-                for (index in listOf(KILL_BILL, MY_EYES, FEELS_LIKE)) {
-                    val pair = covers.schemes(Songs[index]).vivid
-                    PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = pair) {
-                        Column(
-                            Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            for (playing in listOf(true, false)) QueuePlaylistSongItem(
-                                onClick = {}, song = Songs[index], isCurrentSong = playing, isPlaying = true.takeIf { playing },
-                                isDragging = false, onRemoveClick = {}, dragHandle = {}, isReorderModeEnabled = true,
-                                onMoreOptionsClick = {}, isDragHandleVisible = true, isRemoveButtonVisible = false, isFromPlaylist = true,
-                                whyLine = "Because you played Borderline".takeIf { !playing },
-                                groupedShape = RoundedCornerShape(12.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(500)
         capture(name)
     }
 

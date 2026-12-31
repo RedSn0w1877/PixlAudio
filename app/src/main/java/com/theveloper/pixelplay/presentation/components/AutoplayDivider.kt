@@ -1,6 +1,5 @@
 package com.theveloper.pixelplay.presentation.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
@@ -20,15 +18,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.service.player.AutoplayUiState
+import com.theveloper.pixelplay.presentation.components.newlook.PageText
 
 /**
  * The line of the queue everything under which was picked by the engine (docs/brain-spec.md, 8.3,
@@ -76,28 +73,28 @@ fun AutoplayDivider(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+            // In line with the covers of the rows above and below.
+            .padding(start = 8.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = if (isStation) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isStation) FontWeight.SemiBold else null,
+                    style = PageText.RowTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = PageText.RowSecond,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             if (onHowPicksWork != null) {
-                IconButton(onClick = onHowPicksWork, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onHowPicksWork, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
                         contentDescription = stringResource(R.string.brain_how_picks_work),
@@ -134,35 +131,4 @@ fun AutoplayDivider(
             }
         }
     }
-}
-
-/**
- * The reason line under an engine pick (8.8). One line, quiet, in the primary colour; a tap opens the
- * sheet behind it.
- */
-@Composable
-fun WhyLineLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    val description = stringResource(R.string.brain_why_cd)
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .clip(CircleShape)
-                        .clickable(onClickLabel = description, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
-            .padding(vertical = 2.dp),
-    )
 }

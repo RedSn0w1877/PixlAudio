@@ -530,7 +530,6 @@ fun UnifiedPlayerSheetV2(
     )
 
     val queuePredictiveBackProgress = remember { Animatable(0f) }
-    var queuePredictiveBackSwipeEdge by remember { mutableStateOf<Int?>(null) }
 
     val sheetOverlayState = rememberSheetOverlayState(
         density = density,
@@ -886,7 +885,6 @@ fun UnifiedPlayerSheetV2(
                 PredictiveBackHandler(enabled = isQueueVisible && !internalIsKeyboardVisible) { progressFlow ->
                     try {
                         progressFlow.collect { backEvent ->
-                            queuePredictiveBackSwipeEdge = backEvent.swipeEdge
                             queuePredictiveBackProgress.snapTo(backEvent.progress)
                         }
                         scope.launch {
@@ -898,7 +896,6 @@ fun UnifiedPlayerSheetV2(
                                     targetValue = 0f,
                                     animationSpec = tween(ANIMATION_DURATION_MS)
                                 )
-                                queuePredictiveBackSwipeEdge = null
                             }
                         }
                     } catch (_: kotlin.coroutines.cancellation.CancellationException) {
@@ -907,7 +904,6 @@ fun UnifiedPlayerSheetV2(
                                 targetValue = 0f,
                                 animationSpec = tween(ANIMATION_DURATION_MS)
                             )
-                            queuePredictiveBackSwipeEdge = null
                         }
                     }
                 }
@@ -917,8 +913,6 @@ fun UnifiedPlayerSheetV2(
                 }
             }
 
-            val queuePredictiveBackSwipeEdgeState = rememberUpdatedState(queuePredictiveBackSwipeEdge)
-
             UnifiedPlayerQueueAndSongInfoHost(
                 shouldRenderHost = shouldRenderQueueHost,
                 keepQueueSheetWarm = currentSheetContentState == PlayerSheetState.EXPANDED &&
@@ -926,6 +920,7 @@ fun UnifiedPlayerSheetV2(
                 isQueueTelemetryActive = isQueueTelemetryActive,
                 albumSchemeState = albumSchemeState,
                 targetSchemeState = targetSchemeState,
+                coverGround = sheetThemeState.coverGround,
                 queueScrimAlphaState = queueScrimAlphaState,
                 showQueueSheet = showQueueSheet,
                 isQueueCollapsing = queueSheetState.isCollapsing,
@@ -948,7 +943,6 @@ fun UnifiedPlayerSheetV2(
                 onNavigateToArtist = sheetActionHandlers.onNavigateToArtist,
                 onNavigateToGenre = sheetActionHandlers.onNavigateToGenre,
                 queuePredictiveBackProgress = queuePredictiveBackProgress,
-                queuePredictiveBackSwipeEdge = queuePredictiveBackSwipeEdgeState,
                 onOpenSongTap = sheetActionHandlers.onOpenSongTap,
                 onOpenListenParty = sheetActionHandlers.onOpenListenParty
             )

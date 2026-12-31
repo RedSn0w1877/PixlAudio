@@ -1,0 +1,74 @@
+package com.theveloper.pixelplay.presentation.components.newlook
+
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Dp
+import com.theveloper.pixelplay.presentation.components.player.newlook.FadeTrack
+import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
+import com.theveloper.pixelplay.presentation.components.player.newlook.GroundStrips
+import com.theveloper.pixelplay.presentation.components.player.newlook.PassingGroundFill
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
+import com.theveloper.pixelplay.presentation.components.player.newlook.groundThrough
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPassingGrounds
+import com.theveloper.pixelplay.ui.theme.CoverColors
+
+/** What a page stands on: the blurred colours of a cover. It keeps its place while the page scrolls. */
+@Stable
+internal class PageGround(val grounds: FadeTrack<CoverColors?>, val look: GroundLook)
+
+/**
+ * @param coverUri the cover the colours come from; another one fades in over the old.
+ * @param change how it comes in: cut while the page is hidden.
+ */
+@Composable
+internal fun rememberPageGround(coverUri: String?, look: GroundLook, change: () -> PlayerGroundMath.Change): PageGround {
+    val grounds = rememberPassingGrounds(coverUri, change)
+    return remember(grounds, look) { PageGround(grounds, look) }
+}
+
+/** The ground itself. First on the page, over all of it. */
+@Composable
+internal fun PageGroundFill(ground: PageGround, modifier: Modifier = Modifier) = PassingGroundFill(ground.grounds, ground.look, modifier)
+
+/**
+ * Lets a list fade out at both ends: the ground is painted over it once more, in two strips that get
+ * more and more opaque. That is the same picture as a fading list, but needs no off-screen layer, so
+ * scrolling costs two rectangles. Lay it over the list, as big as the [PageGroundFill] under it, and
+ * under everything that must not fade.
+ *
+ * @param listTopPx where the list begins, from the top of the page. Read while drawing.
+ * @param top how far a row fades in below that line.
+ * @param bottom how far it fades out above the lower edge of the page, the system bar included.
+ */
+@Composable
+internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom: Dp, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier.groundThrough(ground.grounds, ground.look) {
+            val from = listTopPx().toFloat().coerceIn(0f, size.height)
+            val topEnd = (from + top.toPx()).coerceAtMost(size.height)
+            val bottomStart = (size.height - bottom.toPx()).coerceAtLeast(topEnd)
+            val length = (size.height - from).coerceAtLeast(1f)
+            fun at(y: Float) = ((y - from) / length).coerceIn(0f, 1f)
+            GroundStrips(
+                mask = LinearGradient(
+                    0f, from, 0f, from + length,
+                    intArrayOf(OPAQUE, 0, 0, (0.85f * 255f).toInt() shl 24, OPAQUE),
+                    floatArrayOf(0f, at(topEnd), at(bottomStart), at(bottomStart + (size.height - bottomStart) * 0.62f), 1f),
+                    Shader.TileMode.CLAMP,
+                ),
+                strips = listOf(
+                    Rect(0f, from, size.width, topEnd),
+                    Rect(0f, bottomStart, size.width, size.height),
+                ).filter { it.height > 0f },
+            )
+        }
+    )
+}
+
+private const val OPAQUE = 0xFF shl 24

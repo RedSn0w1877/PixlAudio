@@ -67,6 +67,8 @@ Lcom/google/android/material/color/utilities/**;
 # bar, the scroll bar and SmartImage (every list row and the mini player art). They were in no profile,
 # so after each install or update they ran interpreted until the JIT warmed up.
 HSPLcom/theveloper/pixelplay/presentation/components/QueueBottomSheet**->**(**)**
+HSPLcom/theveloper/pixelplay/presentation/components/queue/**->**(**)**
+HSPLcom/theveloper/pixelplay/presentation/components/newlook/**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/LyricsSheet**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/LyricsFloatingToolbar**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/LyricsSyncControls**->**(**)**
@@ -75,6 +77,8 @@ HSPLcom/theveloper/pixelplay/presentation/components/SmartImage**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/ExpressiveScrollBar**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/subcomps/PlayerSeekBar**->**(**)**
 Lcom/theveloper/pixelplay/presentation/components/QueueBottomSheet**;
+Lcom/theveloper/pixelplay/presentation/components/queue/**;
+Lcom/theveloper/pixelplay/presentation/components/newlook/**;
 Lcom/theveloper/pixelplay/presentation/components/LyricsSheet**;
 Lcom/theveloper/pixelplay/presentation/components/LyricsFloatingToolbar**;
 Lcom/theveloper/pixelplay/presentation/components/LyricsSyncControls**;

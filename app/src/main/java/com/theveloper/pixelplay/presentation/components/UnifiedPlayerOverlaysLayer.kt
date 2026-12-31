@@ -48,6 +48,7 @@ import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
+import com.theveloper.pixelplay.presentation.viewmodel.QueueSpot
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerMenuModes
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetFieldStates
 import kotlinx.collections.immutable.ImmutableList
@@ -69,7 +70,8 @@ internal data class SaveQueueOverlayData(
 internal fun UnifiedPlayerQueueLayer(
     shouldRenderLayer: Boolean,
     keepQueueSheetWarm: Boolean,
-    colorScheme: () -> ColorScheme,
+    targetScheme: () -> ColorScheme,
+    coverGround: Boolean,
     queueScrimAlphaState: State<Float>,
     showQueueSheet: Boolean,
     isQueueCollapsing: Boolean,
@@ -81,7 +83,7 @@ internal fun UnifiedPlayerQueueLayer(
     currentPlaybackQueue: ImmutableList<Song>,
     currentQueueSourceName: String,
     currentMediaItemIndex: Int,
-    currentSongId: String?,
+    currentSong: Song?,
     isPlaying: Boolean,
     repeatMode: Int,
     isShuffleEnabled: Boolean,
@@ -93,7 +95,7 @@ internal fun UnifiedPlayerQueueLayer(
     onDismissQueue: () -> Unit,
     onSongInfoClick: (Song) -> Unit,
     onPlaySong: (Song, Int) -> Unit,
-    onRemoveSong: (String) -> Unit,
+    onRemoveSongs: (List<QueueSpot>) -> Unit,
     onReorder: (Int, Int) -> Unit,
     onToggleRepeat: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -108,8 +110,7 @@ internal fun UnifiedPlayerQueueLayer(
     onQueueDragStart: () -> Unit,
     onQueueDrag: (Float) -> Unit,
     onQueueRelease: (Float, Float) -> Unit,
-    queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>,
-    queuePredictiveBackSwipeEdge: State<Int?>
+    queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>
 ) {
     if (!shouldRenderLayer) return
 
@@ -138,59 +139,58 @@ internal fun UnifiedPlayerQueueLayer(
         }
 
         if (shouldRenderQueueSheet) {
-            PlayerSchemeMaterialTheme(scheme = colorScheme) {
-                QueueBottomSheet(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .offset {
-                            val offsetVal = queueSheetOffset.value.roundToInt()
-                            IntOffset(0, if (offsetVal < 0) 0 else offsetVal)
+            QueueBottomSheet(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset {
+                        val offsetVal = queueSheetOffset.value.roundToInt()
+                        IntOffset(0, if (offsetVal < 0) 0 else offsetVal)
+                    }
+                    .graphicsLayer {
+                        alpha = if (showQueueSheet || isQueueCollapsing) 1f else 0f
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        val measuredHeight = coordinates.size.height.toFloat()
+                        if (queueSheetHeightPx != measuredHeight) {
+                            onQueueSheetHeightPxChange(measuredHeight)
                         }
-                        .graphicsLayer {
-                            alpha = if (showQueueSheet || isQueueCollapsing) 1f else 0f
-                        }
-                        .onGloballyPositioned { coordinates ->
-                            val measuredHeight = coordinates.size.height.toFloat()
-                            if (queueSheetHeightPx != measuredHeight) {
-                                onQueueSheetHeightPxChange(measuredHeight)
-                            }
-                        },
-                    queue = currentPlaybackQueue,
-                    currentQueueSourceName = currentQueueSourceName,
-                    currentSongId = currentSongId,
-                    currentMediaItemIndex = currentMediaItemIndex,
-                    isVisible = showQueueSheet,
-                    isPlaying = isPlaying,
-                    onDismiss = onDismissQueue,
-                    onSongInfoClick = onSongInfoClick,
-                    onPlaySong = onPlaySong,
-                    onRemoveSong = onRemoveSong,
-                    onReorder = onReorder,
-                    repeatMode = repeatMode,
-                    isShuffleOn = isShuffleEnabled,
-                    isShuffleLocked = isShuffleLocked,
-                    onToggleRepeat = onToggleRepeat,
-                    onToggleShuffle = onToggleShuffle,
-                    onClearQueue = onClearQueue,
-                    activeTimerValueDisplay = activeTimerValueDisplay,
-                    activeTimerDurationMinutes = activeTimerDurationMinutes,
-                    playCount = playCount,
-                    isEndOfTrackTimerActive = isEndOfTrackTimerActive,
-                    onSetPredefinedTimer = onSetPredefinedTimer,
-                    onSetEndOfTrackTimer = onSetEndOfTrackTimer,
-                    onOpenCustomTimePicker = onOpenCustomTimePicker,
-                    onCancelTimer = onCancelTimer,
-                    onCancelCountedPlay = onCancelCountedPlay,
-                    onPlayCounter = onPlayCounter,
-                    onRequestSaveAsPlaylist = onRequestSaveAsPlaylist,
-                    onQueueDragStart = onQueueDragStart,
-                    onQueueDrag = onQueueDrag,
-                    onQueueRelease = onQueueRelease,
-                    predictiveBackProgress = queuePredictiveBackProgress,
-                    predictiveBackSwipeEdge = queuePredictiveBackSwipeEdge,
-                    queueSheetOffset = queueSheetOffset
-                )
-            }
+                    },
+                queue = currentPlaybackQueue,
+                currentQueueSourceName = currentQueueSourceName,
+                currentSong = currentSong,
+                currentMediaItemIndex = currentMediaItemIndex,
+                isVisible = showQueueSheet,
+                isPlaying = isPlaying,
+                onDismiss = onDismissQueue,
+                onSongInfoClick = onSongInfoClick,
+                onPlaySong = onPlaySong,
+                onRemoveSongs = onRemoveSongs,
+                onReorder = onReorder,
+                repeatMode = repeatMode,
+                isShuffleOn = isShuffleEnabled,
+                isShuffleLocked = isShuffleLocked,
+                targetScheme = targetScheme,
+                coverGround = coverGround,
+                onToggleRepeat = onToggleRepeat,
+                onToggleShuffle = onToggleShuffle,
+                onClearQueue = onClearQueue,
+                activeTimerValueDisplay = activeTimerValueDisplay,
+                activeTimerDurationMinutes = activeTimerDurationMinutes,
+                playCount = playCount,
+                isEndOfTrackTimerActive = isEndOfTrackTimerActive,
+                onSetPredefinedTimer = onSetPredefinedTimer,
+                onSetEndOfTrackTimer = onSetEndOfTrackTimer,
+                onOpenCustomTimePicker = onOpenCustomTimePicker,
+                onCancelTimer = onCancelTimer,
+                onCancelCountedPlay = onCancelCountedPlay,
+                onPlayCounter = onPlayCounter,
+                onRequestSaveAsPlaylist = onRequestSaveAsPlaylist,
+                onQueueDragStart = onQueueDragStart,
+                onQueueDrag = onQueueDrag,
+                onQueueRelease = onQueueRelease,
+                predictiveBackProgress = queuePredictiveBackProgress,
+                queueSheetOffset = queueSheetOffset
+            )
         }
     }
 }
@@ -359,6 +359,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     isQueueTelemetryActive: Boolean,
     albumSchemeState: State<ColorScheme>,
     targetSchemeState: State<ColorScheme>,
+    coverGround: Boolean,
     queueScrimAlphaState: State<Float>,
     showQueueSheet: Boolean,
     isQueueCollapsing: Boolean,
@@ -381,7 +382,6 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
     queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>,
-    queuePredictiveBackSwipeEdge: State<Int?>,
     onOpenSongTap: () -> Unit = {},
     onOpenListenParty: () -> Unit = {}
 ) {
@@ -421,18 +421,13 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
             inactiveEndOfTrackTimerActiveState
         }
 
-    // The queue stays composed (hidden) whenever the player is expanded. While hidden it gets
-    // the target scheme, so the album colour fade after a skip doesn't recompose the whole
-    // queue (its MaterialTheme is a static local) on every frame. On screen: the animated one.
-    val queueOnScreen = showQueueSheet || isQueueCollapsing
+    // The queue stays composed (hidden) whenever the player is expanded, so it only gets the scheme a
+    // fade is heading for, which changes once per song. It draws the fade itself (PageColors).
     val songInfoOpen = selectedSongForInfo != null
-    val queueScheme = remember(albumSchemeState, targetSchemeState, queueOnScreen) {
-        { if (queueOnScreen) albumSchemeState.value else targetSchemeState.value }
-    }
+    val queueScheme = remember(targetSchemeState) { { targetSchemeState.value } }
     val songInfoScheme = remember(albumSchemeState) { { albumSchemeState.value } }
-    val hostScheme = remember(albumSchemeState, targetSchemeState, queueOnScreen, songInfoOpen) {
-        val animated = queueOnScreen || songInfoOpen
-        { if (animated) albumSchemeState.value else targetSchemeState.value }
+    val hostScheme = remember(albumSchemeState, targetSchemeState, songInfoOpen) {
+        { if (songInfoOpen) albumSchemeState.value else targetSchemeState.value }
     }
 
     ProvidePlayerScheme(scheme = hostScheme) {
@@ -451,8 +446,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                     )
                 }
             }
-            val onRemoveQueueSong = remember(playerViewModel) {
-                { id: String -> playerViewModel.removeSongFromQueue(id) }
+            val onRemoveQueueSongs = remember(playerViewModel) {
+                { spots: List<QueueSpot> -> playerViewModel.removeFromQueue(spots) }
             }
             val onReorderQueue = remember(playerViewModel) {
                 { from: Int, to: Int -> playerViewModel.reorderQueueItem(from, to) }
@@ -492,7 +487,8 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
             UnifiedPlayerQueueLayer(
                 shouldRenderLayer = true,
                 keepQueueSheetWarm = keepQueueSheetWarm,
-                colorScheme = queueScheme,
+                targetScheme = queueScheme,
+                coverGround = coverGround,
                 queueScrimAlphaState = queueScrimAlphaState,
                 showQueueSheet = showQueueSheet,
                 isQueueCollapsing = isQueueCollapsing,
@@ -504,7 +500,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 currentPlaybackQueue = currentPlaybackQueue,
                 currentQueueSourceName = currentQueueSourceName,
                 currentMediaItemIndex = fieldStates.currentMediaItemIndex.value,
-                currentSongId = fieldStates.currentSong.value?.id,
+                currentSong = fieldStates.currentSong.value,
                 isPlaying = fieldStates.isPlaying.value,
                 repeatMode = fieldStates.repeatMode.value,
                 isShuffleEnabled = fieldStates.isShuffleEnabled.value,
@@ -516,7 +512,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onDismissQueue = onDismissQueueRequest,
                 onSongInfoClick = onQueueSongInfoClick,
                 onPlaySong = onPlayQueueSong,
-                onRemoveSong = onRemoveQueueSong,
+                onRemoveSongs = onRemoveQueueSongs,
                 onReorder = onReorderQueue,
                 onToggleRepeat = onToggleRepeat,
                 onToggleShuffle = onToggleShuffle,
@@ -531,8 +527,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onQueueDragStart = onQueueStartDrag,
                 onQueueDrag = onQueueDrag,
                 onQueueRelease = onQueueRelease,
-                queuePredictiveBackProgress = queuePredictiveBackProgress,
-                queuePredictiveBackSwipeEdge = queuePredictiveBackSwipeEdge
+                queuePredictiveBackProgress = queuePredictiveBackProgress
             )
 
             UnifiedPlayerSongInfoLayer(

@@ -2376,11 +2376,13 @@ class PlayerViewModel @Inject constructor(
         brainSession.actions.notForMe(song, isPlaying = isCurrent) { nextSong() }
     }
 
-    fun removeSongFromQueue(songId: String) {
-        queueUndoStateHolder.removeSongFromQueue(
+    fun removeSongFromQueue(songId: String) = removeFromQueue(listOf(QueueSpot(index = -1, songId = songId)))
+
+    fun removeFromQueue(spots: List<QueueSpot>) {
+        queueUndoStateHolder.removeFromQueue(
             scope = viewModelScope,
             mediaController = mediaController,
-            songId = songId,
+            spots = spots,
             getUiState = { _playerUiState.value },
             updateUiState = { mutation -> _playerUiState.update(mutation) }
         )
@@ -3077,15 +3079,11 @@ class PlayerViewModel @Inject constructor(
 
     fun clearQueueExceptCurrent() {
         mediaController?.let { controller ->
-            val currentSongIndex = controller.currentMediaItemIndex
-            if (currentSongIndex == C.INDEX_UNSET) return@let
-            val indicesToRemove = (0 until controller.mediaItemCount)
-                .filter { it != currentSongIndex }
-                .sortedDescending()
-
-            for (index in indicesToRemove) {
-                controller.removeMediaItem(index)
-            }
+            val current = controller.currentMediaItemIndex
+            if (current == C.INDEX_UNSET) return@let
+            // Two messages to the player, not one per song: a queue can have thousands.
+            if (current + 1 < controller.mediaItemCount) controller.removeMediaItems(current + 1, controller.mediaItemCount)
+            if (current > 0) controller.removeMediaItems(0, current)
         }
     }
 

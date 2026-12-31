@@ -383,6 +383,7 @@ internal fun PressButton(
     modifier: Modifier = Modifier,
     name: String? = null,
     state: String? = null,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -403,14 +404,15 @@ internal fun PressButton(
             .clickable(
                 interactionSource = null,
                 indication = indication,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
             )
             // An own look at the finger: clickable may report a press later, to tell it from a
             // scroll, but the push has to start in the next frame. Inside clickable, so it sees the
             // lifted finger before clickable uses it up. It consumes nothing.
-            .pointerInput(press, haptics) {
-                awaitEachGesture {
+            .pointerInput(press, haptics, enabled) {
+                if (enabled) awaitEachGesture {
                     awaitFirstDown()
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     press.down()

@@ -97,16 +97,12 @@
         <item quantity="other">%d tracks lined up.</item>
     </plurals>
     <string name="queue_source_fallback_label">Queue</string>
-    <string name="queue_title">Queue</string>
-    <string name="queue_hint_reorder">Drag to reorder, swipe to remove</string>
-    <string name="queue_up_next_from">Up next from %1$s</string>
     <string name="queue_up_next">Up next</string>
     <string name="queue_now_playing">Now playing</string>
     <plurals name="queue_song_count">
         <item quantity="one">1 song</item>
         <item quantity="other">%d songs</item>
     </plurals>
-    <string name="queue_empty_label">Queue is empty.</string>
     <!-- Autoplay line in the queue (music brain, stage 1). Sentence case, plain words. -->
     <string name="queue_autoplay_title">Autoplay</string>
     <string name="queue_autoplay_on">Taizo picks more after this</string>
@@ -115,18 +111,25 @@
     <string name="queue_autoplay_changed_direction">Skipped three. Changing direction.</string>
     <string name="queue_autoplay_off">Off. The queue ends after the last song</string>
     <string name="queue_autoplay_off_casting">Off while casting. Cast plays only the songs you queued</string>
-    <string name="queue_cd_reorder_song">Reorder song</string>
+    <string name="queue_cd_move_up">Move up</string>
+    <string name="queue_cd_move_down">Move down</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">More actions</string>
     <string name="queue_action_locate_current_song">Locate current song</string>
+    <string name="queue_action_select_songs">Select songs</string>
+    <string name="queue_action_remove_selected">Remove from queue</string>
+    <string name="queue_choose_hint">Tap songs to select them</string>
     <string name="queue_action_clear_queue">Clear queue</string>
     <string name="queue_dialog_clear_queue_title">Clear queue</string>
     <string name="queue_dialog_clear_queue_message">Are you sure you want to clear all songs from the queue except the current one?</string>
     <string name="queue_action_save_as_playlist">Save as playlist</string>
     <string name="queue_save_playlist_named">%1$s queue</string>
     <string name="queue_save_playlist_current">Current queue</string>
-    <string name="queue_cd_dismiss_song">Dismiss song</string>
     <string name="queue_song_removed">removed</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="one">%d song removed</item>
+        <item quantity="other">%d songs removed</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">Save as playlist</string>
     <string name="queue_save_as_playlist_deselect_all">Deselect all</string>
     <string name="queue_save_as_playlist_name_label">Playlist name</string>

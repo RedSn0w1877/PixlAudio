@@ -97,19 +97,28 @@
         <item quantity="other">%d trek telah siap.</item>
     </plurals>
     <string name="queue_source_fallback_label">Antrean</string>
-    <string name="queue_empty_label">Antrean kosong.</string>
-    <string name="queue_cd_reorder_song">Urutkan ulang lagu</string>
+    <string name="queue_up_next">Berikutnya</string>
+    <plurals name="queue_song_count">
+        <item quantity="other">%d lagu</item>
+    </plurals>
+    <string name="queue_cd_move_up">Pindahkan ke atas</string>
+    <string name="queue_cd_move_down">Pindahkan ke bawah</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">Opsi lainnya</string>
     <string name="queue_action_locate_current_song">Temukan lagu saat ini</string>
+    <string name="queue_action_select_songs">Pilih lagu</string>
+    <string name="queue_action_remove_selected">Hapus dari antrean</string>
+    <string name="queue_choose_hint">Ketuk lagu untuk memilihnya</string>
     <string name="queue_action_clear_queue">Bersihkan antrean</string>
     <string name="queue_dialog_clear_queue_title">Bersihkan antrean</string>
     <string name="queue_dialog_clear_queue_message">Apakah Anda yakin ingin menghapus semua lagu dari antrean kecuali yang sedang diputar?</string>
     <string name="queue_action_save_as_playlist">Simpan sebagai playlist</string>
     <string name="queue_save_playlist_named">Antrean %1$s</string>
     <string name="queue_save_playlist_current">Antrean saat ini</string>
-    <string name="queue_cd_dismiss_song">Tutup lagu</string>
     <string name="queue_song_removed">dihapus</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="other">%d lagu dihapus</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">Simpan sebagai playlist</string>
     <string name="queue_save_as_playlist_deselect_all">Batalkan pilihan semua</string>
     <string name="queue_save_as_playlist_name_label">Nama playlist</string>

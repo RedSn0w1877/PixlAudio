@@ -64,6 +64,6 @@ data class PlayerUiState(
     val currentStorageFilter: com.theveloper.pixelplay.data.model.StorageFilter = com.theveloper.pixelplay.data.model.StorageFilter.ALL,
     val hideLocalMedia: Boolean = false,
     val showQueueItemUndoBar: Boolean = false,
-    val lastRemovedQueueSong: Song? = null,
-    val lastRemovedQueueIndex: Int = -1
+    /** What Undo brings back, lowest place first. */
+    val removedQueueSongs: ImmutableList<RemovedQueueSong> = persistentListOf()
 )

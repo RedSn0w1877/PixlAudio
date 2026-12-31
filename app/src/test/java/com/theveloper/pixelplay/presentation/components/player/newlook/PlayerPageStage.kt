@@ -207,9 +207,19 @@ private fun song(id: String, title: String, artist: String, seconds: Long) = Son
 
 /** The covers of [Songs] and the colours the app would take from them. */
 internal class PlayerPageCovers {
-    private lateinit var schemes: Map<String, ColorSchemePair>
+    private lateinit var schemes: MutableMap<String, ColorSchemePair>
+    private val others = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 
-    fun schemes(song: Song): ColorSchemePair = schemes.getValue(song.id)
+    /** Those of [Songs] are there from the start, any other song's are made when it is asked for. */
+    fun schemes(song: Song): ColorSchemePair = schemes.getOrPut(song.id) { schemesOf(song.albumArtUriString!!, cover(song.id)) }
+
+    private fun schemesOf(uri: String, picture: Bitmap): ColorSchemePair {
+        val pixels = IntArray(COVER_TEXELS * COVER_TEXELS)
+        Bitmap.createScaledBitmap(picture, COVER_TEXELS, COVER_TEXELS, true).getPixels(pixels, 0, COVER_TEXELS, 0, 0, COVER_TEXELS, COVER_TEXELS)
+        val calm = generateColorSchemeFromSeed(extractSeedColor(picture))
+        val colors = CoverColorsCache.put(uri, pixels, COVER_TEXELS)
+        return calm.copy(vivid = colors.schemes(calm, AlbumArtPaletteStyle.TONAL_SPOT))
+    }
 
     /** Hands them to Coil and bakes their blurred copies, so a test never waits for either. */
     fun install() {
@@ -224,19 +234,14 @@ internal class PlayerPageCovers {
         }
         // Without a cover the player wears the app's own colours.
         val app = generateColorSchemeFromSeed(Color(0xFF6750A4))
-        schemes = Songs.filter { it.albumArtUriString == null }.associate { it.id to app } + covered.associate { song ->
-            val uri = song.albumArtUriString!!
-            val picture = covers.getValue(uri)
-            val pixels = IntArray(COVER_TEXELS * COVER_TEXELS)
-            Bitmap.createScaledBitmap(picture, COVER_TEXELS, COVER_TEXELS, true).getPixels(pixels, 0, COVER_TEXELS, 0, 0, COVER_TEXELS, COVER_TEXELS)
-            val calm = generateColorSchemeFromSeed(extractSeedColor(picture))
-            val colors = CoverColorsCache.put(uri, pixels, COVER_TEXELS)
-            song.id to calm.copy(vivid = colors.schemes(calm, AlbumArtPaletteStyle.TONAL_SPOT))
-        }
+        schemes = Songs.filter { it.albumArtUriString == null }.associateTo(HashMap()) { it.id to app }
+        for (song in covered) schemes[song.id] = schemesOf(song.albumArtUriString!!, covers.getValue(song.albumArtUriString!!))
         Coil.setImageLoader(
             ImageLoader.Builder(context).components {
                 add(coil.intercept.Interceptor { chain ->
-                    val picture = covers.getValue(chain.request.data.toString())
+                    val uri = chain.request.data.toString()
+                    // The queue's songs only need a picture, no colours.
+                    val picture = covers[uri] ?: others.getOrPut(uri) { cover(uri.substringAfterLast('/')) }
                     SuccessResult(BitmapDrawable(context.resources, picture), chain.request, DataSource.MEMORY_CACHE)
                 })
             }.build()
@@ -295,11 +300,20 @@ private fun painted(id: String): Bitmap {
             paint.color = 0xFFF0602A.toInt()
             canvas.drawCircle(s * 0.5f, s * 0.55f, s * 0.17f, paint)
         }
-        else -> {
+        "s5" -> {
             fill(0xFF050505, 0xFF050505)
             paint.shader = RadialGradient(s * 0.7f, s * 0.7f, s * 0.34f, 0xFF6E4B3C.toInt(), 0xFF050505.toInt(), Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, s, s, paint)
         }
+        else -> {
+            val hue = Math.floorMod(id.hashCode() * 37, 360).toFloat()
+            fill(hsv(hue, 0.55f, 0.75f), hsv(hue + 40f, 0.6f, 0.45f))
+            paint.color = hsv(hue + 180f, 0.3f, 0.95f).toInt()
+            canvas.drawCircle(s * 0.5f, s * 0.42f, s * 0.2f, paint)
+        }
     }
     return bitmap
 }
+
+private fun hsv(hue: Float, saturation: Float, value: Float): Long =
+    android.graphics.Color.HSVToColor(floatArrayOf(hue % 360f, saturation, value)).toLong() and 0xFFFFFFFF

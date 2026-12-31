@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "check", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M382 597.9L716.7 263.2Q730.4 249.5 748.8 249.5Q767.2 249.5 780.8 263.2Q794.5 276.8 794.5 295.6Q794.5 314.4 780.8 328.1L414.1 695.6Q400.4 709.3 382 709.3Q363.6 709.3 349.9 695.6L178.4 524.1Q164.7 510.4 165.1 491.6Q165.5 472.8 179.2 459.2Q192.8 445.5 211.6 445.5Q230.4 445.5 244.1 459.2Z" />
+</vector>
