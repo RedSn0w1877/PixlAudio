@@ -27,7 +27,6 @@ object CloudKeys {
     fun output(jobKey: String, slot: String, ext: String): String = "out/$jobKey/$slot.$ext"
     fun manifest(jobKey: String): String = "out/$jobKey/manifest.json"
     fun attempt(jobKey: String): String = "out/$jobKey/attempt.json"
-    fun lyrics(jobKey: String): String = "out/$jobKey/lyrics.json"
     /** The connection test's 1-byte object. */
     fun probe(id: String): String = "probe/$id"
 
@@ -94,15 +93,10 @@ object CloudLimits {
     /** Streamed songs are fetched a few at a time, at most 50 per batch (§7.3). */
     const val MAX_STREAMED_PER_BATCH = 50
     /**
-     * Songs the phone prepares (download, decode) and uploads at once in a full pass, priority jobs first: enough to
-     * keep the built-in endpoint's 3 GPUs ([CloudKeyChoice.BUILT_IN_PARALLEL_WORKERS]) busy.
+     * Songs the phone prepares (download, decode) and uploads at once in a full pass, priority jobs first: what it can do
+     * beside playing music, whatever the number of GPUs ([CloudKeyChoice.BUILT_IN_PARALLEL_WORKERS]).
      */
     const val PHONE_STEPS_AT_ONCE = 3
-    /** `PIXL_MAX_LYRICS_LINES` / `_CHARS`. */
-    const val MAX_LYRICS_LINES = 500
-    const val MAX_LYRICS_CHARS = 20_000
-    /** The schema's `maxLength` of one line's text. */
-    const val MAX_LYRICS_LINE_CHARS = 2_000
     /** Output AAC bitrate (decision 4: AAC 256k). */
     const val OUTPUT_KBPS = 256
     /** The worker's AAC encoder keeps the input's rate only up to 96 kHz; above that the job asks for FLAC. */
@@ -380,16 +374,6 @@ object CloudSelector {
             }
         }
         return CloudSelection(plans, skipped)
-    }
-
-    /**
-     * `synced: true` only when the lyrics' own timeline matches the audio: their reference duration within ±2 s of
-     * the audio's (a YouTube match with an intro or a radio edit would shift every line). No reference = trust them.
-     */
-    fun syncedHint(hasLineTimes: Boolean, lyricsReferenceDurationMs: Long?, audioDurationMs: Long): Boolean {
-        if (!hasLineTimes) return false
-        if (lyricsReferenceDurationMs == null || lyricsReferenceDurationMs <= 0 || audioDurationMs <= 0) return true
-        return abs(lyricsReferenceDurationMs - audioDurationMs) <= 2_000
     }
 
     /** `best` falls back to `standard` above 8 minutes. */

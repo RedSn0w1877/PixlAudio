@@ -74,7 +74,7 @@ class CloudLibrarySchemaTest {
     @Test fun `a Spatial audio job is the worker's own example, URL for URL`() {
         val golden = CloudFixtures.worker("job.input.spatial.json")
         val seconds = mutableListOf<Int>()
-        val request = CloudJobBuilder.request(uploaded(), "1.1.0 (431)", lyrics = null, lastInBatch = true,
+        val request = CloudJobBuilder.request(uploaded(), "1.1.0 (431)", lastInBatch = true,
             presign = presignFrom(golden, seconds))!!
         val ours = CloudFixtures.canonical(CloudJson.encodeToString(CloudJobInput.serializer(), request.input))
         assertEquals(asAndroid(CloudFixtures.canonical(golden)), ours)
@@ -85,7 +85,7 @@ class CloudLibrarySchemaTest {
 
     @Test fun `the run body carries the 1 800 000 ms execution timeout`() {
         val golden = CloudFixtures.worker("run.request.spatial.json")
-        val request = CloudJobBuilder.request(uploaded(), "1.1.0 (431)", lyrics = null, lastInBatch = true,
+        val request = CloudJobBuilder.request(uploaded(), "1.1.0 (431)", lastInBatch = true,
             presign = presignFrom(golden, mutableListOf()))!!
         assertEquals(CloudJobPolicy(259_200_000, 1_800_000), request.policy)
         val ours = CloudFixtures.canonical(CloudJson.encodeToString(CloudJobRequest.serializer(), request))
@@ -100,7 +100,7 @@ class CloudLibrarySchemaTest {
     @Test fun `library jobs have no output slot and no codec, Sing's jobs are unchanged`() {
         assertEquals(listOf("manifest"), CloudJobBuilder.outputSlots(listOf(CloudTask.SPATIAL)))
         val presign: CloudPresign = { method, key, _ -> "https://acct.r2.cloudflarestorage.com/pixl-cloud-studio/$key?X-Amz-Signature=$method" }
-        val input = CloudJobBuilder.request(uploaded(), "b", null, presign = presign)!!.input
+        val input = CloudJobBuilder.request(uploaded(), "b", presign = presign)!!.input
         assertNull(input.output?.codec)
         assertNull(input.output?.kbps)
         assertEquals(listOf("manifest"), input.output?.put?.keys?.toList())
@@ -110,11 +110,11 @@ class CloudLibrarySchemaTest {
         assertTrue(render.manifestPut.contains("lib/v1/$videoId/sp-studio.json?X-Amz-Signature=PUT"))
         assertTrue(render.manifestGet!!.contains("lib/v1/$videoId/sp-studio.json?X-Amz-Signature=GET"))
         // No itag known: the codec alone is sent; neither known: no source at all.
-        assertEquals(CloudLibrarySource(null, "opus"), CloudJobBuilder.request(uploaded(itag = null), "b", null, presign = presign)!!.input.library?.source)
-        assertNull(CloudJobBuilder.request(uploaded(itag = null, codec = null), "b", null, presign = presign)!!.input.library?.source)
+        assertEquals(CloudLibrarySource(null, "opus"), CloudJobBuilder.request(uploaded(itag = null), "b", presign = presign)!!.input.library?.source)
+        assertNull(CloudJobBuilder.request(uploaded(itag = null, codec = null), "b", presign = presign)!!.input.library?.source)
         // A Sing job still asks for AAC at 256 kbps and the 900 s timeout.
         val sing = uploaded().copy(tasks = listOf(CloudTask.INSTRUMENTAL), library = null, outputCodec = CloudOutputCodec.AAC)
-        val singRequest = CloudJobBuilder.request(sing, "b", null, presign = presign)!!
+        val singRequest = CloudJobBuilder.request(sing, "b", presign = presign)!!
         assertEquals("aac", singRequest.input.output?.codec)
         assertEquals(256, singRequest.input.output?.kbps)
         assertNull(singRequest.input.library)
@@ -123,18 +123,18 @@ class CloudLibrarySchemaTest {
 
     @Test fun `a library job the worker would refuse is never built`() {
         val presign: CloudPresign = { method, key, _ -> "https://x/$key?$method" }
-        assertNull(CloudJobBuilder.request(uploaded().copy(library = null), "b", null, presign = presign))
-        assertNull(CloudJobBuilder.request(uploaded(profiles = emptyList()), "b", null, presign = presign))
-        assertNull(CloudJobBuilder.request(uploaded(profiles = listOf("studio", "studio")), "b", null, presign = presign))
-        assertNull(CloudJobBuilder.request(uploaded(profiles = listOf("atmos")), "b", null, presign = presign))
+        assertNull(CloudJobBuilder.request(uploaded().copy(library = null), "b", presign = presign))
+        assertNull(CloudJobBuilder.request(uploaded(profiles = emptyList()), "b", presign = presign))
+        assertNull(CloudJobBuilder.request(uploaded(profiles = listOf("studio", "studio")), "b", presign = presign))
+        assertNull(CloudJobBuilder.request(uploaded(profiles = listOf("atmos")), "b", presign = presign))
         val badVideo = uploaded().let { it.copy(library = it.library!!.copy(videoId = "spotify:track:1")) }
-        assertNull(CloudJobBuilder.request(badVideo, "b", null, presign = presign))
+        assertNull(CloudJobBuilder.request(badVideo, "b", presign = presign))
         // All six profiles at once is the most a job takes.
         val six = CloudJobBuilder.request(uploaded(profiles = listOf("studio", "wide", "intimate", "hall", "surround", "night")),
-            "b", null, presign = presign)!!
+            "b", presign = presign)!!
         assertEquals(6, six.input.library!!.renders.size)
-        assertNull(CloudJobBuilder.request(uploaded().copy(library = null), "b", null) { _, _, _ -> null })
-        assertNull(CloudJobBuilder.request(uploaded(), "b", null) { method, key, _ -> if (key.startsWith("lib/")) null else "https://x/$key?$method" })
+        assertNull(CloudJobBuilder.request(uploaded().copy(library = null), "b") { _, _, _ -> null })
+        assertNull(CloudJobBuilder.request(uploaded(), "b") { method, key, _ -> if (key.startsWith("lib/")) null else "https://x/$key?$method" })
     }
 
     @Test fun `the worker's results decode, round-trip and name the renders`() {

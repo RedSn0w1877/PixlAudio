@@ -162,7 +162,7 @@ data class CloudPassOutcome(
  *   (prepare → upload → submit → watch → collect), a periodic worker watches every 15 minutes while jobs are in
  *   flight, and while the app is on screen a light pass (submit → watch → collect) runs every 15 s, so results
  *   come back right away. Passes never overlap ([passLock]). Inside a full pass up to
- *   [CloudLimits.PHONE_STEPS_AT_ONCE] songs are prepared and uploaded at once, so the endpoint's workers (3 with the
+ *   [CloudLimits.PHONE_STEPS_AT_ONCE] songs are prepared and uploaded at once, so the endpoint's workers (5 with the
  *   built-in keys) start while the phone keeps uploading.
  * - The job list is read before anything is saved, and every change is saved at once (a RunPod job id is on disk
  *   before the next `/run`), so a process the system killed and restarted never loses its queue.
@@ -629,7 +629,7 @@ class CloudStudioEngine(private val deps: CloudStudioDependencies) {
             jobKey = CloudKeys.jobKey(deps.newJobKey()), songId = song.id, title = song.title, artist = song.artist,
             // The clip's own length, so its estimate before it is prepared is a clip's, not the whole song's.
             songDurationMs = range.lengthMs, batchId = deps.newJobKey(), isStreamed = isStreamed,
-            tasks = listOf(CloudTask.INSTRUMENTAL), lyricsMode = null, quality = CloudSeparationQuality.STANDARD,
+            tasks = listOf(CloudTask.INSTRUMENTAL), quality = CloudSeparationQuality.STANDARD,
             // FLAC back: sample-exact, so it lines up with the song from its first sample (no AAC priming to place).
             outputCodec = CloudOutputCodec.FLAC,
             createdAtMs = time, origin = CloudJobOrigin.SING, priorityAtMs = time,
@@ -1314,20 +1314,18 @@ class CloudStudioEngine(private val deps: CloudStudioDependencies) {
      * Preparing and downloading only happen inside a pass, and passes never overlap, so a job left in either state
      * was interrupted (the worker was stopped, the process was killed): it starts that step again.
      *
-     * The cloud no longer times lyrics (2026-10-23): a job RunPod doesn't have yet loses the lyrics task and goes out
-     * for its instrumental only, and one that only wanted lyrics has nothing left to do and leaves the list. A job
-     * already at RunPod with the lyrics task is left alone: its instrumental is imported, its lyrics file never read.
+     * A job of an earlier version whose only task no longer exists ([KnownTasksSerializer]) has nothing left to do and
+     * leaves the list.
      */
     private suspend fun settleInterruptedWork(clients: Clients) {
         val time = now
         val settled = mutateJobs { list ->
             list.map { record ->
-                val next = when (record.state) {
+                when (record.state) {
                     CloudJobState.PREPARING -> record.on(CloudJobEvent.REQUEUE, time)
                     CloudJobState.DOWNLOADING -> record.on(CloudJobEvent.RESULTS_READY, time)
                     else -> record
                 }
-                if (next.state.isBeforeSubmit) next.withoutLyrics() else next
             }
         }
         val nothingLeft = settled.filter { it.state.isBeforeSubmit && it.tasks.isEmpty() }
@@ -1698,9 +1696,7 @@ class CloudStudioEngine(private val deps: CloudStudioDependencies) {
                     if (!CloudBudget.allowsAuto(estimate, settings.effectiveAutoBudgetMicroUsd, autoCommitted, capRemaining)) continue
                 }
             }
-            // The instrumental only: a job stored with the lyrics task before the cloud stopped timing lyrics doesn't ask
-            // for them (the pass's settling drops the task; this keeps the request right whatever the record says).
-            val request = CloudJobBuilder.request(record.withoutLyrics(), deps.build, lyrics = null) { method, key, seconds ->
+            val request = CloudJobBuilder.request(record, deps.build) { method, key, seconds ->
                 clients.objects.presignedUrl(method, key, seconds)
             }
             if (request == null) {
@@ -2018,8 +2014,7 @@ class CloudStudioEngine(private val deps: CloudStudioDependencies) {
     }
 
     /**
-     * The instrumental download, checked and moved into the instrumental store. A lyrics file from a job sent before the
-     * cloud stopped timing lyrics (2026-10-23) is never fetched; it is deleted with the job's other objects.
+     * The instrumental download, checked and moved into the instrumental store.
      */
     private suspend fun collect(jobKey: String, clients: Clients, transfersAllowed: Boolean) {
         val record = job(jobKey)?.takeIf { it.state == CloudJobState.RESULTS_READY } ?: return
@@ -2319,9 +2314,9 @@ class CloudStudioEngine(private val deps: CloudStudioDependencies) {
         val keys = CloudJobBuilder.objectKeys(record)
         if (record.outputCodec == CloudOutputCodec.AAC && !record.flacRedone) {
             update(jobKey) { r ->
-                r.withoutLyrics().copy(
+                r.copy(
                     flacRedone = true, outputCodec = CloudOutputCodec.FLAC,
-                    outputs = null, lyricsKey = null, lyricsFile = null,
+                    outputs = null,
                     warnings = r.warnings + "The AAC instrumental didn't line up with the song; asking for FLAC instead.",
                 ).on(CloudJobEvent.REQUEUE, now)
             }

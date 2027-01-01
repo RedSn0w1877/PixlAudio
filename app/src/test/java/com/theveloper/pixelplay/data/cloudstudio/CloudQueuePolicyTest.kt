@@ -18,7 +18,7 @@ class CloudQueuePolicyTest {
         pending: Boolean = false,
     ) = CloudSongFacts(id, durationMs, instrumental, audio, streamed, pending)
 
-    private fun record(state: CloudJobState = CloudJobState.QUEUED, tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS)) =
+    private fun record(state: CloudJobState = CloudJobState.QUEUED, tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL)) =
         CloudJobRecord(jobKey = CloudFixtures.JOB_KEY, songId = "s1", tasks = tasks, state = state, createdAtMs = 0)
 
     @Test fun `the happy path through the state machine`() {
@@ -105,11 +105,7 @@ class CloudQueuePolicyTest {
         assertEquals(260, selection.plans.size + selection.skipped.size)
     }
 
-    @Test fun `synced hint, quality and the batch gate`() {
-        assertTrue(CloudSelector.syncedHint(true, null, 200_000))
-        assertTrue(CloudSelector.syncedHint(true, 201_500, 200_000))
-        assertFalse(CloudSelector.syncedHint(true, 203_000, 200_000))
-        assertFalse(CloudSelector.syncedHint(false, null, 200_000))
+    @Test fun `quality and the batch gate`() {
         assertEquals(CloudSeparationQuality.STANDARD, CloudSelector.quality(CloudSeparationQuality.BEST, 480_001))
         assertEquals(CloudSeparationQuality.BEST, CloudSelector.quality(CloudSeparationQuality.BEST, 480_000))
         // One worker (own keys): the first upload opens the gate, as all of them or two minutes would.
@@ -119,22 +115,22 @@ class CloudQueuePolicyTest {
         assertTrue(CloudBatchGate.shouldSubmit(1, 1, 1_000, 121_000, 0), "no worker count reads as one")
     }
 
-    @Test fun `with three workers the gate opens at three uploads, all of them, or two minutes`() {
+    @Test fun `with five workers the gate opens at five uploads, all of them, or two minutes`() {
         val n = CloudKeyChoice.BUILT_IN_PARALLEL_WORKERS
-        assertEquals(3, n)
+        assertEquals(5, n)
         assertFalse(CloudBatchGate.shouldSubmit(uploadsPending = 0, uploadsDone = 0, firstUploadDoneAtMs = null, nowMs = 0, parallelWorkers = n))
         assertFalse(CloudBatchGate.shouldSubmit(5, 1, 1_000, 100_000, n), "one of six, under two minutes")
-        assertFalse(CloudBatchGate.shouldSubmit(4, 2, 1_000, 100_000, n), "two of six")
-        assertTrue(CloudBatchGate.shouldSubmit(3, 3, 1_000, 1_000, n), "three: the GPUs start while the rest upload")
-        // Once open it stays open: songs already sent count as uploads done, so the fourth goes out on its own.
-        assertTrue(CloudBatchGate.shouldSubmit(2, 4, 50_000, 50_000, n))
-        // A batch smaller than three goes when all of it is up; a slow one after two minutes.
+        assertFalse(CloudBatchGate.shouldSubmit(2, 4, 1_000, 100_000, n), "four of six")
+        assertTrue(CloudBatchGate.shouldSubmit(1, 5, 1_000, 1_000, n), "five: the GPUs start while the rest upload")
+        // Once open it stays open: songs already sent count as uploads done, so the sixth goes out on its own.
+        assertTrue(CloudBatchGate.shouldSubmit(2, 6, 50_000, 50_000, n))
+        // A batch smaller than five goes when all of it is up; a slow one after two minutes.
         assertTrue(CloudBatchGate.shouldSubmit(0, 2, 1_000, 1_000, n))
         assertTrue(CloudBatchGate.shouldSubmit(4, 2, 1_000, 121_000, n))
-        // How many run at once follows the keys: three on PixlAudio's endpoint, one on the person's own.
-        assertEquals(3, CloudKeyChoice.parallelWorkers(CloudKeySource.BUILT_IN))
+        // How many run at once follows the keys: five on PixlAudio's endpoint, one on the person's own.
+        assertEquals(5, CloudKeyChoice.parallelWorkers(CloudKeySource.BUILT_IN))
         assertEquals(1, CloudKeyChoice.parallelWorkers(CloudKeySource.OWN))
-        assertEquals(3, CloudSettingsSnapshot(builtInAvailable = true).parallelWorkers)
+        assertEquals(5, CloudSettingsSnapshot(builtInAvailable = true).parallelWorkers)
         assertEquals(1, CloudSettingsSnapshot(builtInAvailable = true, useOwnKeys = true).parallelWorkers)
     }
 
@@ -146,9 +142,6 @@ class CloudQueuePolicyTest {
         assertEquals(15L, CloudCost.COLD_START_SECONDS)
         assertEquals(33L, CloudCost.estimatedSeconds(plan, CloudSeparationQuality.STANDARD))
         assertEquals(45L, CloudCost.estimatedSeconds(plan, CloudSeparationQuality.BEST))
-        // A job stored with the lyrics task costs the same: nothing is added for lyrics any more.
-        assertEquals(33L, CloudCost.estimatedSeconds(plan.copy(tasks = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS)),
-            CloudSeparationQuality.STANDARD))
         assertEquals(9L, CloudCost.estimatedSeconds(plan.copy(durationMs = 10_000), CloudSeparationQuality.STANDARD))
         assertEquals((15L + 33) * 192, CloudCost.estimateMicroUsd(listOf(plan), CloudSeparationQuality.STANDARD, 192, 1))
         assertEquals(0L, CloudCost.estimateMicroUsd(emptyList(), CloudSeparationQuality.STANDARD, 192, 3))
@@ -239,8 +232,7 @@ class CloudQueuePolicyTest {
     @Test fun `taking a result records cost once and keeps duplicates free`() {
         val ok = CloudJson.decodeFromString(CloudJobResult.serializer(), CloudFixtures.worker("job.result.ok.json"))
         val taken = record(CloudJobState.RUNNING).takingResult(ok, 192, 100)
-        assertEquals(CloudFixtures.JOB_KEY + "/lyrics.json", taken.lyricsKey!!.removePrefix("out/"))
-        assertEquals(listOf("lyrics: 1 line fell back to line timing"), taken.warnings)
+        assertTrue(taken.warnings.isEmpty())
         assertEquals("NVIDIA L4", taken.gpu)
         val cost = taken.costMicroUsd!!
         assertTrue(cost > 0)
@@ -248,22 +240,7 @@ class CloudQueuePolicyTest {
         assertEquals(cost, duplicate.costMicroUsd)
         assertTrue(duplicate.warnings.isEmpty())
         assertFalse(taken.isFullyImported)
-        // A job sent with the lyrics task before the cloud stopped timing lyrics is done once its instrumental is in:
-        // the lyrics file is never fetched, so nothing waits for it.
         assertTrue(taken.copy(importedInstrumental = true).isFullyImported)
-        assertTrue(taken.copy(importedInstrumental = true, lyricsKey = null).isFullyImported)
-    }
-
-    @Test fun `a job not yet at RunPod drops the lyrics task`() {
-        val both = record(CloudJobState.UPLOADED).copy(lyricsMode = CloudLyricsMode.ALIGN)
-        val instrumentalOnly = both.withoutLyrics()
-        assertEquals(listOf(CloudTask.INSTRUMENTAL), instrumentalOnly.tasks)
-        assertNull(instrumentalOnly.lyricsMode)
-        assertEquals(instrumentalOnly, instrumentalOnly.withoutLyrics(), "nothing more to drop")
-        // A job that only wanted lyrics is left with nothing to do.
-        assertTrue(record(tasks = listOf(CloudTask.LYRICS)).withoutLyrics().tasks.isEmpty())
-        val plain = record(tasks = listOf(CloudTask.INSTRUMENTAL))
-        assertTrue(plain === plain.withoutLyrics(), "an instrumental-only job is returned as it is")
     }
 
     @Test fun `job keys and content types`() {
@@ -599,7 +576,7 @@ class CloudQueuePolicyTest {
         val doneLastMonth = done.copy(completedAtMs = month - 1, costMicroUsd = 7_000)
         val manual = record(CloudJobState.IMPORTED).copy(completedAtMs = month + 10, costMicroUsd = 9_000)
         val running = record(CloudJobState.RUNNING).copy(
-            origin = CloudJobOrigin.AUTO, submittedAtMs = month + 20, durationMs = 240_000, lyricsMode = CloudLyricsMode.ALIGN,
+            origin = CloudJobOrigin.AUTO, submittedAtMs = month + 20, durationMs = 240_000,
         )
         val records = listOf(done, doneLastMonth, manual, running)
         // Automatic jobs only: this month's recorded cost, what RunPod holds now, and what removed ones spent.

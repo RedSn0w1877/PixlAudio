@@ -3,7 +3,7 @@ package com.theveloper.pixelplay.data.cloudstudio
 import kotlin.coroutines.cancellation.CancellationException
 
 // Small-object access to the Cloud Studio bucket through short-lived presigned URLs (design §2.5, §7.2, §7.5), ported
-// from the iOS app's `CloudObjectStore.swift`: HEAD and GET of manifests, the KB-sized lyrics.json, the connection
+// from the iOS app's `CloudObjectStore.swift`: HEAD and GET of manifests, the connection
 // probe, DELETE after import, and ListObjectsV2 of `out/`. The big transfers (the song upload, the instrumental
 // download) go through [CloudTransfers] with a presigned URL from [CloudObjectStoring.presignedUrl].
 

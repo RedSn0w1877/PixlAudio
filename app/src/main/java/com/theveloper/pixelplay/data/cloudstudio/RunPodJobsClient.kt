@@ -55,8 +55,6 @@ data class CloudProgress(val stage: String, val percent: Int?) {
             "stems4", "stems" -> "Splitting stems"
             "stems6" -> "Splitting six stems"
             "render" -> "Rendering Spatial audio"
-            "lyrics", "align" -> "Timing the lyrics"
-            "transcribe" -> "Writing the lyrics"
             "encode" -> "Encoding"
             "upload" -> "Uploading results"
             "guard" -> "Starting"

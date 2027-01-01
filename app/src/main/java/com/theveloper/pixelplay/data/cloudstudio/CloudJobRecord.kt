@@ -1,7 +1,13 @@
 package com.theveloper.pixelplay.data.cloudstudio
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * What started a job: the person's own batch, the Sing button, Smart auto-prepare, or the Spatial audio library (a song
@@ -56,6 +62,17 @@ data class CloudLibraryJob(
 }
 
 /**
+ * A stored job's tasks, without the names this version doesn't have. The job list is one file, so a single unknown name
+ * would make all of it unreadable: a job from before 2026-10-23 may still name `lyrics`, which the cloud no longer makes.
+ */
+internal object KnownTasksSerializer : KSerializer<List<CloudTask>> {
+    private val names = ListSerializer(String.serializer())
+    override val descriptor: SerialDescriptor = names.descriptor
+    override fun serialize(encoder: Encoder, value: List<CloudTask>) = names.serialize(encoder, value.map { it.wire })
+    override fun deserialize(decoder: Decoder): List<CloudTask> = names.deserialize(decoder).mapNotNull(CloudTask::fromWire)
+}
+
+/**
  * One Cloud Studio job as the phone remembers it (design §7.1 `CloudJobRecord`): identity, request, state, retries,
  * telemetry and results. A plain serializable value, so the state rules are unit-tested and [CloudJobStore] keeps the
  * list as one JSON file (no Room table: the main database stays untouched and needs no migration).
@@ -79,12 +96,10 @@ data class CloudJobRecord(
     val isStreamed: Boolean = false,
 
     // Request
+    @Serializable(with = KnownTasksSerializer::class)
     val tasks: List<CloudTask> = emptyList(),
-    val lyricsMode: CloudLyricsMode? = null,
-    val language: String? = null,
     val quality: CloudSeparationQuality = CloudSeparationQuality.STANDARD,
     val outputCodec: CloudOutputCodec = CloudOutputCodec.AAC,
-    val replaceUserSynced: Boolean = false,
 
     // Lane (who started it, who goes first, who stepped aside; optional, so an older file still decodes)
     val origin: CloudJobOrigin = CloudJobOrigin.MANUAL,
@@ -146,12 +161,7 @@ data class CloudJobRecord(
     // Results
     val resultStatus: String? = null,
     val outputs: Map<String, CloudOutputFile>? = null,
-    val lyricsKey: String? = null,
-    /** The manifest's `lyrics` entry (size and SHA-256 of `lyrics.json`, its mode and counts). */
-    val lyricsFile: CloudLyricsSummary? = null,
-    val lyricsTranscribed: Boolean = false,
     val importedInstrumental: Boolean = false,
-    val importedLyrics: Boolean = false,
 
     // Timestamps (Unix ms)
     val createdAtMs: Long = 0,
@@ -279,9 +289,6 @@ data class CloudJobRecord(
             resultStatus = result.status,
             outputs = result.outputs,
             library = library?.copy(renders = result.library?.renders, stemMode = result.library?.stemMode),
-            lyricsKey = result.lyrics?.key,
-            lyricsFile = result.lyrics,
-            lyricsTranscribed = result.lyrics?.mode == "transcribed",
             warnings = result.warnings.orEmpty().filter { it != "duplicate" },
             timings = result.timings,
             gpu = result.worker?.gpu,
@@ -298,13 +305,6 @@ data class CloudJobRecord(
     val plan: CloudSongPlan
         get() = CloudSongPlan(songId, tasks, isStreamed, durationMs ?: songDurationMs ?: CloudCost.REFERENCE_SONG_MS)
 
-    /**
-     * The job without the lyrics task (2026-10-23: the cloud no longer times lyrics). A job RunPod doesn't have yet goes
-     * out with its instrumental only; one that only wanted lyrics is left with no task at all.
-     */
-    fun withoutLyrics(): CloudJobRecord =
-        if (CloudTask.LYRICS in tasks || lyricsMode != null) copy(tasks = tasks - CloudTask.LYRICS, lyricsMode = null) else this
-
     /** RunPod holds this job now and hasn't finished the run (a redo after an earlier result counts again). */
     val isRunningAtRunPod: Boolean
         get() {
@@ -315,8 +315,7 @@ data class CloudJobRecord(
 
     /**
      * Every result this job is waiting for has been imported: its instrumental, and a library job's delivered renders
-     * (once its result named them). A lyrics file from a job sent before the cloud stopped timing lyrics is never
-     * fetched, so it holds nothing up.
+     * (once its result named them).
      */
     val isFullyImported: Boolean
         get() {

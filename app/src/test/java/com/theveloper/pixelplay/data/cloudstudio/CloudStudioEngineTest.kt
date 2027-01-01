@@ -82,15 +82,12 @@ class CloudStudioEngineTest {
     @Test fun `a local song goes from Send to an imported instrumental`() = runBlocking {
         val engine = engine()
         val record = sendOne(engine)
-        // The cloud makes the instrumental only: no lyrics task, whatever lyrics the song has.
         assertEquals(listOf(CloudTask.INSTRUMENTAL), record.tasks)
-        assertNull(record.lyricsMode)
         assertTrue(scheduler.passRequests > 0)
         engine.workerPass(now + PASS_MS)
         val done = engine.job(record.jobKey)!!
         assertEquals(CloudJobState.IMPORTED, done.state, "last error: ${done.lastError}")
         assertTrue(done.importedInstrumental)
-        assertFalse(done.importedLyrics)
         assertEquals(false, preparer.forceDecodes.single())
         // The /run body: FLAC input from the preparer, URLs signed for the worker, the instrumental and nothing else.
         val input = runpod.runs.single().input
@@ -98,7 +95,6 @@ class CloudStudioEngineTest {
         assertEquals(preparer.sha, input.audio?.sha256)
         assertEquals(CloudSchema.CLIENT_APP, input.client?.app)
         assertEquals(listOf("instrumental"), input.tasks)
-        assertNull(input.lyrics)
         assertEquals(listOf("instrumental", "manifest"), input.output?.put?.keys?.toList())
         assertTrue(done.costMicroUsd!! > 0)
         // The result went into the instrumental store, and every object of the job left the bucket.
@@ -225,27 +221,29 @@ class CloudStudioEngineTest {
         assertEquals(CloudJobState.UPLOADED, engine.job(keys[2])!!.state)
     }
 
-    // ─── Three workers at once (the built-in endpoint) ──────────────────────────────────────
+    // ─── Five workers at once (the built-in endpoint) ──────────────────────────────────────
 
-    /** PixlAudio's built-in keys: the endpoint runs three jobs at once. */
+    /** PixlAudio's built-in keys: the endpoint runs five jobs at once. */
     private fun useBuiltInKeys() {
         builtIn = FixedBuiltIn(builtInConfig)
         settings.snapshot = CloudSettingsSnapshot(enabled = true, builtInAvailable = true, useOwnKeys = false)
-        assertEquals(3, settings.snapshot.parallelWorkers)
+        assertEquals(5, settings.snapshot.parallelWorkers)
     }
 
-    @Test fun `with three workers each of the last three jobs asks its worker to stop, and a smaller burst marks every job`() = runBlocking {
+    private val sixSongs = listOf("a", "b", "c", "d", "e", "f").map { CloudSong(it, "Song $it", "Artist", "Album", 240_000, false, true) }
+
+    @Test fun `with five workers each of the last five jobs asks its worker to stop, and a smaller burst marks every job`() = runBlocking {
         useBuiltInKeys()
-        host = FakeHost(threeSongs)
+        host = FakeHost(sixSongs)
         runpod.finishImmediately = false
         val engine = engine()
-        assertEquals(3, engine.send(engine.preview(threeSongs, "Three")))
+        assertEquals(5, engine.send(engine.preview(sixSongs.take(5), "Five")))
         engine.workerPass(now + PASS_MS)
-        // The three went out together once all were up; each lands on its own worker, which stops after it.
+        // The five went out together once all were up; each lands on its own worker, which stops after it.
         assertEquals(engine.state.value.jobs.map { it.jobKey }, runpod.runs.map { it.input.jobKey })
-        assertEquals(listOf(true, true, true), runpod.runs.map { it.input.isLastInBatch })
+        assertEquals(listOf(true, true, true, true, true), runpod.runs.map { it.input.isLastInBatch })
 
-        // Two songs: fewer than three workers, so both are the last.
+        // Two songs: fewer than five workers, so both are the last.
         store.saved = emptyList()
         runpod.runs.clear()
         host = FakeHost(fourSongs)
@@ -255,24 +253,24 @@ class CloudStudioEngineTest {
         assertEquals(listOf(true, true), runpod.runs.map { it.input.isLastInBatch })
     }
 
-    @Test fun `with three workers the batch goes out once three songs are up, while the rest still upload`() = runBlocking {
+    @Test fun `with five workers the batch goes out once five songs are up, while the rest still upload`() = runBlocking {
         useBuiltInKeys()
-        host = FakeHost(fourSongs)
+        host = FakeHost(sixSongs)
         runpod.finishImmediately = false
         val engine = engine()
-        assertEquals(4, engine.send(engine.preview(fourSongs, "Four")))
+        assertEquals(6, engine.send(engine.preview(sixSongs, "Six")))
         val keys = engine.state.value.jobs.map { it.jobKey }
-        // The third and fourth uploads fail this time: two of four are up, and the gate waits (two minutes at most).
-        bucket.failingKeys += keys.drop(2)
+        // The fifth and sixth uploads fail this time: four of six are up, and the gate waits (two minutes at most).
+        bucket.failingKeys += keys.drop(4)
         engine.workerPass(now + PASS_MS)
-        assertTrue(runpod.runs.isEmpty(), "two uploads are not enough for three workers")
-        // A minute later both upload again: the third opens the gate while the fourth is still on its way, so none of
-        // the first three stops a worker; the fourth, the last of the batch, does.
+        assertTrue(runpod.runs.isEmpty(), "four uploads are not enough for five workers")
+        // A minute later both upload again: the fifth opens the gate while the sixth is still on its way, so none of
+        // the first five stops a worker; the sixth, the last of the batch, does.
         bucket.failingKeys.clear()
-        now = engine.job(keys[2])!!.nextAttemptAtMs!! + 1
+        now = engine.job(keys[4])!!.nextAttemptAtMs!! + 1
         engine.workerPass(now + PASS_MS)
         assertEquals(keys, runpod.runs.map { it.input.jobKey })
-        assertEquals(listOf(false, false, false, true), runpod.runs.map { it.input.isLastInBatch })
+        assertEquals(listOf(false, false, false, false, false, true), runpod.runs.map { it.input.isLastInBatch })
     }
 
     @Test fun `the phone prepares and uploads up to three songs at once, a Sing first`() = runBlocking {
@@ -509,42 +507,19 @@ class CloudStudioEngineTest {
         assertEquals("Cloud: 1 waiting", run { sendOne(engine, streamedSong); engine.summaryLine() })
     }
 
-    @Test fun `jobs stored with the lyrics task go out for the instrumental only, and one already at RunPod still finishes`() = runBlocking {
+    @Test fun `a stored job with nothing left to ask for leaves the list, the others go on`() = runBlocking {
         host = FakeHost(fourSongs)
-        runpod.finishImmediately = false
-        val (atRunPod, queued, lyricsOnly) = listOf(keys.removeFirst(), keys.removeFirst(), keys.removeFirst())
-        // Stored by an earlier build, when the cloud still timed lyrics (storedJob asks for both).
-        val sent = storedJob(atRunPod, fourSongs[0], CloudJobState.SUBMITTED, runpodId = "rp-old", submittedAt = now)
+        val (kept, empty) = listOf(keys.removeFirst(), keys.removeFirst())
         store.saved = listOf(
-            sent,
-            storedJob(queued, fourSongs[1], CloudJobState.QUEUED),
-            storedJob(lyricsOnly, fourSongs[2], CloudJobState.UPLOADED).copy(tasks = listOf(CloudTask.LYRICS)),
+            storedJob(kept, fourSongs[0], CloudJobState.QUEUED),
+            // What KnownTasksSerializer leaves of a job that only wanted lyrics.
+            storedJob(empty, fourSongs[1], CloudJobState.UPLOADED).copy(tasks = emptyList()),
         )
-        // The job at RunPod went out with lyrics: its worker writes a lyrics file next to the instrumental.
-        val lyricsRequest = CloudJobBuilder.lyricsRequest(CloudLyricsMode.ALIGN,
-            listOf(CloudLyricsInputLine(1_000, 2_000, "first line")), true, null, null, 240_000)
-        runpod.complete(CloudJobBuilder.request(sent, "test (1)", lyricsRequest) { method, key, seconds ->
-            bucket.presignedUrl(method, key, seconds)
-        }!!)
-        assertTrue(bucket.objects.containsKey(CloudKeys.lyrics(atRunPod)))
         val engine = engine()
         engine.workerPass(now + PASS_MS)
-        // Its instrumental is imported and the job finishes; the lyrics file is never read, and leaves with the rest.
-        val done = engine.job(atRunPod)!!
-        assertEquals(CloudJobState.IMPORTED, done.state, "last error: ${done.lastError}")
-        assertFalse(done.importedLyrics)
-        assertEquals(listOf(fourSongs[0].id), host.instrumentalNotes)
-        assertFalse(bucket.objects.keys.any { atRunPod in it }, "left behind: ${bucket.objects.keys}")
-        // The queued one asks for its instrumental only.
-        val job = engine.job(queued)!!
-        assertEquals(listOf(CloudTask.INSTRUMENTAL), job.tasks)
-        assertNull(job.lyricsMode)
-        val run = runpod.runs.single()
-        assertEquals(queued, run.input.jobKey)
-        assertEquals(listOf("instrumental"), run.input.tasks)
-        assertNull(run.input.lyrics)
-        // The one that only wanted lyrics has nothing left to do: it leaves the list.
-        assertNull(engine.job(lyricsOnly))
+        assertNull(engine.job(empty))
+        assertFalse(bucket.objects.keys.any { empty in it }, "left behind: ${bucket.objects.keys}")
+        assertEquals(kept, runpod.runs.single().input.jobKey)
     }
 
     // ─── Built-in keys ──────────────────────────────────────────────────────────────────────
@@ -1002,7 +977,7 @@ class CloudStudioEngineTest {
         batch: String = key, runpodId: String? = null, submittedAt: Long? = null, priority: Boolean = false,
     ) = CloudJobRecord(
         jobKey = key, songId = song.id, title = song.title, artist = song.artist, songDurationMs = song.durationMs,
-        batchId = batch, tasks = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS), lyricsMode = CloudLyricsMode.ALIGN,
+        batchId = batch, tasks = listOf(CloudTask.INSTRUMENTAL),
         origin = origin, priorityAtMs = now.takeIf { priority }, state = state, runpodJobId = runpodId,
         inputExt = "flac", sha256 = preparer.sha, bytes = 1_000, durationMs = song.durationMs,
         decodedFrames = preparer.frames, sampleRate = 44_100, createdAtMs = now - 10_000,
@@ -1027,7 +1002,7 @@ class CloudStudioEngineTest {
         assertTrue(events.none { it.startsWith("DELETE") && (b in it || c in it) }, "events: $events")
     }
 
-    @Test fun `with three workers the Sing and the jobs that stepped aside for it are the last three, one stop each`() = runBlocking {
+    @Test fun `with five workers the Sing and the jobs that stepped aside for it are the last ones, one stop each`() = runBlocking {
         useBuiltInKeys()
         host = FakeHost(fourSongs)
         val (p, b, c) = listOf(keys.removeFirst(), keys.removeFirst(), keys.removeFirst())
@@ -1037,7 +1012,7 @@ class CloudStudioEngineTest {
         )
         runpod.finishImmediately = false
         engine().workerPass(now + PASS_MS)
-        // Still one burst behind the Sing; with three workers each of the three stops the worker it lands on.
+        // Still one burst behind the Sing; fewer than the five workers, so each of the three stops the worker it lands on.
         assertEquals(listOf(p, b, c), runpod.runs.map { it.input.jobKey })
         assertEquals(listOf(true, true, true), runpod.runs.map { it.input.isLastInBatch })
     }
@@ -1248,7 +1223,6 @@ class CloudStudioEngineTest {
         assertEquals(57_000L to 120_000L, clip.clipStartMs to clip.clipEndMs)
         assertEquals(started.jobKey, clip.clipOfJobKey)
         assertEquals(listOf(CloudTask.INSTRUMENTAL), clip.tasks)
-        assertNull(clip.lyricsMode)
         assertEquals(CloudSeparationQuality.STANDARD, clip.quality)
         assertEquals(CloudOutputCodec.FLAC, clip.outputCodec)
         assertEquals(CloudJobOrigin.SING, clip.origin)
@@ -1533,21 +1507,9 @@ class CloudStudioEngineTest {
             val outputs = mapOf("instrumental" to CloudOutputFile(instrumentalKey, audio.size.toLong(),
                 CloudDigest.sha256Hex(audio), input.output!!.codec, null, 44_100,
                 (preparer.framesByJob[key] ?: preparer.frames) + samplesOffset))
-            var lyricsSummary: CloudLyricsSummary? = null
-            if (input.lyrics != null) {
-                val doc = CloudLyricsDocument(mode = "aligned", lines = listOf(
-                    CloudLyricsLine(0, 1_000, 2_000, "first line", "word",
-                        listOf(CloudLyricsWord(1_000, 1_400, "first", null, 0, 5), CloudLyricsWord(1_500, 1_900, "line", null, 6, 10))),
-                    CloudLyricsLine(1, 2_000, 3_000, "second line", "line", emptyList()),
-                ))
-                val bytes = CloudJson.encodeToString(doc).toByteArray()
-                bucket.objects[CloudKeys.lyrics(key)] = bytes
-                lyricsSummary = CloudLyricsSummary(CloudKeys.lyrics(key), bytes.size.toLong(), CloudDigest.sha256Hex(bytes),
-                    "aligned", null, 2, 1, 2)
-            }
             val manifest = CloudJobResult(jobKey = key, status = "ok", warnings = emptyList(),
                 worker = CloudWorkerInfo(gpu = "NVIDIA L4"), input = CloudInputInfo(sha256 = input.audio!!.sha256),
-                outputs = outputs, lyrics = lyricsSummary, timings = CloudTimings(coldStartMs = 1_000, totalMs = 20_000))
+                outputs = outputs, timings = CloudTimings(coldStartMs = 1_000, totalMs = 20_000))
             bucket.objects[CloudKeys.manifest(key)] = CloudJson.encodeToString(manifest).toByteArray()
             bucket.objects.remove(CloudKeys.input(key, input.audio!!.ext)) // the worker deletes the input after ok
         }
