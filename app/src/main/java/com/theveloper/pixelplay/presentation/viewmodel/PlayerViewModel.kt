@@ -327,6 +327,9 @@ class PlayerViewModel @Inject constructor(
     private val _playlistPickerStorageFilter = MutableStateFlow(com.theveloper.pixelplay.data.model.StorageFilter.ALL)
     val playlistPickerStorageFilter: StateFlow<com.theveloper.pixelplay.data.model.StorageFilter> = _playlistPickerStorageFilter.asStateFlow()
 
+    /** What a page wears while nothing plays. */
+    val newestAlbumCover get() = libraryStateHolder.newestAlbumCover
+
     /**
      * Paginated songs for efficient display in LibraryScreen.
      * Uses Paging 3 for memory-efficient loading of large libraries.

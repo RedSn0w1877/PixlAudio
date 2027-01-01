@@ -635,4 +635,17 @@
     <string name="settings_volume_section">Volum</string>
     <string name="settings_pause_on_volume_zero">Sett på pause når volumet er null</string>
     <string name="settings_pause_on_volume_zero_desc">Sett automatisk avspillingen på pause når volumet settes til 0</string>
+    <string name="settings_home_sound">Lyd</string>
+    <string name="settings_home_listening">Mens du lytter</string>
+    <string name="settings_home_together">Sammen</string>
+    <string name="settings_home_connected">Spotify er koblet til</string>
+    <string name="settings_home_on_phone">%1$s på denne telefonen</string>
+    <string name="settings_home_version">Versjon %1$s</string>
+    <string name="settings_home_playback">Kvalitet: %1$s</string>
+    <string name="settings_home_playback_crossfade">Overtoning %1$d s, %2$s</string>
+    <string name="settings_home_vibration_on">Vibrasjon på</string>
+    <string name="settings_home_vibration_off">Vibrasjon av</string>
+    <string name="settings_home_plus">Støtt appen</string>
+    <string name="settings_search">Søk i innstillingene</string>
+    <string name="settings_search_nothing">Ingen treff på «%1$s»</string>
 </resources>

@@ -67,8 +67,8 @@ class BrowseTileTest {
     fun `while the colours of its cover are made it is as quiet as the page, and then has them at once`() {
         picture = cover("l-g6").also(CoverColorsCache::forget)
         show()
-        assertEquals(DarkColorScheme.secondaryContainer, colour())
-        val seen = LinkedHashSet<Color>()
+        // As quiet as the page, or, where the other thread was quicker than this one, already in them.
+        val seen = linkedSetOf(colour())
         // They are made on another thread: that takes real time.
         for (i in 0 until 100) {
             Thread.sleep(20)

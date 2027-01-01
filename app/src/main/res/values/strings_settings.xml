@@ -868,4 +868,20 @@
     <string name="settings_group_look_and_feel">Look &amp; feel</string>
     <string name="settings_group_services">Services</string>
     <string name="settings_group_advanced">Advanced</string>
+
+    <!-- The first page of the settings, and its search -->
+    <string name="settings_home_sound">Sound</string>
+    <string name="settings_home_listening">While you listen</string>
+    <string name="settings_home_together">Together</string>
+    <string name="settings_home_app" translatable="false">PixlAudio</string>
+    <string name="settings_home_connected">Spotify is connected</string>
+    <string name="settings_home_on_phone">%1$s on this phone</string>
+    <string name="settings_home_version">Version %1$s</string>
+    <string name="settings_home_playback">Quality: %1$s</string>
+    <string name="settings_home_playback_crossfade">Crossfade %1$d s, %2$s</string>
+    <string name="settings_home_vibration_on">Vibration on</string>
+    <string name="settings_home_vibration_off">Vibration off</string>
+    <string name="settings_home_plus">Support the app</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_nothing">Nothing found for “%1$s”</string>
 </resources>

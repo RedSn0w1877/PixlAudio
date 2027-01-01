@@ -635,4 +635,17 @@
     <string name="settings_volume_section">Volume</string>
     <string name="settings_pause_on_volume_zero">Metti in pausa quando il volume raggiunge zero</string>
     <string name="settings_pause_on_volume_zero_desc">Metti automaticamente in pausa la riproduzione quando il volume è 0</string>
+    <string name="settings_home_sound">Audio</string>
+    <string name="settings_home_listening">Durante l’ascolto</string>
+    <string name="settings_home_together">Insieme</string>
+    <string name="settings_home_connected">Spotify è collegato</string>
+    <string name="settings_home_on_phone">%1$s su questo telefono</string>
+    <string name="settings_home_version">Versione %1$s</string>
+    <string name="settings_home_playback">Qualità: %1$s</string>
+    <string name="settings_home_playback_crossfade">Dissolvenza %1$d s, %2$s</string>
+    <string name="settings_home_vibration_on">Vibrazione attiva</string>
+    <string name="settings_home_vibration_off">Vibrazione disattivata</string>
+    <string name="settings_home_plus">Sostieni l’app</string>
+    <string name="settings_search">Cerca nelle impostazioni</string>
+    <string name="settings_search_nothing">Nessun risultato per “%1$s”</string>
 </resources>

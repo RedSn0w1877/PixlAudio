@@ -635,4 +635,17 @@
     <string name="settings_volume_section">볼륨</string>
     <string name="settings_pause_on_volume_zero">볼륨이 0이 되면 일시정지</string>
     <string name="settings_pause_on_volume_zero_desc">볼륨이 0으로 설정되면 자동으로 재생을 일시정지합니다</string>
+    <string name="settings_home_sound">사운드</string>
+    <string name="settings_home_listening">감상 중</string>
+    <string name="settings_home_together">함께</string>
+    <string name="settings_home_connected">Spotify 연결됨</string>
+    <string name="settings_home_on_phone">이 휴대전화에 %1$s</string>
+    <string name="settings_home_version">버전 %1$s</string>
+    <string name="settings_home_playback">음질: %1$s</string>
+    <string name="settings_home_playback_crossfade">크로스페이드 %1$d초, %2$s</string>
+    <string name="settings_home_vibration_on">진동 켜짐</string>
+    <string name="settings_home_vibration_off">진동 꺼짐</string>
+    <string name="settings_home_plus">앱 후원하기</string>
+    <string name="settings_search">설정 검색</string>
+    <string name="settings_search_nothing">‘%1$s’ 검색 결과 없음</string>
 </resources>

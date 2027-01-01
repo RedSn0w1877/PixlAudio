@@ -306,4 +306,17 @@
     <string name="settings_volume_section">مستوى الصوت</string>
     <string name="settings_pause_on_volume_zero">إيقاف مؤقت عند وصول مستوى الصوت إلى الصفر</string>
     <string name="settings_pause_on_volume_zero_desc">إيقاف التشغيل تلقائيًا مؤقتًا عندما يكون مستوى الصوت 0</string>
+    <string name="settings_home_sound">الصوت</string>
+    <string name="settings_home_listening">أثناء الاستماع</string>
+    <string name="settings_home_together">معًا</string>
+    <string name="settings_home_connected">تم ربط Spotify</string>
+    <string name="settings_home_on_phone">%1$s على هذا الهاتف</string>
+    <string name="settings_home_version">الإصدار %1$s</string>
+    <string name="settings_home_playback">الجودة: %1$s</string>
+    <string name="settings_home_playback_crossfade">تداخل %1$d ث، %2$s</string>
+    <string name="settings_home_vibration_on">الاهتزاز مفعّل</string>
+    <string name="settings_home_vibration_off">الاهتزاز متوقف</string>
+    <string name="settings_home_plus">ادعم التطبيق</string>
+    <string name="settings_search">البحث في الإعدادات</string>
+    <string name="settings_search_nothing">لا نتائج لـ «%1$s»</string>
 </resources>

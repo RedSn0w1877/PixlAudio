@@ -234,7 +234,7 @@ private fun AutoPrepareSliderItem(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -283,7 +283,7 @@ private fun AutoPrepareWhyItem(viewModel: CloudStudioViewModel) {
     val lines by viewModel.autoPrepareWhy.collectAsStateWithLifecycle()
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -319,7 +319,7 @@ private fun AutoPrepareStatusItem(status: String) {
     if (status.isBlank()) return
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

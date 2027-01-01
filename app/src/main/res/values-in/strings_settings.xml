@@ -631,4 +631,17 @@
     <string name="settings_volume_section">Volume</string>
     <string name="settings_pause_on_volume_zero">Jeda saat volume mencapai nol</string>
     <string name="settings_pause_on_volume_zero_desc">Otomatis menjeda pemutaran saat volume diatur ke 0</string>
+    <string name="settings_home_sound">Suara</string>
+    <string name="settings_home_listening">Saat mendengarkan</string>
+    <string name="settings_home_together">Bersama</string>
+    <string name="settings_home_connected">Spotify terhubung</string>
+    <string name="settings_home_on_phone">%1$s di ponsel ini</string>
+    <string name="settings_home_version">Versi %1$s</string>
+    <string name="settings_home_playback">Kualitas: %1$s</string>
+    <string name="settings_home_playback_crossfade">Crossfade %1$d dtk, %2$s</string>
+    <string name="settings_home_vibration_on">Getaran aktif</string>
+    <string name="settings_home_vibration_off">Getaran nonaktif</string>
+    <string name="settings_home_plus">Dukung aplikasi</string>
+    <string name="settings_search">Cari setelan</string>
+    <string name="settings_search_nothing">Tidak ada hasil untuk “%1$s”</string>
 </resources>
