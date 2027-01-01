@@ -104,6 +104,15 @@ class SearchPageRenderShotsTest {
     @Test
     fun `an artist without a picture, dark`() = card("card-no-picture-dark", true, SearchResultItem.ArtistItem(ApprovedFound.artists[2]))
 
+    @Test fun `an artist with lettering, dark`() = lettering("card-lettering-dark", true)
+    @Test fun `an artist with lettering, light`() = lettering("card-lettering-light", false)
+
+    private fun lettering(name: String, dark: Boolean) {
+        val drawn = com.theveloper.pixelplay.presentation.screens.artist.someLettering(org.robolectric.RuntimeEnvironment.getApplication(), "a-kendrick", "KENDRICK", 0xFFFFFFFF.toInt())
+        io.mockk.every { stage.artists.peek(any()) } returns drawn
+        card(name, dark, SearchResultItem.ArtistItem(Kendrick))
+    }
+
     private fun card(name: String, dark: Boolean, best: SearchResultItem) {
         stage.find(ApprovedFound.copy(best = best))
         show(dark)

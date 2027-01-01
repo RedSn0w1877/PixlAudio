@@ -195,4 +195,32 @@ class PlayableStoreTest {
         assertNotNull(dao.get(oldButQueued.synthId))
         assertNotNull(dao.get(recent.synthId))
     }
+
+    // ---- Songs of the online catalogue, which have no video yet
+
+    private val catalogSong = EngineTrack.ofCatalog(
+        com.theveloper.pixelplay.data.artist.OnlineTrack(id = "1201058113", title = "Paper Boats", artist = "Mira Vale & Nils Ahlin", artists = listOf("Mira Vale", "Nils Ahlin"), album = "Boat House", durationMs = 200_647, cover = "https://a.test/1.jpg"),
+        rid = 9L,
+    )
+
+    @Test
+    fun `a song of the catalogue has an id of its own and is known by its names`() = runTest {
+        val store = PlayableStore(FakePlayableDao())
+        store.register(listOf(catalogSong))
+        assertTrue(CloudStreamSecurity.validateSpotifyTrackId(catalogSong.synthId))
+        assertNull(store.videoIdFor(catalogSong.synthId))
+        assertEquals("Paper Boats" to "Mira Vale, Nils Ahlin", store.trackFor(catalogSong.synthId)!!.let { it.title to it.artist })
+        assertEquals(SpotifyRepository.unifiedArtistId("Mira Vale"), catalogSong.toSong().artistId)
+    }
+
+    @Test
+    fun `its video is found once, and seeing it on a page again does not forget that`() = runTest {
+        val dao = FakePlayableDao()
+        val store = PlayableStore(dao)
+        store.register(listOf(catalogSong))
+        store.rememberVideo(catalogSong.synthId, "ccccccccccc")
+        store.register(listOf(catalogSong))
+        assertEquals("ccccccccccc", store.videoIdFor(catalogSong.synthId))
+        assertEquals("ccccccccccc", PlayableStore(dao).videoIdFor(catalogSong.synthId))
+    }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -36,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.data.artist.Lettering
+import com.theveloper.pixelplay.data.artist.LibraryArtists
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.data.model.Playlist
@@ -78,6 +81,7 @@ import com.theveloper.pixelplay.presentation.screens.library.playlistPicture
 import com.theveloper.pixelplay.presentation.viewmodel.OnlineSong
 import com.theveloper.pixelplay.presentation.viewmodel.SearchFound
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
 /** Where things stand on the page: rows run to its side, whatever has no padding of its own stands further in. */
@@ -101,6 +105,7 @@ internal class SearchTools(
     val suggestions: State<List<SearchHistoryItem>>,
     /** Songs by their ids, for the covers of playlists. */
     val songsOf: (List<String>) -> Flow<List<Song>>,
+    val artists: LibraryArtists,
     val ask: (SearchAsk) -> Unit,
 )
 
@@ -286,6 +291,7 @@ private fun Best(card: SearchCard, fetching: ImmutableSet<String>, choice: Searc
                 onOpen = { ask(SearchAsk.OpenArtist(item.artist)) },
                 onPlay = { ask(SearchAsk.PlayArtist(item.artist)) },
                 modifier = modifier,
+                lettering = rememberLettering(item.artist, tools.artists),
             )
             is SearchResultItem.AlbumItem -> BestCard(
                 words = BestCardWords(item.album.title, "${stringResource(R.string.search_history_kind_album)} · ${item.album.artist}", card.picture, R.drawable.symbol_album_24),
@@ -336,6 +342,22 @@ private fun Best(card: SearchCard, fetching: ImmutableSet<String>, choice: Searc
         }
     }
 }
+
+/** While somebody types, the best match changes with every letter: it is only asked for once it stays. */
+@Composable
+private fun rememberLettering(artist: Artist, artists: LibraryArtists): Lettering? {
+    var lettering by remember(artist.id, artist.name) { mutableStateOf(artists.peek(artist)) }
+    LaunchedEffect(artist.id, artist.name) {
+        if (lettering != null) return@LaunchedEffect
+        lettering = artists.kept(artist)
+        if (lettering != null) return@LaunchedEffect
+        delay(LETTERING_WAIT_MS)
+        lettering = artists.lettering(artist)
+    }
+    return lettering
+}
+
+private const val LETTERING_WAIT_MS = 600L
 
 // ---- One of each
 

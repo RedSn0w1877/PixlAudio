@@ -597,14 +597,14 @@ fun GenreDetailScreen(
                         },
                         onNavigateToArtist = {
                             navController.navigateSafelyReplacing(
-                                route = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.createRoute(song.artistId),
+                                route = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.createRoute(of = song),
                                 patternToPop = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.route
                             )
                             showSongOptionsSheet = null
                         },
                         onNavigateToArtistById = { artistId ->
                             navController.navigateSafelyReplacing(
-                                route = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.createRoute(artistId),
+                                route = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.createRoute(of = song, artistId = artistId),
                                 patternToPop = com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail.route
                             )
                             showSongOptionsSheet = null

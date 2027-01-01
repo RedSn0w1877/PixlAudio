@@ -107,6 +107,25 @@ data class EngineTrack(
         }
 
         /**
+         * A song of the online catalogue. Its video is not known yet: whoever plays it looks it up then
+         * (`SpotifyStreamProxy`). So its ids come from the catalogue's own.
+         */
+        fun ofCatalog(track: com.theveloper.pixelplay.data.artist.OnlineTrack, rid: Long = 0L): EngineTrack {
+            val synthId = SpotifyRepository.syntheticIdForVideo("catalog:" + track.id)
+            return EngineTrack(
+                synthId = synthId,
+                songId = SpotifyRepository.unifiedSongId(synthId),
+                rid = rid,
+                videoId = "",
+                title = track.title,
+                artists = track.artists.ifEmpty { listOf(track.artist) }.map { RadioArtistRef(it) },
+                album = track.album.takeIf { it.isNotBlank() },
+                durationMs = track.durationMs,
+                artUrl = track.cover,
+            )
+        }
+
+        /**
          * A [Song] rebuilt from a `playable` row, for Recently Played. The row keeps the artists as one
          * display string, and that string is never split again, so the song has no artist list.
          */

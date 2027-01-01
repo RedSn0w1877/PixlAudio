@@ -1,5 +1,9 @@
 package com.theveloper.pixelplay.presentation.screens.search
 
+import com.theveloper.pixelplay.presentation.screens.artist.someLettering
+import io.mockk.coEvery
+import io.mockk.coVerify
+import org.robolectric.RuntimeEnvironment
 import android.app.Application
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
@@ -192,6 +196,28 @@ class SearchPageTest {
         // It does not stand a second time among the artists.
         to("Kendra Morris")
         compose.onNode(hasTextExactly("Kendrick Lamar") and hasClickAction()).assertDoesNotExist()
+    }
+
+    /** In place of the name, and still called by it. It is only asked for once the match has stayed for a moment. */
+    @Test
+    fun `an artist's own lettering comes late, once, and moves nothing`() {
+        val drawn = someLettering(RuntimeEnvironment.getApplication(), "nobody", "KENDRICK", 0xFFFFFFFF.toInt())
+        compose.mainClock.autoAdvance = false
+        val stage = show {
+            coEvery { artists.lettering(any()) } returns drawn
+            find(ApprovedFound)
+        }
+        compose.mainClock.advanceTimeBy(300)
+        val card = hasText("Artist · 12 songs") and hasClickAction()
+        val before = compose.onNode(card).fetchSemanticsNode().boundsInRoot
+        coVerify(exactly = 0) { stage.artists.lettering(any()) }
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(100)
+            Thread.sleep(15)
+        }
+        coVerify(exactly = 1) { stage.artists.lettering(Kendrick) }
+        compose.onNode(hasContentDescription("Kendrick Lamar") and hasText("Artist · 12 songs")).assertExists()
+        assertEquals(before, compose.onNode(card).fetchSemanticsNode().boundsInRoot)
     }
 
     @Test

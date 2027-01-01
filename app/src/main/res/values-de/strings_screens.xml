@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">%1$s abspielen</string>
-    <string name="artist_cd_collapse_title">%1$s einklappen</string>
-    <string name="artist_cd_expand_title">%1$s ausklappen</string>
-    <string name="artist_cd_edit_image">Künstlerbild bearbeiten</string>
     <string name="artist_action_change_photo">Foto ändern</string>
     <string name="artist_action_reset_to_default">Zurücksetzen</string>
     <string name="artist_cd_shuffle_play">Künstler mischen</string>

@@ -3,6 +3,13 @@ package com.theveloper.pixelplay.presentation.navigation
 import androidx.compose.runtime.Immutable
 
 
+/** Optional arguments of a route, the ones that are there. */
+private fun argumentsOf(vararg arguments: Pair<String, String?>): String {
+    val given = arguments.filter { !it.second.isNullOrBlank() }
+    if (given.isEmpty()) return ""
+    return given.joinToString("&", prefix = "?") { (key, value) -> key + "=" + java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20") }
+}
+
 @Immutable
 sealed class Screen(val route: String) {
     object Home : Screen("home")
@@ -38,8 +45,30 @@ sealed class Screen(val route: String) {
         fun createRoute(albumId: Long) = "album_detail/$albumId"
     }
 
-    object ArtistDetail : Screen("artist_detail/{artistId}") {
-        fun createRoute(artistId: Long) = "artist_detail/$artistId"
+    /**
+     * Any artist. With a [name][createRoute] also one the library has nothing of; [online] is the id in the online
+     * catalogue when it is known, and [song] one of their songs, which tells two artists of the same name apart.
+     */
+    object ArtistDetail : Screen("artist_detail/{artistId}?name={name}&online={online}&song={song}") {
+        fun createRoute(artistId: Long, name: String? = null, online: String? = null, song: String? = null) =
+            "artist_detail/$artistId" + argumentsOf("name" to name, "online" to online, "song" to song)
+
+        /** The artist [artistId] of a song, by default its first one. */
+        fun createRoute(of: com.theveloper.pixelplay.data.model.Song, artistId: Long = of.artistId): String {
+            val name = of.artists.firstOrNull { it.id == artistId }?.name ?: of.primaryArtist.name
+            val id = if (artistId == -1L || artistId == 0L) com.theveloper.pixelplay.data.spotify.SpotifyRepository.unifiedArtistId(name) else artistId
+            return createRoute(id, name, song = of.title)
+        }
+    }
+
+    /** Every song by an artist, with search and order. */
+    object ArtistSongs : Screen("artist_songs/{artistId}?name={name}&online={online}") {
+        fun createRoute(artistId: Long, name: String, online: String?) = "artist_songs/$artistId" + argumentsOf("name" to name, "online" to online)
+    }
+
+    /** An album of the online catalogue. */
+    object OnlineAlbum : Screen("online_album/{albumId}?artist={artist}") {
+        fun createRoute(albumId: String, artistId: Long) = "online_album/$albumId?artist=$artistId"
     }
 
     object EditTransition : Screen("edit_transition?playlistId={playlistId}") {

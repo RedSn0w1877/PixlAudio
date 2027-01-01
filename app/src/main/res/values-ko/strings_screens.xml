@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">%1$s 재생</string>
-    <string name="artist_cd_collapse_title">%1$s 접기</string>
-    <string name="artist_cd_expand_title">%1$s 펼치기</string>
-    <string name="artist_cd_edit_image">아티스트 이미지 수정</string>
     <string name="artist_action_change_photo">사진 변경</string>
     <string name="artist_action_reset_to_default">기본값으로 초기화</string>
     <string name="artist_cd_shuffle_play">아티스트 셔플 재생</string>

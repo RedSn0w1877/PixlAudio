@@ -101,6 +101,7 @@ internal fun rememberSongListTools(onPlay: (Song) -> Unit, onChoose: (Song) -> U
  * @param under lines below the artist, for what the list has to say about the song.
  * @param more a button of the list, left of the three dots.
  * @param instead in place of the three dots: a handle to drag, a button that takes the song out.
+ * @param second in place of the artist, where that is the same for the whole list.
  */
 @Composable
 internal fun ListSongRow(
@@ -116,6 +117,8 @@ internal fun ListSongRow(
     under: (@Composable () -> Unit)? = null,
     more: (@Composable (ink: ColorProducer) -> Unit)? = null,
     instead: (@Composable (ink: ColorProducer) -> Unit)? = null,
+    second: String? = null,
+    title: String = song.title,
 ) {
     val current by rememberIsCurrentSong(playback, song.id)
     val sounds by rememberIsSongPlaying(playback, song.id)
@@ -130,8 +133,8 @@ internal fun ListSongRow(
     val swipes = LocalPlayerGestures.current.rowSwipeQueue && host != null && chosen == null && instead == null
 
     PageRow(
-        title = song.title,
-        second = if (track == null) song.displayArtist else track.artist.orEmpty(),
+        title = title,
+        second = second ?: if (track == null) song.displayArtist else track.artist.orEmpty(),
         colors = colors,
         onClick = {
             when {

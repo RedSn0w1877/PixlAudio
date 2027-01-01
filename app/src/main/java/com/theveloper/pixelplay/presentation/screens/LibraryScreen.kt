@@ -840,7 +840,12 @@ fun LibraryScreen(
                     isReading = playerUiState.isLoadingLibraryCategories,
                     order = playerUiState.currentArtistSortOption,
                     storageFilter = playerUiState.currentStorageFilter,
-                    onOpen = { navController.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(it.id), Screen.ArtistDetail.route) },
+                    onOpen = { artist ->
+                        val picture = artist.effectiveImageUrl
+                        PageHints.putArtist(artist.id.toString(), PageHint(artist.name, picture))
+                        if (picture != null) playerViewModel.themeStateHolder.preparePageColors(picture)
+                        navController.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(artist.id, artist.name), Screen.ArtistDetail.route)
+                    },
                     colors = colors,
                     padding = padding,
                     refreshing = isRefreshing,

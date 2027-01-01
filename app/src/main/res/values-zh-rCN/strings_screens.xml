@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">播放 %1$s</string>
-    <string name="artist_cd_collapse_title">收起 %1$s</string>
-    <string name="artist_cd_expand_title">展开 %1$s</string>
-    <string name="artist_cd_edit_image">编辑艺术家图片</string>
     <string name="artist_action_change_photo">更改照片</string>
     <string name="artist_action_reset_to_default">恢复默认</string>
     <string name="artist_cd_shuffle_play">随机播放艺术家</string>

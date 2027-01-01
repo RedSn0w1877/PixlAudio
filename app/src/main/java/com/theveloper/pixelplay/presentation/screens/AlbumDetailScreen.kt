@@ -166,7 +166,7 @@ private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, menu: Button
  * the ones it had liked lose their heart, and not those that had one before.
  */
 @Composable
-private fun AlbumHeart(albumId: String, songs: List<Song>, player: PlayerViewModel, colors: PageColors) {
+internal fun AlbumHeart(albumId: String, songs: List<Song>, player: PlayerViewModel, colors: PageColors) {
     val favorites by player.favoriteSongIds.collectAsStateWithLifecycle()
     val on = remember(songs, favorites) { songs.isNotEmpty() && songs.all { it.id in favorites } }
     // By their ids: every like makes new songs of them, which know that they are liked.

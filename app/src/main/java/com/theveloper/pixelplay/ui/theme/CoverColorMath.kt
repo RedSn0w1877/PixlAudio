@@ -79,7 +79,33 @@ internal object CoverColorMath {
         val headLight: Float,
         val darkest: Float,
         val brightest: Float,
+        val nameGround: NameGround,
     )
+
+    /**
+     * What a name lies on that stands near the lower end of a square photo: its darker and its brighter parts, 0 to 1
+     * as the eye counts, and their mean colour (OKLab).
+     */
+    class NameGround(val low: Float, val high: Float, val a: Float, val b: Float)
+
+    /** The part of an artist's photo behind their name, in cells: as measured for the approved picture. */
+    private val NAME_ROWS = 8..10
+    private val NAME_COLUMNS = 1..10
+
+    private fun nameGround(pixels: IntArray, size: Int): NameGround {
+        val labs = ArrayList<DoubleArray>()
+        for (y in NAME_ROWS) for (x in NAME_COLUMNS) {
+            fun channel(shift: Int) = mean(pixels, size, x, y, LIGHT_CELLS, shift).toInt().coerceIn(0, 255)
+            labs += labOf(argb(channel(16), channel(8), channel(0)))
+        }
+        val light = labs.map { it[0] }.sorted()
+        return NameGround(
+            low = light[light.size / 4].toFloat(),
+            high = light[light.size * 3 / 4].toFloat(),
+            a = labs.sumOf { it[1] }.div(labs.size).toFloat(),
+            b = labs.sumOf { it[2] }.div(labs.size).toFloat(),
+        )
+    }
 
     /** [pixels] is the cover, [size] x [size], opaque ARGB. 96 a side is plenty. */
     fun palette(pixels: IntArray, size: Int): Palette {
@@ -95,6 +121,7 @@ internal object CoverColorMath {
             headLight = (0 until LIGHT_CELLS * LIGHT_CELLS / 3).maxOf { cells[it] },
             darkest = cells.min(),
             brightest = cells.max(),
+            nameGround = nameGround(pixels, size),
         )
     }
 

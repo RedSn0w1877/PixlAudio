@@ -16,6 +16,19 @@ internal object PageHints {
 
     fun ofMix(id: String): PageHint? = hints.get("mix $id")
 
+    fun ofArtist(id: String): PageHint? = hints.get("artist $id")
+
+    /** The list of every song by an artist wears the photo of their page. */
+    fun ofArtistSongs(id: Long): PageHint? = hints.get("artist songs $id")
+
+    fun putArtistSongs(id: Long, hint: PageHint) {
+        hints.put("artist songs $id", hint)
+    }
+
+    fun putArtist(id: String, hint: PageHint) {
+        hints.put("artist $id", hint)
+    }
+
     fun putAlbum(id: String, hint: PageHint) {
         hints.put("album $id", hint)
     }

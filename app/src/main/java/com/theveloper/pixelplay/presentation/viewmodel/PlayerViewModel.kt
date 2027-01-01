@@ -699,7 +699,7 @@ class PlayerViewModel @Inject constructor(
 
     private val _albumNavigationRequests = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val albumNavigationRequests = _albumNavigationRequests.asSharedFlow()
-    private val _artistNavigationRequests = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val _artistNavigationRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val artistNavigationRequests = _artistNavigationRequests.asSharedFlow()
     private val _searchNavDoubleTapEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val searchNavDoubleTapEvents = _searchNavDoubleTapEvents.asSharedFlow()
@@ -2489,7 +2489,8 @@ class PlayerViewModel @Inject constructor(
                 }
             }
 
-            if (resolvedId == 0L || resolvedId == -1L) {
+            // An artist the library has nothing of has a page as well, by name.
+            if ((resolvedId == 0L || resolvedId == -1L) && currentSong?.artist.isNullOrBlank()) {
                 Log.d("ArtistDebug", "triggerArtistNavigationFromPlayer: could not resolve artistId for name=${currentSong?.artist}")
                 return@launch
             }
@@ -2505,7 +2506,9 @@ class PlayerViewModel @Inject constructor(
                 awaitPlayerCollapse()
             }
 
-            _artistNavigationRequests.emit(artistId)
+            _artistNavigationRequests.emit(
+                with(com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail) { if (currentSong != null) createRoute(of = currentSong, artistId = resolvedId) else createRoute(resolvedId) }
+            )
         }
     }
 

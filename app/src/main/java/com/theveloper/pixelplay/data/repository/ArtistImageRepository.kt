@@ -313,6 +313,15 @@ class ArtistImageRepository @Inject constructor(
     }
 
     /**
+     * The picture of an artist who was found for sure (by a song, not by the name alone). It takes the place of
+     * the first hit for that name; a picture of the listener's own stays.
+     */
+    suspend fun setSureArtistImage(artistId: Long, artistName: String, url: String) {
+        memoryCache.put(artistName.trim().lowercase(), url)
+        withContext(Dispatchers.IO) { musicDao.updateArtistImageUrl(artistId, url) }
+    }
+
+    /**
      * Returns the effective image URL for an artist:
      * - If a custom (user-set) image exists in DB → returns that path
      * - Otherwise falls back to the Deezer URL (fetching from API if needed)

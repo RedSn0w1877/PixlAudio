@@ -132,8 +132,8 @@ private fun SongMenu(
             PageHints.putAlbum(song.albumId.toString(), PageHint(song.album, song.albumArtUriString?.takeIf { it.isNotBlank() }))
             goTo(Screen.AlbumDetail.createRoute(song.albumId), Screen.AlbumDetail.route)
         },
-        onNavigateToArtist = { goTo(Screen.ArtistDetail.createRoute(song.artistId), Screen.ArtistDetail.route) },
-        onNavigateToArtistById = { goTo(Screen.ArtistDetail.createRoute(it), Screen.ArtistDetail.route) },
+        onNavigateToArtist = { goTo(Screen.ArtistDetail.createRoute(of = song), Screen.ArtistDetail.route) },
+        onNavigateToArtistById = { goTo(Screen.ArtistDetail.createRoute(of = song, artistId = it), Screen.ArtistDetail.route) },
         onNavigateToGenre = {
             val genre = song.genre
             if (genre != null) goTo(Screen.GenreDetail.createRoute(URLEncoder.encode(genre, "UTF-8")), Screen.GenreDetail.route)

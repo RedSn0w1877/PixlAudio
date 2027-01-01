@@ -150,6 +150,7 @@ class SearchScreenTest {
         coEvery { themes.pageSchemes(any()) } answers { covers.schemes(queueSong(firstArg<String>().substringAfterLast('/'))).vivid }
         every { themes.paletteStyle } returns AlbumArtPaletteStyle.TONAL_SPOT
         every { browse.tiles } returns tiles
+        every { browse.artists } returns nobodyDrawn()
         every { browse.cover } returns restingCover
     }
 
@@ -251,7 +252,7 @@ class SearchScreenTest {
         history.value = persistentListOf(SomeRecents[0], SomeRecents[1], SomeRecents[2])
         show()
         compose.onNodeWithText("Clairo").performClick()
-        went(Screen.ArtistDetail.createRoute(1L))
+        went(Screen.ArtistDetail.createRoute(1L, "Clairo"))
         remembered(SearchHistoryKind.ARTIST, "1", "Clairo", cover("a-clairo"), "Clairo")
         compose.onNodeWithText("Currents").performClick()
         went(Screen.AlbumDetail.createRoute(2L))
@@ -326,7 +327,7 @@ class SearchScreenTest {
         show()
         answer()
         compose.onNode(hasText("Kendrick Lamar") and hasText("Artist · 12 songs")).performClick()
-        went(Screen.ArtistDetail.createRoute(1L))
+        went(Screen.ArtistDetail.createRoute(1L, "Kendrick Lamar"))
         remembered(SearchHistoryKind.ARTIST, "1", "Kendrick Lamar", cover("a-kendrick"))
         button("Play, Kendrick Lamar").performClick()
         verify(exactly = 1) { player.playArtist(Kendrick) }

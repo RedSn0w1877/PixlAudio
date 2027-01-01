@@ -38,6 +38,9 @@ internal class CoverColors(private val palette: CoverColorMath.Palette) {
     val headLight: Float get() = palette.headLight
     val brightest: Float get() = palette.brightest
 
+    /** What lies behind a name at the lower end of it. */
+    val nameGround: CoverColorMath.NameGround get() = palette.nameGround
+
     /** The tiny picture to draw over a whole page. */
     fun ground(dark: Boolean): Bitmap = if (dark) darkGround else lightGround
 

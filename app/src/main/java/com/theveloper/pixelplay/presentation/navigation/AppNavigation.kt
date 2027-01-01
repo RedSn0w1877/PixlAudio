@@ -41,6 +41,8 @@ import com.theveloper.pixelplay.presentation.screens.AlbumDetailScreen
 import com.theveloper.pixelplay.presentation.screens.AccountsScreen
 import com.theveloper.pixelplay.presentation.screens.ArtistDetailScreen
 import com.theveloper.pixelplay.presentation.screens.ArtistSettingsScreen
+import com.theveloper.pixelplay.presentation.screens.artist.ArtistSongsScreen
+import com.theveloper.pixelplay.presentation.screens.artist.OnlineAlbumScreen
 import com.theveloper.pixelplay.presentation.screens.DailyMixScreen
 import com.theveloper.pixelplay.presentation.screens.YourMixScreen
 import com.theveloper.pixelplay.presentation.screens.EditTransitionScreen
@@ -495,7 +497,7 @@ fun AppNavigation(
             }
             composable(
                 route = Screen.ArtistDetail.route,
-                arguments = listOf(navArgument("artistId") { type = NavType.StringType }),
+                arguments = listOf(navArgument("artistId") { type = NavType.StringType }) + optionalText("name", "online", "song"),
             ) { backStackEntry ->
                 val artistId = backStackEntry.arguments?.getString("artistId")
                 if (artistId != null) {
@@ -506,6 +508,26 @@ fun AppNavigation(
                             playerViewModel = playerViewModel
                         )
                     }
+                }
+            }
+            composable(
+                route = Screen.ArtistSongs.route,
+                arguments = listOf(navArgument("artistId") { type = NavType.StringType }) + optionalText("name", "online"),
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    ArtistSongsScreen(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            composable(
+                route = Screen.OnlineAlbum.route,
+                arguments = listOf(navArgument("albumId") { type = NavType.StringType }) + optionalText("artist"),
+            ) { backStackEntry ->
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    OnlineAlbumScreen(
+                        albumId = backStackEntry.arguments?.getString("albumId").orEmpty(),
+                        navController = navController,
+                        playerViewModel = playerViewModel,
+                    )
                 }
             }
             composable(
@@ -788,4 +810,13 @@ private fun mainRootExitTransition(
         ) + fadeOut(animationSpec = MAIN_ROOT_FADE_SPEC)
     }
     null -> fallback
+}
+
+/** Arguments of a route that may be missing. */
+private fun optionalText(vararg names: String) = names.map { name ->
+    navArgument(name) {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    }
 }

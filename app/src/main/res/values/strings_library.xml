@@ -621,4 +621,37 @@
     <string name="song_offline_action_downloading">Downloading…</string>
     <string name="song_offline_action_remove">Remove download</string>
     <string name="song_offline_action_retry">Try again</string>
+    <!-- Artist page -->
+    <string name="artist_picture_of">Picture of %1$s</string>
+    <string name="artist_love">Love this artist</string>
+    <string name="artist_new_album">New album</string>
+    <string name="artist_latest_album">Latest album</string>
+    <string name="artist_new_ep">New EP</string>
+    <string name="artist_latest_ep">Latest EP</string>
+    <string name="artist_new_single">New single</string>
+    <string name="artist_latest_single">Latest single</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Single</string>
+    <string name="artist_about">About</string>
+    <string name="artist_read_more">Read more</string>
+    <string name="artist_read_less">Show less</string>
+    <string name="artist_similar">Fans also like</string>
+    <string name="artist_top_songs">Top songs</string>
+    <string name="artist_every_song_by">Every song by %1$s</string>
+    <string name="artist_every_song">Every song</string>
+    <string name="artist_singles">Singles and EPs</string>
+    <string name="artist_order">Order and filter</string>
+    <string name="artist_order_popular">Most popular</string>
+    <string name="artist_order_played">Most played by you</string>
+    <string name="artist_order_newest">Newest first</string>
+    <string name="artist_order_oldest">Oldest first</string>
+    <string name="artist_order_title">By title</string>
+    <string name="artist_order_album">By album</string>
+    <string name="artist_only_mine">Only songs in your library</string>
+    <string name="artist_find_song">Find a song</string>
+    <string name="artist_songs_none">No songs yet</string>
+    <string name="artist_songs_no_match">No song matches “%1$s”</string>
+    <string name="artist_songs_more_coming">Finding more songs</string>
+    <string name="artist_album_unavailable">Could not open this album</string>
+    <string name="artist_check_connection">Check your connection and try again.</string>
 </resources>

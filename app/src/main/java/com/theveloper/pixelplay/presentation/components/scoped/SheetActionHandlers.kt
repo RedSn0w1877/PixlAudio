@@ -101,9 +101,9 @@ internal fun rememberSheetActionHandlers(
             playerViewModelState.value.collapsePlayerSheet()
             queueSheetControllerState.value.animate(false)
             sheetModalOverlayControllerState.value.updateSelectedSongForInfo(null)
-            if (song.artistId != -1L) {
+            if (song.artist.isNotBlank()) {
                 navController.navigateSafelyReplacing(
-                    route = Screen.ArtistDetail.createRoute(song.artistId),
+                    route = Screen.ArtistDetail.createRoute(of = song),
                     patternToPop = Screen.ArtistDetail.route
                 )
             }

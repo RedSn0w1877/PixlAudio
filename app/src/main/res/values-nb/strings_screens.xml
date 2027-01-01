@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Spill %1$s</string>
-    <string name="artist_cd_collapse_title">Slå sammen %1$s</string>
-    <string name="artist_cd_expand_title">Utvid %1$s</string>
-    <string name="artist_cd_edit_image">Rediger artistbilde</string>
     <string name="artist_action_change_photo">Endre bilde</string>
     <string name="artist_action_reset_to_default">Nullstill til standard</string>
     <string name="artist_cd_shuffle_play">Bland artist</string>

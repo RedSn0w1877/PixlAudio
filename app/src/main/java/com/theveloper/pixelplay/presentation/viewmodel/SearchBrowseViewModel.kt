@@ -31,6 +31,8 @@ class SearchBrowseViewModel @Inject constructor(
     private val music: MusicRepository,
     private val library: LibraryStateHolder,
     private val brain: BrainSessionStateHolder,
+    /** The lettering of the artist on the large card. */
+    val artists: com.theveloper.pixelplay.data.artist.LibraryArtists,
 ) : ViewModel() {
 
     /** Home wears today's mix and the Library its newest album; Search wears the song that was liked last. */

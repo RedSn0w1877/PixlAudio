@@ -51,10 +51,16 @@ class EngineTrackSaver @Inject constructor(
         return try {
             lock.withLock {
                 val results = ArrayList<YouTubeSearchResult>()
+                val unmatched = ArrayList<com.theveloper.pixelplay.data.brain.store.PlayableEntity>()
                 for (songId in songIds) {
                     val numericId = songId.toLongOrNull() ?: continue
                     val row = playableStore.bySongId(songId) ?: continue
                     if (musicDao.getSongByIdOnce(numericId) != null) continue
+                    // Its id is not made from a video: it keeps its own, with the video if one was found.
+                    if (row.synthId != EngineTrack.synthIdOf(row.videoId)) {
+                        unmatched.add(row)
+                        continue
+                    }
                     results.add(
                         YouTubeSearchResult(
                             videoId = row.videoId,
@@ -66,12 +72,13 @@ class EngineTrackSaver @Inject constructor(
                         )
                     )
                 }
-                if (results.isEmpty()) 0 else {
-                    spotifyRepository.importYouTubeMusicTracks(results)
+                if (results.isEmpty() && unmatched.isEmpty()) 0 else {
+                    if (results.isNotEmpty()) spotifyRepository.importYouTubeMusicTracks(results)
+                    if (unmatched.isNotEmpty()) spotifyRepository.importOutsideTracks(unmatched)
                     runCatching {
                         for (songId in songIds) tracker.get().markFlag(songId, com.theveloper.pixelplay.brain.EventFlags.SAVED_DURING)
                     }
-                    results.size
+                    results.size + unmatched.size
                 }
             }
         } catch (e: CancellationException) {

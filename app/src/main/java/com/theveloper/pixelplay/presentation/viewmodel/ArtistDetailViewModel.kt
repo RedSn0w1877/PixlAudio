@@ -1,6 +1,5 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
-import kotlinx.coroutines.CancellationException
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -9,70 +8,79 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.data.artist.ArtistPages
+import com.theveloper.pixelplay.data.artist.CatalogSongs
+import com.theveloper.pixelplay.data.artist.KnownArtist
+import com.theveloper.pixelplay.data.artist.KnownSong
+import com.theveloper.pixelplay.data.artist.Lettering
+import com.theveloper.pixelplay.data.artist.LibraryArtists
+import com.theveloper.pixelplay.data.artist.LovedArtists
+import com.theveloper.pixelplay.data.artist.OnlineArtist
+import com.theveloper.pixelplay.data.artist.OnlinePicture
+import com.theveloper.pixelplay.data.artist.OnlineTrack
+import com.theveloper.pixelplay.data.artist.OwnedSongs
+import com.theveloper.pixelplay.data.database.EngagementDao
 import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.model.YouTubeMusicTrack
 import com.theveloper.pixelplay.data.repository.ArtistImageRepository
 import com.theveloper.pixelplay.data.repository.MusicRepository
 import com.theveloper.pixelplay.data.spotify.SpotifyRepository
-import com.theveloper.pixelplay.data.youtube.InnerTubeClient
-import com.theveloper.pixelplay.data.youtube.YouTubeSearchResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import javax.inject.Inject
 
-/**
- * Holds the full UI state for ArtistDetailScreen.
- *
- * [effectiveImageUrl] is the resolved image to display (custom takes priority over Deezer).
- * It is updated after artist data loads and again whenever the user changes the custom image.
- */
+/** The name of an artist as a picture, as far as is known. */
+@Immutable
+sealed interface NameLook {
+    /** Nobody has looked yet. Its place stays empty for a moment, then the name is written. */
+    data object Unknown : NameLook
+
+    /** There is no lettering: the name, in stretched letters. */
+    data object Written : NameLook
+
+    @Immutable
+    data class Drawn(val lettering: Lettering) : NameLook
+}
+
+/** The full state of the artist page. */
 data class ArtistDetailUiState(
+    val name: String = "",
+    /** The library's entry. Null for an artist it has nothing of. */
     val artist: Artist? = null,
+    /** The library's songs, by album. */
     val songs: List<Song> = emptyList(),
     val albumSections: List<ArtistAlbumSection> = emptyList(),
-    /**
-     * Las canciones de este artista que más se han escuchado, de más a menos.
-     *
-     * Vacía hasta que haya algo que contar: una sección "lo más escuchado" que en realidad
-     * enseña las primeras canciones por orden alfabético miente, así que si no hay
-     * reproducciones registradas no se muestra.
-     */
-    val topSongs: List<Song> = emptyList(),
+    /** The listener's own picture, else the one the app found. */
     val effectiveImageUrl: String? = null,
-    val isLoading: Boolean = false,
+    /** Null while it is being found out what there is: the places are kept. */
+    val parts: ArtistParts? = null,
+    val look: NameLook = NameLook.Unknown,
+    /** In the online catalogue. */
+    val onlineId: String? = null,
+    val isLoading: Boolean = true,
     val error: String? = null,
-    /**
-     * Álbumes de este artista que no están en la biblioteca, agrupados a partir de una
-     * búsqueda en YouTube Music. No es una discografía oficial (InnerTube no expone la
-     * página de artista, sólo búsqueda) — es una aproximación por relevancia de búsqueda,
-     * agrupando resultados por el álbum que YouTube Music les asigna en el propio texto de
-     * resultado.
-     */
-    val moreFromArtist: List<ArtistYouTubeMusicAlbumSection> = emptyList(),
-    val isLoadingMoreFromArtist: Boolean = false
-)
-
-@Immutable
-data class ArtistYouTubeMusicAlbumSection(
-    val title: String,
-    val tracks: List<YouTubeMusicTrack>
 )
 
 @Immutable
@@ -84,294 +92,239 @@ data class ArtistAlbumSection(
     val songs: List<Song>
 )
 
+/**
+ * The page of any artist. The library's part is there at once; the online catalogue adds its own when it is surely
+ * the same artist ([ArtistPages]). A page that was open before comes from the disk, whole and at once.
+ */
 @HiltViewModel
 class ArtistDetailViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val musicRepository: MusicRepository,
     private val artistImageRepository: ArtistImageRepository,
-    private val engagementDao: com.theveloper.pixelplay.data.database.EngagementDao,
-    private val innerTubeClient: InnerTubeClient,
-    private val spotifyRepository: SpotifyRepository,
+    private val engagementDao: EngagementDao,
+    private val pages: ArtistPages,
+    private val catalogSongs: CatalogSongs,
+    private val library: LibraryArtists,
+    private val loved: LovedArtists,
     val themeStateHolder: ThemeStateHolder,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    /** Los resultados de YouTube Music tal y como los devolvió InnerTube, por videoId. */
-    private val youtubeMusicResultsByVideoId = ConcurrentHashMap<String, YouTubeSearchResult>()
+    private val givenName: String = savedStateHandle.get<String>("name").orEmpty()
+    private val givenOnline: String? = savedStateHandle.get<String>("online")
+    private val givenSong: String? = savedStateHandle.get<String>("song")
 
-    private val _uiState = MutableStateFlow(ArtistDetailUiState())
+    private val _uiState = MutableStateFlow(ArtistDetailUiState(name = givenName))
     val uiState: StateFlow<ArtistDetailUiState> = _uiState.asStateFlow()
 
-    /**
-     * Color scheme for the current artist image.
-     * When the processor's memory/Room cache already has it, it is published together with
-     * [uiState] (isLoading = false), so the screen has the right palette on its first frame.
-     * On a first visit the content is published straight away and the scheme follows once the
-     * image URL and palette are resolved in the background; the screen crossfades to it.
-     *
-     * Consumers should read this directly instead of calling [ThemeStateHolder.getAlbumColorSchemeFlow].
-     */
-    private val _artistColorScheme = MutableStateFlow<ColorSchemePair?>(null)
-    val artistColorScheme: StateFlow<ColorSchemePair?> = _artistColorScheme.asStateFlow()
+    val isLoved: StateFlow<Boolean> = combine(_uiState.map { LovedArtists.keyOf(it.name) }.distinctUntilChanged(), loved.keys) { key, keys -> key in keys }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private var pictureJob: Job? = null
+    private var onlineJob: Job? = null
+
+    /** What the page is being, or was, found out for. Any write to the library tells of the artist again. */
+    private var onlineFor: String? = null
+
+    /** The most popular ones, for "Play". */
+    private var popular: List<Song> = emptyList()
 
     init {
-        savedStateHandle.getStateFlow<String?>("artistId", null)
-            .onEach { idString ->
-                if (idString != null) {
-                    val artistId = idString.toLongOrNull()
-                    if (artistId != null) {
-                        loadArtistData(artistId)
-                    } else {
-                        _uiState.update { it.copy(error = context.getString(R.string.artist_detail_invalid_id), isLoading = false) }
-                    }
-                } else {
-                    _uiState.update { it.copy(error = context.getString(R.string.artist_detail_id_not_found), isLoading = false) }
-                }
-            }
-            .launchIn(viewModelScope)
+        val id = savedStateHandle.get<String>("artistId")
+        val artistId = id?.toLongOrNull()
+        when {
+            artistId != null -> load(artistId)
+            id != null -> fail(context.getString(R.string.artist_detail_invalid_id))
+            else -> fail(context.getString(R.string.artist_detail_id_not_found))
+        }
     }
 
-    private var currentLoadJob: Job? = null
-    private var artistImageResolveJob: Job? = null
+    private fun fail(words: String) = _uiState.update { it.copy(error = words, isLoading = false) }
 
-    // What the background work below was last started for. Room re-emits the artist and their songs on
-    // ANY write to those tables (the first visit's own image-url write, a heart tap, importing a
-    // "More from" track...), and none of those may restart the image/palette job or search YouTube
-    // Music again (which also reset "More from" to empty).
-    private var lastImageResolveKey: Triple<Long, String, String?>? = null
-    private var lastMoreFromArtistName: String? = null
+    private fun load(id: Long) = viewModelScope.launch {
+        try {
+            val known = musicRepository.getArtistById(id).first()?.id
+                ?: givenName.takeIf { it.isNotBlank() }?.let { musicRepository.getArtistIdByName(it) }
+            if (known == null && givenName.isBlank()) return@launch fail(context.getString(R.string.artist_detail_not_found))
+            val artists: Flow<Artist?> = if (known == null) flowOf(null) else musicRepository.getArtistById(known)
+            val songs: Flow<List<Song>> = if (known == null) flowOf(emptyList()) else musicRepository.getSongsForArtist(known)
+            combine(artists, songs) { artist, songsNow -> artist to songsNow }
+                .distinctUntilChanged { old, new -> isSameArtistScreenInput(old.first, old.second, new.first, new.second) }
+                .catch { e -> fail(context.getString(R.string.artist_error_loading_artist, e.localizedMessage ?: "")) }
+                .collect { (artist, songsNow) -> show(artist, songsNow, wasKnown = known != null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fail(context.getString(R.string.artist_error_loading_artist, e.localizedMessage ?: ""))
+        }
+    }
 
-    private fun loadArtistData(id: Long) {
-        currentLoadJob?.cancel()
-        artistImageResolveJob?.cancel()
-        lastImageResolveKey = null
-        lastMoreFromArtistName = null
-        currentLoadJob = viewModelScope.launch {
-            Log.d("ArtistDebug", "loadArtistData: id=$id")
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val artistDetailsFlow = musicRepository.getArtistById(id)
-                val artistSongsFlow = musicRepository.getSongsForArtist(id)
+    private suspend fun show(artist: Artist?, songs: List<Song>, wasKnown: Boolean) {
+        if (artist == null && wasKnown && givenName.isBlank()) return fail(context.getString(R.string.artist_detail_not_found))
+        // Sorting the whole catalogue of an artist is CPU work: off Main.
+        val sections = withContext(Dispatchers.Default) { buildAlbumSections(songs) }
+        val name = artist?.name ?: givenName
+        val before = _uiState.value
+        val isSame = before.name == name && !before.isLoading
+        _uiState.value = before.copy(
+            name = name,
+            artist = artist,
+            songs = sections.flatMap { it.songs },
+            albumSections = sections,
+            effectiveImageUrl = when {
+                !artist?.customImageUri.isNullOrBlank() && artist?.customImageUri != before.artist?.customImageUri -> artist?.customImageUri
+                else -> before.effectiveImageUrl ?: artist?.effectiveImageUrl
+            },
+            isLoading = false,
+            error = null,
+        )
+        if (isSame && onlineFor == name) refreshOwned() else {
+            onlineFor = name
+            onlineJob?.cancel()
+            onlineJob = viewModelScope.launch { findOut(name) }
+        }
+    }
 
-                combine(artistDetailsFlow, artistSongsFlow) { artist, songs ->
-                    Log.d("ArtistDebug", "loadArtistData: id=$id found=${artist != null} songs=${songs.size}")
-                    artist to songs
-                }
-                    .distinctUntilChanged { old, new -> isSameArtistScreenInput(old.first, old.second, new.first, new.second) }
-                    .catch { e ->
-                        _uiState.update {
-                            it.copy(
-                                error = context.getString(R.string.artist_error_loading_artist, e.localizedMessage ?: ""),
-                                isLoading = false
-                            )
-                        }
-                    }
-                    .collect { (artist, songs) ->
-                        if (artist == null) {
-                            _uiState.update {
-                                it.copy(error = context.getString(R.string.artist_detail_not_found), isLoading = false)
-                            }
-                            return@collect
-                        }
+    // ---- What the catalogue adds
 
-                        // The sort/group over the whole catalogue of this artist is CPU work: off Main.
-                        val albumSections = withContext(Dispatchers.Default) { buildAlbumSections(songs) }
-                        val orderedSongs = albumSections.flatMap { it.songs }
-                        val topSongs = loadTopSongs(orderedSongs)
+    private suspend fun findOut(name: String) {
+        val known = pages.keptId(name)
+        // Somebody else of the same name was opened than the one the library has.
+        val id = if (givenOnline == null || known == givenOnline) known else if (_uiState.value.artist == null) givenOnline else null
+        val kept = id?.let { pages.kept(it) }
+        val look = kept?.let { pages.keptLettering(it.id)?.let(NameLook::Drawn) ?: if (pages.knowsLettering(it.id)) NameLook.Written else null }
+        val waiting = viewModelScope.launch {
+            delay(NAME_WAITS_MS)
+            _uiState.update { if (it.look == NameLook.Unknown) it.copy(look = NameLook.Written) else it }
+        }
+        if (kept != null) {
+            put(kept, look)
+            // For the next visit: what is shown stays as it is.
+            val fresh = pages.page(kept.id) ?: kept
+            drawName(fresh, fresh.lettering)
+            waiting.cancel()
+            return
+        }
+        // The library alone, if the catalogue takes its time or cannot be asked. What comes later is added at the end.
+        val answer = CompletableDeferred<OnlineArtist?>()
+        val asking = viewModelScope.launch { answer.complete(ask(name)) }
+        try {
+            val inTime = withTimeoutOrNull(PATIENCE_MS) { answer.await() }
+            if (inTime == null) putLibrary()
+            val online = inTime ?: answer.await()
+            if (online == null) {
+                _uiState.update { it.copy(look = if (it.look is NameLook.Drawn) it.look else NameLook.Written) }
+                findPicture()
+                return
+            }
+            if (inTime != null) put(online, null) else addLate(online)
+            drawName(online, online.lettering)
+        } finally {
+            asking.cancel()
+            waiting.cancel()
+        }
+    }
 
-                        // 1) Publish the content at once. The image URL is whatever is already known
-                        //    (the one resolved earlier on this screen, else the stored one), and the
-                        //    palette only comes from the memory/Room cache: no network and no
-                        //    generation stand between the tap and the screen.
-                        val previousState = _uiState.value
-                        val knownImageUrl = previousState.effectiveImageUrl
-                            ?.takeIf { previousState.artist?.id == artist.id }
-                            ?: artist.effectiveImageUrl
-                        val cachedScheme = if (!knownImageUrl.isNullOrBlank()) {
-                            try {
-                                themeStateHolder.peekCachedColorScheme(knownImageUrl)
-                            } catch (e: Exception) {
-                                Log.w("ArtistDebug", "Color scheme cache read failed: ${e.message}")
-                                null
-                            }
-                        } else null
-                        if (cachedScheme != null) {
-                            _artistColorScheme.value = cachedScheme
-                        }
-                        // Same artist re-emitting (a song changed): keep "More from" instead of blanking it.
-                        val base = if (previousState.artist?.id == artist.id) previousState else ArtistDetailUiState()
-                        _uiState.value = base.copy(
-                            artist = artist.copy(
-                                imageUrl = if (artist.customImageUri.isNullOrBlank()) knownImageUrl else artist.imageUrl
-                            ),
-                            songs = orderedSongs,
-                            albumSections = albumSections,
-                            topSongs = topSongs,
-                            effectiveImageUrl = knownImageUrl,
-                            isLoading = false,
-                            error = null
-                        )
+    private suspend fun ask(name: String): OnlineArtist? = try {
+        val songs = _uiState.value.songs
+        // Songs of the library say who it is. Without any it is the one the listener came from.
+        val known = library.known(name, songs).takeIf { it.songs.isNotEmpty() }
+            ?: KnownArtist(name, listOfNotNull(givenSong?.takeIf { it.isNotBlank() }?.let { KnownSong(it) }))
+        val id = if (known.songs.isEmpty() && givenOnline != null) null else pages.idOf(known)
+        if (givenOnline != null && id != null && id != givenOnline) {
+            // The library's artist only has the same name.
+            _uiState.update { it.copy(artist = null, songs = emptyList(), albumSections = emptyList(), effectiveImageUrl = null) }
+        }
+        (givenOnline ?: id)?.let { pages.page(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "the page of an artist could not be asked for")
+        null
+    }
 
-                        // 2) Resolve the effective image URL (custom > Deezer, may hit the network)
-                        //    and its palette in the background; the screen crossfades to it.
-                        val imageResolveKey = Triple(artist.id, artist.name, artist.customImageUri)
-                        if (imageResolveKey != lastImageResolveKey) {
-                            lastImageResolveKey = imageResolveKey
-                            artistImageResolveJob?.cancel()
-                            artistImageResolveJob = launch {
-                                val effectiveUrl = try {
-                                    artistImageRepository.getEffectiveArtistImageUrl(
-                                        artistId = artist.id,
-                                        artistName = artist.name
-                                    )
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    Log.w("ArtistDebug", "Failed to resolve effective artist image: ${e.message}")
-                                    artist.effectiveImageUrl
-                                }
-                                if (effectiveUrl != knownImageUrl) {
-                                    _uiState.update { state ->
-                                        val shownArtist = state.artist
-                                        if (shownArtist == null || shownArtist.id != artist.id) return@update state
-                                        state.copy(
-                                            artist = shownArtist.copy(
-                                                imageUrl = if (artist.customImageUri.isNullOrBlank()) effectiveUrl else artist.imageUrl
-                                            ),
-                                            effectiveImageUrl = effectiveUrl
-                                        )
-                                    }
-                                }
-                                val resolvedScheme = if (!effectiveUrl.isNullOrBlank()) {
-                                    try {
-                                        themeStateHolder.getOrGenerateColorScheme(effectiveUrl)
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        Log.w("ArtistDebug", "Color scheme generation failed: ${e.message}")
-                                        null
-                                    }
-                                } else null
-                                if (resolvedScheme != null || effectiveUrl != knownImageUrl) {
-                                    _artistColorScheme.value = resolvedScheme
-                                }
-                            }
-                        }
-                        if (artist.name != lastMoreFromArtistName) {
-                            lastMoreFromArtistName = artist.name
-                            loadMoreFromArtist(artist.name, orderedSongs)
-                        }
-                    }
+    private suspend fun put(online: OnlineArtist, look: NameLook?) {
+        val state = _uiState.value
+        val parts = withContext(Dispatchers.Default) { ArtistPageModel.online(online, state.songs, state.albumSections) }
+        remember(online.topSongs)
+        showPicture(online)
+        _uiState.update { it.copy(parts = parts, onlineId = online.id, look = look ?: it.look) }
+    }
 
+    /** The lists are on the screen already. Only what stands below all of them still comes. */
+    private suspend fun addLate(online: OnlineArtist) {
+        remember(online.topSongs)
+        showPicture(online)
+        _uiState.update { state ->
+            val whole = ArtistPageModel.online(online, emptyList(), emptyList())
+            state.copy(parts = state.parts?.copy(line = whole.line, about = whole.about, similar = whole.similar), onlineId = online.id)
+        }
+    }
+
+    private suspend fun putLibrary() {
+        val state = _uiState.value
+        val played = loadMostPlayed(state.songs)
+        _uiState.update { it.copy(parts = ArtistPageModel.library(it.songs, it.albumSections, played)) }
+    }
+
+    /** The library has changed (a heart, a song that was saved): the same rows, with the songs as they are now. */
+    private fun refreshOwned() = _uiState.update { state ->
+        val parts = state.parts ?: return@update state
+        val now = state.songs.associateBy { it.id }
+        state.copy(parts = parts.copy(top = parts.top.map { row -> now[row.song.id]?.let { row.copy(song = it) } ?: row }.toPersistent()))
+    }
+
+    private suspend fun remember(tracks: List<OnlineTrack>) {
+        withContext(Dispatchers.IO) { catalogSongs.register(tracks) }
+        val mine = OwnedSongs(_uiState.value.songs)
+        popular = tracks.map { ArtistPageModel.songRow(it, mine).song }
+    }
+
+    private suspend fun drawName(artist: OnlineArtist, theirs: OnlinePicture?) {
+        val lettering = try {
+            pages.lettering(artist.id, theirs)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "a lettering could not be had")
+            null
+        }
+        _uiState.update { it.copy(look = lettering?.let(NameLook::Drawn) ?: if (it.look is NameLook.Drawn) it.look else NameLook.Written) }
+    }
+
+    // ---- The picture
+
+    /** The picture of an artist who was found by a song is surely theirs; one that was found by the name may not be. */
+    private suspend fun showPicture(online: OnlineArtist) {
+        val state = _uiState.value
+        val picture = online.picture ?: return findPicture()
+        if (!state.artist?.customImageUri.isNullOrBlank() || state.effectiveImageUrl == picture) return
+        pictureJob?.cancel()
+        suspend fun change() {
+            // Its colours first: then picture and page change in one moment, from what is on the disk.
+            withTimeoutOrNull(PICTURE_MS) { themeStateHolder.pageSchemes(picture) }
+            _uiState.update { if (it.artist?.customImageUri.isNullOrBlank()) it.copy(effectiveImageUrl = picture) else it }
+            state.artist?.let { artistImageRepository.setSureArtistImage(it.id, it.name, picture) }
+        }
+        // With nothing to show so far it may as well come when it is there.
+        if (state.effectiveImageUrl == null) _uiState.update { it.copy(effectiveImageUrl = picture) }
+        pictureJob = viewModelScope.launch { runCatching { change() }.onFailure { if (it is CancellationException) throw it } }
+    }
+
+    private fun findPicture() {
+        val state = _uiState.value
+        if (!state.effectiveImageUrl.isNullOrBlank()) return
+        pictureJob?.cancel()
+        pictureJob = viewModelScope.launch {
+            val url = try {
+                artistImageRepository.getEffectiveArtistImageUrl(artistId = state.artist?.id ?: SpotifyRepository.unifiedArtistId(state.name), artistName = state.name)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        error = context.getString(R.string.artist_error_loading_artist, e.localizedMessage ?: ""),
-                        isLoading = false
-                    )
-                }
+                Timber.w(e, "no picture of an artist")
+                null
             }
-        }
-    }
-
-    /**
-     * Las canciones del artista ordenadas por número de reproducciones.
-     *
-     * La consulta se trocea porque SQLite limita cuántos valores admite un `IN (...)`; un
-     * artista con cientos de canciones haría fallar la consulta entera, y perder la
-     * sección por eso sería absurdo. Si algo falla se devuelve vacío: es una sección
-     * opcional, no puede tumbar la pantalla.
-     */
-    private companion object {
-        const val TOP_SONGS_LIMIT = 5
-
-        /** Por debajo del límite histórico de 999 parámetros por consulta de SQLite. */
-        const val SQLITE_VARIABLE_CHUNK = 900
-
-        const val MORE_FROM_ARTIST_LIMIT = 25
-    }
-
-    private suspend fun loadTopSongs(songs: List<Song>): List<Song> {
-        if (songs.isEmpty()) return emptyList()
-        return runCatching {
-            val byId = songs.associateBy { it.id }
-            songs.map { it.id }
-                .chunked(SQLITE_VARIABLE_CHUNK)
-                .flatMap { chunk -> engagementDao.getTopPlayedAmong(chunk, TOP_SONGS_LIMIT) }
-                .sortedByDescending { it.playCount }
-                .take(TOP_SONGS_LIMIT)
-                .mapNotNull { byId[it.songId] }
-        }.getOrElse {
-            Log.w("ArtistDebug", "Could not load play counts: ${it.message}")
-            emptyList()
-        }
-    }
-
-    /**
-     * Trae más canciones de este artista buscando en YouTube Music, para la sección "More
-     * from [artist]" — cubre lo que no está en la biblioteca local. Se filtran los títulos
-     * que ya aparecen entre las canciones locales (comparación simple por título, sin
-     * normalizar demasiado: prefiere pecar de dejar algún duplicado suelto a esconder una
-     * canción de verdad distinta con un título parecido).
-     */
-    private fun loadMoreFromArtist(artistName: String, localSongs: List<Song>) {
-        if (artistName.isBlank()) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMoreFromArtist = true) }
-            try {
-                val localTitles = localSongs.map { it.title.trim().lowercase() }.toSet()
-                val results = withContext(Dispatchers.IO) {
-                    innerTubeClient.searchSongs(artistName, limit = MORE_FROM_ARTIST_LIMIT)
-                }
-                val fresh = results.filter { it.title.trim().lowercase() !in localTitles }
-
-                youtubeMusicResultsByVideoId.clear()
-                fresh.forEach { youtubeMusicResultsByVideoId[it.videoId] = it }
-
-                val sections = fresh
-                    .groupBy { it.album?.ifBlank { null } ?: "Singles" }
-                    .map { (album, tracks) ->
-                        ArtistYouTubeMusicAlbumSection(
-                            title = album,
-                            tracks = tracks.map { it.toYouTubeMusicTrack() }
-                        )
-                    }
-
-                _uiState.update { it.copy(moreFromArtist = sections, isLoadingMoreFromArtist = false) }
-            } catch (e: Exception) {
-                Timber.w(e, "Couldn't load more from artist '%s' via YouTube Music", artistName)
-                _uiState.update { it.copy(isLoadingMoreFromArtist = false) }
-            }
-        }
-    }
-
-    private fun YouTubeSearchResult.toYouTubeMusicTrack(): YouTubeMusicTrack = YouTubeMusicTrack(
-        videoId = videoId,
-        title = title,
-        artist = artist.ifBlank { "Unknown Artist" },
-        album = album,
-        thumbnailUrl = thumbnailUrl,
-        durationMs = (durationSeconds?.toLong() ?: 0L) * 1000L
-    )
-
-    /**
-     * Trae una pista de la sección "More from [artist]" a la biblioteca y la reproduce —
-     * mismo mecanismo que [SearchStateHolder.playYouTubeMusicTrack]: el `videoId` ya se
-     * conoce, así que no hace falta emparejador.
-     *
-     * @return el [Song] ya reproducible, o null si no se pudo importar.
-     */
-    suspend fun playYouTubeMusicTrack(videoId: String): Song? {
-        val result = youtubeMusicResultsByVideoId[videoId] ?: return null
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                spotifyRepository.importYouTubeMusicTracks(listOf(result))
-                val syntheticId = spotifyRepository.youTubeMusicSyntheticId(videoId)
-                val unifiedId = SpotifyRepository.unifiedSongId(syntheticId)
-                musicRepository.getSong(unifiedId.toString()).first()
-            }.onFailure {
-                Timber.w(it, "No se pudo reproducir de inmediato la pista de YouTube Music $videoId")
-            }.getOrNull()
+            if (!url.isNullOrBlank()) _uiState.update { it.copy(effectiveImageUrl = url) }
         }
     }
 
@@ -382,7 +335,7 @@ class ArtistDetailViewModel @Inject constructor(
     fun setCustomImage(sourceUri: Uri) {
         val artistId = _uiState.value.artist?.id ?: return
         // A background resolve of the previous image must not land after (and over) this one.
-        artistImageResolveJob?.cancel()
+        pictureJob?.cancel()
         viewModelScope.launch {
             try {
                 val internalPath = artistImageRepository.setCustomArtistImage(context, artistId, sourceUri)
@@ -393,15 +346,7 @@ class ArtistDetailViewModel @Inject constructor(
                     if (!oldEffectiveUrl.isNullOrBlank() && oldEffectiveUrl != internalPath) {
                         themeStateHolder.forceRegenerateColorScheme(oldEffectiveUrl)
                     }
-                    val newScheme = try {
-                        themeStateHolder.forceRegenerateColorScheme(internalPath)
-                        themeStateHolder.getOrGenerateColorScheme(internalPath)
-                    } catch (e: Exception) {
-                        Log.w("ArtistDebug", "Failed to regenerate color scheme for custom image: ${e.message}")
-                        null
-                    }
-
-                    _artistColorScheme.value = newScheme
+                    themeStateHolder.forceRegenerateColorScheme(internalPath)
                     _uiState.update { state ->
                         // Cache-busting: add timestamp to internalPath to force Coil to reload
                         val effectiveUrlWithBust = "$internalPath?t=${System.currentTimeMillis()}"
@@ -418,17 +363,16 @@ class ArtistDetailViewModel @Inject constructor(
     }
 
     /**
-     * Called when the user wants to revert to the Deezer-sourced image.
+     * Back to the picture the app found.
      */
     fun clearCustomImage() {
         val artist = _uiState.value.artist ?: return
-        artistImageResolveJob?.cancel()
+        pictureJob?.cancel()
         viewModelScope.launch {
             try {
                 val oldEffectiveUrl = _uiState.value.effectiveImageUrl
                 artistImageRepository.clearCustomArtistImage(context, artist.id)
 
-                // Fall back to Deezer URL
                 val deezerUrl = artistImageRepository.getArtistImageUrl(artist.name, artist.id)
                 val newEffectiveUrl = deezerUrl.takeIf { !it.isNullOrBlank() }
 
@@ -437,16 +381,6 @@ class ArtistDetailViewModel @Inject constructor(
                     themeStateHolder.forceRegenerateColorScheme(oldEffectiveUrl)
                 }
 
-                val newScheme = if (!newEffectiveUrl.isNullOrBlank()) {
-                    try {
-                        themeStateHolder.getOrGenerateColorScheme(newEffectiveUrl)
-                    } catch (e: Exception) {
-                        Log.w("ArtistDebug", "Failed to regenerate palette after clear: ${e.message}")
-                        null
-                    }
-                } else null
-
-                _artistColorScheme.value = newScheme
                 _uiState.update { state ->
                     state.copy(
                         effectiveImageUrl = newEffectiveUrl,
@@ -460,20 +394,71 @@ class ArtistDetailViewModel @Inject constructor(
         }
     }
 
-    fun removeSongFromAlbumSection(songId: String) {
-        _uiState.update { currentState ->
-            val updatedAlbumSections = currentState.albumSections.map { section ->
-                val updatedSongs = section.songs.filterNot { it.id == songId }
-                section.copy(songs = updatedSongs)
-            }.filter { it.songs.isNotEmpty() }
+    // ---- What the buttons do
 
-            currentState.copy(
-                albumSections = updatedAlbumSections,
-                songs = currentState.songs.filterNot { it.id == songId }
+    fun setLoved(isLoved: Boolean) = loved.set(_uiState.value.name, isLoved)
+
+    /** For "Play": what most people know first, then all the library has, album by album. */
+    fun songsToPlay(): List<Song> = (popular + _uiState.value.songs).distinctBy { it.id }
+
+    /** For "Shuffle": those, and every song that was listed before. */
+    suspend fun songsToShuffle(): List<Song> {
+        val state = _uiState.value
+        val listed = state.onlineId?.let { pages.keptSongs(it) }.orEmpty().take(MOST_SHUFFLED)
+        if (listed.isEmpty()) return songsToPlay()
+        withContext(Dispatchers.IO) { catalogSongs.register(listed) }
+        return withContext(Dispatchers.Default) {
+            val mine = OwnedSongs(state.songs)
+            (songsToPlay() + listed.map { ArtistPageModel.songRow(it, mine).song }).distinctBy { it.id }
+        }
+    }
+
+    /** The newest release, to play it from the page. Empty when it cannot be had. */
+    suspend fun songsOf(release: ArtistRelease): List<Song> {
+        val state = _uiState.value
+        val album = release.onlineId?.let { pages.album(it) }
+        if (album == null) return state.albumSections.firstOrNull { it.albumId == release.libraryId }?.songs.orEmpty()
+        withContext(Dispatchers.IO) { catalogSongs.register(album.tracks) }
+        val mine = OwnedSongs(state.songs)
+        return album.tracks.map { ArtistPageModel.songRow(it, mine).song }
+    }
+
+    fun removeSong(songId: String) {
+        _uiState.update { state ->
+            val sections = state.albumSections.map { section -> section.copy(songs = section.songs.filterNot { it.id == songId }) }.filter { it.songs.isNotEmpty() }
+            state.copy(
+                albumSections = sections,
+                songs = state.songs.filterNot { it.id == songId },
+                parts = state.parts?.copy(top = state.parts.top.filterNot { it.song.id == songId }.toPersistent()),
             )
         }
     }
+
+    /** What the listener has heard most, if anything. Asked in pieces: SQLite takes only so many ids at once. */
+    private suspend fun loadMostPlayed(songs: List<Song>): List<Song> = runCatching {
+        val byId = songs.associateBy { it.id }
+        songs.map { it.id }.chunked(SQLITE_VARIABLE_CHUNK)
+            .flatMap { chunk -> engagementDao.getTopPlayedAmong(chunk, ArtistPageModel.TOP_SONGS) }
+            .sortedByDescending { it.playCount }
+            .take(ArtistPageModel.TOP_SONGS)
+            .mapNotNull { byId[it.songId] }
+    }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+
+    private companion object {
+        /** Longer nobody looks at empty places. */
+        const val PATIENCE_MS = 5_000L
+
+        /** And a page without a name for no longer than this. */
+        const val NAME_WAITS_MS = 900L
+        const val PICTURE_MS = 8_000L
+        const val MOST_SHUFFLED = 500
+
+        /** Por debajo del límite histórico de 999 parámetros por consulta de SQLite. */
+        const val SQLITE_VARIABLE_CHUNK = 900
+    }
 }
+
+private fun List<ArtistSong>.toPersistent() = kotlinx.collections.immutable.persistentListOf<ArtistSong>().addAll(this)
 
 /**
  * True when a new `(artist, songs)` pair would build exactly the same screen as the previous one, so the
@@ -493,7 +478,7 @@ private val songDisplayComparator = compareBy<Song> { it.discNumber ?: 1 }
     .thenBy { if (it.trackNumber > 0) it.trackNumber else Int.MAX_VALUE }
     .thenBy { it.title.lowercase() }
 
-private fun buildAlbumSections(songs: List<Song>): List<ArtistAlbumSection> {
+internal fun buildAlbumSections(songs: List<Song>): List<ArtistAlbumSection> {
     if (songs.isEmpty()) return emptyList()
 
     val sections = songs

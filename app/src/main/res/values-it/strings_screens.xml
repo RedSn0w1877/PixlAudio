@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Riproduci %1$s</string>
-    <string name="artist_cd_collapse_title">Comprimi %1$s</string>
-    <string name="artist_cd_expand_title">Espandi %1$s</string>
-    <string name="artist_cd_edit_image">Modifica immagine artista</string>
     <string name="artist_action_change_photo">Cambia foto</string>
     <string name="artist_action_reset_to_default">Reimposta a predefinito</string>
     <string name="artist_cd_shuffle_play">Riproduzione casuale artista</string>

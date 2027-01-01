@@ -586,4 +586,37 @@
     <string name="ai_state_daily_mix_updated">Daily Mix actualizado con IA</string>
     <string name="ai_state_could_not_update">No se pudo actualizar: %s</string>
     <string name="ai_state_no_songs_for_mix">La IA no pudo encontrar canciones para este mix</string>
+    <!-- Artist page -->
+    <string name="artist_picture_of">Foto de %1$s</string>
+    <string name="artist_love">Me encanta este artista</string>
+    <string name="artist_new_album">Nuevo álbum</string>
+    <string name="artist_latest_album">Último álbum</string>
+    <string name="artist_new_ep">Nuevo EP</string>
+    <string name="artist_latest_ep">Último EP</string>
+    <string name="artist_new_single">Nuevo sencillo</string>
+    <string name="artist_latest_single">Último sencillo</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Sencillo</string>
+    <string name="artist_about">Acerca de</string>
+    <string name="artist_read_more">Leer más</string>
+    <string name="artist_read_less">Mostrar menos</string>
+    <string name="artist_similar">A los fans también les gusta</string>
+    <string name="artist_top_songs">Canciones destacadas</string>
+    <string name="artist_every_song_by">Todas las canciones de %1$s</string>
+    <string name="artist_every_song">Todas las canciones</string>
+    <string name="artist_singles">Sencillos y EP</string>
+    <string name="artist_order">Orden y filtro</string>
+    <string name="artist_order_popular">Más populares</string>
+    <string name="artist_order_played">Las que más escuchas</string>
+    <string name="artist_order_newest">Más recientes primero</string>
+    <string name="artist_order_oldest">Más antiguas primero</string>
+    <string name="artist_order_title">Por título</string>
+    <string name="artist_order_album">Por álbum</string>
+    <string name="artist_only_mine">Solo canciones de tu biblioteca</string>
+    <string name="artist_find_song">Buscar una canción</string>
+    <string name="artist_songs_none">Aún no hay canciones</string>
+    <string name="artist_songs_no_match">Ninguna canción coincide con «%1$s»</string>
+    <string name="artist_songs_more_coming">Buscando más canciones</string>
+    <string name="artist_album_unavailable">No se pudo abrir este álbum</string>
+    <string name="artist_check_connection">Comprueba tu conexión e inténtalo de nuevo.</string>
 </resources>

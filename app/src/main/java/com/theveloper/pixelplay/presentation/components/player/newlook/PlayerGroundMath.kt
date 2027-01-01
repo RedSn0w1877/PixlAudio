@@ -44,20 +44,25 @@ internal object PlayerGroundMath {
     /** From the top of a one-line title to the artist: the line, 48, and the gap. */
     private const val ARTIST_BELOW_TITLE_DP = 56f
 
-    /** Where a cover [height] px high runs out when all of it is moved up by [lift] px. */
-    data class Melt(val height: Float, val lift: Float) {
+    /**
+     * Where a cover [height] px high runs out when all of it is moved up by [lift] px. [length] is how long that
+     * takes, as a share of the usual: a photo with a white name on it stays whole for longer.
+     */
+    data class Melt(val height: Float, val lift: Float, val length: Float = 1f) {
+        private fun at(i: Int): Float = 1f - (1f - MELT_AT[i]) * length
+
         /** Whole down to here, and gone from [end] on. */
-        val start: Float get() = MELT_AT.first() * height - lift
+        val start: Float get() = at(0) * height - lift
         val end: Float get() = height - lift
 
         /** The places a gradient needs, in px from the top of the cover, and how much of it is there. */
         val stops: Int get() = MELT_AT.size
-        fun stopAt(i: Int): Float = MELT_AT[i] * height - lift
+        fun stopAt(i: Int): Float = at(i) * height - lift
         fun shareAt(i: Int): Float = MELT_SHARE[i]
 
         /** How much of the cover is there at height [y]. */
         fun cover(y: Float): Float {
-            val at = (y + lift) / height
+            val at = 1f - (1f - (y + lift) / height) / length
             if (at <= MELT_AT.first()) return 1f
             for (i in 1 until MELT_AT.size) if (at < MELT_AT[i]) {
                 val part = (at - MELT_AT[i - 1]) / (MELT_AT[i] - MELT_AT[i - 1])
@@ -82,6 +87,10 @@ internal object PlayerGroundMath {
         )
         return Melt(coverHeight, lift)
     }
+
+    /** The melt that leaves no more than [most] of the cover at height [top], for a picture that stands there instead of a name. */
+    fun meltUnder(coverHeight: Float, top: Float, most: Float): Melt =
+        Melt(coverHeight, if (top <= 0f || most >= 1f) 0f else max(0f, heightWith(most) * coverHeight - top))
 
     /** The height, as a share of the cover's, where only [share] of it is left. */
     private fun heightWith(share: Float): Float {

@@ -307,7 +307,7 @@ internal fun SearchScreen(
     }
     val currentAsk by rememberUpdatedState(onAsk)
     val searchTools = remember(tools, frame.playback, suggestions, playerViewModel) {
-        SearchTools(tools, frame.playback, suggestions, playerViewModel::observeSongs) { currentAsk(it) }
+        SearchTools(tools, frame.playback, suggestions, playerViewModel::observeSongs, browseViewModel.artists) { currentAsk(it) }
     }
     val slide = rememberFilterSlide(SearchTab.of(filter).ordinal, { index ->
         stopChoosing()
@@ -446,7 +446,10 @@ private class SearchDoing(private val player: PlayerViewModel, private val nav: 
     }
 
     fun openArtist(artist: Artist) {
-        nav.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(artist.id), Screen.ArtistDetail.route)
+        val picture = artist.effectiveImageUrl
+        PageHints.putArtist(artist.id.toString(), PageHint(artist.name, picture))
+        if (picture != null) player.themeStateHolder.preparePageColors(picture)
+        nav.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(artist.id, artist.name), Screen.ArtistDetail.route)
         keep(SearchHistoryKind.ARTIST, artist.id.toString(), artist.name, artist.effectiveImageUrl)
     }
 
@@ -494,7 +497,7 @@ private class SearchDoing(private val player: PlayerViewModel, private val nav: 
         val id = item.targetId ?: return false
         val picture = item.imageUrl?.takeIf { it.isNotBlank() }
         when (item.openKind) {
-            SearchHistoryKind.ARTIST -> nav.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(id.toLongOrNull() ?: return false), Screen.ArtistDetail.route)
+            SearchHistoryKind.ARTIST -> nav.navigateSafelyReplacing(Screen.ArtistDetail.createRoute(id.toLongOrNull() ?: return false, item.title), Screen.ArtistDetail.route)
             SearchHistoryKind.ALBUM -> goToAlbum(id.toLongOrNull() ?: return false, item.title, picture)
             SearchHistoryKind.PLAYLIST -> goToPlaylist(id, item.title, picture)
             SearchHistoryKind.SONG -> run {

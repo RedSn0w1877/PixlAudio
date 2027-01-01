@@ -1,5 +1,9 @@
 package com.theveloper.pixelplay.presentation.screens.search
 
+import com.theveloper.pixelplay.data.artist.LibraryArtists
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +69,8 @@ internal class SearchStage(private val covers: PlayerPageCovers) {
     val barsStage = BarsStage().apply { route = Screen.Search.route }
     lateinit var browse: LazyGridState
 
+    val artists = nobodyDrawn()
+
     /** What was asked for; songs are played, chosen and asked about by their list's tools. */
     val asked = mutableListOf<SearchAsk>()
     val done = mutableListOf<String>()
@@ -92,6 +98,7 @@ internal class SearchStage(private val covers: PlayerPageCovers) {
                                 playback = playback,
                                 suggestions = object : State<List<SearchHistoryItem>> { override val value get() = suggestions },
                                 songsOf = { ids -> flowOf(ids.map { queueSong(it) }) },
+                                artists = artists,
                                 ask = { asked += it },
                             )
                         }
@@ -114,6 +121,13 @@ internal class SearchStage(private val covers: PlayerPageCovers) {
             }
         }
     }
+}
+
+/** Nobody has lettering, unless a test says so. */
+internal fun nobodyDrawn() = mockk<LibraryArtists>().also {
+    every { it.peek(any()) } returns null
+    coEvery { it.kept(any()) } returns null
+    coEvery { it.lettering(any()) } returns null
 }
 
 // ---- The approved pictures: `pictures/search-round-1-dark-and-light.jpg`, colours `pictures/colour-turned-up-3-search-queue.jpg`

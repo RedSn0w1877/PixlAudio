@@ -1,6 +1,8 @@
 package com.theveloper.pixelplay.presentation.screens.search
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.data.artist.Lettering
 import com.theveloper.pixelplay.presentation.components.SmartImage
 import com.theveloper.pixelplay.presentation.components.newlook.ChosenMark
 import com.theveloper.pixelplay.presentation.components.newlook.HeadShape
@@ -53,6 +57,8 @@ import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShap
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.PushRowMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
+import com.theveloper.pixelplay.presentation.screens.artist.LetteringPicture
+import com.theveloper.pixelplay.presentation.screens.artist.rememberLetteringArt
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 
 private val CardHeight = 190.dp
@@ -105,6 +111,7 @@ internal object BestCardVeil {
  * @param onMore the menu of a song, on three dots. Null for everything else.
  * @param busy it is being fetched, and plays as soon as it is there.
  * @param chosen null while nobody is choosing things like this one.
+ * @param lettering an artist's own, in place of the name.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -119,6 +126,7 @@ internal fun BestCard(
     busy: Boolean = false,
     chosen: Boolean? = null,
     number: Int? = null,
+    lettering: Lettering? = null,
 ) {
     val low = rememberHeadShape() != HeadShape.TALL
     val hasPicture = words.picture != null
@@ -168,17 +176,36 @@ internal fun BestCard(
             modifier = Modifier.align(Alignment.TopEnd).padding(top = if (low) 14.dp else 20.dp, end = 20.dp).size(if (low) 32.dp else 44.dp),
         )
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = PlaySide + 16.dp + 12.dp, bottom = 18.dp)) {
-            // The artist's own lettering comes here with the artist pages.
-            BasicText(
-                text = words.name,
-                style = PageText.tile(big = true).copy(lineHeight = 1.08.em),
-                color = nameInk,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 30.sp, stepSize = 1.sp),
-                // Two lines of the largest size, and no more with enlarged text: the face is above them.
-                modifier = Modifier.heightIn(max = if (low) LowNameRoom else NameRoom),
-            )
+            val room = if (low) LowNameRoom else NameRoom
+            val art = rememberLetteringArt(lettering)
+            // It stands on the same line as the name did, and fades in once.
+            Crossfade(art, Modifier.fillMaxWidth(), tween(220), label = "best name") { drawn ->
+                Box(Modifier.fillMaxWidth(), Alignment.BottomStart) {
+                    if (drawn == null || lettering == null) BasicText(
+                        text = words.name,
+                        style = PageText.tile(big = true).copy(lineHeight = 1.08.em),
+                        color = nameInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 30.sp, stepSize = 1.sp),
+                        // Two lines of the largest size, and no more with enlarged text: the face is above them.
+                        modifier = Modifier.heightIn(max = room),
+                    ) else {
+                        val scale = minOf(LetteringWidth.value / lettering.width, room.value / lettering.height)
+                        // The photo is dark here. What is not pale would be lost on it.
+                        val isPale = lettering.ink.lightness >= PALE_ENOUGH || !hasPicture
+                        LetteringPicture(
+                            art = drawn,
+                            tint = { if (isPale && hasPicture) Color.Unspecified else nameInk() },
+                            shadow = { Color.Transparent },
+                            modifier = Modifier
+                                .padding(bottom = 4.dp)
+                                .size((lettering.width * scale).dp, (lettering.height * scale).dp)
+                                .semantics { contentDescription = words.name },
+                        )
+                    }
+                }
+            }
             BasicText(words.line, Modifier.padding(top = 4.dp), style = PageText.Subtitle, color = lineInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onMore != null && chosen == null) {
@@ -213,5 +240,9 @@ internal fun BestCard(
     }
 }
 
+private val LetteringWidth = 168.dp
+
+/** As the eye counts, 0 to 1. The dark photo behind it is far enough from that. */
+private const val PALE_ENOUGH = 0.74f
 private val NameRoom = 70.dp
 private val LowNameRoom = 52.dp

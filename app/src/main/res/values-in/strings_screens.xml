@@ -104,9 +104,6 @@
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Putar %1$s</string>
-    <string name="artist_cd_collapse_title">Tutup %1$s</string>
-    <string name="artist_cd_expand_title">Buka %1$s</string>
-    <string name="artist_cd_edit_image">Edit gambar artis</string>
     <string name="artist_action_change_photo">Ubah foto</string>
     <string name="artist_action_reset_to_default">Reset ke default</string>
     <string name="artist_cd_shuffle_play">Putar acak artis</string>
