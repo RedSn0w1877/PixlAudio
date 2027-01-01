@@ -71,3 +71,4 @@ app/src/main/assets/tais/*.onnx
 brain/build/
 songtap/build/
 listenparty/build/
+automix/build/
