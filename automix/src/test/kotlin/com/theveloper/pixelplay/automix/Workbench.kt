@@ -38,19 +38,19 @@ object Workbench {
 
     @JvmStatic fun main(args: Array<String>) {
         val home = File(args[0]); val out = File(args[1]).apply { mkdirs() }; val around = 14 * 44100
-        val whole = "whole" in args
+        val whole = "whole" in args; val lately = ArrayList<MixStyle>()
         for (pair in args.drop(2).filter { "," in it }) {
             val (an, bn) = pair.split(","); val am = SongMap.parse(File(home, "records/$an.json").readText())!!; val bm = SongMap.parse(File(home, "records/$bn.json").readText())!!
             val a = levelled(read(File(home, "songs/$an.wav")), am); val b = levelled(read(File(home, "songs/$bn.wav")), bm)
-            val pa = if (whole) null else parts(File(home, "stems/$an.npy"), gain(am)); val pb = if (whole) null else parts(File(home, "stems/$bn.npy"), gain(bm)); val t0 = System.nanoTime(); val plans = MixPlanner.plans(am, bm, parts = pa != null && pb != null); val t1 = System.nanoTime(); val m = MixRenderer.render(plans.first(), a, b, pa, pb); val t2 = System.nanoTime(); val p = plans.first()
+            val pa = if (whole) null else parts(File(home, "stems/$an.npy"), gain(am)); val pb = if (whole) null else parts(File(home, "stems/$bn.npy"), gain(bm)); val t0 = System.nanoTime(); val plans = MixPlanner.plans(am, bm, parts = pa != null && pb != null, skip = args.firstOrNull { it.startsWith("skip=") }?.drop(5)?.toDouble() ?: MixPlanner.MOST_SKIPPED_S, taste = MixTaste.valueOf(args.firstOrNull { it.startsWith("taste=") }?.drop(6) ?: "CLUB"), lately = lately); val t1 = System.nanoTime(); val p = args.firstOrNull { it.startsWith("style=") }?.let { w -> plans.firstOrNull { it.style.name == w.drop(6) } } ?: plans.first(); val m = MixRenderer.render(p, a, b, pa, pb); val t2 = System.nanoTime(); lately.add(0, p.style)
             val pre = minOf(around, m.fromA); val post = minOf(around, b.size - m.toB); val n = pre + m.left.size + post
             val l = FloatArray(n) { i -> when { i < pre -> a.l(m.fromA - pre + i); i < pre + m.left.size -> m.left[i - pre]; else -> b.l(m.toB + i - pre - m.left.size) } }
             val r = FloatArray(n) { i -> when { i < pre -> a.r(m.fromA - pre + i); i < pre + m.left.size -> m.right[i - pre]; else -> b.r(m.toB + i - pre - m.left.size) } }
-            write(File(out, "$an-to-$bn.wav"), l, r)
-            println("$an -> $bn: ${p.style} ${p.bars} bars, old song gone at ${"%.1f".format((m.fromA + m.leaves) / 44100.0)} of ${"%.1f".format(am.end)} s, new from ${"%.1f".format(if (p.style == MixStyle.FADE) p.fadeFromB else p.b.barTime(p.entry))} s, " +
+            write(File(out, "$an-to-$bn-${p.style.name.lowercase()}.wav"), l, r)
+            println("$an -> $bn: ${p.style}${if (p.dry) " (drums only)" else ""} ${p.bars} bars, old song gone at ${"%.1f".format((m.fromA + m.leaves) / 44100.0)} of ${"%.1f".format(am.end)} s, new from ${"%.1f".format(if (p.style == MixStyle.FADE) p.fadeFromB else p.b.barTime(p.entry))} s, " +
                 "stretch ${"%.3f / %.3f".format(p.stretchA, p.stretchB)}, ease ${p.easeIn}/${p.easeOut} beats, score ${"%.2f".format(p.score)}, limiter ${"%.1f".format(m.held)} dB, plan ${(t1 - t0) / 1000000} ms, sound ${(t2 - t1) / 1000000} ms, mix at ${"%.1f".format((pre + m.meets) / 44100.0)}-${"%.1f".format((pre + m.leaves) / 44100.0)} s")
             println("   " + p.why.entries.joinToString { "${it.key} ${"%.2f".format(it.value)}" })
-            println("   tries: " + plans.joinToString { "${it.style}${it.bars}@${it.exit}>${it.entry} ${"%.2f".format(it.score)}" })
+            println("   tries: " + plans.take(6).joinToString { "${it.style}${it.bars}@${it.exit}>${it.entry} ${"%.2f".format(it.score)}" })
         }
     }
 }

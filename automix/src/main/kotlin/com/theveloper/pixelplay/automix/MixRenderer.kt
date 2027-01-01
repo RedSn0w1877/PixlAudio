@@ -41,6 +41,11 @@ object MixRenderer {
     /** [a] and [b] must hold the samples the plan needs; see [needs]. With [pa] and [pb] every instrument changes hands on its own. */
     fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null): RenderedMix = when (plan.style) {
         MixStyle.BLEND, MixStyle.LOOP -> if (pa != null && pb != null) PartMixer.blend(plan, a, b, pa, pb) else blend(plan, a, b)
+        MixStyle.MASHUP -> if (pa != null && pb != null) Moves.mashup(plan, a, b, pa, pb) else blend(plan, a, b)
+        MixStyle.TAKEOVER -> if (pa != null && pb != null) Moves.takeover(plan, a, b, pa, pb) else blend(plan, a, b)
+        MixStyle.BRIDGE -> if (pa != null && pb != null) Bridge.render(plan, a, b, pa, pb) else Moves.drop(plan, a, b)
+        MixStyle.DROP -> Moves.drop(plan, a, b)
+        MixStyle.BRAKE -> Moves.brake(plan, a, b)
         MixStyle.ECHO -> echo(plan, a, b)
         MixStyle.FADE -> fade(plan, a, b)
     }
@@ -48,14 +53,14 @@ object MixRenderer {
     /** The parts of both songs a plan touches, in seconds: the old one's, then the new one's. */
     fun needs(plan: MixPlan): Pair<Span, Span> = when (plan.style) {
         MixStyle.FADE -> Span(plan.fadeFromA - 1, plan.a.duration) to Span(0.0, plan.fadeFromB + plan.fadeSeconds + 1)
-        MixStyle.ECHO -> Span(plan.a.barTime(plan.exit) - 8, plan.a.barTime(plan.exit) + 1) to Span(0.0, plan.b.barTime(plan.entry) + 8)
+        MixStyle.ECHO, MixStyle.DROP, MixStyle.BRAKE, MixStyle.BRIDGE -> Span(plan.a.barTime(plan.exit) - 8, plan.a.barTime(plan.exit) + 1) to Span(0.0, plan.b.barTime(plan.entry) + 20)
         else -> Span(plan.a.beatTime(plan.a.beatOfBar(plan.exit - plan.bars) - plan.easeIn) - 1, plan.a.barTime(plan.exit) + 1) to
             Span(0.0, plan.b.beatTime(plan.b.beatOfBar(plan.entry + plan.bars) + max(plan.easeOut, 8)) + 1)
     }
 
     /** When every beat of the mix is heard, in samples from its start, and which beats of the songs those are. */
-    internal class Grid(p: MixPlan, rate: Int) {
-        val meter = p.a.meter; val shared = p.bars * meter; val out = max(p.easeOut, meter * 2); val lead = p.easeIn
+    internal class Grid(p: MixPlan, rate: Int, before: Int = 0) {
+        val meter = p.a.meter; val shared = p.bars * meter; val out = max(p.easeOut, meter * 2); val lead = max(p.easeIn, before)
         val total = lead + shared + out; val at = IntArray(total + 1)
         private val a0 = p.a.beatOfBar(p.exit - p.bars) - lead; private val b0 = p.b.beatOfBar(p.entry)
         val marksA = IntArray(lead + shared + 1) { Math.round(p.a.beatTime(a0 + it) * rate).toInt() }
@@ -67,7 +72,7 @@ object MixRenderer {
             var t = 0.0; val even = p.a.beatLength(p.exit - p.bars, p.exit) * p.stretchA
             for (k in 0 until total) {
                 t += when {
-                    k < lead -> la(k) * p.stretchA.pow((k + 1.0) / (lead + 1))
+                    k < lead -> { val j = k - (lead - p.easeIn); if (j < 0) la(k) else la(k) * p.stretchA.pow((j + 1.0) / (p.easeIn + 1)) }
                     k < lead + shared -> if (p.stretchA == 1.0) la(k) else even
                     else -> { val j = k - lead - shared; val d = lb(shared + j); if (j < p.easeOut) d * p.stretchB.pow(1 - (j + 1.0) / (p.easeOut + 1)) else d }
                 } * rate
@@ -235,8 +240,9 @@ object MixRenderer {
 }
 
 /** 24 dB an octave, and its edge can move while it plays. */
-internal class Highpass(private val rate: Int) {
+internal class Highpass(private val rate: Int, peak: Double = 1.3065630) {
     var l = 0f; var r = 0f; var fixed = false
+    private val K = doubleArrayOf(1 / 0.5411961, 1 / peak)
     private val s = DoubleArray(8); private var g = 0.0
     private val a1 = DoubleArray(2); private val a2 = DoubleArray(2); private val a3 = DoubleArray(2)
     fun set(hz: Double) { if (fixed) return; g = tan(PI * hz.coerceIn(10.0, rate * 0.45) / rate); for (q in 0..1) { a1[q] = 1 / (1 + g * (g + K[q])); a2[q] = g * a1[q]; a3[q] = g * a2[q] } }
@@ -246,7 +252,6 @@ internal class Highpass(private val rate: Int) {
         for (q in 0..1) { val i = o + q * 2; val v3 = v - s[i + 1]; val v1 = a1[q] * s[i] + a2[q] * v3; val v2 = s[i + 1] + a2[q] * s[i] + a3[q] * v3; s[i] = 2 * v1 - s[i]; s[i + 1] = 2 * v2 - s[i + 1]; v = v - K[q] * v1 - v2 }
         return v.toFloat()
     }
-    private companion object { val K = doubleArrayOf(1 / 0.5411961, 1 / 1.3065630) }
 }
 
 internal class Lowpass(rate: Int, hz: Double) {

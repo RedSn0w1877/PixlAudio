@@ -40,7 +40,7 @@ class AutoMixTest {
     // The old song may already be fading where the mix takes over, so that end is compared to 60 dB. The end with the new song is exact.
     @Test fun `both songs hit the same beat, and both ends are the songs themselves`() {
         for ((x, y) in listOf(120.0 to 122.0, 126.0 to 119.0, 100.0 to 100.0)) {
-            val (am, a) = song(x); val (bm, b) = song(y); val p = MixPlanner.plans(am, bm, loopAllowed = false).first(); assertEquals(MixStyle.BLEND, p.style)
+            val (am, a) = song(x); val (bm, b) = song(y); val p = MixPlanner.plans(am, bm, loopAllowed = false).first { it.style == MixStyle.BLEND }
             val m = MixRenderer.render(p, a, b)
             val mid = m.grid.copyOfRange(2, m.grid.size - 6); val pa = peaks(m.layerA, mid); val pb = peaks(m.layerB, mid)
             val apart = pa.zip(pb) { i, j -> abs(i - j) * 1000.0 / rate }.sorted()
@@ -50,12 +50,16 @@ class AutoMixTest {
     }
 
     @Test fun `seventy meets a hundred and forty`() {
-        val (am, _) = song(70.0, 40); val (bm, _) = song(141.0, 80); assertEquals(MixStyle.BLEND, MixPlanner.plans(am, bm, loopAllowed = false).first().style)
-        assertEquals(MixStyle.BLEND, MixPlanner.plans(bm, am, loopAllowed = false).first().style)
+        val (am, _) = song(70.0, 40); val (bm, _) = song(141.0, 80); for (taste in MixTaste.entries.take(1)) {
+            assertEquals(MixStyle.BLEND, MixPlanner.plans(am, bm, loopAllowed = false, taste = taste).first().style); assertEquals(MixStyle.BLEND, MixPlanner.plans(bm, am, loopAllowed = false, taste = taste).first().style)
+        }
     }
 
-    @Test fun `speeds that don't fit get an echo, and music without a beat a fade`() {
-        val (am, a) = song(120.0); val (bm, b) = song(97.0); val p = MixPlanner.plans(am, bm).first(); assertEquals(MixStyle.ECHO, p.style)
+    @Test fun `every way ends in the new song itself, and music without a beat gets a fade`() {
+        val (am, a) = song(120.0); val (bm, b) = song(97.0); val quiet = Pcm(FloatArray(a.size), FloatArray(a.size), rate); val parts = Parts(a, quiet, quiet); val other = Parts(b, quiet, quiet)
+        val all = MixPlanner.plans(am, bm, parts = true); assertTrue(all.map { it.style }.containsAll(listOf(MixStyle.BRIDGE, MixStyle.DROP, MixStyle.BRAKE, MixStyle.ECHO)), "${all.map { it.style }}")
+        for (p in all) { val m = MixRenderer.render(p, a, b, parts, other); for (i in 1..400) assertEquals(b.left[m.toB - i], m.left[m.left.size - i], 1e-5f, "${p.style}"); assertTrue(m.left.all { abs(it) <= 1f && !it.isNaN() }) }
+        val p = all.first { it.style == MixStyle.ECHO }
         val m = MixRenderer.render(p, a, b); assertEquals(b.left[m.toB - 1], m.left.last(), 1e-6f); assertEquals(a.left[m.fromA], m.left[0], 1e-6f)
         val (sm, _) = song(120.0, flags = setOf("spoken")); assertEquals(MixStyle.FADE, MixPlanner.plans(sm, bm).first().style)
     }
@@ -68,8 +72,20 @@ class AutoMixTest {
     @Test fun `with the parts known there is one drummer at a time`() {
         val (am, a) = song(120.0); val (bm, b) = song(122.0); val none = Pcm(FloatArray(a.size), FloatArray(a.size), rate)
         fun drums(s: Pcm): Pcm { val d = FloatArray(s.size) { i -> s.left[i] - (0.08 * sin(2 * PI * 220.0 * i / rate)).toFloat() }; return Pcm(d, d.copyOf(), rate) }
-        val p = MixPlanner.plans(am, bm, loopAllowed = false, parts = true).first(); val m = MixRenderer.render(p, a, b, Parts(drums(a), none, none), Parts(drums(b), none, none))
+        val p = MixPlanner.plans(am, bm, loopAllowed = false, parts = true).first { it.style == MixStyle.BLEND }; val m = MixRenderer.render(p, a, b, Parts(drums(a), none, none), Parts(drums(b), none, none))
         for (g in m.grid.drop(1).dropLast(1)) { val x = (g - 100 until g + 500).maxOf { abs(m.layerA.left[it]) }; val y = (g - 100 until g + 500).maxOf { abs(m.layerB.left[it]) }; assertTrue(minOf(x, y) < 0.2, "two hits at once: $x and $y") }
         for (i in 0 until 400) assertEquals(a.left[m.fromA + i], m.left[i], 1e-3f); for (i in 1..400) assertEquals(b.left[m.toB - i], m.left[m.left.size - i], 1e-5f)
+    }
+
+    @Test fun `the bridge glides from one speed to the other`() {
+        val (am, a) = song(150.0); val (bm, b) = song(120.0); val quiet = Pcm(FloatArray(a.size), FloatArray(a.size), rate); val zero = Pcm(FloatArray(b.size), FloatArray(b.size), rate)
+        val p = MixPlanner.plans(am, bm, parts = true).first { it.style == MixStyle.BRIDGE }; val m = MixRenderer.render(p, a, b, Parts(a, quiet, quiet), Parts(b, zero, zero))
+        val beat = m.grid.toList().zipWithNext { x, y -> y - x }; assertEquals(0.4 * rate, beat.first().toDouble(), 250.0); assertEquals(0.5 * rate, beat.last().toDouble(), 30.0)
+        assertTrue(beat.zipWithNext().all { (x, y) -> y >= x - 2 }, "never back and forth"); assertTrue(p.a.barTime(p.exit) >= am.end - 2.1, "the old song plays to its end"); assertEquals(0, p.entry)
+    }
+
+    @Test fun `the same trick doesn't come twice in a row`() {
+        val (am, _) = song(120.0); val (bm, _) = song(97.0); val first = MixPlanner.plans(am, bm, parts = true).first().style
+        assertTrue(MixPlanner.plans(am, bm, parts = true, lately = listOf(first, first)).first().style != first)
     }
 }

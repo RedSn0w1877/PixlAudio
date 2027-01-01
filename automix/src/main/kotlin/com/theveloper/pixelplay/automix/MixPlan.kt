@@ -5,8 +5,19 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 enum class MixStyle {
+    /** The old song's beat stops on the "one" and the new one's starts, while the old voice sings on over it. */
+    MASHUP,
+    /** The new voice jumps onto the old beat; some bars later its own beat drops. */
+    TAKEOVER,
+    /** The old song repeats in shorter and shorter pieces and rises; a breath of silence; the new song hits. */
+    DROP,
+    /** The speeds don't fit: the old drums go on alone and change their speed until the new song can begin. Adds bars, cuts nothing. */
+    BRIDGE,
+    /** The old record is stopped by hand, and the new song hits. */
+    BRAKE,
     /** Both songs on one beat: the old one thins out, the bass changes hands in the middle. */
     BLEND,
     /** Like [BLEND], and the old song's last bars repeat in shorter and shorter pieces. */
@@ -16,6 +27,9 @@ enum class MixStyle {
     /** A soft fade, for music without a steady beat. */
     FADE,
 }
+
+/** How much of a DJ the listener wants. */
+enum class MixTaste { SMOOTH, CLUB, WILD }
 
 /**
  * One way from song [a] into song [b].
@@ -45,6 +59,8 @@ class MixPlan(
     var fadeSeconds: Double = 0.0
     var fadeFromA: Double = 0.0
     var fadeFromB: Double = 0.0
+    /** The notes would fight: only the drums of the other song play along. */
+    var dry: Boolean = false
 }
 
 object MixPlanner {
@@ -55,20 +71,125 @@ object MixPlanner {
     /** Up to this tempo gap only the new song adapts; up to [MEET] both do. */
     const val FOLLOW = 0.03
     const val MEET = 0.085
+    /** Below this the notes of two songs fight each other. */
+    const val FITS = 0.45
     /** Below this a beat-matched plan isn't worth it. */
     const val GOOD = 0.9
 
     /** The ways to try, best first. Always at least one: a fade works for every pair. */
-    fun plans(a: SongMap, b: SongMap, loopAllowed: Boolean = true, parts: Boolean = false): List<MixPlan> {
+    fun plans(a: SongMap, b: SongMap, loopAllowed: Boolean = true, parts: Boolean = false, lately: List<MixStyle> = emptyList(), skip: Double = MOST_SKIPPED_S, taste: MixTaste = MixTaste.CLUB): List<MixPlan> {
         val out = ArrayList<MixPlan>()
         if (steady(a) && steady(b) && a.meter == b.meter) {
             out += blends(a, b, loopAllowed, parts)
+            if (parts) out += moves(a, b, skip)
             val ratio = ln(lastBeat(a) / firstBeat(b))
+            if (parts && ratio > 0.45) out += moves(a.doubled(), b, skip)
+            if (parts && ratio < -0.45) out += moves(a, b.doubled(), skip)
             if (ratio > 0.45) out += blends(a.doubled(), b, loopAllowed, parts)
             if (ratio < -0.45) out += blends(a, b.doubled(), loopAllowed, parts)
+            if (parts) out += bridges(if (ratio > 0.35) a.doubled() else a, if (ratio < -0.35) b.doubled() else b)
         }
         val best = out.filter { it.score >= GOOD }.sortedByDescending { it.score }.distinctBy { it.exit * 1000 + it.entry }.take(3)
-        return best + listOfNotNull(echo(a, b)) + fade(a, b)
+        val hits = drops(a, b).filter { it.score >= GOOD }
+        // A move you can hear beats a blend, unless the blend is much the better fit.
+        // The move of the last few changes is worth less: a trick is only good the first time.
+        val turn = (best + hits).sortedByDescending { it.score + liked(it.style, taste) - 1.1 * lately.take(3).count { s -> s == it.style } }
+        return turn + listOfNotNull(echo(a, b)) + fade(a, b)
+    }
+
+    /** Smooth: the songs melt. Club: a move at every change. Wild: whatever gets a reaction. */
+    private fun liked(s: MixStyle, t: MixTaste): Double = when (t) {
+        MixTaste.SMOOTH -> when (s) { MixStyle.BLEND -> 3.0; MixStyle.TAKEOVER, MixStyle.BRIDGE -> -0.5; MixStyle.MASHUP -> -1.0; else -> -5.0 }
+        MixTaste.CLUB -> if (s == MixStyle.BRAKE) -1.0 else 0.0
+        MixTaste.WILD -> when (s) { MixStyle.DROP, MixStyle.MASHUP -> 0.8; MixStyle.BRAKE -> 0.6; MixStyle.BLEND -> -2.0; else -> 0.0 }
+    }
+
+    private fun beats(s: SongMap, from: Int, to: Int): Double {
+        val full = s.bars.map { it.drums }.sorted().let { it[it.size * 17 / 20] }
+        return (from until to).count { k -> s.bars.getOrNull(k)?.let { it.drums > max(full - 11, -36.0) } ?: false }.toDouble() / max(1, to - from)
+    }
+
+    /** How well the notes of these bars go together: 1 for the same chords, about 0 for strangers, below that they fight. */
+    private fun fit(a: SongMap, from: Int, b: SongMap, entry: Int, n: Int): Double {
+        val p = DoubleArray(12); val q = DoubleArray(12)
+        for (k in 0 until n) for (c in 0 until 12) { p[c] += a.bars[min(from + k, a.bars.size - 1)].chroma[c] / n; q[c] += b.bars[min(entry + k, b.bars.size - 1)].chroma[c] / n }
+        val mp = p.average(); val mq = q.average(); var pq = 0.0; var pp = 1e-9; var qq = 1e-9
+        for (c in 0 until 12) { pq += (p[c] - mp) * (q[c] - mq); pp += (p[c] - mp) * (p[c] - mp); qq += (q[c] - mq) * (q[c] - mq) }
+        return pq / sqrt(pp * qq)
+    }
+
+    /** Mashups and takeovers: both need the songs on one beat and the parts of both. */
+    private fun moves(a: SongMap, b: SongMap, skip: Double): List<MixPlan> {
+        val out = ArrayList<MixPlan>()
+        for (n in intArrayOf(8, 4)) for (exit in exits(a)) {
+            if (exit - n < 5 || !a.evenBars(exit - n, exit) || !sound(a, exit - n, exit)) continue
+            val la = a.beatLength(exit - n, exit); val ta = a.barTime(exit - n); val te = a.barTime(exit); val sungA = a.sung(ta, te) / (te - ta)
+            for (entry in entries(b, skip)) {
+                if (entry + n + 4 > b.bars.size || !b.evenBars(entry, entry + n) || !sound(b, entry, entry + n)) continue
+                val gap = ln(la / b.beatLength(entry, entry + n)); if (abs(gap) > MEET) continue
+                val tb = b.barTime(entry); val td = b.barTime(entry + n); val sungB = b.sung(tb, td) / (td - tb); val why = LinkedHashMap<String, Double>()
+                why["unsung"] = -0.55 * min(12.0, a.sung(te, a.end)); why["skipped words"] = if (skip > MOST_SKIPPED_S) 0.0 else -2.0 * b.sung(0.0, tb - 0.1)
+                why["left out"] = -0.018 * (a.end - te).coerceAtLeast(0.0) - (if (skip > MOST_SKIPPED_S) 0.0 else 0.035) * (tb - b.start).coerceAtLeast(0.0)
+                val fit = fit(a, exit - n, b, entry, n); val clash = fit < FITS; why["notes"] = if (clash) -0.4 else fit; why["speed"] = -7.0 * (abs(gap) - 0.02).coerceAtLeast(0.0)
+                why["part starts"] = 0.8 * min(1.3, a.bars[exit - n].fresh); why["lands"] = 0.8 * min(1.3, b.bars[entry + n].fresh)
+                val style: MixStyle
+                if (sungA > 0.4 && sungB < 0.12 && beats(b, entry, entry + n) > 0.6) {
+                    style = MixStyle.MASHUP; why["move"] = 2.6 + sungA + if (n == 8) 0.4 else 0.0
+                } else if (sungB > 0.3 && sungA < 0.15 && beats(a, exit - n, exit) > 0.7) {
+                    style = MixStyle.TAKEOVER; why["move"] = 2.2 + sungB + if (beats(b, entry, entry + n) < 0.3) 0.6 else 0.0
+                    why["drops"] = (if (beats(b, entry + n, entry + n + 2) > 0.5) 0.8 else 0.0) + 0.6 * beats(a, exit - 2, exit)
+                } else continue
+                out += meeting(style, a, b, exit, entry, n, n, gap, why).also { it.dry = clash }
+            }
+        }
+        return out
+    }
+
+    /** For speeds that don't fit. The old song may play to its very end, the new one from its very beginning. */
+    private fun bridges(a: SongMap, b: SongMap): List<MixPlan> {
+        val out = ArrayList<MixPlan>(); val entry = entries(b).first; if (entry + 5 > b.bars.size || !b.evenBars(entry, entry + 4)) return out
+        for (exit in exits(a)) {
+            if (exit < 4 || !a.evenBars(exit - 2, exit) || !sound(a, exit - 2, exit) || beats(a, exit - 1, exit) < 1.0) continue
+            val gap = ln(a.beatLength(exit - 2, exit) / b.beatLength(entry, entry + 4)); val te = a.barTime(exit); val size = abs(gap); if (size > 0.36) continue
+            val why = LinkedHashMap<String, Double>(); why["part ends"] = if (exit >= a.bars.size) 0.9 else 0.9 * min(1.3, a.bars[exit].fresh); why["unsung"] = -0.55 * min(12.0, a.sung(te, a.end))
+            why["left out"] = -0.03 * (a.end - te).coerceAtLeast(0.0); why["still loud"] = -0.3 * (a.full - a.bars[exit - 1].lufs - 3).coerceAtLeast(0.0); why["move"] = if (size > MEET) 2.6 else 1.2
+            out += MixPlan(MixStyle.BRIDGE, a, b, exit, entry, if (size > 0.27) 8 else 4, 0, 1.0, 1.0, 0, 0, why.values.sum(), why)
+        }
+        return out.sortedByDescending { it.score }.take(1)
+    }
+
+    /** Drops and brakes: nothing is shared, so any two speeds will do. The old song leaves while it is loud, the new one comes in with its beat. */
+    private fun drops(a: SongMap, b: SongMap): List<MixPlan> {
+        if (!steady(a) || !b.hasBeat) return emptyList()
+        val out = ArrayList<MixPlan>()
+        for (exit in exits(a)) {
+            if (exit < 8 || !a.evenBars(exit - 4, exit) || beats(a, exit - 4, exit) < 0.7) continue
+            val te = a.barTime(exit)
+            for (entry in entries(b)) {
+                val why = LinkedHashMap<String, Double>(); val hit = beats(b, entry, entry + 2)
+                why["part ends"] = if (exit >= a.bars.size) 0.9 else 0.9 * min(1.3, a.bars[exit].fresh); why["unsung"] = -0.55 * min(12.0, a.sung(te, a.end))
+                why["left out"] = -0.018 * (a.end - te).coerceAtLeast(0.0) - 0.035 * (b.barTime(entry) - b.start).coerceAtLeast(0.0)
+                why["skipped words"] = -2.0 * b.sung(0.0, b.barTime(entry) - 0.1); why["hits"] = 1.6 * hit - 0.5
+                why["still loud"] = -0.12 * (a.full - a.bars[exit - 1].lufs - 4).coerceAtLeast(0.0); why["enters"] = if (entry == 0) 0.4 else 0.4 * min(1.3, b.bars[entry].fresh)
+                val gap = ln(a.beatLength(exit - 4, exit) / b.beatLength(entry, entry + 4))
+                if (sound(a, exit - 4, exit)) {
+                    val near = abs(gap) <= MEET
+                    val w = LinkedHashMap(why); w["move"] = if (near) 1.6 else 1.3
+                    out += MixPlan(MixStyle.DROP, a, b, exit, entry, 0, 0, if (near) exp(-gap) else 1.0, 1.0, if (near) 12 else 0, 0, w.values.sum(), w)
+                }
+                val w = LinkedHashMap(why); w["move"] = if (abs(gap) > MEET) 0.9 else 0.2
+                out += MixPlan(MixStyle.BRAKE, a, b, exit, entry, 0, 0, 1.0, 1.0, 0, 0, w.values.sum(), w)
+            }
+        }
+        // The best of each kind.
+        return out.groupBy { it.style }.map { (_, l) -> l.maxBy { it.score } }
+    }
+
+    private fun meeting(style: MixStyle, a: SongMap, b: SongMap, exit: Int, entry: Int, n: Int, swap: Int, gap: Double, why: Map<String, Double>): MixPlan {
+        val meet = if (abs(gap) <= FOLLOW) 0.0 else -gap / 2; val stretchA = exp(meet); val stretchB = exp(gap + meet)
+        fun ease(x: Double) = if (abs(x) < 0.002) 0 else a.meter * (abs(x) / 0.005).toInt().coerceIn(2, 16)
+        return MixPlan(style, a, b, exit, entry, n, swap * a.meter, stretchA, stretchB, ease(meet).coerceAtMost(a.beatOfBar(exit - n)),
+            ease(gap + meet).coerceAtMost(b.beats.size - b.beatOfBar(entry + n) - 2), why.values.sum(), why)
     }
 
     private fun steady(s: SongMap) = s.hasBeat && s.flags.none { it == "spoken" || it == "beatless" || it == "unsteady" }
@@ -84,10 +205,10 @@ object MixPlanner {
         return first..last
     }
 
-    private fun entries(b: SongMap): IntRange {
+    private fun entries(b: SongMap, skip: Double = MOST_SKIPPED_S): IntRange {
         val first = b.bars.indices.firstOrNull { b.barTime(it + 1) > b.start + 0.1 } ?: 0
         val sung = b.voice.firstOrNull()?.from ?: b.end
-        val last = b.bars.indices.lastOrNull { it - first <= 8 && b.barTime(it) - b.start <= MOST_SKIPPED_S && b.barTime(it) <= sung + 0.15 } ?: first
+        val last = b.bars.indices.lastOrNull { (it - first <= 8 || skip > MOST_SKIPPED_S) && b.barTime(it) - b.start <= skip && (skip > MOST_SKIPPED_S || b.barTime(it) <= sung + 0.15) } ?: first
         return first..max(first, last)
     }
 
@@ -160,15 +281,7 @@ object MixPlanner {
         why["hole"] = -0.22 * (hole - 4.0).coerceAtLeast(0.0)
 
         // Do the notes fit?
-        var fit = 0.0; var w = 1e-9
-        for (k in 0 until n) {
-            val p = a.bars[min(exit - n + k, a.bars.size - 1)]; val q = b.bars[entry + k]
-            val g = min(tone(p) - a.full, tone(q) - b.full); val weight = exp((g + 6) / 9).coerceAtMost(1.0)
-            var dot = 0.0; for (c in 0 until 12) dot += p.chroma[c] * q.chroma[c]
-            fit += weight * dot; w += weight
-        }
-        fit /= w; val heard = (w / n).coerceAtMost(1.0)
-        why["notes"] = heard * ((fit - 0.72) * 5.0).coerceIn(-2.0, 0.9)
+        why["notes"] = (fit(a, exit - n, b, entry, n) - 0.35).coerceIn(-1.5, 0.6) * 1.5
 
         why["length"] = when (n) { 16 -> if (len <= 24) 0.55 else -0.4; 8 -> 0.75; else -> 0.15 }
         why["speed"] = -7.0 * (abs(gap) - 0.01).coerceAtLeast(0.0)
@@ -194,8 +307,6 @@ object MixPlanner {
             ease(meet).coerceAtMost(a.beatOfBar(exit - n)), ease(gap + meet).coerceAtMost(b.beats.size - b.beatOfBar(entry + n) - 2), why.values.sum(), why,
         )
     }
-
-    private fun tone(b: Bar) = 4.3429448 * ln(power(b.bass) + power(b.other) + 1e-9)
 
     /** Leaves at the end of a part, in an echo; the new song starts right there. */
     private fun echo(a: SongMap, b: SongMap): MixPlan? {
