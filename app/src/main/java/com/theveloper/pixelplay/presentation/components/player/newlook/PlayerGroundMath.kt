@@ -129,23 +129,27 @@ internal object PlayerGroundMath {
         return max(STATUS_SCRIM_ALPHA, needed)
     }
 
-    /** The scrim over the top of a cover: how high it is in dp, and how dark at its upper edge. */
-    data class Veil(val height: Float, val alpha: Float)
-
     /**
-     * The scrim for a page that has more than the clock in white on its cover: down to [down] dp. [light]
-     * is how bright the cover is up there, a grey of 0..1. Mostly the approved scrim is enough; over a
-     * bright cover it gets darker, and reaches further down so that it still runs out softly.
+     * How dark the shade is that lies behind white words on a cover, [down] dp under its upper edge: as much as
+     * the scrim of [topLight] lacks there, so that the two together are one even shade. The words end at [bottom],
+     * and the cover is as bright as [light] behind them. 0 everywhere on most covers.
      */
-    fun veil(light: Float, down: Float): Veil {
-        val left = 1f - STATUS_SCRIM_ALPHA * statusScrimAt(down / STATUS_SCRIM_DP)
-        if (light * left <= GREY_UNDER_WHITE) return Veil(STATUS_SCRIM_DP, STATUS_SCRIM_ALPHA)
-        val height = max(STATUS_SCRIM_DP, down * VEIL_REACH)
-        val needed = (1f - GREY_UNDER_WHITE / light) / statusScrimAt(down / height)
-        return Veil(height, needed.coerceIn(STATUS_SCRIM_ALPHA, 1f))
+    fun wordsShade(down: Float, light: Float, topLight: Float, bottom: Float): Float {
+        val left = light * (1f - statusScrimAlpha(topLight) * statusScrimAt(min(down, bottom) / STATUS_SCRIM_DP))
+        val needed = if (left <= GREY_UNDER_WHITE) 0f else 1f - GREY_UNDER_WHITE / left
+        return needed * statusScrimAt((down - bottom) / SHADE_UNDER_DP)
     }
 
-    private const val VEIL_REACH = 2.55f
+    /**
+     * How much of a shade that is [strongest] at most also lies over the rest of the cover's width. A weak one is
+     * seen by nobody, and what is beside the words stays as bright as it was. A strong one on a white cover would
+     * look like a stain, so that one goes all the way.
+     */
+    fun shadeBeside(strongest: Float): Float = 1f - statusScrimAt((strongest - 0.30f) / 0.12f)
+
+    /** The shade runs out this far beside and under the words, in dp. */
+    const val SHADE_BESIDE_DP = 88f
+    const val SHADE_UNDER_DP = 110f
 
     // ---- The player on its side
 

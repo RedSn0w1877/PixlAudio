@@ -619,6 +619,8 @@
     <string name="artist_songs_none">Ingen sanger ennå</string>
     <string name="artist_songs_no_match">Ingen sanger passer til «%1$s»</string>
     <string name="artist_songs_more_coming">Finner flere sanger</string>
+    <string name="artist_songs_unreachable">Kunne ikke laste inn sangene</string>
+    <string name="artist_songs_rest_unreachable">Kunne ikke laste inn resten av sangene</string>
     <string name="artist_album_unavailable">Kunne ikke åpne dette albumet</string>
     <string name="artist_check_connection">Sjekk tilkoblingen og prøv igjen.</string>
 </resources>

@@ -67,8 +67,8 @@ internal object ArtistAnswers {
             latest = view("latest-release").mapNotNull(::release).firstOrNull { it.isOut(today) },
             topSongs = view("top-songs").mapNotNull(::track).filter { it.isOut(today) },
             albums = albums,
-            singles = view("singles").mapNotNull(::release).filter { it.isOut(today) },
-            similar = view("similar-artists").mapNotNull(::ref),
+            singles = view("singles").mapNotNull(::release).filter { it.isOut(today) }.distinctBy { it.id },
+            similar = view("similar-artists").mapNotNull(::ref).distinctBy { it.id },
         )
     }
 

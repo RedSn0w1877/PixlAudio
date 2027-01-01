@@ -46,8 +46,10 @@ import com.theveloper.pixelplay.presentation.components.newlook.listBottom
 import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShape
 import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.screens.home.BigButton
+import com.theveloper.pixelplay.presentation.screens.home.HeadHeight
 import com.theveloper.pixelplay.presentation.screens.home.HomeHeadMath
 import com.theveloper.pixelplay.presentation.screens.home.HomeWidths
+import com.theveloper.pixelplay.presentation.screens.home.PartGap
 import com.theveloper.pixelplay.presentation.screens.home.PartHead
 import com.theveloper.pixelplay.presentation.screens.home.isReadingLate
 import com.theveloper.pixelplay.presentation.screens.songs.FadeUnderClock
@@ -75,8 +77,9 @@ internal class ArtistSongsTools(val tools: SongListTools, val playback: State<Pl
 /**
  * The page of an artist. The ground is made of the photo's colours and stands still while all of it scrolls.
  *
- * It knows no ViewModel. While it is found out what there is, the places of the newest release, the songs and the
- * albums are kept, so nothing moves when it comes.
+ * It knows no ViewModel. While it is found out what there is, the places of the songs and the albums are kept, so
+ * nothing moves when they come. The newest release has its place only when nothing of the artist is in the library:
+ * else the library's songs stand there first, and it comes in softly above them.
  *
  * @param bar songs are being chosen: it takes the place of the buttons at the top.
  * @param menu what the three dots become.
@@ -131,15 +134,15 @@ internal fun ArtistPage(
             item(key = "head", contentType = "head") {
                 ArtistHead(content, cover, sizes, top, start, end, showTop = bar == null, menu = menu, ask = ask)
             }
-            if (parts == null) reading(isLate, widths, rowSides, colors) else {
+            if (parts == null) reading(content, isLate && content.isAsking, widths, rowSides, colors) else {
                 val latest = parts.latest
                 if (latest != null) item(key = "latest", contentType = "latest") {
-                    LatestCard(latest, today, busy = content.fetching == latest.key, colors, ask, Modifier.padding(widths.sides).padding(top = 24.dp).widthIn(max = 560.dp))
+                    LatestCard(latest, today, busy = content.fetching == latest.key, colors, ask, Modifier.animateItem().padding(widths.sides).padding(top = LatestGap).widthIn(max = 560.dp))
                 }
                 topSongs(content.name, parts, hasLatest = latest != null, widths, rowSides, choice, songs, colors, ask)
                 albums(parts, ALBUMS in opened, { open(ALBUMS) }, widths, colors, ask)
                 if (parts.about.isNotBlank()) {
-                    item(key = "about head", contentType = "part") { PartHead(stringResource(R.string.artist_about), colors, widths, Modifier.animateItem()) }
+                    item(key = "about head", contentType = "part") { PartHead(stringResource(R.string.artist_about), colors, widths, Modifier.animateItem(), below = Below) }
                     item(key = ABOUT, contentType = ABOUT) {
                         AboutCard(parts.about, ABOUT in opened, { open(ABOUT) }, colors, Modifier.animateItem().padding(widths.sides).widthIn(max = 720.dp))
                     }
@@ -147,7 +150,7 @@ internal fun ArtistPage(
                 if (parts.similar.isNotEmpty()) {
                     val all = SIMILAR in opened
                     item(key = "similar head", contentType = "part") {
-                        PartHead(stringResource(R.string.artist_similar), colors, widths, Modifier.animateItem(), if (parts.similar.size > faces) ({ open(SIMILAR) }) else null, open = all)
+                        PartHead(stringResource(R.string.artist_similar), colors, widths, Modifier.animateItem(), if (parts.similar.size > faces) ({ open(SIMILAR) }) else null, open = all, below = Below)
                     }
                     if (!all) item(key = SIMILAR, contentType = "faces") { FacesRow(parts.similar, widths, colors, ask, Modifier.animateItem()) }
                     else parts.similar.chunked(faces).forEachIndexed { i, row ->
@@ -182,7 +185,7 @@ private fun LazyListScope.topSongs(
     ask: (ArtistAsk) -> Unit,
 ) {
     if (parts.top.isEmpty()) return
-    item(key = "songs head", contentType = "part") { PartHead(stringResource(R.string.artist_top_songs), colors, widths, Modifier.animateItem(), gap = if (hasLatest) TopSongsGap else FirstGap) }
+    item(key = "songs head", contentType = "part") { PartHead(stringResource(R.string.artist_top_songs), colors, widths, Modifier.animateItem(), gap = if (hasLatest) TopSongsGap else FirstGap, below = Below) }
     items(parts.top, key = { it.song.id }, contentType = { "song" }) { row ->
         ListSongRow(
             song = row.song,
@@ -207,8 +210,13 @@ private fun LazyListScope.topSongs(
     }
 }
 
-private val TopSongsGap = 24.dp
-private val FirstGap = 20.dp
+/** As drawn: the newest release 24 under the buttons, and the first line of letters at 704 with it and at 592 without. */
+private val LatestGap = 24.dp
+private val TopSongsGap = 27.dp
+private val FirstGap = 27.dp
+
+/** Under the name of a part. A little less than on Home. */
+private val Below = 9.dp
 
 private fun LazyListScope.albums(parts: ArtistParts, all: Boolean, onArrow: () -> Unit, widths: HomeWidths, colors: PageColors, ask: (ArtistAsk) -> Unit) {
     if (parts.albums.isEmpty() && parts.smaller.isEmpty()) return
@@ -216,7 +224,7 @@ private fun LazyListScope.albums(parts: ArtistParts, all: Boolean, onArrow: () -
     val rest = if (parts.albums.isEmpty()) emptyList() else parts.smaller
     item(key = "albums head", contentType = "part") {
         val name = stringResource(if (parts.albums.isEmpty()) R.string.artist_singles else R.string.artist_section_albums)
-        PartHead(name, colors, widths, Modifier.animateItem(), if (first.size + rest.size > 2) onArrow else null, open = all)
+        PartHead(name, colors, widths, Modifier.animateItem(), if (first.size + rest.size > 2) onArrow else null, open = all, below = Below)
     }
     if (!all) {
         item(key = ALBUMS, contentType = "releases") { ReleaseRow(first.take(FIRST_RELEASES).toImmutable(), widths, colors, ask, Modifier.animateItem()) }
@@ -226,7 +234,7 @@ private fun LazyListScope.albums(parts: ArtistParts, all: Boolean, onArrow: () -
         item(key = "album " + row[0].key, contentType = "release row") { ReleaseGridRow(row, widths, colors, ask, Modifier.animateItem().padding(top = if (i == 0) 0.dp else 14.dp)) }
     }
     if (rest.isEmpty()) return
-    item(key = "singles head", contentType = "part") { PartHead(stringResource(R.string.artist_singles), colors, widths, Modifier.animateItem()) }
+    item(key = "singles head", contentType = "part") { PartHead(stringResource(R.string.artist_singles), colors, widths, Modifier.animateItem(), below = Below) }
     rest.chunked(widths.columns).forEachIndexed { i, row ->
         item(key = "single " + row[0].key, contentType = "release row") { ReleaseGridRow(row, widths, colors, ask, Modifier.animateItem().padding(top = if (i == 0) 0.dp else 14.dp)) }
     }
@@ -234,17 +242,23 @@ private fun LazyListScope.albums(parts: ArtistParts, all: Boolean, onArrow: () -
 
 private fun <T> List<T>.toImmutable() = kotlinx.collections.immutable.persistentListOf<T>().addAll(this)
 
-/** The places of what comes, seen only once it takes a moment. */
-private fun LazyListScope.reading(isLate: Boolean, widths: HomeWidths, sides: PaddingValues, colors: PageColors) {
-    item(key = "latest", contentType = "reading") {
-        val place = Modifier.padding(widths.sides).padding(top = 24.dp).widthIn(max = 560.dp)
+/** The places of what comes, seen only once it takes a moment. The names of the parts are there as soon as they will stay. */
+private fun LazyListScope.reading(content: ArtistContent, isLate: Boolean, widths: HomeWidths, sides: PaddingValues, colors: PageColors) {
+    val hasLatest = !content.isInLibrary
+    if (hasLatest) item(key = "latest", contentType = "reading") {
+        val place = Modifier.padding(widths.sides).padding(top = LatestGap).widthIn(max = 560.dp)
         if (isLate) EmptyLatest(colors, place) else Spacer(place.height(LatestHeight))
     }
-    item(key = "songs head", contentType = "part") { PartHead(stringResource(R.string.artist_top_songs), colors, widths, gap = TopSongsGap) }
+    item(key = "songs head", contentType = "part") {
+        if (content.isAsking) PartHead(stringResource(R.string.artist_top_songs), colors, widths, Modifier.animateItem(), gap = if (hasLatest) TopSongsGap else FirstGap, below = Below)
+        else Spacer(Modifier.height(FirstGap + HeadHeight + Below))
+    }
     items(ArtistPageModel.TOP_SONGS, key = { "empty $it" }, contentType = { "reading row" }) {
         Box(Modifier.padding(sides).padding(bottom = SongRowGap).height(64.dp).fillMaxWidth()) { if (isLate) EmptyRow(colors) }
     }
     item(key = "every song", contentType = "reading") { Spacer(Modifier.height(64.dp)) }
-    item(key = "albums head", contentType = "part") { PartHead(stringResource(R.string.artist_section_albums), colors, widths) }
+    item(key = "albums head", contentType = "part") {
+        if (content.isAsking) PartHead(stringResource(R.string.artist_section_albums), colors, widths, below = Below) else Spacer(Modifier.height(PartGap + HeadHeight + Below))
+    }
     item(key = ALBUMS, contentType = "reading") { Box(Modifier.height(EmptyReleaseHeight)) { if (isLate) EmptyReleases(widths, colors) } }
 }

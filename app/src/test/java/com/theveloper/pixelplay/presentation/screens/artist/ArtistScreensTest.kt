@@ -41,6 +41,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongsUi
 import com.theveloper.pixelplay.presentation.viewmodel.NameLook
 import com.theveloper.pixelplay.presentation.viewmodel.OnlineAlbumUi
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.verify
 import org.junit.After
@@ -119,6 +120,17 @@ class ArtistScreensTest {
         verify(exactly = 1) { stage.player.playSongsShuffled(songs, "Zara Larsson", any(), true) }
         button("Love this artist").performClick()
         verify(exactly = 1) { stage.artist.setLoved(false) }
+    }
+
+    @Test
+    fun `without a connection play and shuffle say so, and every song shuffles what is on the phone`() {
+        zara()
+        shadowOf(compose.activity.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+        compose.onNode(hasText("Play") and hasClickAction()).performClick()
+        button("Shuffle play artist").performClick()
+        compose.waitForIdle()
+        verify(exactly = 1) { stage.artist.songsToPlay(false) }
+        coVerify(exactly = 1) { stage.artist.songsToShuffle(false) }
     }
 
     @Test
@@ -245,6 +257,10 @@ class ArtistScreensTest {
         stage.state.value = ArtistDetailUiState(name = "Zara Larsson", effectiveImageUrl = cover("a-zara"), isLoading = false)
         compose.setContent { stage.ArtistPage(true) }
         settle()
+        // Before the disk has been looked at nobody knows where the parts will stand.
+        compose.onNodeWithText("Top songs").assertDoesNotExist()
+        compose.runOnIdle { stage.state.value = stage.state.value.copy(isAsking = true) }
+        settle()
         val play = top(hasText("Play") and hasClickAction())
         val head = top(hasText("Top songs"))
         compose.onNode(hasText("Play") and hasClickAction()).assertIsNotEnabled()
@@ -259,13 +275,30 @@ class ArtistScreensTest {
         assertEquals(head, top(hasText("Top songs")), 0.01f)
     }
 
-    /** In the places of the approved picture, from its source: 462 photo, 496 play, 584 the newest, 52 covers. */
+    /** Whether the catalogue does not know them or cannot be asked: no place is kept for a release that never comes. */
+    @Test
+    fun `the library's songs stand where their places were`() {
+        stage.libraryOnly(withParts = false)
+        compose.setContent { stage.ArtistPage(true) }
+        settle()
+        val head = top(hasText("Top songs"))
+        compose.runOnIdle { stage.libraryOnly() }
+        settle()
+        assertEquals(head, top(hasText("Top songs")), 0.01f)
+        assertEquals(592f, head, 1f)
+        assertEquals(636f, top(hasText("Bags") and hasClickAction()), 1f)
+    }
+
+    /** In the places of the approved picture, from its source: 462 photo, 496 play, 584 the newest, 704 top songs, 52 covers from 754. */
     @Test
     fun `everything stands where it was drawn`() {
         zara()
         assertEquals(496f, top(hasText("Play") and hasClickAction()), 1f)
         assertEquals(584f, top(hasText("Fast Emotion") and hasClickAction()), 1f)
         assertEquals(54f, top(hasContentDescription("Back")), 1f)
+        assertEquals(704f, top(hasText("Top songs")), 1f)
+        // A row begins 6 above its cover.
+        assertEquals(748f, top(hasText("Stateside") and hasClickAction()), 1f)
     }
 
     @OptIn(InternalComposeTracingApi::class)
@@ -357,7 +390,40 @@ class ArtistScreensTest {
         went(Screen.AlbumDetail.createRoute(8L))
     }
 
+    @Test
+    fun `a list that could not be read to its end says so, and can be asked for again`() {
+        stage.list.value = ArtistSongsUi("Zara Larsson", cover("a-zara"), ZaraParts.top.map { ArtistListRow.OfSong(it) }, songs, 5, isReading = false, isStopped = true)
+        compose.setContent { stage.SongsPage(true) }
+        settle()
+        compose.onNodeWithText("Could not load the rest of the songs").assertIsDisplayed()
+        compose.onNodeWithText("Finding more songs").assertDoesNotExist()
+        compose.onNode(hasText("Retry") and hasClickAction()).performClick()
+        verify(exactly = 1) { stage.songs.again() }
+        // With nothing at all as well, and not when only the listener's own songs are wanted.
+        compose.runOnIdle { stage.list.value = ArtistSongsUi("Zara Larsson", isReading = false, isStopped = true) }
+        settle()
+        compose.onNodeWithText("Could not load the songs").assertIsDisplayed()
+        compose.onNodeWithText("No songs yet").assertDoesNotExist()
+        compose.runOnIdle { stage.list.value = ArtistSongsUi("Zara Larsson", null, ZaraParts.top.take(1).map { ArtistListRow.OfSong(it) }, songs.take(1), 5, onlyMine = true, isReading = false, isStopped = true) }
+        settle()
+        compose.onNodeWithText("Could not load the rest of the songs").assertDoesNotExist()
+    }
+
     // ---- An album of the catalogue
+
+    /** A tap that waited for the songs would open the menu by itself when they come. */
+    @Test
+    fun `the menu of an album waits for its songs`() {
+        compose.setContent { stage.AlbumPage(true) }
+        settle()
+        button("More options").assertIsNotEnabled()
+        compose.runOnIdle { stage.online.value = OnlineAlbumUi(OnlineRelease("a1", "Midnight Sun", "Zara Larsson", "2025-09-26", cover("a-zara-b2"), 5), songs, isLoading = false) }
+        settle()
+        compose.onNodeWithText("Play next").assertDoesNotExist()
+        button("More options").performClick()
+        settle()
+        compose.onNodeWithText("Play next").assertIsDisplayed()
+    }
 
     @Test
     fun `an album of the catalogue plays like any other`() {

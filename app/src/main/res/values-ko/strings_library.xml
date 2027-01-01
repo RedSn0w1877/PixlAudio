@@ -606,6 +606,8 @@
     <string name="artist_songs_none">아직 곡이 없습니다</string>
     <string name="artist_songs_no_match">“%1$s”와 일치하는 곡이 없습니다</string>
     <string name="artist_songs_more_coming">더 많은 곡을 찾는 중</string>
+    <string name="artist_songs_unreachable">곡을 불러올 수 없습니다</string>
+    <string name="artist_songs_rest_unreachable">나머지 곡을 불러올 수 없습니다</string>
     <string name="artist_album_unavailable">이 앨범을 열 수 없습니다</string>
     <string name="artist_check_connection">연결을 확인한 후 다시 시도하세요.</string>
 </resources>

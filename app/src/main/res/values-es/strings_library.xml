@@ -617,6 +617,8 @@
     <string name="artist_songs_none">Aún no hay canciones</string>
     <string name="artist_songs_no_match">Ninguna canción coincide con «%1$s»</string>
     <string name="artist_songs_more_coming">Buscando más canciones</string>
+    <string name="artist_songs_unreachable">No se pudieron cargar las canciones</string>
+    <string name="artist_songs_rest_unreachable">No se pudo cargar el resto de las canciones</string>
     <string name="artist_album_unavailable">No se pudo abrir este álbum</string>
     <string name="artist_check_connection">Comprueba tu conexión e inténtalo de nuevo.</string>
 </resources>

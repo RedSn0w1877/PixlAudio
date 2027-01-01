@@ -1,6 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.newlook
 
-import android.util.LruCache
+import androidx.collection.LruCache
 import androidx.compose.runtime.Immutable
 
 /** What the tile of an album, a playlist or a mix showed: enough for the first frame of its page. */
@@ -16,7 +16,10 @@ internal object PageHints {
 
     fun ofMix(id: String): PageHint? = hints.get("mix $id")
 
+    /** @param id of the library, or [online]: two artists of one name have one id in the library. */
     fun ofArtist(id: String): PageHint? = hints.get("artist $id")
+
+    fun online(catalogId: String) = "online $catalogId"
 
     /** The list of every song by an artist wears the photo of their page. */
     fun ofArtistSongs(id: Long): PageHint? = hints.get("artist songs $id")

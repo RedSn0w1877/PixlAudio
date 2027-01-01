@@ -614,6 +614,8 @@
     <string name="artist_songs_none">还没有歌曲</string>
     <string name="artist_songs_no_match">没有与“%1$s”匹配的歌曲</string>
     <string name="artist_songs_more_coming">正在查找更多歌曲</string>
+    <string name="artist_songs_unreachable">无法加载歌曲</string>
+    <string name="artist_songs_rest_unreachable">无法加载其余歌曲</string>
     <string name="artist_album_unavailable">无法打开此专辑</string>
     <string name="artist_check_connection">请检查网络连接后重试。</string>
 </resources>

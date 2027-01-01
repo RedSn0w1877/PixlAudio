@@ -619,6 +619,8 @@
     <string name="artist_songs_none">Aucun titre pour l’instant</string>
     <string name="artist_songs_no_match">Aucun titre ne correspond à « %1$s »</string>
     <string name="artist_songs_more_coming">Recherche d’autres titres</string>
+    <string name="artist_songs_unreachable">Impossible de charger les titres</string>
+    <string name="artist_songs_rest_unreachable">Impossible de charger le reste des titres</string>
     <string name="artist_album_unavailable">Impossible d’ouvrir cet album</string>
     <string name="artist_check_connection">Vérifiez votre connexion et réessayez.</string>
 </resources>

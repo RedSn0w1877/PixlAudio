@@ -16,6 +16,10 @@ internal data class ArtistContent(
     val line: String,
     /** Null while it is being found out. */
     val parts: ArtistParts?,
+    /** What for is known only once the library and the disk have been looked at: nothing is written below the buttons before. */
+    val isAsking: Boolean,
+    /** Some of their songs are the listener's. */
+    val isInLibrary: Boolean,
     val isLoved: Boolean,
     val canPlay: Boolean,
     /** Nothing at all is known yet. */

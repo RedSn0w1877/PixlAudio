@@ -15,9 +15,12 @@ internal object ArtistHeadMath {
     /** Of the window: on a low or wide one the songs need their room too. */
     private const val MAX_PHOTO = 0.56f
 
-    /** The name stands this far above the end of the photo, and higher where it lies white on a dark one. */
+    /**
+     * The name stands this far above the end of the photo. Where it lies white on a dark one it has to be clear of the
+     * part that runs out: 54 on a photo of 462, and as much less as that part is lower on a lower photo.
+     */
     const val NAME_ABOVE_END = 18f
-    const val NAME_HIGHER = 36f
+    private const val CLEAR_OF_END = 54f / 462f
 
     /** An artist's lettering fits into this, and a written name has letters of this size. */
     const val LETTERING_WIDTH = 330f
@@ -42,6 +45,7 @@ internal object ArtistHeadMath {
     /**
      * @param photo its height. It is as wide as the window.
      * @param name how wide the name may be, and [nameRoom] how high.
+     * @param higher how much further up a white name stands.
      * @param pastBack how much further in it begins, to stand beside the arrow back.
      * @param besides the buttons stand to the right of the name instead of under it.
      */
@@ -49,6 +53,7 @@ internal object ArtistHeadMath {
         val photo: Float,
         val name: Float,
         val nameRoom: Float,
+        val higher: Float,
         val pastBack: Float,
         val buttons: Float,
         val besides: Boolean,
@@ -61,7 +66,7 @@ internal object ArtistHeadMath {
      * @param bars what the menu bar and the mini player take from the lower edge.
      */
     fun sizes(shape: HeadShape, width: Float, height: Float, room: Float, top: Float, bars: Float): Sizes {
-        if (width <= 0f || height <= 0f) return Sizes(0f, 0f, 0f, 0f, 0f, false, 0f)
+        if (width <= 0f || height <= 0f) return Sizes(0f, 0f, 0f, 0f, 0f, 0f, false, 0f)
         val line = shape == HeadShape.LINE
         val besides = line || room >= BUTTONS + GAP + MIN_NAME_BESIDES
         val pastBack = if (line) PAST_BACK else 0f
@@ -78,6 +83,8 @@ internal object ArtistHeadMath {
             photo = photo,
             name = name,
             nameRoom = (photo - NAME_ABOVE_END - free).coerceAtLeast(0f),
+            // Beside the buttons it stands on their line.
+            higher = if (besides) 0f else (photo * CLEAR_OF_END - NAME_ABOVE_END).coerceAtLeast(0f),
             pastBack = pastBack,
             buttons = if (besides) buttons else name,
             besides = besides,

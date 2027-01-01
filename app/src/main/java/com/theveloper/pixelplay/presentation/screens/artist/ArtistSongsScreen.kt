@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -70,6 +71,7 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPro
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
+import com.theveloper.pixelplay.presentation.screens.isOnline
 import com.theveloper.pixelplay.presentation.screens.songs.BackEnds
 import com.theveloper.pixelplay.presentation.screens.songs.SongSheetsHost
 import com.theveloper.pixelplay.presentation.screens.songs.SongsBarLine
@@ -85,6 +87,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongsUi
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongsViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
+import com.theveloper.pixelplay.presentation.viewmodel.startableOffline
 
 private val TopLine = 48.dp
 
@@ -114,6 +117,7 @@ internal fun ArtistSongsScreen(
     val order = rememberButtonWindow(WindowKind.CARD)
     val listState = rememberAppListState()
     val focus = LocalFocusManager.current
+    val context = LocalContext.current
     // Another order or other words begin at the top. Not the first ones: a page that comes back stays where it was.
     var shownFor by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(ui.order, ui.onlyMine, words) {
@@ -141,7 +145,7 @@ internal fun ArtistSongsScreen(
             verticalArrangement = Arrangement.spacedBy(SongRowGap),
         ) {
             item(key = "name", contentType = "name") {
-                Name(ui, colors) { playerViewModel.playSongsShuffled(ui.songs, ui.name, startAtZero = true) }
+                Name(ui, colors) { playerViewModel.playSongsShuffled(if (isOnline(context)) ui.songs else ui.songs.startableOffline(), ui.name, startAtZero = true) }
             }
             items(
                 items = ui.rows,
@@ -181,12 +185,27 @@ internal fun ArtistSongsScreen(
             }
             if (ui.rows.isEmpty()) {
                 if (ui.isReading) readingRows(cover)
-                else item(key = "none", contentType = "notice") {
+                // With nothing at all the other notice says it.
+                else if (!ui.isStopped || ui.count > 0) item(key = "none", contentType = "notice") {
                     Box(Modifier.fillMaxWidth().padding(top = 24.dp), Alignment.Center) {
                         Notice(null, if (words.isBlank()) stringResource(R.string.artist_songs_none) else stringResource(R.string.artist_songs_no_match, words.trim()), "", colors)
                     }
                 }
-            } else if (ui.isReading) item(key = "more", contentType = "more") {
+            }
+            // Whoever wants only their own songs misses nothing.
+            if (ui.isStopped && !ui.onlyMine) item(key = "stopped", contentType = "notice") {
+                Box(Modifier.fillMaxWidth().padding(top = 24.dp), Alignment.Center) {
+                    Notice(
+                        icon = if (ui.count == 0) R.drawable.symbol_cloud_off_24 else null,
+                        title = stringResource(if (ui.count == 0) R.string.artist_songs_unreachable else R.string.artist_songs_rest_unreachable),
+                        text = stringResource(R.string.artist_check_connection),
+                        colors = colors,
+                        action = stringResource(R.string.library_action_retry),
+                        onAction = viewModel::again,
+                    )
+                }
+            }
+            if (ui.rows.isNotEmpty() && ui.isReading) item(key = "more", contentType = "more") {
                 BasicText(
                     text = stringResource(R.string.artist_songs_more_coming),
                     style = PageText.Subtitle,

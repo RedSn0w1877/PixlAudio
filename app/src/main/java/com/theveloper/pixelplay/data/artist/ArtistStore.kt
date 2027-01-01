@@ -31,7 +31,7 @@ internal class ArtistStore(private val folder: File) {
         val ink: Ink? = null,
     )
 
-    // ---- Who is who: the name in this app, and the id in the catalogue or null for "nobody, surely"
+    // ---- Who is who: the name in this app (and a song, see [ArtistPages.idOf]), and the id in the catalogue or null for "nobody, surely"
 
     fun id(name: String): Kept<String?>? = read("who/${fileName(name)}", IdOfName)
     fun putId(name: String, id: String?, nowMs: Long) = write("who/${fileName(name)}", IdOfName, Kept(nowMs, id))
@@ -43,7 +43,8 @@ internal class ArtistStore(private val folder: File) {
     fun putArtist(artist: OnlineArtist, nowMs: Long) {
         write("page/${artist.id}", Kept.serializer(OnlineArtist.serializer()), Kept(nowMs, artist))
         prune("page", MOST_ARTISTS)
-        prune("who", MOST_ARTISTS * 4)
+        // One for each song somebody was opened by.
+        prune("who", MOST_ARTISTS * 10)
     }
 
     fun songs(id: String): Kept<List<OnlineTrack>>? = read("songs/$id", SongsKept)
@@ -51,6 +52,13 @@ internal class ArtistStore(private val folder: File) {
     fun putSongs(id: String, songs: List<OnlineTrack>, nowMs: Long) {
         write("songs/$id", SongsKept, Kept(nowMs, songs))
         prune("songs", MOST_LISTS)
+    }
+
+    fun album(id: String): Kept<OnlineAlbum>? = read("album/$id", AlbumKept)
+
+    fun putAlbum(id: String, album: OnlineAlbum, nowMs: Long) {
+        write("album/$id", AlbumKept, Kept(nowMs, album))
+        prune("album", MOST_LISTS)
     }
 
     // ---- Our own lettering
@@ -118,6 +126,7 @@ internal class ArtistStore(private val folder: File) {
 
         val IdOfName = Kept.serializer(String.serializer().nullable)
         val SongsKept = Kept.serializer(ListSerializer(OnlineTrack.serializer()))
+        val AlbumKept = Kept.serializer(OnlineAlbum.serializer())
         val IndexKept = Kept.serializer(String.serializer())
         val NoteKept = Kept.serializer(LetteringNote.serializer())
 

@@ -104,12 +104,13 @@ internal fun PartHead(
     onArrow: (() -> Unit)? = null,
     open: Boolean? = null,
     gap: Dp = PartGap,
+    below: Dp = HeadGap,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(widths.sides)
-            .padding(top = gap, bottom = HeadGap)
+            .padding(top = gap, bottom = below)
             .heightIn(min = HeadHeight),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

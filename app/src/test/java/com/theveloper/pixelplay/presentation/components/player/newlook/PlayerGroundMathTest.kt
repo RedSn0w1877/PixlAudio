@@ -197,18 +197,30 @@ class PlayerGroundMathTest {
     }
 
     @Test
-    fun `whatever is white on a cover keeps 4,5 to 1, and for the clock alone it is the same scrim`() {
-        for (i in 0..100) {
+    fun `white words on a cover keep 4,5 to 1, and on most covers need no shade`() {
+        for (i in 0..100) for (top in listOf(0f, 0.5f, i / 100f, 1f)) {
             val grey = i / 100f
-            assertEquals(PlayerGroundMath.Veil(PlayerGroundMath.STATUS_SCRIM_DP, PlayerGroundMath.statusScrimAlpha(grey)), PlayerGroundMath.veil(grey, PlayerGroundMath.CLOCK_BOTTOM_DP), "$grey")
-            val veil = PlayerGroundMath.veil(grey, 102f)
-            assertTrue(veil.height in 130f..261f && veil.alpha in 0.1f..0.85f, "$grey: $veil")
-            for (down in listOf(30f, 60f, 102f)) {
-                val left = grey * (1f - veil.alpha * PlayerGroundMath.statusScrimAt(down / veil.height))
+            fun shade(down: Float) = PlayerGroundMath.wordsShade(down, grey, top, bottom = 92f)
+            assertTrue(shade(92f) in 0f..0.54f, "$grey: ${shade(92f)}")
+            if (grey < 0.46f) assertEquals(0f, shade(92f), "$grey")
+            assertEquals(0f, shade(92f + PlayerGroundMath.SHADE_UNDER_DP), "$grey")
+            for (down in listOf(64f, 78f, 92f)) {
+                val scrim = PlayerGroundMath.statusScrimAlpha(top) * PlayerGroundMath.statusScrimAt(down / PlayerGroundMath.STATUS_SCRIM_DP)
+                val left = grey * (1f - scrim) * (1f - shade(down))
                 val seen = contrast(Color.White, Color(left, left, left))
                 assertTrue(seen >= 4.45, "white at $down on $grey: $seen")
             }
         }
+    }
+
+    @Test
+    fun `scrim and shade are one even shade, and a strong one goes all the way across`() {
+        // On a white cover: from where the scrim gets too weak down to the end of the words nothing changes.
+        fun left(down: Float) = (1f - PlayerGroundMath.statusScrimAlpha(1f) * PlayerGroundMath.statusScrimAt(down / PlayerGroundMath.STATUS_SCRIM_DP)) * (1f - PlayerGroundMath.wordsShade(down, 1f, 1f, 92f))
+        for (down in 40..92) assertEquals(left(92f), left(down.toFloat()), 0.001f)
+        for (down in 0..200) assertTrue(left(down + 1f) >= left(down.toFloat()) - 0.001f, "darker again at $down")
+        assertEquals(0f, PlayerGroundMath.shadeBeside(0.28f))
+        assertEquals(1f, PlayerGroundMath.shadeBeside(PlayerGroundMath.wordsShade(92f, 1f, 1f, 92f)))
     }
 
     /** The placeholder of a song without a cover is nearly white in light, and the clock stays white. */

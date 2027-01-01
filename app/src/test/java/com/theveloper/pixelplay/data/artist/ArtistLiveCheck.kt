@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.data.artist
 
+import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.idOf
 import com.theveloper.pixelplay.data.canvas.CatalogClient
 import com.theveloper.pixelplay.data.canvas.CatalogTokenProvider
 import com.theveloper.pixelplay.data.canvas.MemoryTokenStore

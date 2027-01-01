@@ -8,9 +8,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.data.artist.ArtistMatch
 import com.theveloper.pixelplay.data.artist.ArtistPages
 import com.theveloper.pixelplay.data.artist.CatalogSongs
-import com.theveloper.pixelplay.data.artist.KnownArtist
 import com.theveloper.pixelplay.data.artist.KnownSong
 import com.theveloper.pixelplay.data.artist.Lettering
 import com.theveloper.pixelplay.data.artist.LibraryArtists
@@ -19,12 +19,17 @@ import com.theveloper.pixelplay.data.artist.OnlineArtist
 import com.theveloper.pixelplay.data.artist.OnlinePicture
 import com.theveloper.pixelplay.data.artist.OnlineTrack
 import com.theveloper.pixelplay.data.artist.OwnedSongs
+import com.theveloper.pixelplay.data.artist.Who
+import com.theveloper.pixelplay.data.cache.SongCacheStateCache
 import com.theveloper.pixelplay.data.database.EngagementDao
+import com.theveloper.pixelplay.data.database.SongCacheState
 import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.repository.ArtistImageRepository
 import com.theveloper.pixelplay.data.repository.MusicRepository
 import com.theveloper.pixelplay.data.spotify.SpotifyRepository
+import com.theveloper.pixelplay.presentation.components.newlook.PageHint
+import com.theveloper.pixelplay.presentation.components.newlook.PageHints
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -32,6 +37,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,8 +81,12 @@ data class ArtistDetailUiState(
     val albumSections: List<ArtistAlbumSection> = emptyList(),
     /** The listener's own picture, else the one the app found. */
     val effectiveImageUrl: String? = null,
-    /** Null while it is being found out what there is: the places are kept. */
+    /** Null while it is being found out what there is. */
     val parts: ArtistParts? = null,
+    /** Neither the disk nor the library alone can tell: the catalogue is being asked, and the page keeps places. */
+    val isAsking: Boolean = false,
+    /** The library has somebody else of this name, and nothing of this artist. */
+    val isAnother: Boolean = false,
     val look: NameLook = NameLook.Unknown,
     /** In the online catalogue. */
     val onlineId: String? = null,
@@ -112,9 +123,12 @@ class ArtistDetailViewModel @Inject constructor(
 
     private val givenName: String = savedStateHandle.get<String>("name").orEmpty()
     private val givenOnline: String? = savedStateHandle.get<String>("online")
-    private val givenSong: String? = savedStateHandle.get<String>("song")
+    private val givenSong: String? = savedStateHandle.get<String>("song")?.takeIf { it.isNotBlank() }
 
-    private val _uiState = MutableStateFlow(ArtistDetailUiState(name = givenName))
+    /** What was tapped has shown them already: their photo stays until there is a better one. */
+    private val hint: PageHint? = PageHints.ofArtist(if (givenOnline != null) PageHints.online(givenOnline) else savedStateHandle.get<String>("artistId").orEmpty())
+
+    private val _uiState = MutableStateFlow(ArtistDetailUiState(name = givenName.ifBlank { hint?.name.orEmpty() }, effectiveImageUrl = hint?.coverUri?.takeIf { it.isNotBlank() }))
     val uiState: StateFlow<ArtistDetailUiState> = _uiState.asStateFlow()
 
     val isLoved: StateFlow<Boolean> = combine(_uiState.map { LovedArtists.keyOf(it.name) }.distinctUntilChanged(), loved.keys) { key, keys -> key in keys }
@@ -165,6 +179,8 @@ class ArtistDetailViewModel @Inject constructor(
         val sections = withContext(Dispatchers.Default) { buildAlbumSections(songs) }
         val name = artist?.name ?: givenName
         val before = _uiState.value
+        // It is about somebody the library has nothing of.
+        if (before.isAnother) return
         val isSame = before.name == name && !before.isLoading
         _uiState.value = before.copy(
             name = name,
@@ -173,6 +189,8 @@ class ArtistDetailViewModel @Inject constructor(
             albumSections = sections,
             effectiveImageUrl = when {
                 !artist?.customImageUri.isNullOrBlank() && artist?.customImageUri != before.artist?.customImageUri -> artist?.customImageUri
+                // The library knows its own artist better than what was seen before. Of another one it has the name at most.
+                before.isLoading && givenOnline == null -> artist?.effectiveImageUrl?.takeIf { it.isNotBlank() } ?: before.effectiveImageUrl
                 else -> before.effectiveImageUrl ?: artist?.effectiveImageUrl
             },
             isLoading = false,
@@ -188,9 +206,16 @@ class ArtistDetailViewModel @Inject constructor(
     // ---- What the catalogue adds
 
     private suspend fun findOut(name: String) {
-        val known = pages.keptId(name)
-        // Somebody else of the same name was opened than the one the library has.
-        val id = if (givenOnline == null || known == givenOnline) known else if (_uiState.value.artist == null) givenOnline else null
+        val mine = _uiState.value.songs
+        // Whoever sings a song the library does not have may be somebody else than its artist of that name.
+        val song = givenSong?.takeIf { title -> withContext(Dispatchers.Default) { ArtistMatch.songKey(title).let { key -> mine.none { ArtistMatch.songKey(it.title) == key } } } }
+        val isNamed = givenOnline != null || song != null
+        // The library's artist of this name, and the one the listener has opened. Null: nobody has found that out yet.
+        val own = if (mine.isEmpty() && isNamed) Who(null) else pages.who(name) ?: Who(null).takeIf { mine.isEmpty() }
+        val opened = if (givenOnline != null) Who(givenOnline) else if (song != null) pages.who(name, song) else Who(null)
+        val isKnown = own != null && opened != null
+        if (isKnown && mine.isNotEmpty() && opened.id != null && opened.id != own.id) leaveLibrary()
+        val id = if (isKnown) opened.id ?: own.id else null
         val kept = id?.let { pages.kept(it) }
         val look = kept?.let { pages.keptLettering(it.id)?.let(NameLook::Drawn) ?: if (pages.knowsLettering(it.id)) NameLook.Written else null }
         val waiting = viewModelScope.launch {
@@ -205,19 +230,25 @@ class ArtistDetailViewModel @Inject constructor(
             waiting.cancel()
             return
         }
-        // The library alone, if the catalogue takes its time or cannot be asked. What comes later is added at the end.
+        if (isKnown && id == null) {
+            // The catalogue has nobody who is surely this artist.
+            waiting.cancel()
+            return stayAlone()
+        }
+        // The library alone, if the catalogue takes its time or cannot be asked. What comes later moves nothing.
+        _uiState.update { it.copy(isAsking = true) }
         val answer = CompletableDeferred<OnlineArtist?>()
-        val asking = viewModelScope.launch { answer.complete(ask(name)) }
+        val asking = viewModelScope.launch { answer.complete(ask(name, song)) }
         try {
-            val inTime = withTimeoutOrNull(PATIENCE_MS) { answer.await() }
-            if (inTime == null) putLibrary()
-            val online = inTime ?: answer.await()
-            if (online == null) {
-                _uiState.update { it.copy(look = if (it.look is NameLook.Drawn) it.look else NameLook.Written) }
-                findPicture()
-                return
+            // With nothing of the library to show meanwhile the places wait as long as the listener does.
+            val inTime = if (mine.isEmpty()) answer.await() else withTimeoutOrNull(PATIENCE_MS) { answer.await() }
+            if (inTime == null && mine.isNotEmpty()) {
+                // Mostly the song they came by is by the library's own artist after all, whose page may be on the disk.
+                val theirs = own?.id?.let { pages.kept(it) }
+                if (theirs != null) put(theirs, null) else putLibrary()
             }
-            if (inTime != null) put(online, null) else addLate(online)
+            val online = inTime ?: answer.await() ?: return stayAlone()
+            if (inTime != null || _uiState.value.songs.isEmpty()) put(online, null) else addLate(online)
             drawName(online, online.lettering)
         } finally {
             asking.cancel()
@@ -225,17 +256,33 @@ class ArtistDetailViewModel @Inject constructor(
         }
     }
 
-    private suspend fun ask(name: String): OnlineArtist? = try {
-        val songs = _uiState.value.songs
-        // Songs of the library say who it is. Without any it is the one the listener came from.
-        val known = library.known(name, songs).takeIf { it.songs.isNotEmpty() }
-            ?: KnownArtist(name, listOfNotNull(givenSong?.takeIf { it.isNotBlank() }?.let { KnownSong(it) }))
-        val id = if (known.songs.isEmpty() && givenOnline != null) null else pages.idOf(known)
-        if (givenOnline != null && id != null && id != givenOnline) {
-            // The library's artist only has the same name.
-            _uiState.update { it.copy(artist = null, songs = emptyList(), albumSections = emptyList(), effectiveImageUrl = null) }
+    /** The page of the library and nothing else. */
+    private suspend fun stayAlone() {
+        if (_uiState.value.parts == null) putLibrary()
+        _uiState.update { it.copy(look = if (it.look is NameLook.Drawn) it.look else NameLook.Written) }
+        findPicture()
+    }
+
+    /** The library's artist only has the same name: nothing of theirs belongs here. */
+    private fun leaveLibrary() = _uiState.update {
+        it.copy(
+            artist = null, songs = emptyList(), albumSections = emptyList(), parts = null,
+            effectiveImageUrl = if (givenOnline != null) hint?.coverUri else null, isAnother = true,
+        )
+    }
+
+    /** @param song of whoever was opened, when the library does not have it. */
+    private suspend fun ask(name: String, song: String?): OnlineArtist? = try {
+        val mine = _uiState.value.songs
+        // Songs of the library say who its artist is. Another one is told by the song the listener came from.
+        val (own, opened) = coroutineScope {
+            val own = async { if (mine.isEmpty() && (givenOnline != null || song != null)) null else pages.idOf(name) { library.telling(mine) } }
+            val opened = async { givenOnline ?: song?.let { title -> pages.idOf(name, title) { listOf(KnownSong(title)) } } }
+            own.await() to opened.await()
         }
-        (givenOnline ?: id)?.let { pages.page(it) }
+        // Without an answer about the library's own it stays what its name says.
+        if (mine.isNotEmpty() && opened != null && opened != own && pages.who(name) != null) leaveLibrary()
+        (opened ?: own)?.let { pages.page(it) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -251,14 +298,14 @@ class ArtistDetailViewModel @Inject constructor(
         _uiState.update { it.copy(parts = parts, onlineId = online.id, look = look ?: it.look) }
     }
 
-    /** The lists are on the screen already. Only what stands below all of them still comes. */
+    /** The songs are on the screen already, and stay where they are. */
     private suspend fun addLate(online: OnlineArtist) {
         remember(online.topSongs)
         showPicture(online)
-        _uiState.update { state ->
-            val whole = ArtistPageModel.online(online, emptyList(), emptyList())
-            state.copy(parts = state.parts?.copy(line = whole.line, about = whole.about, similar = whole.similar), onlineId = online.id)
-        }
+        val there = _uiState.value.parts ?: return
+        val parts = withContext(Dispatchers.Default) { ArtistPageModel.late(there, online) }
+        // A heart or a song that went away meanwhile changed the first songs, and nothing else.
+        _uiState.update { it.copy(parts = parts.copy(top = it.parts?.top ?: parts.top), onlineId = online.id) }
     }
 
     private suspend fun putLibrary() {
@@ -398,18 +445,25 @@ class ArtistDetailViewModel @Inject constructor(
 
     fun setLoved(isLoved: Boolean) = loved.set(_uiState.value.name, isLoved)
 
-    /** For "Play": what most people know first, then all the library has, album by album. */
-    fun songsToPlay(): List<Song> = (popular + _uiState.value.songs).distinctBy { it.id }
+    /**
+     * For "Play": what most people know first, then all the library has, album by album. Without a connection the
+     * songs that are on the phone come first: the player gives up after a few that it cannot start.
+     */
+    fun songsToPlay(isOnline: Boolean): List<Song> {
+        val songs = (popular + _uiState.value.songs).distinctBy { it.id }
+        return if (isOnline) songs else songs.partition { it.isOnPhone() }.let { (here, away) -> here + away }
+    }
 
-    /** For "Shuffle": those, and every song that was listed before. */
-    suspend fun songsToShuffle(): List<Song> {
+    /** For "Shuffle": those, and every song that was listed before. Without a connection only what is on the phone, if anything is. */
+    suspend fun songsToShuffle(isOnline: Boolean): List<Song> {
+        if (!isOnline) return songsToPlay(isOnline = false).startableOffline()
         val state = _uiState.value
         val listed = state.onlineId?.let { pages.keptSongs(it) }.orEmpty().take(MOST_SHUFFLED)
-        if (listed.isEmpty()) return songsToPlay()
+        if (listed.isEmpty()) return songsToPlay(isOnline = true)
         withContext(Dispatchers.IO) { catalogSongs.register(listed) }
         return withContext(Dispatchers.Default) {
             val mine = OwnedSongs(state.songs)
-            (songsToPlay() + listed.map { ArtistPageModel.songRow(it, mine).song }).distinctBy { it.id }
+            (songsToPlay(isOnline = true) + listed.map { ArtistPageModel.songRow(it, mine).song }).distinctBy { it.id }
         }
     }
 
@@ -419,8 +473,7 @@ class ArtistDetailViewModel @Inject constructor(
         val album = release.onlineId?.let { pages.album(it) }
         if (album == null) return state.albumSections.firstOrNull { it.albumId == release.libraryId }?.songs.orEmpty()
         withContext(Dispatchers.IO) { catalogSongs.register(album.tracks) }
-        val mine = OwnedSongs(state.songs)
-        return album.tracks.map { ArtistPageModel.songRow(it, mine).song }
+        return withContext(Dispatchers.Default) { ArtistPageModel.album(album.tracks, state.songs) }
     }
 
     fun removeSong(songId: String) {
@@ -445,8 +498,8 @@ class ArtistDetailViewModel @Inject constructor(
     }.getOrElse { if (it is CancellationException) throw it else emptyList() }
 
     private companion object {
-        /** Longer nobody looks at empty places. */
-        const val PATIENCE_MS = 5_000L
+        /** Longer the library's own songs do not wait for the internet. */
+        const val PATIENCE_MS = 1_000L
 
         /** And a page without a name for no longer than this. */
         const val NAME_WAITS_MS = 900L
@@ -457,6 +510,13 @@ class ArtistDetailViewModel @Inject constructor(
         const val SQLITE_VARIABLE_CHUNK = 900
     }
 }
+
+/** A file of the phone, or a whole copy of the song: one that was downloaded, or one that is left from listening. */
+internal fun Song.isOnPhone(): Boolean =
+    spotifyId.isNullOrBlank() || SongCacheStateCache.states.value[spotifyId].let { it == SongCacheState.DOWNLOADED || it == SongCacheState.CACHED }
+
+/** What a shuffled queue may begin with when there is no connection. All of it when nothing is on the phone: then the player says what is wrong. */
+internal fun List<Song>.startableOffline(): List<Song> = filter { it.isOnPhone() }.ifEmpty { this }
 
 private fun List<ArtistSong>.toPersistent() = kotlinx.collections.immutable.persistentListOf<ArtistSong>().addAll(this)
 

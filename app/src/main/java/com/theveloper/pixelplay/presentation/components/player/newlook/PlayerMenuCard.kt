@@ -51,7 +51,8 @@ internal class PlayerMenu(
 @Immutable
 internal class SongMenuActions(
     val onAddToPlaylist: () -> Unit,
-    val onAlbum: () -> Unit,
+    /** Null when the library has no such album. */
+    val onAlbum: (() -> Unit)?,
     val onArtist: () -> Unit,
     val onShare: () -> Unit,
     val onSongDrop: () -> Unit,
@@ -106,7 +107,7 @@ internal fun PlayerMenuCard(song: Song, isFavorite: Boolean, menu: PlayerMenu, a
         Row(R.drawable.symbol_playlist_add_24, stringResource(R.string.song_info_cd_add_to_playlist), onClick = actions.onAddToPlaylist)
         TimerRow(menu)
         if (brain != null) Row(R.drawable.symbol_sensors_24, stringResource(R.string.brain_start_station)) { brain.startSongStation(song) }
-        if (song.albumId != -1L) Row(R.drawable.symbol_album_24, stringResource(R.string.player_menu_go_to_album), leaves = true, onClick = actions.onAlbum)
+        if (actions.onAlbum != null) Row(R.drawable.symbol_album_24, stringResource(R.string.player_menu_go_to_album), leaves = true, onClick = actions.onAlbum)
         Row(R.drawable.symbol_artist_24, stringResource(R.string.player_menu_go_to_artist), leaves = song.artists.size <= 1, onClick = actions.onArtist)
         Row(R.drawable.symbol_share_24, stringResource(R.string.common_share), onClick = actions.onShare)
 

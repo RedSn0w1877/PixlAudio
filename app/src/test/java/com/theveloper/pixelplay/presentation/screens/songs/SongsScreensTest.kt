@@ -289,8 +289,9 @@ class SongsScreensTest {
         compose.waitForIdle()
         compose.onNode(hasText("Currents") and isHeading()).assertIsDisplayed()
         compose.onNodeWithContentDescription("Cover of Currents").assertIsDisplayed()
-        // Nothing to play yet.
+        // Nothing to play yet, and nothing for the menu to do.
         compose.onNode(hasText("Play") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasContentDescription("More options") and hasClickAction()).assertIsNotEnabled()
         stage.show(Currents, CurrentsSongs)
         compose.waitForIdle()
         row("Let It Happen").assertIsDisplayed()

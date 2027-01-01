@@ -66,6 +66,7 @@ import io.mockk.verify
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
@@ -106,6 +107,7 @@ class HomeScreenTest {
     private val status = MutableStateFlow(ListeningHistoryStatus())
     private val week = MutableStateFlow<PlaybackStatsRepository.PlaybackStatsSummary?>(null)
     private val played = MutableStateFlow(emptyList<PlaybackStatsRepository.PlaybackHistoryEntry>())
+    private val isHistoryRead = MutableStateFlow(true)
     private var connected = 0
 
     private val mixSongs = listOf(
@@ -126,6 +128,7 @@ class HomeScreenTest {
         every { player.activeJobs } returns MutableStateFlow(emptyList())
         every { player.stablePlayerState } returns stable
         every { player.playbackHistory } returns played
+        every { player.isPlaybackHistoryRead } returns isHistoryRead
         every { player.observeSongs(any()) } answers { flowOf(firstArg<List<String>>().map { queueSong(it) }) }
         every { player.themeStateHolder.peekPlayerSchemes(any()) } answers { firstArg<String?>()?.let { covers.schemes(queueSong(it.substringAfterLast('/'))).vivid } }
         coEvery { player.themeStateHolder.pageSchemes(any()) } answers { covers.schemes(queueSong(firstArg<String>().substringAfterLast('/'))).vivid }
@@ -282,6 +285,40 @@ class HomeScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Song l-g6").assertIsDisplayed()
         compose.onNodeWithText("Daily Mix").assertExists()
+    }
+
+    /** The plan is there first; the history is read from a file and its songs from the database after that. */
+    @Test
+    fun `what was played last keeps its places until it is read`() {
+        own.value = mixSongs
+        daily.value = FreshSongs.toImmutableList()
+        isHistoryRead.value = false
+        val songs = MutableSharedFlow<List<Song>>(replay = 1)
+        every { player.observeSongs(match { it.isNotEmpty() }) } returns songs
+        plan.value = HomePlanUi()
+        show()
+        plan.value = HomePlanUi(resolved = true)
+        compose.waitForIdle()
+        fun place() = compose.onNode(hasText("Made for you")).fetchSemanticsNode().boundsInRoot.top
+        val before = place()
+        val seen = mutableListOf(before)
+        val ids = List(6) { "l-g${it + 1}" }
+        played.value = ids.mapIndexed { i, id -> PlaybackStatsRepository.PlaybackHistoryEntry(id, 9_000L - i) }
+        isHistoryRead.value = true
+        compose.waitForIdle()
+        seen += place()
+        songs.tryEmit(ids.map { queueSong(it) })
+        compose.waitForIdle()
+        seen += place()
+        assertEquals(List(3) { before }, seen)
+        compose.onNodeWithText("Song l-g6").assertIsDisplayed()
+    }
+
+    @Test
+    fun `without anything played there is no part about it`() {
+        own.value = mixSongs
+        show()
+        compose.onNodeWithText("Jump back in").assertDoesNotExist()
     }
 
     @Test

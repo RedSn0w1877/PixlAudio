@@ -9,6 +9,7 @@ import com.theveloper.pixelplay.data.canvas.MemoryTokenStore
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 
 /**
  * An online catalogue made of a few invented artists, in the shape of the real answers. Two of them are called
@@ -18,6 +19,9 @@ internal class CannedCatalog(folder: File, var nowMs: Long = CanvasFixtures.NOW_
     val asked = ArrayList<String>()
     val fetched = ArrayList<String>()
     var isOffline = false
+
+    /** So long each answer takes, in real time. */
+    var slowMs = 0L
 
     /** By the part of the question it has to contain. The last one that fits answers. */
     private val answers = LinkedHashMap<String, String>()
@@ -29,7 +33,8 @@ internal class CannedCatalog(folder: File, var nowMs: Long = CanvasFixtures.NOW_
 
     private val http = object : CanvasHttp {
         override suspend fun get(url: String, headers: Map<String, String>): CanvasHttp.Response {
-            asked += url
+            synchronized(asked) { asked += url }
+            if (slowMs > 0) delay(slowMs)
             if (isOffline) throw IOException("offline")
             val body = answers.entries.lastOrNull { it.key in url }?.value
             return if (body == null) CanvasHttp.Response(404, "{}") else CanvasHttp.Response(200, body)
@@ -59,6 +64,9 @@ internal class CannedCatalog(folder: File, var nowMs: Long = CanvasFixtures.NOW_
     )
 
     companion object {
+        /** For an artist of the library: its songs tell who it is. */
+        suspend fun ArtistPages.idOf(artist: KnownArtist): String? = idOf(artist.name) { artist.songs }
+
         fun song(id: String, title: String, by: List<Pair<String, String>>, isrc: String? = null, album: String = "Album", date: String = "2020-01-01", ms: Long = 200_000, number: Int = 1) = """
             {"id":"$id","type":"songs","attributes":{"name":"$title","albumName":"$album","artistName":"${by.joinToString(" & ") { it.second }}",
             ${if (isrc == null) "" else "\"isrc\":\"$isrc\","}"durationInMillis":$ms,"releaseDate":"$date","trackNumber":$number,"discNumber":1,

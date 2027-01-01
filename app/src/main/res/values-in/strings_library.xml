@@ -614,6 +614,8 @@
     <string name="artist_songs_none">Belum ada lagu</string>
     <string name="artist_songs_no_match">Tidak ada lagu yang cocok dengan “%1$s”</string>
     <string name="artist_songs_more_coming">Mencari lagu lainnya</string>
+    <string name="artist_songs_unreachable">Tidak dapat memuat lagu</string>
+    <string name="artist_songs_rest_unreachable">Tidak dapat memuat lagu lainnya</string>
     <string name="artist_album_unavailable">Tidak dapat membuka album ini</string>
     <string name="artist_check_connection">Periksa koneksimu lalu coba lagi.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.theveloper.pixelplay.data.model.Genre
@@ -7,7 +8,9 @@ import com.theveloper.pixelplay.data.repository.MusicRepository
 import com.theveloper.pixelplay.presentation.screens.search.BrowseCovers
 import com.theveloper.pixelplay.presentation.screens.search.BrowseTiles
 import com.theveloper.pixelplay.presentation.screens.search.DefaultSearchCategories
+import com.theveloper.pixelplay.ui.theme.CoverColorsCache
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -28,6 +31,7 @@ import timber.log.Timber
 /** What the Search page shows before anything is typed: the cover it wears and the tiles to browse. */
 @HiltViewModel
 class SearchBrowseViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val music: MusicRepository,
     private val library: LibraryStateHolder,
     private val brain: BrainSessionStateHolder,
@@ -48,7 +52,8 @@ class SearchBrowseViewModel @Inject constructor(
         viewModelScope.launch {
             library.genres.collectLatest { genres ->
                 coroutineScope {
-                    val read = async(Dispatchers.Default) { read(genres) }
+                    val began = System.nanoTime()
+                    val read = async(Dispatchers.Default) { read(genres).also { colour(it, leftMs = COLOURS_MS - (System.nanoTime() - began) / 1_000_000L) } }
                     // With the signs of their genres for now, if the covers take long.
                     if (_tiles.value == null && withTimeoutOrNull(PATIENCE_MS) { read.join() } == null) _tiles.value = BrowseTiles()
                     _tiles.value = read.await()
@@ -70,6 +75,14 @@ class SearchBrowseViewModel @Inject constructor(
         )
     }
 
+    /** The colours of the tiles that are seen first, so that these do not change in front of the listener. The others make their own. */
+    private suspend fun colour(tiles: BrowseTiles, leftMs: Long) {
+        if (leftMs <= 0) return
+        withTimeoutOrNull(leftMs) {
+            coroutineScope { tiles.categories.mapNotNull { tiles.covers[it.id] }.take(FIRST_TILES).forEach { launch { CoverColorsCache.main(context, it) } } }
+        }
+    }
+
     private suspend fun <T> orNull(read: suspend () -> T?): T? = try {
         read()
     } catch (e: CancellationException) {
@@ -81,5 +94,9 @@ class SearchBrowseViewModel @Inject constructor(
 
     private companion object {
         const val PATIENCE_MS = 500L
+
+        /** Done before that is over. */
+        const val COLOURS_MS = 450L
+        const val FIRST_TILES = 10
     }
 }

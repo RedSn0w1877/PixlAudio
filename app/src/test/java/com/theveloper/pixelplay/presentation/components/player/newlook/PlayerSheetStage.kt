@@ -110,6 +110,9 @@ internal class SheetStageApp : Application(), GeneratedComponentManager<Any> {
         shadowOf(packageManager).addOrUpdateActivity(ActivityInfo().also {
             it.packageName = packageName
             it.name = SheetStageActivity::class.java.name
+            // What a manifest gives the app's own. Without the chip nothing in the window has a shadow.
+            it.theme = android.R.style.Theme_Material_Light_NoActionBar
+            it.flags = it.flags or ActivityInfo.FLAG_HARDWARE_ACCELERATED
         })
     }
 }
@@ -157,6 +160,9 @@ internal class PlayerSheetStage(private val covers: PlayerPageCovers, song: Int 
     val timer = MutableStateFlow<String?>(null)
     val singing = MutableStateFlow(SingUi())
     var isComposed by mutableStateOf(true)
+
+    /** The library has the album of the song. */
+    var hasAlbum = true
 
     /** As the phone draws its clock: what the app asked for last. */
     var hasDarkClock by mutableStateOf(false)
@@ -254,6 +260,7 @@ internal class PlayerSheetStage(private val covers: PlayerPageCovers, song: Int 
             every { watchTransfers } returns MutableStateFlow(emptyMap())
             every { watchSongIds } returns MutableStateFlow(emptySet())
             every { reachableWatchNodeIds } returns MutableStateFlow(emptySet())
+            coEvery { hasAlbum(any()) } answers { hasAlbum }
             every { isSongLikelyEditable(any()) } returns true
             every { isSongEditable(any()) } returns true
             every { getSongLocationInfo(any()) } returns SongInfoBottomSheetViewModel.SongLocationInfo("File", "Music/505.m4a", false)

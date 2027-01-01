@@ -18,19 +18,15 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.theveloper.pixelplay.data.artist.OnlineRelease
-import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.screens.library.cover
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistDetailUiState
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistListRow
-import com.theveloper.pixelplay.presentation.viewmodel.ArtistPageModel
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongList
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongOrder
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSongsUi
-import com.theveloper.pixelplay.presentation.viewmodel.NameLook
 import com.theveloper.pixelplay.presentation.viewmodel.OnlineAlbumUi
-import com.theveloper.pixelplay.presentation.viewmodel.buildAlbumSections
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -133,7 +129,7 @@ class ArtistPageRenderShotsTest {
 
     @Test
     fun `being found out, dark`() {
-        stage.state.value = ArtistDetailUiState(name = "Zara Larsson", effectiveImageUrl = cover("a-zara"), isLoading = false)
+        stage.state.value = ArtistDetailUiState(name = "Zara Larsson", effectiveImageUrl = cover("a-zara"), isLoading = false, isAsking = true)
         show { stage.ArtistPage(true) }
         capture("reading-dark")
     }
@@ -141,18 +137,10 @@ class ArtistPageRenderShotsTest {
     @Test fun `the library alone, light`() = alone("library-alone-light", false)
     @Test fun `the library alone, dark`() = alone("library-alone-dark", true)
 
-    private fun alone(name: String, dark: Boolean) {
-        val songs = listOf("a-clairo-s0" to "Bags", "a-clairo-s1" to "Sofia", "a-clairo-s3" to "Juna").mapIndexed { i, (id, title) ->
-            com.theveloper.pixelplay.presentation.components.queue.queueSong(id, title, "Clairo").copy(album = if (i < 2) "Immunity" else "Charm", albumId = i / 2L, year = if (i < 2) 2019 else 2024)
-        }
-        val sections = buildAlbumSections(songs)
-        stage.state.value = ArtistDetailUiState(
-            name = "Clairo", artist = Artist(5L, "Clairo", 3), songs = songs, albumSections = sections, effectiveImageUrl = cover("a-clairo"),
-            parts = ArtistPageModel.library(songs, sections, emptyList()), look = NameLook.Written, isLoading = false,
-        )
-        stage.loved.value = false
-        page(name, dark) { }
-    }
+    private fun alone(name: String, dark: Boolean) = page(name, dark) { libraryOnly() }
+
+    @Test
+    fun `the library's songs being waited for, light`() = page("reading-library-light", false) { libraryOnly(withParts = false) }
 
     @Test
     fun `no picture, light`() = page("no-picture-light", false) {
@@ -179,6 +167,19 @@ class ArtistPageRenderShotsTest {
         page("half-light", false) { zara() }
     }
 
+    /** Pale lettering on a dark photo: it has to keep its size on a low one. */
+    @Test @Config(qualifiers = "w411dp-h450dp-xhdpi")
+    fun `half a screen with pale lettering, light`() {
+        stage.insets = PaddingValues(top = androidx.compose.ui.unit.Dp(24f), bottom = androidx.compose.ui.unit.Dp(16f))
+        page("half-pale-light", false) { billie() }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun `a small phone with pale lettering, light`() {
+        stage.insets = PaddingValues(top = androidx.compose.ui.unit.Dp(24f), bottom = androidx.compose.ui.unit.Dp(16f))
+        page("small-pale-light", false) { kendrick() }
+    }
+
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi")
     fun `tablet, light`() = page("tablet-light", false) { kendrick() }
 
@@ -200,6 +201,8 @@ class ArtistPageRenderShotsTest {
     @Test fun `every song, light`() = everySong("every-song-light", false, list(ArtistSongOrder.POPULAR))
     @Test fun `by album, light`() = everySong("every-song-albums-light", false, list(ArtistSongOrder.ALBUM))
     @Test fun `looked for, dark`() = everySong("every-song-search-dark", true, list(ArtistSongOrder.POPULAR, "midnight"), "midnight")
+    @Test fun `stopped early, dark`() = everySong("every-song-stopped-dark", true, list(ArtistSongOrder.POPULAR).let { it.copy(rows = it.rows.take(3), songs = it.songs.take(3), count = 3, isStopped = true) })
+    @Test fun `nothing without a connection, light`() = everySong("every-song-offline-light", false, ArtistSongsUi("Zara Larsson", cover("a-zara"), isReading = false, isStopped = true))
     @Test fun `nothing found, light`() = everySong("every-song-none-light", false, list(ArtistSongOrder.POPULAR, "xyz"), "xyz")
 
     private fun everySong(name: String, dark: Boolean, ui: ArtistSongsUi, words: String = "") {

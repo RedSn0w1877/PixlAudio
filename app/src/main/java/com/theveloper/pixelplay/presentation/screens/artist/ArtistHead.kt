@@ -236,8 +236,7 @@ private fun Name(shown: ShownName, sizes: ArtistHeadMath.Sizes, dress: ArtistNam
     // Each keeps the dress it was shown in while it fades out.
     Crossfade(shown to dress, Modifier.fillMaxSize(), tween(220), label = "name") { (name, worn) ->
         val ink = remember(colors, worn) { ColorProducer { if (worn.fill == Fill.WHITE) Color.White else colors.title() } }
-        val higher = if (worn.late && !sizes.besides) ArtistHeadMath.NAME_HIGHER.dp else 0.dp
-        Box(Modifier.fillMaxSize().padding(bottom = higher), contentAlignment = if (sizes.besides) Alignment.BottomStart else Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().padding(bottom = if (worn.late) sizes.higher.dp else 0.dp), contentAlignment = if (sizes.besides) Alignment.BottomStart else Alignment.BottomCenter) {
             when (name) {
                 ShownName.Nothing -> Unit
                 is ShownName.Written -> {

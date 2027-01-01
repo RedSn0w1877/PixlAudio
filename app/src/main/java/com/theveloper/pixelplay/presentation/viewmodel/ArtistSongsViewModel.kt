@@ -8,7 +8,6 @@ import com.theveloper.pixelplay.data.artist.ArtistPages
 import com.theveloper.pixelplay.data.artist.CatalogSongs
 import com.theveloper.pixelplay.data.artist.EverySong
 import com.theveloper.pixelplay.data.artist.OnlineRelease
-import com.theveloper.pixelplay.data.artist.OwnedSongs
 import com.theveloper.pixelplay.data.database.EngagementDao
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.repository.MusicRepository
@@ -17,6 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -50,9 +51,12 @@ data class ArtistSongsUi(
     val hasOthers: Boolean = false,
     /** More songs are still coming. */
     val isReading: Boolean = true,
+    /** The rest of them could not be had. */
+    val isStopped: Boolean = false,
 )
 
 /** Every song by an artist, with search and order. What is typed stays here and is never stored. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ArtistSongsViewModel internal constructor(
     savedState: SavedStateHandle,
@@ -80,18 +84,27 @@ class ArtistSongsViewModel internal constructor(
 
     private val registered = HashSet<String>()
 
-    private val online: Flow<EverySong> = (if (onlineId == null) flowOf(EverySong(emptyList(), isWhole = true)) else pages.everySong(onlineId))
-        .map { every ->
-            // Before they are shown: each of them may be put into the queue at once.
-            catalogSongs.register(every.songs.filter { registered.add(it.id) })
-            every
-        }
-        .onStart { emit(EverySong(emptyList(), isWhole = false)) }
+    private val tries = MutableStateFlow(0)
 
-    private class All(val rows: List<ArtistSong>, val mine: Set<String>, val isWhole: Boolean)
+    /** As far as they came. Who asks again, or comes back to the page, begins with these. */
+    private var last = EverySong(emptyList(), isWhole = onlineId == null)
+
+    private val online: Flow<EverySong> = tries.flatMapLatest {
+        if (onlineId == null) flowOf(last) else pages.everySong(onlineId)
+            .map { every ->
+                // Before they are shown: each of them may be put into the queue at once.
+                catalogSongs.register(every.songs.filter { registered.add(it.id) })
+                // The list never gets shorter under the eye while it is read anew.
+                val isBehind = !every.isWhole && every.songs.size < last.songs.size
+                (if (isBehind) EverySong(last.songs, isWhole = false, every.isStopped) else every).also { last = it }
+            }
+            .onStart { emit(if (last.isWhole) last else EverySong(last.songs, isWhole = false)) }
+    }
+
+    private class All(val rows: List<ArtistSong>, val mine: Set<String>, val every: EverySong)
 
     private val all: Flow<All> = combine(music.getSongsForArtist(artistId).distinctUntilChanged(), online) { mine, every ->
-        All(ArtistSongList.all(every.songs, mine), mine.mapTo(HashSet()) { it.id }, every.isWhole)
+        All(ArtistSongList.all(every.songs, mine), mine.mapTo(HashSet()) { it.id }, every)
     }
 
     private val plays: Flow<Map<String, Int>> = flow {
@@ -115,9 +128,15 @@ class ArtistSongsViewModel internal constructor(
             order = how.order,
             onlyMine = how.onlyMine,
             hasOthers = all.mine.isNotEmpty() && all.rows.size > all.mine.size,
-            isReading = !all.isWhole,
+            isReading = !all.every.isWhole && !all.every.isStopped,
+            isStopped = all.every.isStopped,
         )
     }.flowOn(background).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtistSongsUi(name))
+
+    /** Once more, when the rest could not be had. */
+    fun again() {
+        tries.value++
+    }
 
     fun look(words: String) {
         _words.value = words
@@ -170,12 +189,7 @@ class OnlineAlbumViewModel @Inject constructor(
             }
             val songs = if (album == null) emptyList() else withContext(Dispatchers.IO) {
                 catalogSongs.register(album.tracks)
-                val mine = OwnedSongs(artistId?.let { music.getSongsForArtist(it).first() }.orEmpty())
-                album.tracks.map { track ->
-                    // In the order of this album, and with its cover, whichever album the listener has the song from.
-                    val own = mine.of(track) ?: CatalogSongs.songOf(track)
-                    own.copy(trackNumber = track.number, discNumber = track.disc, albumArtUriString = own.albumArtUriString ?: track.cover)
-                }
+                ArtistPageModel.album(album.tracks, artistId?.let { music.getSongsForArtist(it).first() }.orEmpty())
             }
             _ui.value = OnlineAlbumUi(album?.release, songs, isLoading = false)
         }

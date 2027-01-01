@@ -20,9 +20,9 @@ class LibraryArtists @Inject constructor(
 ) {
     private val drawn = ConcurrentHashMap<String, Lettering>()
 
-    /** What tells them apart from others of the same name. */
-    suspend fun known(name: String, songs: List<Song>): KnownArtist =
-        KnownArtist(name, songs.take(SONGS_TO_TELL).map { KnownSong(it.title, it.album, isrcs.isrcFor(it), it.duration) })
+    /** What tells an artist of these [songs] apart from others of the same name. It may open files: only when somebody is asked. */
+    suspend fun telling(songs: List<Song>): List<KnownSong> =
+        songs.take(SONGS_TO_TELL).map { KnownSong(it.title, it.album, isrcs.isrcFor(it), it.duration) }
 
     /** The lettering if it was asked for before; fine on the main thread. */
     fun peek(artist: Artist): Lettering? = drawn[artist.name.lowercase()]
@@ -32,7 +32,7 @@ class LibraryArtists @Inject constructor(
 
     /** Null when there is none, when it is not sure whose it would be, and without a connection. */
     suspend fun lettering(artist: Artist): Lettering? = try {
-        val id = pages.keptId(artist.name) ?: pages.idOf(known(artist.name, music.getSongsForArtist(artist.id).first()))
+        val id = pages.keptId(artist.name) ?: pages.idOf(artist.name) { telling(music.getSongsForArtist(artist.id).first()) }
         val page = id?.let { pages.page(it) }
         page?.let { pages.lettering(it.id, it.lettering) }?.also { drawn[artist.name.lowercase()] = it }
     } catch (e: CancellationException) {

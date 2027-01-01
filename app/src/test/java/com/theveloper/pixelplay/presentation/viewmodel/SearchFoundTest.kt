@@ -21,7 +21,8 @@ class SearchFoundTest {
     private fun song(title: String, artist: String = "Somebody") = SearchResultItem.SongItem(queueSong(title, title, artist))
     private fun artist(name: String, songs: Int = 1) = SearchResultItem.ArtistItem(Artist(name.hashCode().toLong(), name, songs))
     private fun album(title: String) = SearchResultItem.AlbumItem(Album(title.hashCode().toLong(), title, "Somebody", 2020, 0L, null, 3))
-    private fun playlist(name: String) = SearchResultItem.PlaylistItem(Playlist(name, name, emptyList()))
+    // With a time of their own: two made one after the other are the same only within a millisecond.
+    private fun playlist(name: String) = SearchResultItem.PlaylistItem(Playlist(name, name, emptyList(), createdAt = 1L, lastModified = 1L))
 
     private fun best(words: String, vararg items: SearchResultItem) = SearchOrder.answer(words, SearchFilterType.ALL, items.toList()).best
 

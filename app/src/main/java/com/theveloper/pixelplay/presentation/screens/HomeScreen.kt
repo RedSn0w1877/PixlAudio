@@ -202,7 +202,8 @@ internal fun HomeScreen(
         when {
             !plan.resolved -> null
             plan.tiles.isNotEmpty() -> plan.tiles.map { HomePlace(it.key, it.title, it.art) }.toImmutableList()
-            else -> plays.take(PLACES).map { HomePlace(SONG + it.song.id, it.song.title, it.song.albumArtUriString) }.toImmutableList()
+            // Their places are kept until they are read: an empty list now would take the part away and bring it back.
+            else -> plays?.take(PLACES)?.map { HomePlace(SONG + it.song.id, it.song.title, it.song.albumArtUriString) }?.toImmutableList()
         }
     }
     val shelves = remember(plan.owned, plan.resolved, plan.shelves, discovery.shelves) {
@@ -222,7 +223,7 @@ internal fun HomeScreen(
         mix = mix,
         wantsArtists = plan.offerPicker,
         places = places,
-        hasPlays = plays.isNotEmpty(),
+        hasPlays = !plays.isNullOrEmpty(),
         mixes = tiles,
         friends = remember(friends) { HomeFriendsContent(friends.loaded && friends.hasFriends, friends.friends, friends.feed, friends.signedIn, friends.leaderboard) },
         fresh = fresh,
@@ -280,7 +281,7 @@ internal fun HomeScreen(
         val tile = plan.tiles.firstOrNull { it.key == key }
         when {
             tile == null -> {
-                val queue = plays.map { it.song }
+                val queue = plays.orEmpty().map { it.song }
                 val song = queue.firstOrNull { SONG + it.id == key } ?: return
                 playerViewModel.playSongs(songsToPlay = queue, startSong = song, queueName = "Recently Played")
             }
@@ -356,7 +357,7 @@ internal fun HomeScreen(
     }
 
     val listState = rememberAppListState()
-    KeepPlace(listState, yourMix.songs.isNotEmpty(), dailySongs.isNotEmpty(), plays.size, stats)
+    KeepPlace(listState, yourMix.songs.isNotEmpty(), dailySongs.isNotEmpty(), plays?.size, stats)
     Box(Modifier.fillMaxSize()) {
         HomePage(content, cover, themes.paletteStyle, listState, frame, ask = remember { { answer(it) } })
         PageTheme(cover.colors) {
@@ -392,23 +393,28 @@ private fun lengthText(ms: Long): String {
 }
 
 /**
- * The songs played last. What is on the screen stays as it is and only changes while nobody looks: the
- * tiles must not move under the thumb.
+ * The songs played last; null until both the history and its songs have been read. What is on the screen stays
+ * as it is and only changes while nobody looks: the tiles must not move under the thumb.
  */
 @Composable
-private fun rememberRecentPlays(player: PlayerViewModel): List<RecentlyPlayedSongUiModel> {
+private fun rememberRecentPlays(player: PlayerViewModel): List<RecentlyPlayedSongUiModel>? {
     val lifecycleOwner = LocalLifecycleOwner.current
     val history by player.playbackHistory.collectAsStateWithLifecycle()
+    val isRead by player.isPlaybackHistoryRead.collectAsStateWithLifecycle()
     val ids = remember(history) { collectRecentlyPlayedSongIds(playbackHistory = history, maxItems = RECENT_PLAYS) }
-    val songs by remember(ids, player) { player.observeSongs(ids).map<List<Song>, List<Song>?> { it } }
-        .collectAsStateWithLifecycle(initialValue = if (ids.isEmpty()) emptyList() else null)
-    val latest = remember(history, songs) { songs?.let { mapRecentlyPlayedSongs(playbackHistory = history, songs = it, maxItems = RECENT_PLAYS) }.orEmpty() }
+    // With what they were asked for: the answer to the history before this one is none.
+    val answer by remember(ids, player) { player.observeSongs(ids).map { ids to it } }.collectAsStateWithLifecycle(initialValue = null)
+    val latest = remember(history, answer, isRead) {
+        val songs = if (ids.isEmpty()) emptyList() else answer?.takeIf { it.first == ids }?.second
+        if (!isRead || songs == null) null else mapRecentlyPlayedSongs(playbackHistory = history, songs = songs, maxItems = RECENT_PLAYS)
+    }
     var shown by rememberSaveable { mutableStateOf(latest) }
     LaunchedEffect(latest, lifecycleOwner) {
-        if (shown.isEmpty() || !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) shown = latest
+        if (latest == null) return@LaunchedEffect
+        if (shown.isNullOrEmpty() || !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) shown = latest
     }
     val newest by rememberUpdatedState(latest)
-    OnEvent { if (it == Lifecycle.Event.ON_STOP) shown = newest }
+    OnEvent { if (it == Lifecycle.Event.ON_STOP) shown = newest ?: shown }
     return shown
 }
 

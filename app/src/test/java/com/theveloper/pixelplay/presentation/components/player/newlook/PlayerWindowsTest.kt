@@ -106,6 +106,19 @@ class PlayerWindowsTest {
     // ---- Lyrics
 
     @Test
+    fun `no word on the lyrics' buttons is broken in two`() {
+        word("Lyrics").performTouchInput { click() }
+        pass(1_000)
+        for (words in listOf("Translate", "Sing")) {
+            val set = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithText(words, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(set) }
+            assertEquals(words, 1, set.single().lineCount)
+            // And neither is made small for it.
+            assertEquals(words, 14f, set.single().layoutInput.style.fontSize.value)
+        }
+    }
+
+    @Test
     fun `the lyrics open from their button and go back into it`() {
         word("Lyrics").performTouchInput { click() }
         pass(1_000)
@@ -309,6 +322,14 @@ class PlayerWindowsTest {
             compose.runOnUiThread { stage.sheet.value = PlayerSheetState.EXPANDED }
             pass(1_500)
         }
+    }
+
+    @Test
+    fun `a song from outside the library has no album to go to`() {
+        stage.hasAlbum = false
+        menu()
+        compose.onNodeWithText("Go to album").assertDoesNotExist()
+        compose.onNodeWithText("Go to artist").assertExists()
     }
 
     @Test

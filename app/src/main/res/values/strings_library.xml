@@ -652,6 +652,8 @@
     <string name="artist_songs_none">No songs yet</string>
     <string name="artist_songs_no_match">No song matches “%1$s”</string>
     <string name="artist_songs_more_coming">Finding more songs</string>
+    <string name="artist_songs_unreachable">Could not load the songs</string>
+    <string name="artist_songs_rest_unreachable">Could not load the rest of the songs</string>
     <string name="artist_album_unavailable">Could not open this album</string>
     <string name="artist_check_connection">Check your connection and try again.</string>
 </resources>

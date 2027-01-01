@@ -122,7 +122,7 @@ internal fun AlbumDetailScreen(
     }
     AskBlocked(tools, colors)
 
-    if (menu.isMade && album != null) ActionsCard(menu, colors, albumActions(album, songs, playerViewModel, onAddToPlaylist = { sheets.forPlaylist = songs }))
+    if (menu.isMade && album != null && songs.isNotEmpty()) ActionsCard(menu, colors, albumActions(album, songs, playerViewModel, onAddToPlaylist = { sheets.forPlaylist = songs }))
     PageTheme(colors) {
         SongSheetsHost(
             sheets = sheets,
@@ -157,7 +157,7 @@ private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, menu: Button
             place = ConnectedPlace.FIRST,
             overCover = true,
         )
-        PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), menu::open, colors, place = ConnectedPlace.LAST, iconSize = 26.dp, overCover = true, opens = menu)
+        PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), menu::open, colors, place = ConnectedPlace.LAST, iconSize = 26.dp, enabled = songs.isNotEmpty(), overCover = true, opens = menu)
     }
 }
 

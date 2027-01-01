@@ -17,9 +17,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
@@ -37,8 +40,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedShapes
@@ -52,6 +57,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageTopGap
 import com.theveloper.pixelplay.presentation.components.newlook.PlayButtons
 import com.theveloper.pixelplay.presentation.components.newlook.SideButton
 import com.theveloper.pixelplay.presentation.components.newlook.WideName
+import com.theveloper.pixelplay.presentation.components.newlook.WordsOnCover
 import com.theveloper.pixelplay.presentation.components.newlook.rememberWideName
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
@@ -88,10 +94,12 @@ internal fun HomeHead(
     // White on the picture, whatever the theme, and a title like any other until there is one.
     val onPicture = animateFloatAsState(if (mix.hasPicture) 1f else 0f, tween(200), label = "greeting")
     val greetingInk = remember(colors) { ColorProducer { lerp(colors.title(), Color.White, onPicture.value) } }
+    // Where the greeting ends up, for the shade behind it. Only the picture reads it, while it is drawn.
+    val greetingPlace = remember { mutableStateOf<Rect?>(null) }
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
-            Picture(mix, cover, sizes, name?.height ?: 0, whiteDownTo = topPadding.value + PageTopGap.value + TopHeight.value)
+            Picture(mix, cover, sizes, name?.height ?: 0) { greetingPlace.value }
             // In one piece for TalkBack, and for the finger: picture, name and line lead to the mix.
             Box(
                 if (!mix.opens) Modifier else Modifier
@@ -113,7 +121,12 @@ internal fun HomeHead(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Greeting(greeting, greetingInk, Modifier.weight(1f))
+                Greeting(greeting, greetingInk, Modifier.weight(1f)) { words ->
+                    // In the middle of its line.
+                    greetingPlace.value = with(density) {
+                        Rect(Offset((HomeHeadMath.SIDE.dp + startPadding).toPx(), (topPadding + PageTopGap + TopHeight / 2).toPx() - words.height / 2f), words.toSize())
+                    }
+                }
                 PageButton(R.drawable.symbol_groups_filled_24, stringResource(R.string.listenparty_title), { ask(HomeAsk.Party) }, colors, overCover = mix.hasPicture)
                 AccountButton(initial, { ask(HomeAsk.Settings) }, colors, overCover = mix.hasPicture)
             }
@@ -154,7 +167,7 @@ internal fun HomeHead(
 }
 
 @Composable
-private fun Picture(mix: HomeMix, cover: CoverPage, sizes: HomeHeadMath.Sizes, nameHeight: Int, whiteDownTo: Float) {
+private fun Picture(mix: HomeMix, cover: CoverPage, sizes: HomeHeadMath.Sizes, nameHeight: Int, greeting: () -> Rect?) {
     val density = LocalDensity.current
     val colors = cover.colors
     val window = LocalWindowInfo.current.containerSize
@@ -170,10 +183,11 @@ private fun Picture(mix: HomeMix, cover: CoverPage, sizes: HomeHeadMath.Sizes, n
             )
         }
     }
-    val light = cover.ground.grounds.current?.run {
+    val grounds = cover.ground.grounds.current
+    val light = grounds?.run {
         // In a window much wider than high the greeting does not lie on the cover's upper third.
         if (window.width > window.height) brightest else headLight
-    }
+    } ?: if (colors.dark) 0.3f else 0.8f
     if (!mix.hasPicture) {
         // Nothing while it is read: a sign would only flash.
         Box(contentAlignment = Alignment.Center) {
@@ -187,8 +201,8 @@ private fun Picture(mix: HomeMix, cover: CoverPage, sizes: HomeHeadMath.Sizes, n
             description = null,
             sidePx = with(density) { maxOf(sizes.cover.dp.roundToPx(), window.width) }.coerceAtMost(MAX_PICTURE_PX),
             melt = melt,
-            topLight = light ?: if (colors.dark) 0.3f else 0.8f,
-            whiteDownTo = whiteDownTo,
+            topLight = grounds?.topLight ?: if (colors.dark) 0.3f else 0.8f,
+            words = remember(light, greeting) { WordsOnCover(light, greeting) },
             modifier = Modifier.fillMaxSize(),
         ) { Sign(SongsSign(plain = R.drawable.symbol_library_music_24), colors) }
     }
@@ -196,7 +210,7 @@ private fun Picture(mix: HomeMix, cover: CoverPage, sizes: HomeHeadMath.Sizes, n
 
 /** Another line comes in softly: what is known about the week arrives a moment after the page. */
 @Composable
-private fun Greeting(words: String, ink: ColorProducer, modifier: Modifier) {
+private fun Greeting(words: String, ink: ColorProducer, modifier: Modifier, onSize: (IntSize) -> Unit) {
     Crossfade(words, modifier.height(TopHeight), tween(200), label = "greeting") { shown ->
         Box(Modifier.fillMaxSize(), Alignment.CenterStart) {
             BasicText(
@@ -206,6 +220,7 @@ private fun Greeting(words: String, ink: ColorProducer, modifier: Modifier) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp, stepSize = 1.sp),
+                onTextLayout = { if (shown == words) onSize(it.size) },
                 modifier = Modifier.semantics { heading() },
             )
         }

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.theveloper.pixelplay.presentation.components.newlook.WholeWords
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
@@ -194,7 +195,6 @@ fun ToggleSegmentButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
         ) {
             Icon(
                 imageVector = imageVector,
@@ -202,7 +202,7 @@ fun ToggleSegmentButton(
                 tint = if (active) activeContentColor else inactiveContentColor,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = text,
                 color = if (active) activeContentColor else inactiveContentColor,
@@ -210,12 +210,16 @@ fun ToggleSegmentButton(
                 fontWeight = FontWeight.Bold,
                 maxLines = maxLines,
                 overflow = overflow,
-                textAlign = textAlign
+                textAlign = textAlign,
+                // "Translate" must not become "Trans / late".
+                autoSize = SegmentWords
             )
         }
     }
 }
 
+
+private val SegmentWords = WholeWords(largest = 14, smallest = 10)
 
 @Composable
 private fun ToggleSegmentButtonContainer(

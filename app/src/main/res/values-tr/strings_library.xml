@@ -619,6 +619,8 @@
     <string name="artist_songs_none">Henüz şarkı yok</string>
     <string name="artist_songs_no_match">“%1$s” ile eşleşen şarkı yok</string>
     <string name="artist_songs_more_coming">Daha fazla şarkı aranıyor</string>
+    <string name="artist_songs_unreachable">Şarkılar yüklenemedi</string>
+    <string name="artist_songs_rest_unreachable">Diğer şarkılar yüklenemedi</string>
     <string name="artist_album_unavailable">Bu albüm açılamadı</string>
     <string name="artist_check_connection">Bağlantını kontrol edip tekrar dene.</string>
 </resources>

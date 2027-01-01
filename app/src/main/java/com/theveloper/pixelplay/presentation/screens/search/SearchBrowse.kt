@@ -14,13 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -38,13 +40,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.presentation.components.SmartImage
@@ -52,6 +50,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.ChosenMark
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.TintCache
+import com.theveloper.pixelplay.presentation.components.newlook.WholeWords
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverBox
 import com.theveloper.pixelplay.presentation.utils.GenreIconProvider
 import com.theveloper.pixelplay.ui.theme.CoverBox
@@ -81,7 +80,8 @@ private const val SIGN = 0.55f
 /**
  * A genre to browse: its name on the colour of a cover from it, and the cover at the end.
  *
- * @param genreId gives it a colour and a sign as long as there is no cover.
+ * @param genreId gives it a colour when there is no cover. With one it is as quiet as the page until that one's
+ *   colours are made: a colour that stays for a moment only would flash.
  * @param ownSigns signs the listener has picked for genres.
  * @param chosen null while nobody is choosing genres. [number] is the place in the order then.
  */
@@ -102,9 +102,13 @@ internal fun BrowseTile(
 ) {
     val haptics = LocalHapticFeedback.current
     val plain = remember(genreId, style, colors.dark) { genreBox(genreId, style, colors.dark) }
-    val box = rememberCoverBox(coverUri, style, colors.dark) ?: plain
-    val fill = animateColorAsState(box.fill, spring(stiffness = 300f), label = "browse tile")
-    val inkColor by animateColorAsState(box.ink, spring(stiffness = 300f), label = "browse name")
+    // While the colours of another cover are being made it keeps the ones it has.
+    val last = remember { mutableStateOf<CoverBox?>(null) }
+    val worn = rememberCoverBox(coverUri, style, colors.dark) ?: if (coverUri == null) plain else Snapshot.withoutReadObservation { last.value }
+    SideEffect { last.value = worn }
+    // The first colours it gets are there at once, as on the other tiles.
+    val fill = key(worn == null) { animateColorAsState(worn?.fill ?: colors.target.secondaryContainer, spring(stiffness = 300f), label = "browse tile") }
+    val inkColor by key(worn == null) { animateColorAsState(worn?.ink ?: colors.target.onSecondaryContainer, spring(stiffness = 300f), label = "browse name") }
     val ink = remember { ColorProducer { inkColor } }
     Box(
         modifier = modifier
@@ -163,7 +167,7 @@ internal fun BrowseTile(
             color = ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            autoSize = WholeWords,
+            autoSize = NameSize,
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(NAME).padding(start = 18.dp, top = 12.dp, bottom = 14.dp),
         )
         if (chosen != null) {
@@ -177,27 +181,7 @@ internal fun BrowseTile(
 /** The name stays on the part of the tile where its colour still covers the picture, and clear of a sign. */
 private const val NAME = 0.64f
 
-/** The largest letters with which the name fits and no word is broken in two. */
-private object WholeWords : TextAutoSize {
-    private const val LARGEST = 19
-    private const val SMALLEST = 12
-
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
-        (LARGEST downTo SMALLEST + 1).firstOrNull { size ->
-            val set = performLayout(constraints, text, size.sp)
-            !set.hasVisualOverflow && (0 until set.lineCount - 1).none { line -> isInWord(text, set.getLineEnd(line)) }
-        }?.sp ?: SMALLEST.sp
-
-    override fun equals(other: Any?) = this === other
-    override fun hashCode() = LARGEST
-
-    /** Chinese and its like may be broken between any two signs. */
-    private fun isInWord(text: AnnotatedString, at: Int): Boolean {
-        if (at !in 1 until text.length) return false
-        fun isPart(sign: Char) = sign.isLetterOrDigit() && !Character.isIdeographic(sign.code) && Character.UnicodeScript.of(sign.code).let { it != Character.UnicodeScript.HIRAGANA && it != Character.UnicodeScript.KATAKANA }
-        return isPart(text[at - 1]) && isPart(text[at])
-    }
-}
+private val NameSize = WholeWords(largest = 19, smallest = 12)
 
 @DrawableRes
 private fun signOf(genre: String, own: Map<String, Int>): Int = GenreIconProvider.getGenreImageResource(genre, own) as? Int ?: R.drawable.symbol_music_note_24

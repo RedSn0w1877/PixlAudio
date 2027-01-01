@@ -619,6 +619,8 @@
     <string name="artist_songs_none">Ancora nessun brano</string>
     <string name="artist_songs_no_match">Nessun brano corrisponde a “%1$s”</string>
     <string name="artist_songs_more_coming">Ricerca di altri brani</string>
+    <string name="artist_songs_unreachable">Impossibile caricare i brani</string>
+    <string name="artist_songs_rest_unreachable">Impossibile caricare gli altri brani</string>
     <string name="artist_album_unavailable">Impossibile aprire questo album</string>
     <string name="artist_check_connection">Controlla la connessione e riprova.</string>
 </resources>

@@ -299,6 +299,7 @@ class PlayerViewModel @Inject constructor(
      */
     fun currentPositionForLyrics(): Long = playbackStateHolder.framePositionMs()
     val playbackHistory = listeningStatsTracker.playbackHistory
+    val isPlaybackHistoryRead = listeningStatsTracker.isHistoryRead
 
     // Removed: _masterAllSongs was a duplicate of libraryStateHolder.allSongs
     // All reads now delegate to libraryStateHolder.allSongs
@@ -2449,6 +2450,8 @@ class PlayerViewModel @Inject constructor(
 
         albumNavigationJob?.cancel()
         albumNavigationJob = viewModelScope.launch {
+            // A song from outside the library has an album id as well, made from the names, but no page.
+            if (musicRepository.getAlbumById(albumId).first() == null) return@launch
             val currentSong = playbackStateHolder.stablePlayerState.value.currentSong
             Log.d(
                 "AlbumDebug",

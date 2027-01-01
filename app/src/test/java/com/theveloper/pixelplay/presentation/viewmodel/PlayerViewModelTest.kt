@@ -515,7 +515,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `album navigation from player stays where it is when the library has no such album`() = runTest {
+        every { mockMusicRepository.getAlbumById(-43L) } returns flowOf(null)
+        playerViewModel.albumNavigationRequests.test {
+            playerViewModel.triggerAlbumNavigationFromPlayer(-43L)
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+    }
+
+    @Test
     fun `album navigation from player accepts synthetic negative album ids`() = runTest {
+        every { mockMusicRepository.getAlbumById(-42L) } returns flowOf(mockk())
         playerViewModel.albumNavigationRequests.test {
             playerViewModel.triggerAlbumNavigationFromPlayer(-42L)
             advanceUntilIdle()

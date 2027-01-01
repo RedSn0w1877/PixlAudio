@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
+import com.theveloper.pixelplay.data.artist.CatalogSongs
 import com.theveloper.pixelplay.data.artist.OnlineArtist
 import com.theveloper.pixelplay.data.artist.OnlineRelease
 import com.theveloper.pixelplay.data.artist.OnlineTrack
@@ -38,6 +39,42 @@ class ArtistPageModelTest {
         assertTrue(parts.top[1].song.contentUriString.startsWith("spotify://"))
         assertEquals("Boat House · 2025", parts.top[0].line)
         assertEquals("Hip-hop · Lund", parts.line)
+    }
+
+    /** A list with the same song twice is an error for a lazy list: the page would close with the app. */
+    @Test
+    fun `two versions of a song the listener has once stand there once`() {
+        val two = artist.copy(topSongs = listOf(track("1", "Paper Boats"), track("2", "Paper Boats (feat. Nils Ahlin)", ms = 203_000), track("3", "Anchor")))
+        val parts = ArtistPageModel.online(two, listOf(mine("77", "Paper Boats")), emptyList())
+        assertEquals(listOf("77", CatalogSongs.songOf(two.topSongs[2]).id), parts.top.map { it.song.id })
+        // Nobody has it: both are there.
+        assertEquals(3, ArtistPageModel.online(two, emptyList(), emptyList()).top.size)
+    }
+
+    @Test
+    fun `on an album one of the listener's songs stands in for one track only, the one it is called like`() {
+        val tracks = listOf(track("1", "Paper Boats").copy(number = 1), track("2", "Paper Boats (feat. Nils Ahlin)", ms = 203_000).copy(number = 2), track("3", "Anchor").copy(number = 3))
+        val songs = ArtistPageModel.album(tracks, listOf(mine("77", "Paper Boats (feat. Nils Ahlin)", album = "Elsewhere", number = 9)))
+        assertEquals(3, songs.map { it.id }.distinct().size)
+        assertEquals("77", songs[1].id)
+        assertEquals(listOf(1, 2, 3), songs.map { it.trackNumber })
+        // With another name it stands in for the first of them.
+        assertEquals("78", ArtistPageModel.album(tracks, listOf(mine("78", "Paper Boats (with Nils)")))[0].id)
+        assertEquals(listOf("78", "79"), ArtistPageModel.album(tracks, listOf(mine("79", "Paper Boats (feat. Nils Ahlin)"), mine("78", "Paper Boats"))).take(2).map { it.id })
+    }
+
+    @Test
+    fun `what comes late moves nothing that stands there`() {
+        val songs = listOf(mine("77", "Paper Boats"), mine("78", "Rare", album = "Demo Tape", year = 2021))
+        val there = ArtistPageModel.library(songs, buildAlbumSections(songs), emptyList())
+        val late = ArtistPageModel.late(there, artist.copy(about = "She sings."))
+        assertEquals(there.top, late.top)
+        assertEquals(there.albums, late.albums.take(there.albums.size))
+        // No album twice, and those of the catalogue after the listener's own.
+        assertEquals(listOf("Boat House", "Demo Tape", "First"), late.albums.map { it.title })
+        assertEquals(listOf("Anchor"), late.smaller.map { it.title })
+        assertEquals("She sings.", late.about)
+        assertNull(late.latest)
     }
 
     @Test

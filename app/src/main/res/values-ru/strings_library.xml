@@ -629,6 +629,8 @@
     <string name="artist_songs_none">Песен пока нет</string>
     <string name="artist_songs_no_match">Нет песен по запросу «%1$s»</string>
     <string name="artist_songs_more_coming">Ищем другие песни</string>
+    <string name="artist_songs_unreachable">Не удалось загрузить песни</string>
+    <string name="artist_songs_rest_unreachable">Не удалось загрузить остальные песни</string>
     <string name="artist_album_unavailable">Не удалось открыть альбом</string>
     <string name="artist_check_connection">Проверьте подключение и попробуйте ещё раз.</string>
 </resources>

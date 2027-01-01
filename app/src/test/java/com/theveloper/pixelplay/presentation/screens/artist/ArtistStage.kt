@@ -47,6 +47,7 @@ import com.theveloper.pixelplay.presentation.utils.LocalBlockedArtistsUi
 import com.theveloper.pixelplay.presentation.utils.LocalBrainUi
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistDetailUiState
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistDetailViewModel
+import com.theveloper.pixelplay.presentation.viewmodel.ArtistPageModel
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistParts
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistRelease
 import com.theveloper.pixelplay.presentation.viewmodel.ArtistSong
@@ -59,6 +60,7 @@ import com.theveloper.pixelplay.presentation.viewmodel.OnlineAlbumViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.StablePlayerState
+import com.theveloper.pixelplay.presentation.viewmodel.buildAlbumSections
 import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import io.mockk.coEvery
@@ -106,8 +108,8 @@ internal class ArtistStage(private val covers: PlayerPageCovers, private val con
         every { player.stablePlayerState } returns MutableStateFlow(StablePlayerState())
         every { artist.uiState } returns state
         every { artist.isLoved } returns loved
-        every { artist.songsToPlay() } answers { state.value.parts?.top.orEmpty().map { it.song } }
-        coEvery { artist.songsToShuffle() } answers { state.value.parts?.top.orEmpty().map { it.song } }
+        every { artist.songsToPlay(any()) } answers { state.value.parts?.top.orEmpty().map { it.song } }
+        coEvery { artist.songsToShuffle(any()) } answers { state.value.parts?.top.orEmpty().map { it.song } }
         every { songs.ui } returns list
         every { songs.words } returns words
         every { album.ui } returns online
@@ -194,6 +196,19 @@ internal val ZaraParts = ArtistParts(
         "These last sentences are only here so that the text does not fit, and has to be opened with a tap. It goes on for a while, as such texts do.",
     similar = faces("zara", "Dua Lipa", "Bebe Rexha", "Ava Max", "Tate McRae", "Sigrid", "Mabel"),
 )
+
+/** Nothing but what the library has of them. */
+internal fun ArtistStage.libraryOnly(withParts: Boolean = true) {
+    val songs = listOf("a-clairo-s0" to "Bags", "a-clairo-s1" to "Sofia", "a-clairo-s3" to "Juna").mapIndexed { i, (id, title) ->
+        queueSong(id, title, "Clairo").copy(album = if (i < 2) "Immunity" else "Charm", albumId = i / 2L, year = if (i < 2) 2019 else 2024)
+    }
+    val sections = buildAlbumSections(songs)
+    state.value = ArtistDetailUiState(
+        name = "Clairo", artist = Artist(5L, "Clairo", 3), songs = songs, albumSections = sections, effectiveImageUrl = cover("a-clairo"),
+        parts = if (withParts) ArtistPageModel.library(songs, sections, emptyList()) else null, look = NameLook.Written, isLoading = false, isAsking = !withParts,
+    )
+    loved.value = false
+}
 
 internal fun ArtistStage.zara() {
     state.value = ArtistDetailUiState(

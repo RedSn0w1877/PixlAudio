@@ -90,7 +90,7 @@ internal fun OnlineAlbumScreen(
         frame = frame,
         onBack = back,
         bar = bar,
-        topButtons = { PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), menu::open, colors, iconSize = 26.dp, overCover = true, opens = menu) },
+        topButtons = { PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), menu::open, colors, iconSize = 26.dp, enabled = songs.isNotEmpty(), overCover = true, opens = menu) },
         buttons = {
             PlayButtons(
                 onPlay = {

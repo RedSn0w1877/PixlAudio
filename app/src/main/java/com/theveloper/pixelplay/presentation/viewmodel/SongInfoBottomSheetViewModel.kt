@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -167,6 +168,12 @@ class SongInfoBottomSheetViewModel @Inject constructor(
             )
         }
     }
+
+    /**
+     * Whether there is an album to go to. A song from outside the library has an album id as well, made from the
+     * names, but the library has no such album.
+     */
+    suspend fun hasAlbum(song: Song): Boolean = song.albumId != -1L && musicDao.getAlbumById(song.albumId).first() != null
 
     fun refreshWatchAvailability() {
         if (_isRefreshingWatchAvailability.value) return

@@ -75,8 +75,7 @@ internal fun ArtistDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isLoved by viewModel.isLoved.collectAsStateWithLifecycle()
-    val hint = remember(artistId) { PageHints.ofArtist(artistId) }
-    val picture = state.effectiveImageUrl?.takeIf { it.isNotBlank() } ?: hint?.coverUri?.takeIf { state.isLoading }
+    val picture = state.effectiveImageUrl?.takeIf { it.isNotBlank() }
     val themes = playerViewModel.themeStateHolder
     val cover = rememberCoverPage(picture, peek = themes::peekPlayerSchemes, make = themes::pageSchemes)
     val colors = cover.colors
@@ -121,17 +120,17 @@ internal fun ArtistDetailScreen(
         when (ask) {
             ArtistAsk.Back -> navController.popBackStack()
             ArtistAsk.Share -> shareArtist(context, state.name)
-            ArtistAsk.Play -> viewModel.songsToPlay().let { songs ->
+            ArtistAsk.Play -> viewModel.songsToPlay(isOnline(context)).let { songs ->
                 songs.firstOrNull()?.let { playerViewModel.playSongs(songs, it, state.name) }
                 if (songs.isNotEmpty() && playerViewModel.stablePlayerState.value.isShuffleEnabled) playerViewModel.toggleShuffle()
             }
             ArtistAsk.Shuffle -> scope.launch {
-                viewModel.songsToShuffle().takeIf { it.isNotEmpty() }?.let { playerViewModel.playSongsShuffled(it, state.name, startAtZero = true) }
+                viewModel.songsToShuffle(isOnline(context)).takeIf { it.isNotEmpty() }?.let { playerViewModel.playSongsShuffled(it, state.name, startAtZero = true) }
             }
             is ArtistAsk.Love -> viewModel.setLoved(ask.isLoved)
             ArtistAsk.EverySong -> {
-                PageHints.putArtistSongs(state.libraryId, PageHint(state.name, picture))
-                navController.navigateSafely(Screen.ArtistSongs.createRoute(state.libraryId, state.name, state.onlineId))
+                PageHints.putArtistSongs(state.ownId, PageHint(state.name, picture))
+                navController.navigateSafely(Screen.ArtistSongs.createRoute(state.ownId, state.name, state.onlineId))
             }
             is ArtistAsk.Open -> open(ask.release, state, navController, isOnline(context))
             is ArtistAsk.PlayRelease -> play(ask.release)
@@ -142,12 +141,14 @@ internal fun ArtistDetailScreen(
     val ask = remember { { it: ArtistAsk -> currentAsk(it) } }
 
     val content = ArtistContent(
-        name = state.name.ifBlank { hint?.name.orEmpty() },
+        name = state.name,
         picture = picture,
         look = state.look,
         line = state.parts?.line?.takeIf { it.isNotEmpty() } ?: if (state.songs.isEmpty() || state.parts == null) ""
             else "${countText(R.plurals.library_count_songs, state.songs.size)} · ${countText(R.plurals.library_count_albums, state.albumSections.size)}",
         parts = state.parts,
+        isAsking = state.isAsking,
+        isInLibrary = state.songs.isNotEmpty(),
         isLoved = isLoved,
         canPlay = state.songs.isNotEmpty() || topSongs.isNotEmpty(),
         isReading = state.isLoading || (picture == null && state.parts == null),
@@ -182,6 +183,9 @@ internal fun ArtistDetailScreen(
 /** The id every list of the library knows the artist by, also one it has nothing of. */
 private val ArtistDetailUiState.libraryId: Long get() = artist?.id ?: SpotifyRepository.unifiedArtistId(name)
 
+/** The same for the library's songs of them: none when the library only has somebody else of the name. */
+private val ArtistDetailUiState.ownId: Long get() = if (isAnother) 0L else libraryId
+
 /** What the three dots become: a station, block, and the picture. */
 @Composable
 private fun ArtistMenu(window: ButtonWindow, state: ArtistDetailUiState, colors: PageColors, onPicture: () -> Unit, onOwnPicture: () -> Unit) {
@@ -214,18 +218,18 @@ private fun ArtistMenu(window: ButtonWindow, state: ArtistDetailUiState, colors:
 private fun open(release: ArtistRelease, state: ArtistDetailUiState, nav: NavController, isOnline: Boolean) {
     if (release.onlineId != null && (isOnline || release.libraryId == null)) {
         PageHints.putAlbum("online ${release.onlineId}", PageHint(release.title, release.cover))
-        nav.navigateSafely(Screen.OnlineAlbum.createRoute(release.onlineId, state.libraryId))
+        nav.navigateSafely(Screen.OnlineAlbum.createRoute(release.onlineId, state.ownId))
     } else if (release.libraryId != null) {
         PageHints.putAlbum(release.libraryId.toString(), PageHint(release.title, release.cover))
         nav.navigateSafely(Screen.AlbumDetail.createRoute(release.libraryId))
     }
 }
 
-private fun isOnline(context: Context): Boolean = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
+internal fun isOnline(context: Context): Boolean = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
 
 private fun openSimilar(artist: OnlineArtistRef, player: PlayerViewModel, nav: NavController) {
     val id = SpotifyRepository.unifiedArtistId(artist.name)
-    PageHints.putArtist(id.toString(), PageHint(artist.name, artist.picture))
+    PageHints.putArtist(PageHints.online(artist.id), PageHint(artist.name, artist.picture))
     artist.picture?.let(player.themeStateHolder::preparePageColors)
     // On top of this page, so that back leads here again.
     nav.navigateSafely(Screen.ArtistDetail.createRoute(id, artist.name, online = artist.id))

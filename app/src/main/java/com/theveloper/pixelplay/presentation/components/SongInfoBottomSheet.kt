@@ -102,6 +102,7 @@ import kotlinx.coroutines.launch
 
 import androidx.compose.ui.graphics.TransformOrigin
 import com.theveloper.pixelplay.presentation.screens.TabAnimation
+import com.theveloper.pixelplay.data.brain.LibraryTrackCatalog
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import com.theveloper.pixelplay.utils.AudioMetaUtils
 import androidx.compose.ui.res.stringResource
@@ -390,6 +391,11 @@ internal fun SongInfoBottomSheet(
 
     // The file check stats storage, so it runs on IO; the first frame uses the
     // same answer minus the stat (a listed local file almost always exists).
+    // Until the library has answered: a made-up id is mostly that of a song from outside it.
+    val hasAlbum by produceState(
+        initialValue = song.albumId != -1L && song.spotifyId?.let(LibraryTrackCatalog::isSyntheticId) != true,
+        song.id, song.albumId
+    ) { value = songInfoViewModel.hasAlbum(song) }
     val isEditable by produceState(
         initialValue = remember(song) { songInfoViewModel.isSongLikelyEditable(song) },
         song
@@ -463,7 +469,7 @@ internal fun SongInfoBottomSheet(
             menu = playerMenu,
             actions = SongMenuActions(
                 onAddToPlaylist = onAddToPlayList,
-                onAlbum = onNavigateToAlbum,
+                onAlbum = if (hasAlbum) onNavigateToAlbum else null,
                 onArtist = { if (song.artists.size > 1) showArtistPicker = true else onNavigateToArtist() },
                 onShare = onShareClick,
                 onSongDrop = onSongDropClick,
@@ -710,7 +716,7 @@ internal fun SongInfoBottomSheet(
                                                 icon = Icons.Rounded.Album,
                                                 iconDescription = stringResource(R.string.song_info_album_label),
                                                 shape = infoSegmentItemShape,
-                                                onClick = onNavigateToAlbum,
+                                                onClick = onNavigateToAlbum.takeIf { hasAlbum },
                                             )
 
                                             SongInfoSegmentedListItem(

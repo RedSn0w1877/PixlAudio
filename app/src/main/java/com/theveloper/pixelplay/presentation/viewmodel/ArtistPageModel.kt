@@ -66,7 +66,8 @@ internal object ArtistPageModel {
         return ArtistParts(
             line = listOf(shortGenre(artist.genre), artist.from).filter { it.isNotBlank() }.joinToString(" · "),
             latest = artist.latest?.let(::release),
-            top = artist.topSongs.map { songRow(it, mine) }.take(TOP_SONGS).ifEmpty { library(songs, sections, emptyList()).top }.toImmutableList(),
+            // Two versions of a song may both be the one the listener has: it stands there once.
+            top = artist.topSongs.map { songRow(it, mine) }.distinctBy { it.song.id }.take(TOP_SONGS).ifEmpty { library(songs, sections, emptyList()).top }.toImmutableList(),
             albums = (albums + whole).sortedByDescending { it.year }.toImmutableList(),
             smaller = (smaller + single).sortedByDescending { it.year }.toImmutableList(),
             about = artist.about,
@@ -79,6 +80,30 @@ internal object ArtistPageModel {
         top = (mostPlayed + songs).distinctBy { it.id }.take(TOP_SONGS).map { ArtistSong(it, lineOf(it.album, it.year)) }.toImmutableList(),
         albums = sections.filter { it.title.isRealAlbum() }.map(::ofLibrary).toImmutableList(),
     )
+
+    /**
+     * The library's page is on the screen already when the catalogue answers: it gets what moves nothing on it. Albums
+     * come after those that are there. The newest release would push the songs down, and waits for the next visit.
+     */
+    fun late(there: ArtistParts, artist: OnlineArtist): ArtistParts {
+        val whole = online(artist, emptyList(), emptyList())
+        val known = (there.albums + there.smaller).mapTo(HashSet()) { titleKey(it.title) }
+        fun List<ArtistRelease>.others() = filter { titleKey(it.title) !in known }
+        return there.copy(
+            line = whole.line,
+            albums = (there.albums + whole.albums.others()).toImmutableList(),
+            smaller = (there.smaller + whole.smaller.others()).toImmutableList(),
+            about = whole.about,
+            similar = whole.similar,
+        )
+    }
+
+    /** An album of the catalogue, in its own order. What the listener has of it, from whichever album, plays from the library. */
+    fun album(tracks: List<OnlineTrack>, songs: List<Song>): List<Song> = OwnedSongs(songs).each(tracks).mapIndexed { i, own ->
+        val track = tracks[i]
+        val song = own ?: CatalogSongs.songOf(track)
+        song.copy(trackNumber = track.number, discNumber = track.disc, albumArtUriString = song.albumArtUriString ?: track.cover)
+    }.distinctBy { it.id }
 
     fun songRow(track: OnlineTrack, mine: OwnedSongs): ArtistSong = ArtistSong(mine.of(track) ?: CatalogSongs.songOf(track), lineOf(track.album, track.year))
 

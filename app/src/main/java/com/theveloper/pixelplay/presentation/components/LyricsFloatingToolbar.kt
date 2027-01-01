@@ -190,7 +190,8 @@ fun LyricsFloatingToolbar(
             if (!hasLyrics) {
                 Spacer(modifier = Modifier.weight(1f).height(segmentHeight))
             } else {
-                Box(modifier = Modifier.weight(1f).height(segmentHeight)) {
+                // Its word is the longer one in most languages.
+                Box(modifier = Modifier.weight(1.15f).height(segmentHeight)) {
                     ToggleSegmentButton(
                         modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                         active = translate.active,

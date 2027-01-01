@@ -5,6 +5,7 @@ import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.album
 import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.artist
 import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.data
 import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.found
+import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.idOf
 import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.letters
 import com.theveloper.pixelplay.data.artist.CannedCatalog.Companion.song
 import java.io.File
@@ -113,6 +114,88 @@ class ArtistPagesTest {
         catalog.isOffline = false
         catalog.answer("search?types=songs", found(song("1", "Paper Boats", listOf(singer))))
         assertEquals("11", catalog.pages().idOf(known(KnownSong("Paper Boats"))))
+    }
+
+    private suspend fun ArtistPages.by(song: String) = idOf("Mira Vale", song) { listOf(KnownSong(song)) }
+
+    @Test
+    fun `two artists of one name, each opened by a song of their own`() = runTest {
+        catalog.answer("term=Mira%20Vale%20Paper%20Boats", found(song("1", "Paper Boats", listOf(singer))))
+        catalog.answer("term=Mira%20Vale%20Loud%20Engines", found(song("2", "Loud Engines", listOf(band))))
+        val pages = catalog.pages()
+        assertEquals("11", pages.by("Paper Boats"))
+        assertEquals("22", pages.by("Loud Engines"))
+        assertEquals("11", pages.by("Paper Boats"))
+        assertEquals("11" to "22", pages.who("Mira Vale", "Paper Boats")?.id to pages.who("Mira Vale", "Loud Engines")?.id)
+        // The name alone is the library's own artist, and nobody has asked about that one.
+        assertNull(pages.who("Mira Vale"))
+    }
+
+    @Test
+    fun `nobody by one song does not stand in the way of the next, which tells`() = runTest {
+        catalog.answer("term=Mira%20Vale%20Paper%20Boats", found(song("1", "Paper Boats", listOf(singer))))
+        val pages = catalog.pages()
+        assertNull(pages.by("A Song Nobody Has"))
+        assertEquals(null, pages.who("Mira Vale", "A Song Nobody Has")!!.id)
+        assertEquals("11", pages.by("Paper Boats"))
+    }
+
+    @Test
+    fun `somebody who was here before is known by another of their songs without a question`() = runTest {
+        catalog.answer("search?types=songs", found(song("1", "Paper Boats", listOf(singer))))
+        catalog.answer("/artists/11?", page)
+        val pages = catalog.pages()
+        pages.by("Paper Boats")
+        pages.page("11")
+        val asked = catalog.asked.size
+        // "Later" is not out yet, so it is on no page.
+        assertNull(pages.who("Mira Vale", "Later"))
+        catalog.answer("/artists/11/songs", data(song("5", "Low Tide", listOf(singer))))
+        pages.everySong("11").toList()
+        assertEquals("11", pages.who("Mira Vale", "Low Tide")?.id)
+        assertEquals(1, catalog.asked.drop(asked).count { "/artists/11/songs" in it && "offset=0&" in it })
+        assertTrue(catalog.asked.drop(asked).none { "search" in it })
+    }
+
+    @Test
+    fun `songs are not looked into for somebody who is known to be nobody`() = runTest {
+        val pages = catalog.pages()
+        var opened = 0
+        suspend fun ask() = pages.idOf("Mira Vale") {
+            opened++
+            listOf(KnownSong("Paper Boats"))
+        }
+        assertNull(ask())
+        assertNull(ask())
+        assertEquals(1, opened)
+        assertEquals(null, pages.who("Mira Vale")!!.id)
+        catalog.nowMs += 4 * day
+        assertNull(pages.who("Mira Vale"))
+        ask()
+        assertEquals(2, opened)
+    }
+
+    @Test
+    fun `codes and names are asked for side by side, and the first that tells is enough`() = runTest {
+        catalog.answer("filter%5Bisrc%5D=SE0000000001", data(song("1", "Paper Boats", listOf(singer), "SE0000000001")))
+        assertEquals("11", catalog.pages().idOf(known(KnownSong("Paper Boats", isrc = "SE0000000001"), KnownSong("Anchor"), KnownSong("Rare"))))
+        // Never more than the two that go together.
+        assertTrue(catalog.asked.size <= 2, "${catalog.asked}")
+    }
+
+    @Test
+    fun `an album is asked for once a day, and opens without a connection`() = runTest {
+        catalog.answer("/albums/77?", """{"data":[{"id":"77","type":"albums","attributes":{"name":"Boat House","artistName":"Mira Vale","releaseDate":"2025-03-01","trackCount":1},
+            "relationships":{"tracks":{"data":[${song("1", "Paper Boats", listOf(singer))}]}}}]}""")
+        val pages = catalog.pages()
+        assertEquals(listOf("Paper Boats"), pages.album("77")!!.tracks.map { it.title })
+        pages.album("77")
+        assertEquals(1, catalog.asked.size)
+        catalog.nowMs += 2 * day
+        catalog.isOffline = true
+        assertEquals("Boat House", catalog.pages().album("77")!!.release.title)
+        assertEquals(2, catalog.asked.size)
+        assertNull(catalog.pages().album("78"))
     }
 
     // ---- The page
@@ -300,7 +383,10 @@ class ArtistPagesTest {
         val seen = catalog.pages().everySong("11").toList()
         assertEquals(20, seen.last().songs.size)
         assertFalse(seen.last().isWhole)
+        assertTrue(seen.last().isStopped)
         assertNull(catalog.pages().keptSongs("11"))
+        catalog.isOffline = true
+        assertEquals(listOf(0 to true), catalog.pages().everySong("11").toList().map { it.songs.size to it.isStopped })
     }
 
     @Test
