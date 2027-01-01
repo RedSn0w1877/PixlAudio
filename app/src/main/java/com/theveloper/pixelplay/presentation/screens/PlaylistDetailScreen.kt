@@ -40,6 +40,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
 import com.theveloper.pixelplay.presentation.components.newlook.Notice
 import com.theveloper.pixelplay.presentation.components.newlook.PageButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageHints
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.PlayButtons
@@ -47,6 +48,9 @@ import com.theveloper.pixelplay.presentation.components.newlook.SideButton
 import com.theveloper.pixelplay.presentation.components.newlook.listBottom
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
 import com.theveloper.pixelplay.presentation.components.rememberFindInList
 import com.theveloper.pixelplay.presentation.components.rememberFindPullConnection
@@ -55,7 +59,7 @@ import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 import com.theveloper.pixelplay.presentation.screens.cloudstudio.CloudMessageToasts
 import com.theveloper.pixelplay.presentation.screens.cloudstudio.CloudStudioCopy
 import com.theveloper.pixelplay.presentation.screens.library.orderName
-import com.theveloper.pixelplay.presentation.screens.songs.ActionsSheet
+import com.theveloper.pixelplay.presentation.screens.songs.ActionsCard
 import com.theveloper.pixelplay.presentation.screens.songs.BackEnds
 import com.theveloper.pixelplay.presentation.screens.songs.NoSongsPage
 import com.theveloper.pixelplay.presentation.screens.songs.OfflineState
@@ -130,6 +134,7 @@ internal fun PlaylistDetailScreen(
     val shown = find.displayed(songs)
     val sheets = rememberSongSheets(playerViewModel)
     val dialogs = remember { PlaylistDialogs() }
+    val menu = rememberButtonWindow(WindowKind.CARD)
     var task by remember { mutableStateOf(PlaylistTask.LISTEN) }
     val (choice, choosing) = rememberChosenSongs(playerViewModel, shown, sheets)
     val bar = when {
@@ -172,11 +177,12 @@ internal fun PlaylistDetailScreen(
                     PageButton(
                         icon = R.drawable.symbol_more_horiz_24,
                         name = stringResource(R.string.playlist_more_options_title),
-                        onClick = { dialogs.menu = true },
+                        onClick = menu::open,
                         colors = colors,
                         place = if (isFolder) ConnectedPlace.ALONE else ConnectedPlace.LAST,
                         iconSize = 26.dp,
                         overCover = true,
+                        opens = menu,
                     )
                 }
             }
@@ -224,6 +230,8 @@ internal fun PlaylistDetailScreen(
                 songs = songs,
                 isFolder = isFolder,
                 dialogs = dialogs,
+                menu = menu,
+                colors = colors,
                 player = playerViewModel,
                 playlists = playlistViewModel,
                 cloudStudio = cloudStudio,
@@ -252,7 +260,6 @@ internal fun PlaylistDetailScreen(
 
 /** Which of its sheets and dialogs are open. */
 private class PlaylistDialogs {
-    var menu by mutableStateOf(false)
     var edit by mutableStateOf(false)
     var add by mutableStateOf(false)
     var delete by mutableStateOf(false)
@@ -290,6 +297,8 @@ private fun PlaylistSheets(
     songs: List<Song>,
     isFolder: Boolean,
     dialogs: PlaylistDialogs,
+    menu: ButtonWindow,
+    colors: PageColors,
     player: PlayerViewModel,
     playlists: PlaylistViewModel,
     cloudStudio: CloudStudioViewModel,
@@ -306,12 +315,12 @@ private fun PlaylistSheets(
         if (uri != null) playlists.exportM3u(playlist, uri, context)
     }
 
-    if (dialogs.menu) {
+    if (menu.isMade) {
         val offline = rememberOfflineState(songs)
         val brain = LocalBrainUi.current
         val actions = buildList {
             if (brain != null && songs.isNotEmpty() && !isFolder) {
-                add(SheetAction(R.drawable.symbol_radio_24, stringResource(R.string.brain_start_playlist_station)) { brain.startPlaylistStation(playlist.name, songs) })
+                add(SheetAction(R.drawable.symbol_sensors_24, stringResource(R.string.brain_start_playlist_station)) { brain.startPlaylistStation(playlist.name, songs) })
             }
             add(SheetAction(R.drawable.symbol_sort_24, stringResource(R.string.playlist_sort_songs_title), orderName(order)) { player.showSortingSheet() })
             add(SheetAction(R.drawable.symbol_search_24, stringResource(R.string.find_in_list_label), onClick = onFind))
@@ -339,7 +348,7 @@ private fun PlaylistSheets(
             add(SheetAction(R.drawable.symbol_file_export_24, stringResource(R.string.playlist_action_export_playlist)) { export.launch("${PlaylistViewModel.sanitizeFileName(playlist.name)}.m3u") })
             add(SheetAction(R.drawable.symbol_delete_24, stringResource(R.string.playlist_action_delete_playlist)) { dialogs.delete = true })
         }
-        ActionsSheet(playlist.name, actions, onDismiss = { dialogs.menu = false })
+        ActionsCard(menu, colors, actions)
     }
 
     if (dialogs.add) {

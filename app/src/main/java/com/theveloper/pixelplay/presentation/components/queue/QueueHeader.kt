@@ -16,9 +16,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -39,11 +36,13 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageMenu
-import com.theveloper.pixelplay.presentation.components.newlook.PageMenuItem
 import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.PageTopGap
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.repeatIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.repeatState
 import com.theveloper.pixelplay.presentation.components.player.newlook.switchState
@@ -88,6 +87,15 @@ internal fun QueueHeader(
     onAskHost: (() -> Unit)? = null,
 ) {
     val choosing = selection.isActive
+    // Up here, or the menu would be cut off when one of its rows begins the choosing.
+    val menu = rememberButtonWindow(WindowKind.CARD)
+    val more = stringResource(R.string.queue_cd_more_action)
+    PageMenu(menu, more, colors) {
+        if (head.hasPlaying) Item(R.drawable.symbol_my_location_24, stringResource(R.string.queue_action_locate_current_song), onGoToPlaying)
+        if (!head.isEmpty) Item(R.drawable.symbol_checklist_24, stringResource(R.string.queue_action_select_songs), { selection.start() })
+        Item(R.drawable.symbol_playlist_add_24, stringResource(R.string.queue_action_save_as_playlist), { actions.onSave() })
+        Item(R.drawable.symbol_clear_all_24, stringResource(R.string.queue_action_clear_queue), { actions.onClear() })
+    }
     val close = @Composable {
         PageButton(
             icon = if (choosing) R.drawable.symbol_close_24 else R.drawable.player_arrow_down_24,
@@ -99,7 +107,7 @@ internal fun QueueHeader(
     }
     val buttons = @Composable {
         if (choosing) ChosenButtons(selection, colors, actions, onChooseAll, canRemove)
-        else QueueButtons(head, selection, colors, actions, onGoToPlaying)
+        else QueueButtons(menu, more, colors, actions)
     }
     val modes = @Composable { if (!choosing) QueueModes(head, colors, actions) }
     Column(modifier.fillMaxWidth().padding(top = PageTopGap)) {
@@ -216,16 +224,9 @@ private fun QueueModes(head: QueueHead, colors: PageColors, actions: QueueAction
     }
 }
 
-/** Save as playlist, and the menu with the rest. */
+/** Save as playlist, and the [menu] with the rest. */
 @Composable
-private fun QueueButtons(
-    head: QueueHead,
-    selection: QueueSelection,
-    colors: PageColors,
-    actions: QueueActions,
-    onGoToPlaying: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
+private fun QueueButtons(menu: ButtonWindow, more: String, colors: PageColors, actions: QueueActions) {
     PageButtonGroup {
         PageButton(
             icon = R.drawable.symbol_playlist_add_24,
@@ -235,37 +236,14 @@ private fun QueueButtons(
             place = ConnectedPlace.FIRST,
             iconSize = 26.dp,
         )
-        Box {
-            PageButton(
-                icon = R.drawable.symbol_more_horiz_24,
-                name = stringResource(R.string.queue_cd_more_action),
-                onClick = { menu = true },
-                colors = colors,
-                place = ConnectedPlace.LAST,
-            )
-            PageMenu(menu, { menu = false }, colors) {
-                if (head.hasPlaying) {
-                    PageMenuItem(R.drawable.symbol_my_location_24, stringResource(R.string.queue_action_locate_current_song), {
-                        menu = false
-                        onGoToPlaying()
-                    })
-                }
-                if (!head.isEmpty) {
-                    PageMenuItem(R.drawable.symbol_checklist_24, stringResource(R.string.queue_action_select_songs), {
-                        menu = false
-                        selection.start()
-                    })
-                }
-                PageMenuItem(R.drawable.symbol_playlist_add_24, stringResource(R.string.queue_action_save_as_playlist), {
-                    menu = false
-                    actions.onSave()
-                })
-                PageMenuItem(R.drawable.symbol_clear_all_24, stringResource(R.string.queue_action_clear_queue), {
-                    menu = false
-                    actions.onClear()
-                })
-            }
-        }
+        PageButton(
+            icon = R.drawable.symbol_more_horiz_24,
+            name = more,
+            onClick = menu::open,
+            colors = colors,
+            place = ConnectedPlace.LAST,
+            opens = menu,
+        )
     }
 }
 

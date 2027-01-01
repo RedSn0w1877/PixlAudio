@@ -26,6 +26,7 @@ import com.theveloper.pixelplay.presentation.components.PlaybackRowState
 import com.theveloper.pixelplay.presentation.components.newlook.BarsStage
 import com.theveloper.pixelplay.presentation.components.newlook.SystemBars
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.screens.AlbumDetailScreen
@@ -134,7 +135,7 @@ internal class SongsStage(private val covers: PlayerPageCovers, context: Context
     private fun Page(dark: Boolean, picture: String?, page: @Composable () -> Unit) {
         PixelPlayTheme(darkTheme = dark) {
             CompositionLocalProvider(LocalHighContrastText provides highContrastText, LocalBrainUi provides brain) {
-                Box(Modifier.fillMaxSize().testTag("page")) {
+                WindowLayerHost(Modifier.testTag("page")) { Box(Modifier.fillMaxSize()) {
                     page()
                     if (bars == 168.dp) {
                         val themes = player.themeStateHolder
@@ -142,7 +143,7 @@ internal class SongsStage(private val covers: PlayerPageCovers, context: Context
                         with(barsStage) { Bars(colors) }
                         SystemBars(colors.target.onSurface, clock = if (clockOverCover) Color.White else colors.target.onSurface)
                     }
-                }
+                } }
             }
         }
     }

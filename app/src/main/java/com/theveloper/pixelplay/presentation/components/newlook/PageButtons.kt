@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
@@ -31,6 +32,7 @@ internal fun PageButtonGroup(modifier: Modifier = Modifier, buttons: @Composable
  * One button at the top of a page: 48 round when it stands alone, 52 wide in a group.
  *
  * @param state what it is set to, in words.
+ * @param opens the window it becomes, which [onClick] opens.
  * @param overCover it lies on a cover and not on the page's ground.
  */
 @Composable
@@ -45,6 +47,7 @@ internal fun PageButton(
     enabled: Boolean = true,
     state: String? = null,
     overCover: Boolean = false,
+    opens: ButtonWindow? = null,
 ) {
     val container = if (overCover) colors.coverButton else colors.topButton
     val ink = if (overCover) colors.onCoverButton else colors.onBox
@@ -59,6 +62,7 @@ internal fun PageButton(
         name = name,
         state = state,
         enabled = enabled,
+        opens = opens,
         modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }.size(if (place == ConnectedPlace.ALONE) DpSize(MinButtonSize, MinButtonSize) else DpSize(52.dp, MinButtonSize)),
     ) {
         Icon(movingIcon(icon), tint = ink, contentDescription = null, modifier = Modifier.size(iconSize))

@@ -210,6 +210,8 @@
     <string name="player_cd_loading">Yükleniyor</string>
     <string name="player_repeat_this_song">Bu şarkı</string>
     <string name="player_repeat_all_songs">Tüm şarkılar</string>
+    <string name="player_menu_go_to_album">Albüme git</string>
+    <string name="player_menu_go_to_artist">Sanatçıya git</string>
     <string name="player_menu_taizo_line">Müziğin hakkında sohbet et</string>
     <string name="player_cd_more_options">Diğer seçenekler</string>
     <string name="player_cd_ask_taizo">Taizo\'ya sor</string>

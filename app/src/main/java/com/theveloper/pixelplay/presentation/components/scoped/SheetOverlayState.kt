@@ -44,8 +44,7 @@ internal fun rememberSheetOverlayState(
     queueHiddenOffsetPx: Float,
     screenHeightPx: Float,
     castSheetOpenFractionState: State<Float>,
-    queueSheetOffset: Animatable<Float, AnimationVector1D>,
-    queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>
+    queueSheetOffset: Animatable<Float, AnimationVector1D>
 ): SheetOverlayState {
     var internalIsKeyboardVisible by remember { mutableStateOf(false) }
 
@@ -82,14 +81,14 @@ internal fun rememberSheetOverlayState(
         showQueueSheet,
         isQueueCollapsing,
         queueSheetOffset,
-        queueHiddenOffsetPx,
-        queuePredictiveBackProgress
+        queueHiddenOffsetPx
     ) {
         derivedStateOf {
-            if ((showQueueSheet || isQueueCollapsing) && queueHiddenOffsetPx > 0f) {
-                val dragFraction = (1f - (queueSheetOffset.value / queueHiddenOffsetPx)).coerceIn(0f, 1f)
-                val backFraction = 1f - queuePredictiveBackProgress.value
-                dragFraction * backFraction
+            // Only while a finger has it: opened by its button the queue is a window, and what lies
+            // behind that is the window's own (WindowsOver).
+            val down = queueSheetOffset.value
+            if ((showQueueSheet || isQueueCollapsing) && queueHiddenOffsetPx > 0f && down > 0.5f) {
+                (1f - (down / queueHiddenOffsetPx)).coerceIn(0f, 1f)
             } else {
                 0f
             }

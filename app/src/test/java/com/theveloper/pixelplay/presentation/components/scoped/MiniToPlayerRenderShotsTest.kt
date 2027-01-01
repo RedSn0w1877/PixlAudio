@@ -44,6 +44,7 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PageSchem
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageStage
 import com.theveloper.pixelplay.presentation.components.player.newlook.Songs
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerWindows
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
@@ -153,6 +154,7 @@ class MiniToPlayerRenderShotsTest {
                 coverGround = true, isCastConnecting = false, isPreparingPlayback = false,
                 playerContentExpansionFraction = expansion,
                 bottomSheetOpenFractionState = none,
+                queuePullFractionState = none,
                 fullPlayerVisualState = rememberFullPlayerVisualState(expansion, 48f),
                 containerHeight = height,
                 currentQueueSourceName = "", currentSheetContentState = PlayerSheetState.COLLAPSED, carouselStyle = "",
@@ -162,6 +164,7 @@ class MiniToPlayerRenderShotsTest {
                 currentHorizontalPaddingStartPxProvider = sheet.currentHorizontalPaddingStartPxProvider,
                 currentHorizontalPaddingEndPxProvider = sheet.currentHorizontalPaddingEndPxProvider,
                 onShowQueueClicked = {}, onQueueDragStart = {}, onQueueDrag = {}, onQueueRelease = { _, _ -> }, onShowCastClicked = {}, onOpenEqualizer = {},
+                windows = rememberPlayerWindows(),
             )
             val full = rememberFullPlayerVisualState(expansion, 48f)
             val shown = remember { derivedStateOf { expansion.value > 0.01f } }

@@ -29,14 +29,15 @@ internal data class FullPlayerRuntimePolicy(
 internal fun rememberFullPlayerRuntimePolicy(
     currentSheetState: PlayerSheetState,
     expansionFraction: Animatable<Float, AnimationVector1D>,
-    bottomSheetOpenFractionState: State<Float>
+    bottomSheetOpenFractionState: State<Float>,
+    isCovered: () -> Boolean
 ): FullPlayerRuntimePolicy {
     val allowRealtimeUpdates by remember(currentSheetState, bottomSheetOpenFractionState) {
         derivedStateOf {
             val ef = expansionFraction.value
             // Compute content alpha inline (same formula as FullPlayerVisualState).
             val alpha = (ef - 0.25f).coerceIn(0f, 0.75f) / 0.75f
-            val isOccluded = bottomSheetOpenFractionState.value >= 0.08f
+            val isOccluded = bottomSheetOpenFractionState.value >= 0.08f || isCovered()
 
             currentSheetState == PlayerSheetState.EXPANDED &&
                 ef >= 0.985f &&

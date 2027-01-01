@@ -56,6 +56,8 @@ import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.LocalIconMotion
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.opensWindow
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import com.theveloper.pixelplay.ui.theme.accentFill
 import kotlinx.coroutines.CoroutineScope
@@ -333,6 +335,8 @@ internal fun rememberButtonPress(): ButtonPress {
  * when the content is a text that says it already.
  *
  * A [movingIcon] in it moves with every tap.
+ *
+ * @param opens the window this button becomes. [onClick] still has to open it.
  */
 @Composable
 internal fun PressButton(
@@ -345,6 +349,7 @@ internal fun PressButton(
     name: String? = null,
     state: String? = null,
     enabled: Boolean = true,
+    opens: ButtonWindow? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -362,33 +367,37 @@ internal fun PressButton(
                 this.shape = shape()
                 clip = true
             }
-            .drawBehind { drawRect(container()) }
+            .drawBehind { if (opens?.isAway != true) drawRect(container()) }
             .clickable(
                 interactionSource = null,
                 indication = indication,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = {
-                    icon.play()
+                    // One that becomes a page moves when the page has fallen back into it.
+                    if (opens == null) icon.play()
                     onClick()
                 },
             )
             // An own look at the finger: clickable may report a press later, to tell it from a
             // scroll, but the push has to start in the next frame. Inside clickable, so it sees the
             // lifted finger before clickable uses it up. It consumes nothing.
-            .pointerInput(press, haptics, enabled) {
+            .pointerInput(press, haptics, enabled, opens) {
                 if (enabled) awaitEachGesture {
                     awaitFirstDown()
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     press.down()
+                    opens?.prepare()
                     var tapped = false
                     try {
                         tapped = waitForUpOrCancellation() != null
                     } finally {
                         press.release(tapped)
+                        if (!tapped) opens?.forget()
                     }
                 }
-            },
+            }
+            .opensWindow(opens, container, shape, icon),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalIconMotion provides icon) { content() }

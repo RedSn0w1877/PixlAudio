@@ -29,7 +29,18 @@ internal class SheetModalOverlayController(
     var selectedSongForInfo: Song? by mutableStateOf(null)
         private set
 
+    /** Which page the song's sheet opens with. */
+    var infoStartPage: Int by mutableStateOf(0)
+        private set
+
     fun updateSelectedSongForInfo(song: Song?) {
+        infoStartPage = 0
+        selectedSongForInfo = song
+    }
+
+    /** Everything there is to know about the song, from the player's menu. */
+    fun showSongInfo(song: Song) {
+        infoStartPage = 1
         selectedSongForInfo = song
     }
 
@@ -44,7 +55,7 @@ internal class SheetModalOverlayController(
     ) {
         if (pendingSaveQueueOverlay != null) return
         scope.launch {
-            queueSheetControllerProvider().animateTo(false)
+            queueSheetControllerProvider().closeAndWait()
             onCollapsePlayerSheet()
             delay(animationDurationMs.toLong())
             pendingSaveQueueOverlay = SaveQueueOverlayData(songs, defaultName, onConfirm)

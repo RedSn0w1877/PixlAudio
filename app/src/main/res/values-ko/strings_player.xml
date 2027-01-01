@@ -205,6 +205,8 @@
     <string name="player_cd_loading">로드 중</string>
     <string name="player_repeat_this_song">이 곡</string>
     <string name="player_repeat_all_songs">모든 곡</string>
+    <string name="player_menu_go_to_album">앨범으로 이동</string>
+    <string name="player_menu_go_to_artist">아티스트로 이동</string>
     <string name="player_menu_taizo_line">내 음악에 대해 이야기하기</string>
     <string name="player_cd_more_options">옵션 더보기</string>
     <string name="player_cd_ask_taizo">Taizo에게 물어보기</string>

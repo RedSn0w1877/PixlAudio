@@ -208,6 +208,8 @@
     <string name="player_cd_loading">Memuat</string>
     <string name="player_repeat_this_song">Lagu ini</string>
     <string name="player_repeat_all_songs">Semua lagu</string>
+    <string name="player_menu_go_to_album">Buka album</string>
+    <string name="player_menu_go_to_artist">Buka artis</string>
     <string name="player_menu_taizo_line">Ngobrol tentang musikmu</string>
     <string name="player_cd_more_options">Opsi lainnya</string>
     <string name="player_cd_ask_taizo">Tanya Taizo</string>

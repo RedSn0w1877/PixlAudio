@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,12 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import kotlin.math.roundToInt
 
@@ -66,6 +67,7 @@ internal fun ConnectedButtons(
     outputIcon: @Composable () -> Painter = { movingIcon(R.drawable.player_speaker_24) },
     outputBusy: Boolean = false,
     queueName: String = stringResource(R.string.player_cd_open_queue),
+    windows: PlayerWindows? = null,
 ) {
     val currentScheme by rememberUpdatedState(scheme)
     val container = remember { { currentScheme().secondaryContainer } }
@@ -76,9 +78,9 @@ internal fun ConnectedButtons(
             .height(MinButtonSize),
         horizontalArrangement = Arrangement.spacedBy(SegmentGap),
     ) {
-        Segment(SegmentPlace.START, { movingIcon(R.drawable.player_tune_24) }, soundName, soundState, container, content, onSound)
-        Segment(SegmentPlace.MIDDLE, outputIcon, outputName, null, container, content, onOutput, outputBusy)
-        Segment(SegmentPlace.END, { movingIcon(R.drawable.player_queue_music_24) }, queueName, null, container, content, onQueue)
+        Segment(SegmentPlace.START, { movingIcon(R.drawable.player_tune_24) }, soundName, soundState, container, content, onSound, windows?.sound)
+        Segment(SegmentPlace.MIDDLE, outputIcon, outputName, null, container, content, onOutput, windows?.output, outputBusy)
+        Segment(SegmentPlace.END, { movingIcon(R.drawable.player_queue_music_24) }, queueName, null, container, content, onQueue, windows?.queue)
     }
 }
 
@@ -93,6 +95,7 @@ private fun RowScope.Segment(
     container: () -> Color,
     content: ColorProducer,
     onClick: () -> Unit,
+    opens: ButtonWindow?,
     busy: Boolean = false,
 ) {
     val press = rememberButtonPress()
@@ -105,6 +108,7 @@ private fun RowScope.Segment(
         shape = { shapes.at(press.amount) },
         name = name,
         state = state,
+        opens = opens,
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight(),
@@ -167,6 +171,7 @@ internal fun PlayerTopButtons(
     scheme: () -> ColorScheme,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
+    menu: ButtonWindow? = null,
 ) {
     Row(
         modifier = modifier
@@ -175,7 +180,7 @@ internal fun PlayerTopButtons(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         OverCoverButton(
-            icon = painterResource(R.drawable.player_arrow_down_24),
+            icon = R.drawable.player_arrow_down_24,
             name = stringResource(R.string.player_cd_collapse),
             onClick = onClose,
             scheme = scheme,
@@ -183,11 +188,12 @@ internal fun PlayerTopButtons(
             iconSize = 28.dp,
         )
         OverCoverButton(
-            icon = painterResource(R.drawable.player_more_vert_24),
+            icon = R.drawable.player_more_vert_24,
             name = stringResource(R.string.player_cd_more_options),
             onClick = onMore,
             scheme = scheme,
             darkTheme = darkTheme,
+            opens = menu,
         )
     }
 }
@@ -195,13 +201,14 @@ internal fun PlayerTopButtons(
 /** One round 48 x 48 button that stays readable on any cover: the song's own colour behind the icon. */
 @Composable
 internal fun OverCoverButton(
-    icon: Painter,
+    @DrawableRes icon: Int,
     name: String,
     onClick: () -> Unit,
     scheme: () -> ColorScheme,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
+    opens: ButtonWindow? = null,
 ) {
     val press = rememberButtonPress()
     val corners = remember { QuantizedCornerShapeCache() }
@@ -216,8 +223,9 @@ internal fun OverCoverButton(
         contentColor = content,
         shape = { corners.get(PushRowMath.mix(24f, 12f, press.amount).dp) },
         name = name,
+        opens = opens,
         modifier = modifier.size(MinButtonSize),
     ) {
-        Icon(painter = icon, tint = content, contentDescription = null, modifier = Modifier.size(iconSize))
+        Icon(painter = movingIcon(icon), tint = content, contentDescription = null, modifier = Modifier.size(iconSize))
     }
 }

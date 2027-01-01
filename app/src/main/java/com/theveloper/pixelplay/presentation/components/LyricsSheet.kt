@@ -5,7 +5,6 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.model.Lyrics
 import com.theveloper.pixelplay.R
 import androidx.activity.compose.BackHandler
-import com.theveloper.pixelplay.presentation.components.scoped.LyricsPredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.heightIn
@@ -291,42 +290,14 @@ fun LyricsSheet(
     /** The user closed the "Make the words light up" chip for this song. */
     syncChipDismissed: Boolean = true,
     onDismissSyncChip: () -> Unit = {},
+    /** How far a back gesture is, 0 to 1. Read while drawing. The page itself is moved by its window. */
+    backProgressProvider: () -> Float = { 0f },
     swipeThreshold: Dp = 100.dp,
     // Kept for source compatibility; the karaoke view anchors and animates lines itself.
     @Suppress("UNUSED_PARAMETER") highlightZoneFraction: Float = 0.08f,
     @Suppress("UNUSED_PARAMETER") highlightOffsetDp: Dp = 32.dp,
     @Suppress("UNUSED_PARAMETER") autoscrollAnimationSpec: AnimationSpec<Float>? = null
 ) {
-    // ─── Enter / Exit animation state ────────────────────────────────────────
-    // Mirrors the player-sheet pattern: a plain Float in state drives graphicsLayer
-    // at draw-phase (no recomposition per frame). 0f = fully visible, 1f = dismissed.
-    // The state object itself is held (never delegated): reading it in this body would subscribe
-    // the whole sheet to every frame of the enter spring and of the predictive-back gesture.
-    val backProgressState = remember { mutableFloatStateOf(1f) }
-
-    // Draw-phase provider — read only inside graphicsLayer so neither composition nor layout is
-    // re-triggered during the gesture (same technique as SheetVisualState).
-    val backProgressProvider = remember(backProgressState) { { backProgressState.floatValue } }
-
-    // Enter animation: slide up from +6 % height + fade in.
-    LaunchedEffect(Unit) {
-        val anim = Animatable(1f)
-        anim.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                stiffness = Spring.StiffnessMediumLow,
-                dampingRatio = Spring.DampingRatioLowBouncy
-            )
-        ) { backProgressState.floatValue = value }
-    }
-
-    // Predictive-back (Android 13+) or plain back on older devices.
-    LyricsPredictiveBackHandler(
-        enabled = true,
-        onProgressChanged = { backProgressState.floatValue = it },
-        onBack = onBackClick
-    )
-
     // The State object is held, never read in this body: each field below is derived, so the sheet
     // recomposes only when one it shows changes (not on buffering flips, index, shuffle, …).
     val playerState = stablePlayerStateFlow.collectAsStateWithLifecycle()
@@ -515,6 +486,10 @@ fun LyricsSheet(
         offsetMsProvider = { syncOffsetState.value.toLong() }
     )
     val lyricsEngine = rememberLyricsEngine(lyricsClock)
+    // The page opens finished: lines that are there already stand in their places from the first frame on,
+    // and run at the song's pace while the window around them still grows. Those of the next song come up
+    // from below as ever.
+    remember(lyricsEngine) { shownPrepared?.let { lyricsEngine.setLyrics(it, animateIn = false) } }
     val backgroundState = rememberLyricsBackgroundState()
     val highContrast = appearancePrefs.highContrast
     val karaokeAppearance = remember(lyricsFontFamily, lyricsTextStyle.fontSize, backgroundState.isBrightArt, appearancePrefs) {
@@ -683,8 +658,8 @@ fun LyricsSheet(
 
     // Immersive show/hide is one progress value per element, read only in draw / layer blocks, so
     // nothing re-lays out and the lyrics viewport never changes size.
-    // Starts hidden, so on first open the controls rise in.
-    val controlsVisibility = remember { Animatable(0f) }
+    // The controls are there when the page opens, like all of it.
+    val controlsVisibility = remember { Animatable(1f) }
     val showButtonVisibility = remember { Animatable(0f) }
     LaunchedEffect(immersiveMode, reduceMotion) {
         val spec: AnimationSpec<Float> =
@@ -710,19 +685,6 @@ fun LyricsSheet(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            // ─── Enter / Predictive-back exit transformation ──────────────────
-            // Read backProgressProvider inside graphicsLayer (draw-phase) — no layout
-            // pass is triggered per gesture frame, same pattern as SheetVisualState.
-            // 0f = fully visible, 1f = fully dismissed.
-            // Effect: scale down to 92 % + slide down 8 % of height.
-            .graphicsLayer {
-                val p = backProgressProvider()
-                val scale = lerp(1f, 0.92f, p)
-                scaleX = scale
-                scaleY = scale
-                translationY = lerp(0f, size.height * 0.08f, p)
-            }
-            .clip(RoundedCornerShape(32.dp))
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = {

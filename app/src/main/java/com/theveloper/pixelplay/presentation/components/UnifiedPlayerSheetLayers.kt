@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerWindows
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerWindows
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,8 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     isPreparingPlayback: Boolean,
     playerContentExpansionFraction: Animatable<Float, AnimationVector1D>,
     bottomSheetOpenFractionState: State<Float>,
+    /** How far a finger has pulled the queue up. */
+    queuePullFractionState: State<Float>,
     fullPlayerVisualState: FullPlayerVisualState,
     containerHeight: Dp,
     currentQueueSourceName: String,
@@ -89,6 +93,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     onQueueRelease: (Float, Float) -> Unit,
     onShowCastClicked: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    windows: PlayerWindows,
     /** True while something opaque covers the whole player; the player is then hidden. */
     isFullPlayerCoveredProvider: () -> Boolean = { false }
 ) {
@@ -136,7 +141,8 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
             val fullPlayerRuntimePolicy = rememberFullPlayerRuntimePolicy(
                 currentSheetState = currentSheetContentState,
                 expansionFraction = playerContentExpansionFraction,
-                bottomSheetOpenFractionState = bottomSheetOpenFractionState
+                bottomSheetOpenFractionState = bottomSheetOpenFractionState,
+                isCovered = remember(windows) { { windows.over.covered } }
             )
 
             // Scoped queue collection: only the FullPlayer subtree observes
@@ -154,8 +160,9 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                         // these read Animatable.value internally → re-draw only, no recomposition.
                         alpha = if (isFullPlayerCoveredProvider()) 0f else fullPlayerVisualState.contentAlpha
                         translationY = fullPlayerVisualState.translationY
-                        // Depth effect while the queue/cast sheet is open, read at draw time.
-                        val fullPlayerScale = lerp(1f, 0.972f, bottomSheetOpenFractionState.value)
+                        // Depth effect under a queue that is pulled up, read at draw time. What its button opens
+                        // has an effect of its own (WindowsOver).
+                        val fullPlayerScale = lerp(1f, 0.972f, queuePullFractionState.value)
                         scaleX = fullPlayerScale
                         scaleY = fullPlayerScale
                     }
@@ -214,6 +221,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                     onRepeatToggle = onRepeatToggle,
                     onFavoriteToggle = onFavoriteToggle,
                     onOpenEqualizer = onOpenEqualizer,
+                    windows = windows,
                     targetSchemeProvider = fullPlayerTarget,
                     lyricsSchemeProvider = lyricsScheme,
                     coverGround = coverGround
@@ -388,6 +396,8 @@ internal fun UnifiedPlayerPrewarmLayer(
                 onRepeatToggle = onRepeatToggle,
                 onFavoriteToggle = onFavoriteToggle,
                 onOpenEqualizer = {},
+                // Its buttons are never on screen: nothing opens from here.
+                windows = rememberPlayerWindows(),
                 targetSchemeProvider = prewarmScheme,
                 lyricsSchemeProvider = prewarmLyricsScheme,
                 coverGround = coverGround,

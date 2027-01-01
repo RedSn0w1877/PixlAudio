@@ -8,6 +8,7 @@ import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.player.newlook.Songs
+import com.theveloper.pixelplay.presentation.components.player.newlook.cardOff
 import com.theveloper.pixelplay.presentation.components.queue.undoInk
 import com.theveloper.pixelplay.presentation.components.scoped.SheetSchemes
 import com.theveloper.pixelplay.ui.theme.CoverColorMath
@@ -61,6 +62,8 @@ class PageColorsTest {
             check("Second line of a row in its box", colors.quiet(), colors.box())
             check("Reason of a row in its box", colors.accentText(), colors.box())
             check("Words of the menu", colors.onBox(), colors.box())
+            check("Second line of a row of the menu", colors.onBox().copy(alpha = 0.85f), colors.box())
+            check("Words of what is off in the player's menu", colors.onBox(), cardOff(colors.box(), dark))
             check("Title of the card", colors.onAccent(), colors.accent())
             check("Second line of the card", colors.onAccentQuiet(), colors.accent())
             check("Words of the undo bar", scheme.inverseOnSurface, scheme.inverseSurface)

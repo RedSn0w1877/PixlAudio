@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 
 /** Height of the bottom row; a placeholder for it must be exactly as high. */
@@ -44,6 +45,7 @@ internal fun LyricsPill(
     onClick: () -> Unit,
     scheme: () -> ColorScheme,
     modifier: Modifier = Modifier,
+    opens: ButtonWindow? = null,
 ) {
     val press = rememberButtonPress()
     val corners = remember { QuantizedCornerShapeCache() }
@@ -59,6 +61,7 @@ internal fun LyricsPill(
         container = { currentScheme().secondaryContainer },
         contentColor = content,
         shape = { corners.get(PushRowMath.mix(24f, 12f, press.amount).dp) },
+        opens = opens,
         // No name: TalkBack reads the word itself.
         modifier = modifier.height(PlayerBottomRowHeight),
     ) {

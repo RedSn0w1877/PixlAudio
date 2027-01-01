@@ -1,17 +1,15 @@
 package com.theveloper.pixelplay.presentation.components
 
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerWindows
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import android.widget.Toast
 import com.theveloper.pixelplay.presentation.components.ExpressiveOfflineDialog
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -438,13 +436,15 @@ internal fun UnifiedPlayerSheetV2(
     val currentHorizontalPaddingStartPxProvider = sheetVisualState.currentHorizontalPaddingStartPxProvider
     val currentHorizontalPaddingEndPxProvider = sheetVisualState.currentHorizontalPaddingEndPxProvider
 
+    val windows = rememberPlayerWindows()
     val queueSheetState = rememberQueueSheetState(
         scope = scope,
         screenHeightPx = screenHeightPx,
         density = density,
         currentBottomPadding = currentBottomPadding,
         showPlayerContentArea = showPlayerContentArea,
-        isPlayerFullyExpanded = isPlayerFullyExpanded
+        isPlayerFullyExpanded = isPlayerFullyExpanded,
+        window = windows.queue
     )
     val showQueueSheet = queueSheetState.showQueueSheet
     val allowQueueSheetInteraction = queueSheetState.allowQueueSheetInteraction
@@ -454,7 +454,7 @@ internal fun UnifiedPlayerSheetV2(
     val queueSheetController = queueSheetState.queueSheetController
     val onQueueSheetHeightPxChange = queueSheetState.onQueueSheetHeightPxChange
 
-    val castSheetState = rememberCastSheetState()
+    val castSheetState = rememberCastSheetState(windows.output)
     val sheetBackAndDragState = rememberSheetBackAndDragState(
         showPlayerContentArea = showPlayerContentArea,
         currentSheetContentState = currentSheetContentState
@@ -507,8 +507,15 @@ internal fun UnifiedPlayerSheetV2(
 
     // Long-press on the artwork or the mini player asks for the song's options (share, add to
     // playlist, go to artist, block artist): the sheet that already holds those actions.
-    LaunchedEffect(gestureHost) {
-        gestureHost?.songOptionsRequests?.collect { sheetActionHandlers.onSelectedSongForInfoChange(it) }
+    val isPlayerFullyExpandedNow = rememberUpdatedState(isPlayerFullyExpanded)
+    val queueSheetOpenNow = rememberUpdatedState(showQueueSheet)
+    LaunchedEffect(gestureHost, windows) {
+        gestureHost?.songOptionsRequests?.collect { song ->
+            // In the open player the menu lives in the three dots, however it was asked for.
+            val isPlayersOwn = isPlayerFullyExpandedNow.value && !queueSheetOpenNow.value &&
+                song.id == infrequentPlayerStateReference.value.currentSong?.id
+            if (isPlayersOwn) windows.menu.open() else sheetActionHandlers.onSelectedSongForInfoChange(song)
+        }
     }
 
     QueueSheetRuntimeEffects(
@@ -533,8 +540,6 @@ internal fun UnifiedPlayerSheetV2(
         registrationKey = currentBackStackEntry?.id
     )
 
-    val queuePredictiveBackProgress = remember { Animatable(0f) }
-
     val sheetOverlayState = rememberSheetOverlayState(
         density = density,
         showPlayerContentArea = showPlayerContentArea,
@@ -544,17 +549,16 @@ internal fun UnifiedPlayerSheetV2(
         queueHiddenOffsetPx = queueHiddenOffsetPx,
         screenHeightPx = screenHeightPx,
         castSheetOpenFractionState = castSheetState.castSheetOpenFractionState,
-        queueSheetOffset = queueSheetOffset,
-        queuePredictiveBackProgress = queuePredictiveBackProgress
+        queueSheetOffset = queueSheetOffset
     )
     val internalIsKeyboardVisible = sheetOverlayState.internalIsKeyboardVisible
     val actuallyShowSheetContent = sheetOverlayState.actuallyShowSheetContent
     val isQueueVisible = sheetOverlayState.isQueueVisible
     val bottomSheetOpenFractionState = sheetOverlayState.bottomSheetOpenFractionState
     val queueScrimAlphaState = sheetOverlayState.queueScrimAlphaState
-    val shouldRenderQueueHost by remember(internalIsKeyboardVisible, selectedSongForInfo) {
+    val shouldRenderQueueHost by remember(internalIsKeyboardVisible, selectedSongForInfo, windows) {
         derivedStateOf {
-            !internalIsKeyboardVisible || selectedSongForInfo != null
+            !internalIsKeyboardVisible || selectedSongForInfo != null || windows.menu.isMade
         }
     }
     val isQueueTelemetryActive = showQueueSheet
@@ -807,6 +811,7 @@ internal fun UnifiedPlayerSheetV2(
                             isPreparingPlayback = isPreparingPlayback,
                             playerContentExpansionFraction = playerContentExpansionFraction,
                             bottomSheetOpenFractionState = bottomSheetOpenFractionState,
+                            queuePullFractionState = sheetOverlayState.queueVisualOpenFractionState,
                             fullPlayerVisualState = fullPlayerVisualState,
                             containerHeight = containerHeight,
                             currentQueueSourceName = currentQueueSourceName,
@@ -826,6 +831,7 @@ internal fun UnifiedPlayerSheetV2(
                             onQueueRelease = sheetActionHandlers.endQueueDrag,
                             onShowCastClicked = castSheetState.openCastSheet,
                             onOpenEqualizer = sheetActionHandlers.onOpenEqualizer,
+                            windows = windows,
                         )
                         }
                     }
@@ -864,38 +870,6 @@ internal fun UnifiedPlayerSheetV2(
                 )
             }
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                PredictiveBackHandler(enabled = isQueueVisible && !internalIsKeyboardVisible) { progressFlow ->
-                    try {
-                        progressFlow.collect { backEvent ->
-                            queuePredictiveBackProgress.snapTo(backEvent.progress)
-                        }
-                        scope.launch {
-                            launch {
-                                sheetActionHandlers.animateQueueSheet(false)
-                            }
-                            launch {
-                                queuePredictiveBackProgress.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = tween(ANIMATION_DURATION_MS)
-                                )
-                            }
-                        }
-                    } catch (_: kotlin.coroutines.cancellation.CancellationException) {
-                        scope.launch {
-                            queuePredictiveBackProgress.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(ANIMATION_DURATION_MS)
-                            )
-                        }
-                    }
-                }
-            } else {
-                BackHandler(enabled = isQueueVisible && !internalIsKeyboardVisible) {
-                    sheetActionHandlers.animateQueueSheet(false)
-                }
-            }
-
             UnifiedPlayerQueueAndSongInfoHost(
                 shouldRenderHost = shouldRenderQueueHost,
                 keepQueueSheetWarm = currentSheetContentState == PlayerSheetState.EXPANDED &&
@@ -906,12 +880,12 @@ internal fun UnifiedPlayerSheetV2(
                 coverGround = sheetThemeState.coverGround,
                 queueScrimAlphaState = queueScrimAlphaState,
                 showQueueSheet = showQueueSheet,
-                isQueueCollapsing = queueSheetState.isCollapsing,
                 queueHiddenOffsetPx = queueHiddenOffsetPx,
                 queueSheetOffset = queueSheetOffset,
+                queueWindow = windows.queue,
+                queueTakesBack = isQueueVisible && !internalIsKeyboardVisible,
                 queueSheetHeightPx = queueSheetHeightPx,
                 onQueueSheetHeightPxChange = onQueueSheetHeightPxChange,
-                configurationResetKey = configuration,
                 currentQueueSourceName = currentQueueSourceName,
                 fieldStates = playerFieldStates,
                 playerViewModel = playerViewModel,
@@ -925,7 +899,9 @@ internal fun UnifiedPlayerSheetV2(
                 onNavigateToAlbum = sheetActionHandlers.onNavigateToAlbum,
                 onNavigateToArtist = sheetActionHandlers.onNavigateToArtist,
                 onNavigateToGenre = sheetActionHandlers.onNavigateToGenre,
-                queuePredictiveBackProgress = queuePredictiveBackProgress,
+                menuWindow = windows.menu,
+                infoStartPage = sheetModalOverlayController.infoStartPage,
+                onShowSongInfo = remember(sheetModalOverlayController) { sheetModalOverlayController::showSongInfo },
                 onOpenSongTap = sheetActionHandlers.onOpenSongTap,
                 onOpenListenParty = sheetActionHandlers.onOpenListenParty
             )
@@ -933,12 +909,10 @@ internal fun UnifiedPlayerSheetV2(
     }
 
     UnifiedPlayerCastLayer(
-        showCastSheet = castSheetState.showCastSheet,
+        window = windows.output,
         internalIsKeyboardVisible = internalIsKeyboardVisible,
         albumSchemeState = albumSchemeState,
-        playerViewModel = playerViewModel,
-        onDismiss = castSheetState.dismissCastSheet,
-        onExpansionChanged = castSheetState.onCastExpansionChanged
+        playerViewModel = playerViewModel
     )
 
     UnifiedPlayerSaveQueueLayer(

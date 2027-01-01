@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,7 +57,7 @@ private val MenuModesHeight = 64.dp
  * Shuffle and repeat in the song's menu, with their names and what they are set to. The queue has them
  * as icons only. Uses the MaterialTheme around it (the song's colours).
  *
- * [shuffleLocked] while the queue is being shuffled: a second tap would mix two orders.
+ * [off] is the fill of the one that is off. [shuffleLocked] while the queue is being shuffled: a second tap would mix two orders.
  */
 @Composable
 internal fun PlayerMenuModes(
@@ -66,6 +67,7 @@ internal fun PlayerMenuModes(
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
     modifier: Modifier = Modifier,
+    off: Color = MaterialTheme.colorScheme.secondaryContainer,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().height(MenuModesHeight),
@@ -78,6 +80,7 @@ internal fun PlayerMenuModes(
             name = stringResource(R.string.common_shuffle),
             state = stringResource(switchState(isShuffleOn)),
             onClick = { if (!shuffleLocked) onShuffle() },
+            off = off,
         )
         ModeButton(
             place = ConnectedPlace.LAST,
@@ -86,6 +89,7 @@ internal fun PlayerMenuModes(
             name = stringResource(R.string.common_repeat),
             state = stringResource(repeatState(repeatMode)),
             onClick = onRepeat,
+            off = off,
         )
     }
 }
@@ -98,12 +102,13 @@ private fun RowScope.ModeButton(
     name: String,
     state: String,
     onClick: () -> Unit,
+    off: Color,
 ) {
     val colors = MaterialTheme.colorScheme
     val press = rememberButtonPress()
     // Both are read while drawing: switching repaints the button and lays nothing out again.
     val opened = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "modeShape")
-    val container = animateColorAsState(if (on) colors.accentFill else colors.secondaryContainer, label = "modeContainer")
+    val container = animateColorAsState(if (on) colors.accentFill else off, label = "modeContainer")
     val ink = animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, label = "modeInk")
     val inkOf = remember(ink) { ColorProducer { ink.value } }
     val shapes = remember(place) { ConnectedShapes(place, MenuModesHeight.value / 2f) }

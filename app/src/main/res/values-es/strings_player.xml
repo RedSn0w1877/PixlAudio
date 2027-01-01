@@ -215,6 +215,8 @@
     <string name="player_cd_loading">Cargando</string>
     <string name="player_repeat_this_song">Esta canción</string>
     <string name="player_repeat_all_songs">Todas las canciones</string>
+    <string name="player_menu_go_to_album">Ir al álbum</string>
+    <string name="player_menu_go_to_artist">Ir al artista</string>
     <string name="player_menu_taizo_line">Habla sobre tu música</string>
     <string name="player_cd_ask_taizo">Preguntar a Taizo</string>
     <string name="player_cd_output_this_phone">Reproduciendo en este teléfono</string>

@@ -190,7 +190,7 @@ class LibraryPageRenderShotsTest {
         val stage = LibraryPageStage(startTab = tab)
         show(stage, dark)
         compose.mainClock.autoAdvance = true
-        stage.sheet = AllTabs[tab]
+        compose.runOnIdle { stage.sort.open() }
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/new-library/$name.png")
     }

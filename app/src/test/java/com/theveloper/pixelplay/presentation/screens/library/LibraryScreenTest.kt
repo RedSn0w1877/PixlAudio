@@ -24,6 +24,7 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.data.preferences.LibraryNavigationMode
 import com.theveloper.pixelplay.data.worker.SyncProgress
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.screens.LibraryScreen
@@ -140,7 +141,7 @@ class LibraryScreenTest {
     }
 
     private fun show() {
-        compose.setContent { PixelPlayTheme(darkTheme = true) { LibraryScreen(nav, player, playlists, library, info) } }
+        compose.setContent { PixelPlayTheme(darkTheme = true) { WindowLayerHost { LibraryScreen(nav, player, playlists, library, info) } } }
         compose.waitForIdle()
     }
 
@@ -248,7 +249,7 @@ class LibraryScreenTest {
         compose.onNodeWithText("Locate current song").performScrollTo().performClick()
         compose.waitForIdle()
         verify(exactly = 1) { player.requestLocateCurrentSong() }
-        assertEquals(false, sorting.value)
+        compose.onNodeWithText("Locate current song").assertDoesNotExist()
     }
 
     @Test

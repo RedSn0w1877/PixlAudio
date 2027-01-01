@@ -1,7 +1,6 @@
 package com.theveloper.pixelplay.presentation.screens.library
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,13 +28,14 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageMenu
-import com.theveloper.pixelplay.presentation.components.newlook.PageMenuItem
 import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.PageTopGap
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.SliderTab
 import com.theveloper.pixelplay.presentation.components.newlook.TabSlider
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 
 /** What the head of the library does. One object for good; what it calls may change behind it. */
 @Stable
@@ -122,32 +122,23 @@ internal fun LibraryHeader(
 
 @Composable
 private fun LibraryButtons(colors: PageColors, actions: LibraryActions) {
-    var menu by remember { mutableStateOf(false) }
+    val menu = rememberButtonWindow(WindowKind.CARD)
+    val add = stringResource(R.string.common_add)
+    PageMenu(menu, add, colors) {
+        Item(R.drawable.symbol_playlist_add_24, stringResource(R.string.library_action_new_playlist), { actions.onNewPlaylist() })
+        Item(R.drawable.symbol_upload_file_24, stringResource(R.string.library_action_import_playlist), { actions.onImport() })
+        Item(R.drawable.symbol_swap_horiz_24, stringResource(R.string.library_reorder_tabs_label), { actions.onArrangeTabs() })
+    }
     PageButtonGroup {
-        Box {
-            PageButton(
-                icon = R.drawable.symbol_add_24,
-                name = stringResource(R.string.common_add),
-                onClick = { menu = true },
-                colors = colors,
-                place = ConnectedPlace.FIRST,
-                iconSize = 26.dp,
-            )
-            PageMenu(menu, { menu = false }, colors) {
-                PageMenuItem(R.drawable.symbol_playlist_add_24, stringResource(R.string.library_action_new_playlist), {
-                    menu = false
-                    actions.onNewPlaylist()
-                })
-                PageMenuItem(R.drawable.symbol_upload_file_24, stringResource(R.string.library_action_import_playlist), {
-                    menu = false
-                    actions.onImport()
-                })
-                PageMenuItem(R.drawable.symbol_swap_horiz_24, stringResource(R.string.library_reorder_tabs_label), {
-                    menu = false
-                    actions.onArrangeTabs()
-                })
-            }
-        }
+        PageButton(
+            icon = R.drawable.symbol_add_24,
+            name = add,
+            onClick = menu::open,
+            colors = colors,
+            place = ConnectedPlace.FIRST,
+            iconSize = 26.dp,
+            opens = menu,
+        )
         PageButton(
             icon = R.drawable.symbol_settings_24,
             name = stringResource(R.string.library_cd_open_settings),

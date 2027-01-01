@@ -1,5 +1,7 @@
 package com.theveloper.pixelplay.presentation.components
 
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonSheet
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.Manifest
@@ -69,7 +71,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,10 +84,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -163,10 +162,10 @@ import kotlin.math.roundToInt
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CastBottomSheet(
+internal fun CastBottomSheet(
     playerViewModel: PlayerViewModel,
-    onDismiss: () -> Unit,
-    onExpansionChanged: (Float) -> Unit = {}
+    /** The player's output button becomes this sheet. */
+    window: ButtonWindow
 ) {
     val routes by playerViewModel.castRoutes.collectAsStateWithLifecycle()
     val selectedRoute by playerViewModel.selectedRoute.collectAsStateWithLifecycle()
@@ -357,23 +356,10 @@ fun CastBottomSheet(
         bluetoothName = activeBluetoothName
     )
 
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { true }
-    )
-
-    DisposableEffect(Unit) {
-        onExpansionChanged(1f)
-        onDispose { onExpansionChanged(0f) }
-    }
-
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 12.dp
+    ButtonSheet(
+        window = window,
+        name = stringResource(R.string.cast_title_connect),
+        container = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
         // AQUÍ APLICAMOS EL FIX: Anulamos la fábrica de overscroll para todo lo que esté aquí adentro
@@ -411,7 +397,7 @@ fun CastBottomSheet(
                                 playerViewModel.spotifyConnect.stopPlaying()
                             } else {
                                 playerViewModel.disconnect()
-                                onDismiss()
+                                window.close()
                             }
                         },
                         onVolumeChange = { value ->

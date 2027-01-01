@@ -1,4 +1,10 @@
 package com.theveloper.pixelplay.presentation.components.player
+import com.theveloper.pixelplay.presentation.components.newlook.PageGroundFill
+import com.theveloper.pixelplay.presentation.components.newlook.rememberPageGround
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowFrame
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerWindows
+import com.theveloper.pixelplay.presentation.lyrics.background.ArtworkSpriteBaker
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.annotation.SuppressLint
 import android.content.Context
@@ -7,15 +13,10 @@ import android.net.Uri
 import com.theveloper.pixelplay.data.model.Lyrics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -148,6 +148,10 @@ private const val EDITOR_COVER_DELAY_MS = 450L
 private const val SKIP_COMMAND_GUARD_MS = 96L
 /** While paused, how often the seek bar checks for a seek made outside the app. */
 private const val PAUSED_PROGRESS_CHECK_MS = 250L
+private const val LYRICS_GROUND_AHEAD_MS = 900L
+
+/** So far up the queue lies under the clock. */
+private const val QUEUE_AT_TOP = 0.96f
 
 private enum class SkipDirection { PREVIOUS, NEXT }
 
@@ -186,7 +190,7 @@ private suspend fun validateLyricsImport(
 @SuppressLint("StateFlowValueCalledInComposition")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FullPlayerContent(
+internal fun FullPlayerContent(
     currentSong: Song?,
     currentPlaybackQueue: ImmutableList<Song>,
     currentQueueSourceName: String,
@@ -227,6 +231,8 @@ fun FullPlayerContent(
     onFavoriteToggle: () -> Unit,
     /** Opens the equalizer screen; the player goes down first. */
     onOpenEqualizer: () -> Unit,
+    /** What the buttons of this page become. */
+    windows: PlayerWindows,
     /** The song's colours, without any fade: the page fades by itself, together with the cover. */
     targetSchemeProvider: () -> ColorScheme,
     /** What the lyrics and their editor wear: the calmer scheme they always had. */
@@ -244,11 +250,9 @@ fun FullPlayerContent(
     }
 
     val song = currentSong ?: retainedSong ?: return // Keep the player visible while transitioning
-    var showLyricsSheet by remember { mutableStateOf(false) }
     var showArtistPicker by rememberSaveable { mutableStateOf(false) }
     var showTaizoSheet by remember { mutableStateOf(false) }
     val taizoSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showSpatialSheet by remember { mutableStateOf(false) }
 
     val lyricsSearchUiState by playerViewModel.lyricsSearchUiState.collectAsStateWithLifecycle()
     val syncChipDismissedIds by playerViewModel.lyricsSyncEditor.chipDismissedSongIds
@@ -261,12 +265,11 @@ fun FullPlayerContent(
         }
     }.collectAsStateWithLifecycle(initialValue = false)
 
-    // The lyrics sheet and the sync editor are opaque and full-screen. Once one has finished
-    // coming in, the player underneath stops drawing (HWUI does no occlusion culling, so its
-    // blurred cover and per-frame wavy progress would otherwise be replayed and overdrawn
-    // on every frame) and its progress wave stops animating.
-    val lyricsVisibleState = remember { MutableTransitionState(false) }
-    lyricsVisibleState.targetState = showLyricsSheet && !lyricsSyncEditorOpen
+    // The lyrics and the sync editor are opaque and full-screen. Once one of them covers it all, the
+    // player underneath stops drawing (HWUI does no occlusion culling, so its blurred cover and
+    // per-frame wavy progress would otherwise be replayed and overdrawn on every frame) and its
+    // progress wave stops animating.
+    val lyrics = windows.lyrics
     var editorCovering by remember { mutableStateOf(false) }
     LaunchedEffect(lyricsSyncEditorOpen) {
         if (lyricsSyncEditorOpen) {
@@ -276,9 +279,7 @@ fun FullPlayerContent(
             editorCovering = false
         }
     }
-    val playerCovered by remember {
-        derivedStateOf { editorCovering || (lyricsVisibleState.isIdle && lyricsVisibleState.currentState) }
-    }
+    val playerCovered by remember(lyrics) { derivedStateOf { editorCovering || lyrics.fills } }
 
     // Single subscription — replaces 11 independent collectAsStateWithLifecycle calls.
     // distinctUntilChanged in the ViewModel ensures this only emits when something
@@ -330,7 +331,7 @@ fun FullPlayerContent(
 
                         playerViewModel.importLyricsFromFile(currentSongId, validatedImport)
                         showFetchLyricsDialog = false
-                        showLyricsSheet = true
+                        lyrics.open()
                     } catch (e: Exception) {
                         Timber.e(e, "Error reading imported lyrics file")
                         playerViewModel.sendToast("Error reading file.")
@@ -356,7 +357,7 @@ fun FullPlayerContent(
     // Lógica para el botón de Lyrics en el reproductor expandido
     val onLyricsClick = {
         // Missing lyric text must not hide instrumental rendering or offline playback.
-        showLyricsSheet = true
+        lyrics.open()
     }
 
     // Spatial audio, Sing and Ask Taizo are rows of the song options sheet (3-dot button). That
@@ -367,20 +368,17 @@ fun FullPlayerContent(
     LaunchedEffect(playerGestureHost, playerViewModel) {
         playerGestureHost?.playerMenuRequests?.collect { request ->
             when (request) {
-                PlayerMenuRequest.SPATIAL_AUDIO -> showSpatialSheet = true
+                PlayerMenuRequest.SPATIAL_AUDIO -> windows.sound.open()
                 PlayerMenuRequest.ASK_TAIZO -> showTaizoSheet = true
                 PlayerMenuRequest.SING -> {
                     val sing = playerViewModel.singUi.value
                     val turningOn = !sing.active && sing.enabled
                     playerViewModel.toggleSing()
-                    if (turningOn && latestSheetState == PlayerSheetState.EXPANDED) {
-                        showLyricsSheet = true
-                    }
+                    if (turningOn && latestSheetState == PlayerSheetState.EXPANDED) lyrics.open()
                 }
             }
         }
     }
-    val onMoreClick = { playerGestureHost?.requestSongOptions(song) ?: Unit }
 
     if (showTaizoSheet) {
         com.theveloper.pixelplay.presentation.components.taizo.AskTaizoSheet(
@@ -427,7 +425,7 @@ fun FullPlayerContent(
             is LyricsSearchUiState.Success -> {
                 if (showFetchLyricsDialog) {
                     showFetchLyricsDialog = false
-                    showLyricsSheet = true
+                    lyrics.open()
                     playerViewModel.resetLyricsSearchState()
                 }
             }
@@ -570,14 +568,17 @@ fun FullPlayerContent(
 
     // Spatial audio (cloud-audio-spec §6.5) and the way to the equalizer: the sound button and the
     // song options sheet's row open it; it wears the album-art colours.
-    if (showSpatialSheet) {
+    val sound = windows.sound
+    if (sound.isMade) {
         PlayerSchemeMaterialTheme(scheme = scheme) {
             SpatialAudioSheet(
-                onDismissRequest = { showSpatialSheet = false },
+                onDismissRequest = { sound.close() },
                 onEqualizerClick = {
-                    showSpatialSheet = false
+                    // The player goes down, and the button with it.
+                    sound.close(fades = true)
                     onOpenEqualizer()
-                }
+                },
+                window = sound
             )
         }
     }
@@ -667,7 +668,7 @@ fun FullPlayerContent(
     }
     val pageActions = rememberPlayerPageActions(PlayerPageActions(
         onClose = onCollapse,
-        onMore = onMoreClick,
+        onMore = { windows.menu.open() },
         onArtist = onArtistClick,
         onArtistLongPress = openFirstArtist,
         onLike = onFavoriteToggle,
@@ -697,9 +698,10 @@ fun FullPlayerContent(
             isCastConnecting = isCastConnecting,
             isExpanded = currentSheetState == PlayerSheetState.EXPANDED,
             scheme = scheme,
-            onSound = { showSpatialSheet = true },
+            onSound = { sound.open() },
             onOutput = onShowCastClicked,
-            onQueue = onShowQueueClicked
+            onQueue = onShowQueueClicked,
+            windows = windows
         )
     }
     val gate: PlayerGate = { part, placeholder, content ->
@@ -728,21 +730,25 @@ fun FullPlayerContent(
         )
     }
 
-    // White status bar icons over the cover. Not in landscape, where the cover isn't under them,
-    // and not under the queue, which has its own background there.
-    val coverAtTop by remember(currentSheetState, expansionFractionProvider) {
+    // White status bar icons over the cover, and over the lyrics, which are dark in both themes. Not in
+    // landscape, where the cover isn't under them, and not once the queue has come up to them: it has its
+    // own background there.
+    val darkAtTop by remember(currentSheetState, expansionFractionProvider, windows, isLandscape) {
         derivedStateOf {
-            currentSheetState == PlayerSheetState.EXPANDED && expansionFractionProvider() > 0.9f && !playerCovered
+            val queue = windows.queue
+            currentSheetState == PlayerSheetState.EXPANDED && expansionFractionProvider() > 0.9f && !editorCovering &&
+                !(queue.isSeen && !queue.isPulledAside() && queue.motion.high > QUEUE_AT_TOP) && (!isLandscape || lyrics.fills)
         }
     }
-    val queueOpen by playerViewModel.isQueueSheetVisible.collectAsStateWithLifecycle()
-    PlayerStatusBarIcons(open = coverAtTop && !queueOpen && !isLandscape && !isPrewarm)
+    PlayerStatusBarIcons(open = darkAtTop && !isPrewarm)
 
+    PlayerGroundBehind(shownSong.albumArtUriString, windows, groundLook, songChange)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // Read in the layer only: flipping it never recomposes or re-lays out the player.
-            .graphicsLayer { alpha = if (playerCovered) 0f else 1f }
+            // Read in the layer only: it never recomposes or re-lays out the player. While the lyrics or the
+            // queue open it gets smaller and fainter, and it is not drawn at all once one covers it.
+            .then(remember(windows) { windows.over.behind(hidden = { editorCovering }) })
             .pointerInput(currentSheetState, queueGestureBottomExclusionPx) {
             val queueDragActivationThresholdPx = 4.dp.toPx()
             val quickFlickVelocityThreshold = -520f
@@ -830,7 +836,8 @@ fun FullPlayerContent(
                     cover = { albumCoverSection(Modifier) },
                     tools = tools,
                     appear = expansionFractionProvider,
-                    gate = gate
+                    gate = gate,
+                    windows = windows
                 )
             } else {
                 // The cover and its ground fill the whole player (PlayerGround); the swipe / tap /
@@ -883,21 +890,21 @@ fun FullPlayerContent(
                     },
                     tools = tools,
                     appear = expansionFractionProvider,
-                    gate = gate
+                    gate = gate,
+                    windows = windows
                 )
             }
         }
     }
-    AnimatedVisibility(
-        visibleState = lyricsVisibleState,
-        enter = slideInVertically(
-            initialOffsetY = { it / 5 },
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-        ) + fadeIn(animationSpec = tween(durationMillis = 160)),
-        exit = slideOutVertically(
-            targetOffsetY = { it / 6 },
-            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
-        ) + fadeOut(animationSpec = tween(durationMillis = 120))
+    LyricsGroundAhead(song.albumArtUriString, isWanted = awake)
+    // Made when the finger comes down on the button, so the lines stand in their places before the window
+    // begins to grow. Under the open editor it leaves composition: neither its frame loop nor its moving
+    // artwork goes on in there.
+    LyricsWindow(
+        window = lyrics,
+        isHidden = editorCovering,
+        // The full player stays composed after it collapses: then the back gesture is not for the lyrics.
+        takesBack = currentSheetState == PlayerSheetState.EXPANDED && !lyricsSyncEditorOpen
     ) {
         // A remembered lambda, not `playerViewModel::currentPositionForLyrics`: that reference is a
         // `Function0<Long>` behind a SAM wrapper (boxing every frame's position) and a new wrapper
@@ -923,7 +930,7 @@ fun FullPlayerContent(
                 screenAwake = currentSheetState == PlayerSheetState.EXPANDED,
                 lyricsSearchUiState = lyricsSearchUiState,
                 resetLyricsForCurrentSong = {
-                    showLyricsSheet = false
+                    lyrics.close()
                     playerViewModel.resetLyricsForCurrentSong()
                 },
                 onSearchLyrics = { forcePick -> playerViewModel.fetchLyricsForCurrentSong(forcePick) },
@@ -938,7 +945,8 @@ fun FullPlayerContent(
                 // Google Sans Rounded variable font drops these codepoints at runtime. (#2427)
                 lyricsTextStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = null),
                 colorScheme = LocalMaterialTheme.current,
-                onBackClick = { showLyricsSheet = false },
+                onBackClick = { lyrics.close() },
+                backProgressProvider = { lyrics.motion.back },
                 onSaveLyricsToFile = playerViewModel::saveLyricsToFile,
                 onTranslateViaAi = { playerViewModel.translateLyricsViaAi() },
                 onSeekTo = { playerViewModel.seekTo(it) },
@@ -987,6 +995,37 @@ fun FullPlayerContent(
 
 /** A skip on its way: where it leads in the queue, and whether it was next (1) or previous (-1). */
 private data class PendingSkip(val index: Int, val songId: String, val way: Int)
+
+/**
+ * The background of the lyrics, made once per cover and off the main thread while the player stands open,
+ * as it is made when they open. Without it they begin on a plain grey and fade for most of a second.
+ */
+@Composable
+private fun LyricsGroundAhead(albumArtUri: String?, isWanted: Boolean) {
+    val context = LocalContext.current.applicationContext
+    val configuration = LocalConfiguration.current
+    val shape = ArtworkSpriteBaker.aspectBucket(configuration.screenWidthDp, configuration.screenHeightDp)
+    LaunchedEffect(albumArtUri, isWanted, shape) {
+        if (!isWanted || albumArtUri.isNullOrBlank()) return@LaunchedEffect
+        // Past the skip's own movement, and not for songs that are only skipped over.
+        kotlinx.coroutines.delay(LYRICS_GROUND_AHEAD_MS)
+        if (ArtworkSpriteBaker.peek(albumArtUri, shape) == null) ArtworkSpriteBaker.bake(context, albumArtUri, shape)
+    }
+}
+
+/** In a scope of its own: a finger on the button makes the lyrics, and composes nothing of the player again. */
+@Composable
+private fun LyricsWindow(window: ButtonWindow, isHidden: Boolean, takesBack: Boolean, page: @Composable () -> Unit) {
+    if (!window.isMade || isHidden) return
+    WindowFrame(window, onDismiss = { window.close() }, takesBack = takesBack, page = page)
+}
+
+/** What is seen around the player while it is a little smaller: the same ground, at its full size. */
+@Composable
+private fun PlayerGroundBehind(albumArtUri: String?, windows: PlayerWindows, look: GroundLook, songChange: () -> PlayerGroundMath.Change) {
+    val isSeen by remember(windows) { derivedStateOf { windows.over.part > 0f && !windows.over.covered } }
+    if (isSeen) PageGroundFill(rememberPageGround(albumArtUri, look, songChange), Modifier.fillMaxSize())
+}
 
 /** In a scope of its own: it reads the album colours, which change on every frame of their fade. */
 @Composable

@@ -37,6 +37,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageSide
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.listBottom
 import com.theveloper.pixelplay.presentation.components.newlook.rememberHeadShape
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import kotlin.math.abs
 
 /** Between the head and the first row. A scrolled row fades out in here. */
@@ -62,6 +63,7 @@ internal class LibraryPadding(val rows: PaddingValues, val tiles: PaddingValues,
  * @param slide moves pages and slider together. Null in the compact mode: then [compactTabs] is shown.
  * @param lineOf the line about a tab. Called in a scope of its own.
  * @param chosen how many things are chosen, null while nobody is choosing.
+ * @param sort the window of [LibraryOptionsSheet]: the line about the tab becomes it.
  * @param bars how much of the lower edge the menu bar and the mini player take, the system bar included.
  * @param beside stands left of the buttons at the top (a transfer to the watch).
  * @param news a line that comes and goes over the lists (the library is being read again).
@@ -77,6 +79,7 @@ internal fun LibraryPage(
     chosen: Int?,
     cover: CoverPage,
     actions: LibraryActions,
+    sort: ButtonWindow,
     reduceMotion: Boolean,
     insets: PaddingValues,
     bars: Dp,
@@ -119,7 +122,7 @@ internal fun LibraryPage(
                 if (slider == null || !inLine) Spacer(Modifier.height(if (shape == HeadShape.TALL) 20.dp else 8.dp))
                 if (slider == null) compactTabs() else if (!inLine) slider(Modifier.padding(horizontal = PageSide))
                 Spacer(Modifier.height(if (shape == HeadShape.TALL) 14.dp else 8.dp))
-                LibraryInfo(tabs, pager, tabAt, lineOf, colors, actions)
+                LibraryInfo(tabs, pager, tabAt, lineOf, colors, actions, sort)
                 news()
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {

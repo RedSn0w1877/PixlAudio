@@ -40,6 +40,8 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.ViewSwitch
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.opensWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 import kotlin.math.abs
@@ -73,10 +75,13 @@ internal fun orderName(order: SortOption): String = stringResource(
 )
 
 private val LineHeight = 48.dp
+private val LineShape = RoundedCornerShape(16.dp)
 
 /**
  * How many, in which order, and what can be done with all of them. Between two tabs the lines of both
  * cross over; what they have in common stays where it is.
+ *
+ * @param sort the options of the tab, which the words about it become.
  */
 @Composable
 internal fun LibraryInfo(
@@ -86,6 +91,7 @@ internal fun LibraryInfo(
     lineOf: @Composable (LibraryTabId) -> LibraryLine,
     colors: PageColors,
     actions: LibraryActions,
+    sort: ButtonWindow,
 ) {
     // One page at rest, two while they move. Everything else about the way is read while drawing.
     val near by remember(pager) {
@@ -109,6 +115,7 @@ internal fun LibraryInfo(
                             .graphicsLayer { alpha = crossing(openness(pager, shown.page)) }
                             .then(if (shown.page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics { }),
                         enabled = shown.page == pager.currentPage,
+                        opens = sort,
                     )
                 }
             }
@@ -149,12 +156,12 @@ private fun openness(pager: PagerState, page: Int): Float =
 private fun crossing(openness: Float): Float = (openness * 1.8f - 0.8f).coerceIn(0f, 1f)
 
 @Composable
-private fun LineText(line: LibraryLine, colors: PageColors, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
+private fun LineText(line: LibraryLine, colors: PageColors, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, opens: ButtonWindow) {
     val options = stringResource(R.string.library_cd_sort_options)
     val order = line.order
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(LineShape)
             .then(
                 if (order == null) Modifier else Modifier.clickable(
                     interactionSource = null,
@@ -166,6 +173,8 @@ private fun LineText(line: LibraryLine, colors: PageColors, onClick: () -> Unit,
                 )
             )
             .heightIn(min = LineHeight)
+            // Words without a fill: the menu's colour comes and goes around them.
+            .opensWindow(opens.takeIf { order != null && enabled }, color = { colors.box().copy(alpha = 0f) }, shape = { LineShape })
             .padding(start = 8.dp, top = 2.dp, end = 8.dp),
     ) {
         BasicText(line.count, style = PageText.RowTitle, color = colors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)

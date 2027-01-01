@@ -25,6 +25,7 @@ import com.theveloper.pixelplay.data.blocking.BlockedArtist
 import com.theveloper.pixelplay.data.blocking.BlockedArtistIndex
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.service.player.AutoplayUiState
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.ApprovedQueue
 import com.theveloper.pixelplay.presentation.components.queue.Borderline
@@ -105,7 +106,7 @@ class QueueBottomSheetTest {
         val blocked = BlockedArtistsUi(BlockedArtistIndex(listOf(BlockedArtist(77L, "SZA"))), { done += "allow $it" }, { _, _ -> }, { _, _ -> })
         compose.setContent {
             PixelPlayTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalBrainUi provides brain, LocalBlockedArtistsUi provides blocked) {
+                CompositionLocalProvider(LocalBrainUi provides brain, LocalBlockedArtistsUi provides blocked) { WindowLayerHost {
                     val none = mutableStateOf<String?>(null)
                     QueueBottomSheet(
                         viewModel = viewModel, playlistViewModel = playlists,
@@ -133,9 +134,9 @@ class QueueBottomSheetTest {
                             confirm("Mine", setOf("q3", "q1"))
                         },
                         onQueueDragStart = {}, onQueueDrag = {}, onQueueRelease = { _, _ -> },
-                        predictiveBackProgress = Animatable(0f), queueSheetOffset = Animatable(0f),
+                        queueSheetOffset = Animatable(0f),
                     )
-                }
+                } }
             }
         }
         compose.waitForIdle()

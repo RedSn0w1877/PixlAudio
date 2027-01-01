@@ -1,5 +1,9 @@
 package com.theveloper.pixelplay.presentation.components
 
+import androidx.compose.runtime.SideEffect
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerMenu
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerMenuCard
+import com.theveloper.pixelplay.presentation.components.player.newlook.SongMenuActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
@@ -116,7 +120,7 @@ import dagger.hilt.android.EntryPointAccessors
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 @Suppress("UNUSED_PARAMETER")
-fun SongInfoBottomSheet(
+internal fun SongInfoBottomSheet(
     song: Song,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
@@ -150,6 +154,10 @@ fun SongInfoBottomSheet(
      * (the player's Spatial audio and Sing, new UI stage 3). Null everywhere else.
      */
     playerExtras: (@Composable () -> Unit)? = null,
+    /** The page it opens with: 1 = everything there is to know about the song. */
+    startPage: Int = 0,
+    /** Opened with the player's three dots, which become a card with the same things to do. Null = this sheet. */
+    playerMenu: PlayerMenu? = null,
     songInfoViewModel: SongInfoBottomSheetViewModel = hiltViewModel(),
     songDropViewModel: com.theveloper.pixelplay.presentation.viewmodel.SongDropViewModel = hiltViewModel(),
 ) {
@@ -368,7 +376,7 @@ fun SongInfoBottomSheet(
         songInfoViewModel.loadArtistsForSong(song)
     }
 
-    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(initialPage = startPage, pageCount = { 2 })
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val configuration = LocalConfiguration.current
@@ -380,7 +388,105 @@ fun SongInfoBottomSheet(
             180.dp
         ).coerceAtLeast(280.dp)
 
-    AdaptiveModalBottomSheet(
+    // The file check stats storage, so it runs on IO; the first frame uses the
+    // same answer minus the stat (a listed local file almost always exists).
+    val isEditable by produceState(
+        initialValue = remember(song) { songInfoViewModel.isSongLikelyEditable(song) },
+        song
+    ) {
+        value = withContext(Dispatchers.IO) { songInfoViewModel.isSongEditable(song) }
+    }
+    val onShareClick: () -> Unit = {
+        try {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "audio/*"
+                putExtra(Intent.EXTRA_STREAM, song.contentUriString.toUri())
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(
+                Intent.createChooser(
+                    shareIntent,
+                    shareChooserTitle
+                )
+            )
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                errorShareSongFormat.format(e.localizedMessage ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+    val onSongDropClick: () -> Unit = {
+        // Song Drop: AirDrop style. The picker opens (Song Tap, Send) with this song; the nearby phone is chosen there.
+        songDropViewModel.start(song)
+        onDismiss()
+    }
+    val onDeleteClick: () -> Unit = {
+        (context as? Activity)?.let { activity ->
+            onDeleteFromDevice(activity, song) { result ->
+                if (result) {
+                    removeFromListTrigger()
+                    onDismiss()
+                }
+            }
+        }
+    }
+    val onSendToWatchClick: () -> Unit = {
+        songInfoViewModel.sendSongToWatch(song) { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val instrumentalCard: @Composable () -> Unit = {
+        // Only BS-RoFormer is hidden here (showRoformerTools defaults to
+        // false) — that specific render pipeline is still flaky for Beta 1.
+        // "Process on-device" and "Process in cloud" both stay on as normal.
+        com.theveloper.pixelplay.presentation.components.tais.TaisStudioProgressCard(
+            song = song,
+            onInstrumentalReady = {
+                Toast.makeText(
+                    context,
+                    "Instrumental ready for ${song.title} — play it from the lyrics screen.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
+
+    if (playerMenu != null) {
+        // What the menu has opened lives in here too, and has to outlive the menu itself.
+        val lingers = showEditSheet || showArtistPicker || showTonePickerDialog || toneConfirmationTarget != null || pendingTonePermissionSong != null
+        SideEffect { playerMenu.onLinger(lingers) }
+        PlayerMenuCard(
+            song = song,
+            isFavorite = isFavorite,
+            menu = playerMenu,
+            actions = SongMenuActions(
+                onAddToPlaylist = onAddToPlayList,
+                onAlbum = onNavigateToAlbum,
+                onArtist = { if (song.artists.size > 1) showArtistPicker = true else onNavigateToArtist() },
+                onShare = onShareClick,
+                onSongDrop = onSongDropClick,
+                onPlayNext = onAddNextToQueue,
+                onAddToQueue = onAddToQueue,
+                onPlay = onPlaySong,
+                onLike = onToggleFavorite,
+                onDownload = { songInfoViewModel.downloadSong(it) },
+                onRemoveDownload = { songInfoViewModel.removeDownloadedSong(it) },
+                onTone = { showTonePickerDialog = true },
+                onEdit = if (isEditable) ({ showEditSheet = true }) else null,
+                onDelete = onDeleteClick,
+                watch = when {
+                    currentSongTransfer != null -> stringResource(R.string.song_info_transferring_percent, currentSongTransferPercent)
+                    shouldShowWatchTransferLoading -> stringResource(R.string.song_info_checking_watch)
+                    shouldOfferWatchTransfer -> stringResource(R.string.song_info_send_to_watch)
+                    else -> null
+                },
+                onSendToWatch = if (shouldOfferWatchTransfer && !isSendingToWatch) onSendToWatchClick else null,
+            ),
+            more = instrumentalCard,
+        )
+    } else AdaptiveModalBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = {
             android.util.Log.d("PixelPlayerDebug", "ModalBottomSheet: onDismissRequest called, showEditSheet=$showEditSheet")
@@ -429,14 +535,6 @@ fun SongInfoBottomSheet(
                                     fontWeight = FontWeight.Light,
                                     text = song.title
                                 )
-                            }
-                            // The file check stats storage, so it runs on IO; the first frame uses the
-                            // same answer minus the stat (a listed local file almost always exists).
-                            val isEditable by produceState(
-                                initialValue = remember(song) { songInfoViewModel.isSongLikelyEditable(song) },
-                                song
-                            ) {
-                                value = withContext(Dispatchers.IO) { songInfoViewModel.isSongEditable(song) }
                             }
                             if (isEditable) {
                                 FilledTonalIconButton(
@@ -508,32 +606,8 @@ fun SongInfoBottomSheet(
                                             isFavorite = isFavorite,
                                             onPlaySong = onPlaySong,
                                             onToggleFavorite = onToggleFavorite,
-                                            onShareClick = {
-                                                try {
-                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                        type = "audio/*"
-                                                        putExtra(Intent.EXTRA_STREAM, song.contentUriString.toUri())
-                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                    context.startActivity(
-                                                        Intent.createChooser(
-                                                            shareIntent,
-                                                            shareChooserTitle
-                                                        )
-                                                    )
-                                                } catch (e: Exception) {
-                                                    Toast.makeText(
-                                                        context,
-                                                        errorShareSongFormat.format(e.localizedMessage ?: ""),
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                }
-                                            },
-                                            onSongDropClick = {
-                                                // Song Drop: AirDrop style. The picker opens (Song Tap, Send) with this song; the nearby phone is chosen there.
-                                                songDropViewModel.start(song)
-                                                onDismiss()
-                                            },
+                                            onShareClick = onShareClick,
+                                            onSongDropClick = onSongDropClick,
                                             playButtonShape = playButtonShape,
                                             evenCornerRadiusElems = evenCornerRadiusElems
                                         )
@@ -548,16 +622,7 @@ fun SongInfoBottomSheet(
 
                                         Row3Actions(
                                             onAddToPlaylist = onAddToPlayList,
-                                            onDelete = {
-                                                (context as? Activity)?.let { activity ->
-                                                    onDeleteFromDevice(activity, song) { result ->
-                                                        if (result) {
-                                                            removeFromListTrigger()
-                                                            onDismiss()
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            onDelete = onDeleteClick
                                         )
 
                                         val shouldRenderWatchTransferRow =
@@ -574,11 +639,7 @@ fun SongInfoBottomSheet(
                                                 currentSongTransferStatus = currentSongTransfer?.status,
                                                 currentSongTransferTotalBytes = currentSongTransfer?.totalBytes ?: 0L,
                                                 onRingtoneClick = { showTonePickerDialog = true },
-                                                onSendToWatchClick = {
-                                                    songInfoViewModel.sendSongToWatch(song) { message ->
-                                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
+                                                onSendToWatchClick = onSendToWatchClick
                                             )
                                         } else {
                                             RingtoneActionButton(
@@ -590,19 +651,7 @@ fun SongInfoBottomSheet(
                                             )
                                         }
 
-                                        // Only BS-RoFormer is hidden here (showRoformerTools defaults to
-                                        // false) — that specific render pipeline is still flaky for Beta 1.
-                                        // "Process on-device" and "Process in cloud" both stay on as normal.
-                                        com.theveloper.pixelplay.presentation.components.tais.TaisStudioProgressCard(
-                                            song = song,
-                                            onInstrumentalReady = {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Instrumental ready for ${song.title} — play it from the lyrics screen.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        )
+                                        instrumentalCard()
 
                                         // Se descarta sola en canciones locales (ya suenan sin
                                         // conexión), así que no hace falta condicionarla aquí.

@@ -81,6 +81,8 @@ import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.spatial.SpatialProfile
 import com.theveloper.pixelplay.data.spatial.SpatialStatusLine
 import com.theveloper.pixelplay.presentation.components.AdaptiveModalBottomSheet
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonSheet
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.viewmodel.SpatialAudioViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.SpatialSongChoice
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -94,10 +96,12 @@ import kotlinx.coroutines.flow.map
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpatialAudioSheet(
+internal fun SpatialAudioSheet(
     onDismissRequest: () -> Unit,
     /** Opened by the player's sound button, the sheet also leads to the equalizer. */
     onEqualizerClick: (() -> Unit)? = null,
+    /** The player's sound button, which becomes the sheet. Null = it comes up from below. */
+    window: ButtonWindow? = null,
     viewModel: SpatialAudioViewModel = hiltViewModel(),
 ) {
     // Kept inside, so callers need no opt-in for Material's experimental sheet state.
@@ -109,11 +113,7 @@ fun SpatialAudioSheet(
     val statusLine by holder.statusLine.collectAsStateWithLifecycle()
     val song by holder.currentSong.collectAsStateWithLifecycle()
 
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    val content = @Composable {
         SpatialAudioSheetContent(
             selected = selected,
             statusLine = statusLine,
@@ -123,6 +123,9 @@ fun SpatialAudioSheet(
             onEqualizerClick = onEqualizerClick,
         )
     }
+    val container = MaterialTheme.colorScheme.surfaceContainerLow
+    if (window != null) ButtonSheet(window, stringResource(R.string.player_cd_sound), container, onDismissRequest) { content() }
+    else AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState, containerColor = container) { content() }
 }
 
 /** The sheet's content, stateless: what [SpatialAudioSheet] shows for a [selected] profile and a [statusLine]. */

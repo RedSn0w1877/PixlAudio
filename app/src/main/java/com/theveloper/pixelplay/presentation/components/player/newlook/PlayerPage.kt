@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.components.player.PlayerFullBleed
 import kotlin.math.roundToInt
 
@@ -132,6 +133,7 @@ private val AlwaysOpen: PlayerGate = { _, _, content -> content() }
  * @param coverGestures takes the free part of the cover, between the top buttons and the title.
  * @param tools the group of three at the bottom right.
  * @param appear 0 to 1 while the player opens, for the buttons over the cover.
+ * @param windows what the buttons become.
  */
 @Composable
 internal fun PlayerPagePortrait(
@@ -149,6 +151,7 @@ internal fun PlayerPagePortrait(
     modifier: Modifier = Modifier,
     appear: () -> Float = { 1f },
     gate: PlayerGate = AlwaysOpen,
+    windows: PlayerWindows? = null,
 ) {
     val topInset = insets.calculateTopPadding()
     val bottomPadding = PlayerPageMath.bottomPadding(insets.calculateBottomPadding().value).dp
@@ -163,6 +166,7 @@ internal fun PlayerPagePortrait(
                 scheme = scheme,
                 darkTheme = darkTheme,
                 modifier = Modifier.graphicsLayer { alpha = appear() },
+                menu = windows?.menu,
             )
             SongBlock(
                 song = song,
@@ -172,6 +176,7 @@ internal fun PlayerPagePortrait(
                 sizes = sizes,
                 gate = gate,
                 tools = tools,
+                lyrics = windows?.lyrics,
                 modifier = Modifier.padding(horizontal = PlayerPageMath.SIDE_DP.dp),
             )
         },
@@ -221,6 +226,7 @@ internal fun PlayerPageLandscape(
     modifier: Modifier = Modifier,
     appear: () -> Float = { 1f },
     gate: PlayerGate = AlwaysOpen,
+    windows: PlayerWindows? = null,
 ) {
     val direction = LocalLayoutDirection.current
     Box(modifier.fillMaxSize()) {
@@ -247,6 +253,7 @@ internal fun PlayerPageLandscape(
                         .align(Alignment.TopCenter)
                         .padding(top = PlayerPageMath.TOP_GAP_DP.dp)
                         .graphicsLayer { alpha = appear() },
+                    menu = windows?.menu,
                 )
             }
             Spacer(Modifier.width(PlayerPageMath.SIDE_DP.dp))
@@ -259,6 +266,7 @@ internal fun PlayerPageLandscape(
                     sizes = sizes,
                     gate = gate,
                     tools = tools,
+                    lyrics = windows?.lyrics,
                     modifier = Modifier.widthIn(max = (PlayerPageMath.MAX_BLOCK_DP - 2 * PlayerPageMath.SIDE_DP).dp),
                 )
             }
@@ -276,6 +284,7 @@ private fun SongBlock(
     sizes: PlayerPageSizes,
     gate: PlayerGate,
     tools: @Composable () -> Unit,
+    lyrics: ButtonWindow?,
     modifier: Modifier = Modifier,
 ) {
     val currentScheme by rememberUpdatedState(scheme)
@@ -346,7 +355,7 @@ private fun SongBlock(
             Box {
                 gate(PlayerPart.CONTROLS, { }) {
                     PlayerBottomRow(
-                        lyrics = { LyricsPill(onClick = actions.onLyrics, scheme = scheme) },
+                        lyrics = { LyricsPill(onClick = actions.onLyrics, scheme = scheme, opens = lyrics) },
                         tools = tools,
                     )
                 }

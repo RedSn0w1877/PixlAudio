@@ -25,8 +25,11 @@ import com.theveloper.pixelplay.presentation.components.newlook.PlayButtons
 import com.theveloper.pixelplay.presentation.components.newlook.SideButton
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 import com.theveloper.pixelplay.presentation.components.rememberAppListState
-import com.theveloper.pixelplay.presentation.screens.songs.ActionsSheet
+import com.theveloper.pixelplay.presentation.screens.songs.ActionsCard
 import com.theveloper.pixelplay.presentation.screens.songs.BackEnds
 import com.theveloper.pixelplay.presentation.screens.songs.NoSongsPage
 import com.theveloper.pixelplay.presentation.screens.songs.OfflineState
@@ -83,7 +86,7 @@ internal fun AlbumDetailScreen(
         onMore = sheets::openMenu,
     )
     val discs = remember(songs, album?.artist) { discsOf(songs, album?.artist.orEmpty()) }
-    var menu by remember { mutableStateOf(false) }
+    val menu = rememberButtonWindow(WindowKind.CARD)
     val listState = rememberAppListState()
     BackEnds(bar)
 
@@ -101,7 +104,7 @@ internal fun AlbumDetailScreen(
         frame = frame,
         onBack = back,
         bar = bar,
-        topButtons = { AlbumButtons(songs, viewModel::download, { menu = true }, colors) },
+        topButtons = { AlbumButtons(songs, viewModel::download, menu, colors) },
         buttons = {
             PlayButtons(
                 onPlay = {
@@ -119,10 +122,8 @@ internal fun AlbumDetailScreen(
     }
     AskBlocked(tools, colors)
 
+    if (menu.isMade && album != null) ActionsCard(menu, colors, albumActions(album, songs, playerViewModel, onAddToPlaylist = { sheets.forPlaylist = songs }))
     PageTheme(colors) {
-        if (menu && album != null) {
-            ActionsSheet(album.title, albumActions(album, songs, playerViewModel, onAddToPlaylist = { sheets.forPlaylist = songs }), onDismiss = { menu = false })
-        }
         SongSheetsHost(
             sheets = sheets,
             player = playerViewModel,
@@ -136,7 +137,7 @@ internal fun AlbumDetailScreen(
 
 /** Download and more. The first one shows how far that has come. */
 @Composable
-private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, onMore: () -> Unit, colors: PageColors) {
+private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, menu: ButtonWindow, colors: PageColors) {
     val offline = rememberOfflineState(songs)
     PageButtonGroup {
         PageButton(
@@ -156,7 +157,7 @@ private fun AlbumButtons(songs: List<Song>, onDownload: () -> Unit, onMore: () -
             place = ConnectedPlace.FIRST,
             overCover = true,
         )
-        PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), onMore, colors, place = ConnectedPlace.LAST, iconSize = 26.dp, overCover = true)
+        PageButton(R.drawable.symbol_more_horiz_24, stringResource(R.string.library_selection_more_options), menu::open, colors, place = ConnectedPlace.LAST, iconSize = 26.dp, overCover = true, opens = menu)
     }
 }
 
@@ -198,5 +199,5 @@ private fun albumActions(album: Album, songs: List<Song>, player: PlayerViewMode
     add(SheetAction(R.drawable.player_queue_music_24, stringResource(R.string.row_action_add_to_queue)) { player.addSelectedToQueue(songs) })
     add(SheetAction(R.drawable.symbol_playlist_add_24, stringResource(R.string.song_info_cd_add_to_playlist)) { onAddToPlaylist() })
     val brain = LocalBrainUi.current
-    if (brain != null) add(SheetAction(R.drawable.symbol_radio_24, stringResource(R.string.brain_start_album_station)) { brain.startAlbumStation(album.title, songs) })
+    if (brain != null) add(SheetAction(R.drawable.symbol_sensors_24, stringResource(R.string.brain_start_album_station)) { brain.startAlbumStation(album.title, songs) })
 }

@@ -2,25 +2,28 @@ package com.theveloper.pixelplay.presentation.components.scoped
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import kotlin.coroutines.coroutineContext
-import kotlin.math.abs
 
 /**
- * Controls queue sheet visibility, drag and snapping decisions.
- * Behavior mirrors the previous inline logic in UnifiedPlayerSheet.
+ * Opens and closes the queue, in two ways. By its button, the arrow and the back gesture it is a [window]
+ * that grows out of the button and falls back into it. By a finger that pulls it up or down it is a sheet
+ * that stands [queueSheetOffset] px below its place. One of the two is always at rest.
  */
 internal class QueueSheetController(
     private val scope: CoroutineScope,
     private val queueSheetOffset: Animatable<Float, AnimationVector1D>,
+    private val window: ButtonWindow,
     private val hiddenOffsetProvider: () -> Float,
     private val allowInteractionProvider: () -> Boolean,
     private val minFlingTravelPxProvider: () -> Float,
@@ -33,7 +36,26 @@ internal class QueueSheetController(
     private var dragOffsetCache: Float? = null
     private var pendingDragTarget: Float? = null
     private var dragSnapJob: Job? = null
+    private var slideJob: Job? = null
     private var isCollapsing = false
+
+    init {
+        window.isPulledAside = { queueSheetOffset.value > AT_TOP_PX }
+        window.onGone = {
+            collapsing(false)
+            put(hiddenOffsetProvider())
+        }
+    }
+
+    /** At once, and not with the next frame. */
+    private fun put(offset: Float) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { queueSheetOffset.snapTo(offset) }
+    }
+
+    private fun collapsing(now: Boolean) {
+        isCollapsing = now
+        onIsCollapsingChange(now)
+    }
 
     private fun resetDragPipeline() {
         dragOffsetCache = null
@@ -65,9 +87,8 @@ internal class QueueSheetController(
         val hiddenOffset = hiddenOffsetProvider()
         if (hiddenOffset <= 0f) return
         val targetOffset = if (showQueueSheetProvider()) {
-            // If open was requested before we knew the measured height, offset can still be off-range.
-            // In that case, honor the open request by snapping to fully expanded.
-            if (queueSheetOffset.value > hiddenOffset) 0f
+            // It is open and nobody pulls it: that is its place, also on a screen that was turned.
+            if (slideJob?.isActive != true && dragOffsetCache == null) 0f
             else queueSheetOffset.value.coerceIn(0f, hiddenOffset)
         } else {
             hiddenOffset
@@ -87,60 +108,75 @@ internal class QueueSheetController(
     suspend fun forceCollapseIfInteractionDisabled() {
         if (allowInteractionProvider()) return
         onShowQueueSheetChange(false)
+        window.vanish()
         val hiddenOffset = hiddenOffsetProvider()
         if (hiddenOffset > 0f) {
             queueSheetOffset.snapTo(hiddenOffset)
         }
     }
 
-    suspend fun animateTo(targetExpanded: Boolean) {
+    /** The queue grows out of its button. */
+    fun open() {
+        if (!allowInteractionProvider()) return
         resetDragPipeline()
-        val hiddenOffset = hiddenOffsetProvider()
-        if (hiddenOffset == 0f) {
-            onShowQueueSheetChange(targetExpanded)
+        onShowQueueSheetChange(true)
+        if (window.isOpen && queueSheetOffset.value > AT_TOP_PX) {
+            slide(up = true)
             return
         }
-        val target = if (targetExpanded) 0f else hiddenOffset
-        val shouldPrewarmFirstFrame = targetExpanded && !showQueueSheetProvider()
-        if (!targetExpanded) {
-            isCollapsing = true
-            onIsCollapsingChange(true)
-        }
-        onShowQueueSheetChange(targetExpanded)
-        if (shouldPrewarmFirstFrame) {
-            queueSheetOffset.snapTo(hiddenOffset)
-            if (coroutineContext[MonotonicFrameClock] != null) {
-                withFrameNanos { }
-            } else {
-                yield()
-            }
-        }
-        try {
-            queueSheetOffset.animateTo(
-                targetValue = target,
-                animationSpec = animationSpec
-            )
-        } finally {
-            onShowQueueSheetChange(targetExpanded)
-            if (!targetExpanded) {
-                isCollapsing = false
-                onIsCollapsingChange(false)
-            }
-        }
+        slideJob?.cancel()
+        collapsing(false)
+        put(0f)
+        window.open()
     }
 
-    fun animate(targetExpanded: Boolean) {
-        if (!allowInteractionProvider() && targetExpanded) return
-        scope.launch { animateTo(targetExpanded && allowInteractionProvider()) }
+    /** It falls back into its button. One that a finger has pulled down goes on that way. */
+    fun close() {
+        resetDragPipeline()
+        if (!window.isOpen) return
+        onShowQueueSheetChange(false)
+        if (queueSheetOffset.value > AT_TOP_PX) {
+            slide(up = false)
+            return
+        }
+        slideJob?.cancel()
+        collapsing(true)
+        window.close()
+    }
+
+    /** [close], and back when nothing is left of it. */
+    suspend fun closeAndWait() {
+        close()
+        snapshotFlow { window.isSeen }.first { !it }
+    }
+
+    fun animate(targetExpanded: Boolean) = if (targetExpanded) open() else close()
+
+    private fun slide(up: Boolean) {
+        slideJob?.cancel()
+        collapsing(!up)
+        slideJob = scope.launch {
+            queueSheetOffset.animateTo(if (up) 0f else hiddenOffsetProvider(), animationSpec)
+            if (!up) window.vanish()
+        }
     }
 
     fun beginDrag() {
         val hiddenOffset = hiddenOffsetProvider()
         if (hiddenOffset == 0f || !allowInteractionProvider()) return
         resetDragPipeline()
-        dragOffsetCache = queueSheetOffset.value
+        slideJob?.cancel()
+        collapsing(false)
+        if (window.isOpen) {
+            dragOffsetCache = queueSheetOffset.value
+            scope.launch { queueSheetOffset.stop() }
+        } else {
+            // From below the screen. One that is still falling into its button is taken from there.
+            dragOffsetCache = hiddenOffset
+            put(hiddenOffset)
+            window.stand()
+        }
         onShowQueueSheetChange(true)
-        scope.launch { queueSheetOffset.stop() }
     }
 
     fun dragBy(dragAmount: Float) {
@@ -187,6 +223,18 @@ internal class QueueSheetController(
             else -> settledOffset < hiddenOffset * 0.5f
         }
 
-        animate(shouldExpand)
+        if (!window.isOpen) {
+            // A flick that was too short to pull anything: it still means up.
+            if (!shouldExpand) return
+            window.stand()
+        }
+        put(settledOffset)
+        onShowQueueSheetChange(shouldExpand)
+        slide(up = shouldExpand)
+    }
+
+    private companion object {
+        /** Closer to its place than this it is not pulled. */
+        const val AT_TOP_PX = 0.5f
     }
 }

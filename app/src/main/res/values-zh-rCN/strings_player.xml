@@ -208,6 +208,8 @@
     <string name="player_cd_loading">正在加载</string>
     <string name="player_repeat_this_song">这首歌</string>
     <string name="player_repeat_all_songs">所有歌曲</string>
+    <string name="player_menu_go_to_album">前往专辑</string>
+    <string name="player_menu_go_to_artist">前往艺术家</string>
     <string name="player_menu_taizo_line">聊聊你的音乐</string>
     <string name="player_cd_more_options">更多选项</string>
     <string name="player_cd_ask_taizo">问问 Taizo</string>

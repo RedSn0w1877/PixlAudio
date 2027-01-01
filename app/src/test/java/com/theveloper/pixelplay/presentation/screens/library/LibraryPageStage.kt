@@ -45,6 +45,10 @@ import com.theveloper.pixelplay.presentation.components.newlook.SystemBars
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.screens.LocalConnectSpotify
@@ -105,8 +109,8 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
     lateinit var pager: PagerState
     lateinit var slide: PagerSlide
 
-    /** The tab whose options are open. */
-    var sheet by mutableStateOf<LibraryTabId?>(null)
+    /** The options of the tab. */
+    lateinit var sort: ButtonWindow
     var tabsSheet by mutableStateOf(false)
 
     /** What was asked for, in words. */
@@ -134,7 +138,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
         },
         onOptions = {
             done += "options"
-            sheet = tab()
+            sort.open()
         },
         onChooseAll = { done += "all" },
         onMoreForChosen = { done += "more" },
@@ -157,7 +161,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
                 LocalConnectSpotify provides if (connects) ({ done += "connect" }) else null,
                 LocalPageSeen provides remember { object : State<Boolean> { override val value get() = seen } },
             ) {
-                Box(Modifier.fillMaxSize().testTag("library")) { Inside(covers) }
+                WindowLayerHost(Modifier.testTag("library")) { Box(Modifier.fillMaxSize()) { Inside(covers) } }
             }
         }
     }
@@ -169,6 +173,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
         val colors = cover.colors
         pager = if (compact) rememberPagerState(firstCirclePage(tabs.size, startTab)) { Int.MAX_VALUE } else rememberPagerState(startTab) { tabs.size }
         slide = rememberPagerSlide(pager, tabs) { reduceMotion }
+        sort = rememberButtonWindow(WindowKind.CARD)
         val lists = remember { LibraryLists() }
         val playback = remember { object : State<PlaybackRowState> { override val value get() = playing } }
         val tools = rememberSongListTools(
@@ -187,6 +192,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
             chosen = chosen.takeIf { it > 0 },
             cover = cover,
             actions = actions,
+            sort = sort,
             reduceMotion = reduceMotion,
             insets = insets,
             bars = bars,
@@ -257,7 +263,8 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
             SystemBars(colors.target.onSurface)
         }
         if (tabsSheet) LibraryTabsSheet(tabs, at(pager.currentPage), {}, {}, {}, colors)
-        sheet?.let { tab ->
+        if (sort.isMade) {
+            val tab = tab()
             LibraryOptionsSheet(
                 tab = tab,
                 options = LibraryOptions(
@@ -270,7 +277,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
                     onOrder = {},
                     onGoToPlaying = {},
                 ),
-                onDismiss = { sheet = null },
+                window = sort,
                 colors = colors,
             )
         }

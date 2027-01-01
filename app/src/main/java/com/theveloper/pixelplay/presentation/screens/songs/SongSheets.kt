@@ -2,14 +2,6 @@ package com.theveloper.pixelplay.presentation.screens.songs
 
 import android.app.Activity
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -17,25 +9,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.presentation.components.AdaptiveModalBottomSheet
 import com.theveloper.pixelplay.presentation.components.EditMultipleSongsSheet
 import com.theveloper.pixelplay.presentation.components.MultiSelectionBottomSheet
 import com.theveloper.pixelplay.presentation.components.PlaylistBottomSheet
 import com.theveloper.pixelplay.presentation.components.SongInfoBottomSheet
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageHint
 import com.theveloper.pixelplay.presentation.components.newlook.PageHints
-import com.theveloper.pixelplay.presentation.components.newlook.SheetRow
-import com.theveloper.pixelplay.presentation.components.newlook.SheetTitle
+import com.theveloper.pixelplay.presentation.components.newlook.PageMenu
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.navigation.navigateSafelyReplacing
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
@@ -206,25 +196,14 @@ private fun ChosenSongs(sheets: SongSheets, player: PlayerViewModel) {
     )
 }
 
-/** One line of an [ActionsSheet]. */
+/** One line of an [ActionsCard]. */
 @Immutable
 internal class SheetAction(@DrawableRes val icon: Int, val words: String, val second: String? = null, val onClick: () -> Unit)
 
-/** What is behind the three dots of a page: a list of things to do. A tap does one and closes the sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What the three dots of a page become: a list of things to do. A tap does one and closes the menu. */
 @Composable
-internal fun ActionsSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) {
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 16.dp)) {
-            SheetTitle(title, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
-            for (action in actions) SheetRow(action.icon, action.words, {
-                onDismiss()
-                action.onClick()
-            }, action.second)
-        }
+internal fun ActionsCard(window: ButtonWindow, colors: PageColors, actions: List<SheetAction>) {
+    PageMenu(window, stringResource(R.string.library_selection_more_options), colors) {
+        for (action in actions) Item(action.icon, action.words, action.onClick, action.second)
     }
 }

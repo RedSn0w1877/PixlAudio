@@ -13,12 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -35,10 +34,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,6 +44,12 @@ import com.theveloper.pixelplay.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowFrame
+import com.theveloper.pixelplay.presentation.components.player.PlayerMenuListenRows
+import com.theveloper.pixelplay.presentation.components.player.listenEntries
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerMenu
+import com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.QueueSpot
@@ -54,7 +58,6 @@ import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetFieldS
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.map
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** SheetOverlayState's queue scrim alpha at full open. */
 private const val QUEUE_SCRIM_MAX_ALPHA = 0.45f
@@ -74,12 +77,12 @@ internal fun UnifiedPlayerQueueLayer(
     coverGround: Boolean,
     queueScrimAlphaState: State<Float>,
     showQueueSheet: Boolean,
-    isQueueCollapsing: Boolean,
     queueHiddenOffsetPx: Float,
     queueSheetOffset: Animatable<Float, AnimationVector1D>,
+    queueWindow: ButtonWindow,
+    queueTakesBack: Boolean,
     queueSheetHeightPx: Float,
     onQueueSheetHeightPxChange: (Float) -> Unit,
-    configurationResetKey: Any,
     currentPlaybackQueue: ImmutableList<Song>,
     currentQueueSourceName: String,
     currentMediaItemIndex: Int,
@@ -109,14 +112,9 @@ internal fun UnifiedPlayerQueueLayer(
     onRequestSaveAsPlaylist: (List<Song>, String, (String, Set<String>) -> Unit) -> Unit,
     onQueueDragStart: () -> Unit,
     onQueueDrag: (Float) -> Unit,
-    onQueueRelease: (Float, Float) -> Unit,
-    queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>
+    onQueueRelease: (Float, Float) -> Unit
 ) {
     if (!shouldRenderLayer) return
-
-    LaunchedEffect(configurationResetKey) {
-        onQueueSheetHeightPxChange(0f)
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // The scrim alpha follows every frame of a queue drag: it is read in the layer only,
@@ -138,23 +136,21 @@ internal fun UnifiedPlayerQueueLayer(
             showQueueSheet || keepQueueSheetWarm || queueSheetHeightPx == 0f
         }
 
-        if (shouldRenderQueueSheet) {
+        // The window grows out of the queue button; a finger moves all of it down and up.
+        if (shouldRenderQueueSheet) WindowFrame(
+            window = queueWindow,
+            onDismiss = onDismissQueue,
+            shiftedBy = { queueSheetOffset.value },
+            takesBack = queueTakesBack,
+            modifier = Modifier.onSizeChanged { size ->
+                val measuredHeight = size.height.toFloat()
+                if (queueSheetHeightPx != measuredHeight) {
+                    onQueueSheetHeightPxChange(measuredHeight)
+                }
+            },
+        ) {
             QueueBottomSheet(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset {
-                        val offsetVal = queueSheetOffset.value.roundToInt()
-                        IntOffset(0, if (offsetVal < 0) 0 else offsetVal)
-                    }
-                    .graphicsLayer {
-                        alpha = if (showQueueSheet || isQueueCollapsing) 1f else 0f
-                    }
-                    .onGloballyPositioned { coordinates ->
-                        val measuredHeight = coordinates.size.height.toFloat()
-                        if (queueSheetHeightPx != measuredHeight) {
-                            onQueueSheetHeightPxChange(measuredHeight)
-                        }
-                    },
+                modifier = Modifier.fillMaxSize(),
                 queue = currentPlaybackQueue,
                 currentQueueSourceName = currentQueueSourceName,
                 currentSong = currentSong,
@@ -188,7 +184,6 @@ internal fun UnifiedPlayerQueueLayer(
                 onQueueDragStart = onQueueDragStart,
                 onQueueDrag = onQueueDrag,
                 onQueueRelease = onQueueRelease,
-                predictiveBackProgress = queuePredictiveBackProgress,
                 queueSheetOffset = queueSheetOffset
             )
         }
@@ -208,6 +203,12 @@ internal fun UnifiedPlayerSongInfoLayer(
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
     fieldStates: PlayerSheetFieldStates,
+    startPage: Int = 0,
+    /** The player's three dots: they become the menu. Null = a sheet comes up. */
+    menuWindow: ButtonWindow? = null,
+    /** Something the menu has opened is still there. */
+    onLinger: (Boolean) -> Unit = {},
+    onShowSongInfo: (Song) -> Unit = {},
     onOpenSongTap: () -> Unit = {},
     onOpenListenParty: () -> Unit = {}
 ) {
@@ -231,53 +232,71 @@ internal fun UnifiedPlayerSongInfoLayer(
         }
         // Endless Listening plays in this player: while it is the queue's station, "Ask the host" is one more row of the group.
         val endlessActive = rememberEndlessActive(playerViewModel)
-        val playerExtras: (@Composable () -> Unit)? = if (isPlayingSong && gestureHost != null) {
+        val listen = if (!isPlayingSong || gestureHost == null) null else listenEntries(
+            singUiFlow = playerViewModel.singUi,
+            onSpatialClick = {
+                onDismissSongInfo()
+                gestureHost.requestPlayerMenuAction(PlayerMenuRequest.SPATIAL_AUDIO)
+            },
+            onSingClick = {
+                onDismissSongInfo()
+                gestureHost.requestPlayerMenuAction(PlayerMenuRequest.SING)
+            },
+            onAskTaizoClick = {
+                onDismissSongInfo()
+                gestureHost.requestPlayerMenuAction(PlayerMenuRequest.ASK_TAIZO)
+            },
+            onSongTapClick = {
+                onDismissSongInfo()
+                onOpenSongTap()
+            },
+            onListenPartyClick = {
+                onDismissSongInfo()
+                onOpenListenParty()
+            },
+            onAskHostClick = if (endlessActive) {
+                {
+                    onDismissSongInfo()
+                    playerViewModel.brainSession.endless.openHostSheet()
+                }
+            } else null
+        )
+        val onShuffle = { playerViewModel.toggleShuffle() }
+        val onRepeat = { playerViewModel.cycleRepeatMode() }
+        val playerExtras: (@Composable () -> Unit)? = if (listen == null) null else {
             {
                 // Not on the player's page any more, so they are first here and at the top of the queue.
                 PlayerMenuModes(
                     isShuffleOn = fieldStates.isShuffleEnabled.value,
                     shuffleLocked = fieldStates.isShuffleTransitionInProgress.value,
                     repeatMode = fieldStates.repeatMode.value,
-                    onShuffle = { playerViewModel.toggleShuffle() },
-                    onRepeat = { playerViewModel.cycleRepeatMode() }
+                    onShuffle = onShuffle,
+                    onRepeat = onRepeat
                 )
-                com.theveloper.pixelplay.presentation.components.player.PlayerMenuListenRows(
-                    singUiFlow = playerViewModel.singUi,
-                    onSpatialClick = {
-                        onDismissSongInfo()
-                        gestureHost.requestPlayerMenuAction(
-                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.SPATIAL_AUDIO
-                        )
-                    },
-                    onSingClick = {
-                        onDismissSongInfo()
-                        gestureHost.requestPlayerMenuAction(
-                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.SING
-                        )
-                    },
-                    onAskTaizoClick = {
-                        onDismissSongInfo()
-                        gestureHost.requestPlayerMenuAction(
-                            com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest.ASK_TAIZO
-                        )
-                    },
-                    onSongTapClick = {
-                        onDismissSongInfo()
-                        onOpenSongTap()
-                    },
-                    onListenPartyClick = {
-                        onDismissSongInfo()
-                        onOpenListenParty()
-                    },
-                    onAskHostClick = if (endlessActive) {
-                        {
-                            onDismissSongInfo()
-                            playerViewModel.brainSession.endless.openHostSheet()
-                        }
-                    } else null
-                )
+                PlayerMenuListenRows(listen)
             }
-        } else null
+        }
+        var showTimer by remember(staticSong.id) { mutableStateOf(false) }
+        var sheetLingers by remember(staticSong.id) { mutableStateOf(false) }
+        // Read out here and not in the effect, or this would not be composed again when one of them changes.
+        val lingers = sheetLingers || showTimer || showPlaylistBottomSheet
+        if (menuWindow != null) SideEffect { onLinger(lingers) }
+        val playerMenu = if (menuWindow == null) null else {
+            val timer = playerViewModel.activeTimerValueDisplay.collectAsStateWithLifecycle()
+            PlayerMenu(
+                window = menuWindow,
+                shuffle = fieldStates.isShuffleEnabled.value,
+                shuffleLocked = fieldStates.isShuffleTransitionInProgress.value,
+                repeatMode = fieldStates.repeatMode.value,
+                onShuffle = onShuffle,
+                onRepeat = onRepeat,
+                timer = { timer.value },
+                onTimer = { showTimer = true },
+                listen = listen.orEmpty(),
+                onInfo = { onShowSongInfo(liveSong) },
+                onLinger = { sheetLingers = it }
+            )
+        }
 
         PlayerSchemeMaterialTheme(scheme = colorScheme) {
             SongInfoBottomSheet(
@@ -335,8 +354,12 @@ internal fun UnifiedPlayerSongInfoLayer(
                     playerViewModel.removeSongFromQueue(liveSong.id)
                     onDismissSongInfo()
                 },
-                playerExtras = playerExtras
+                playerExtras = playerExtras,
+                startPage = startPage,
+                playerMenu = playerMenu
             )
+
+            if (showTimer) SleepTimerSheet(playerViewModel, onDismiss = { showTimer = false })
 
             if (showPlaylistBottomSheet) {
                 PlaylistBottomSheet(
@@ -351,6 +374,46 @@ internal fun UnifiedPlayerSongInfoLayer(
     }
 }
 
+/** The queue's sleep timer, opened with the player's menu. */
+@Composable
+private fun SleepTimerSheet(playerViewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val value by playerViewModel.activeTimerValueDisplay.collectAsStateWithLifecycle()
+    val minutes by playerViewModel.activeTimerDurationMinutes.collectAsStateWithLifecycle()
+    val count by playerViewModel.playCount.collectAsStateWithLifecycle()
+    val endsWithSong by playerViewModel.isEndOfTrackTimerActive.collectAsStateWithLifecycle()
+    TimerOptionsBottomSheet(
+        onPlayCounter = playerViewModel::playCounted,
+        activeTimerValueDisplay = value,
+        activeTimerDurationMinutes = minutes,
+        playCount = count,
+        isEndOfTrackTimerActive = endsWithSong,
+        onDismiss = onDismiss,
+        onSetPredefinedTimer = { playerViewModel.setSleepTimer(it) },
+        onSetEndOfTrackTimer = { playerViewModel.setEndOfTrackTimer(it) },
+        onOpenCustomTimePicker = {},
+        onCancelCountedPlay = playerViewModel::cancelCountedPlay,
+        onCancelTimer = { playerViewModel.cancelSleepTimer() }
+    )
+}
+
+/** The menu of the song that is playing, as the card the player's three dots become. */
+@Composable
+private fun PlayerMenuLayer(
+    window: ButtonWindow,
+    fieldStates: PlayerSheetFieldStates,
+    menu: @Composable (song: Song, onLinger: (Boolean) -> Unit) -> Unit
+) {
+    var lingers by remember { mutableStateOf(false) }
+    val song = remember { arrayOfNulls<Song>(1) }
+    if (!window.isMade && !lingers) {
+        song[0] = null
+        return
+    }
+    // The one it was opened for: the next song does not change a menu that is open.
+    val shown = song[0] ?: fieldStates.currentSong.value.also { song[0] = it } ?: return
+    menu(shown) { lingers = it }
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 internal fun UnifiedPlayerQueueAndSongInfoHost(
@@ -362,12 +425,12 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     coverGround: Boolean,
     queueScrimAlphaState: State<Float>,
     showQueueSheet: Boolean,
-    isQueueCollapsing: Boolean,
     queueHiddenOffsetPx: Float,
     queueSheetOffset: Animatable<Float, AnimationVector1D>,
+    queueWindow: ButtonWindow,
+    queueTakesBack: Boolean,
     queueSheetHeightPx: Float,
     onQueueSheetHeightPxChange: (Float) -> Unit,
-    configurationResetKey: Any,
     currentQueueSourceName: String,
     fieldStates: PlayerSheetFieldStates,
     playerViewModel: PlayerViewModel,
@@ -381,7 +444,9 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
     onNavigateToAlbum: (Song) -> Unit,
     onNavigateToArtist: (Song) -> Unit,
     onNavigateToGenre: (Song) -> Unit,
-    queuePredictiveBackProgress: Animatable<Float, AnimationVector1D>,
+    menuWindow: ButtonWindow,
+    infoStartPage: Int,
+    onShowSongInfo: (Song) -> Unit,
     onOpenSongTap: () -> Unit = {},
     onOpenListenParty: () -> Unit = {}
 ) {
@@ -491,12 +556,12 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 coverGround = coverGround,
                 queueScrimAlphaState = queueScrimAlphaState,
                 showQueueSheet = showQueueSheet,
-                isQueueCollapsing = isQueueCollapsing,
                 queueHiddenOffsetPx = queueHiddenOffsetPx,
                 queueSheetOffset = queueSheetOffset,
+                queueWindow = queueWindow,
+                queueTakesBack = queueTakesBack,
                 queueSheetHeightPx = queueSheetHeightPx,
                 onQueueSheetHeightPxChange = onQueueSheetHeightPxChange,
-                configurationResetKey = configurationResetKey,
                 currentPlaybackQueue = currentPlaybackQueue,
                 currentQueueSourceName = currentQueueSourceName,
                 currentMediaItemIndex = fieldStates.currentMediaItemIndex.value,
@@ -526,8 +591,7 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onRequestSaveAsPlaylist = onRequestSavePlaylist,
                 onQueueDragStart = onQueueStartDrag,
                 onQueueDrag = onQueueDrag,
-                onQueueRelease = onQueueRelease,
-                queuePredictiveBackProgress = queuePredictiveBackProgress
+                onQueueRelease = onQueueRelease
             )
 
             UnifiedPlayerSongInfoLayer(
@@ -541,9 +605,31 @@ internal fun UnifiedPlayerQueueAndSongInfoHost(
                 onNavigateToArtist = onNavigateToArtist,
                 onNavigateToGenre = onNavigateToGenre,
                 fieldStates = fieldStates,
+                startPage = infoStartPage,
                 onOpenSongTap = onOpenSongTap,
                 onOpenListenParty = onOpenListenParty
             )
+
+            PlayerMenuLayer(menuWindow, fieldStates) { song, onLinger ->
+                UnifiedPlayerSongInfoLayer(
+                    selectedSongForInfo = song,
+                    // The three dots wear these colours too.
+                    colorScheme = queueScheme,
+                    playerViewModel = playerViewModel,
+                    currentPlaybackQueueProvider = playbackQueueProvider,
+                    currentQueueSourceNameProvider = queueSourceNameProvider,
+                    onDismissSongInfo = { menuWindow.close() },
+                    onNavigateToAlbum = onNavigateToAlbum,
+                    onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToGenre = onNavigateToGenre,
+                    fieldStates = fieldStates,
+                    menuWindow = menuWindow,
+                    onLinger = onLinger,
+                    onShowSongInfo = onShowSongInfo,
+                    onOpenSongTap = onOpenSongTap,
+                    onOpenListenParty = onOpenListenParty
+                )
+            }
         }
     }
 }
@@ -569,25 +655,17 @@ internal fun UnifiedPlayerSaveQueueLayer(
 @OptIn(UnstableApi::class)
 @Composable
 internal fun UnifiedPlayerCastLayer(
-    showCastSheet: Boolean,
+    window: ButtonWindow,
     internalIsKeyboardVisible: Boolean,
     albumSchemeState: State<ColorScheme>,
-    playerViewModel: PlayerViewModel,
-    onDismiss: () -> Unit,
-    onExpansionChanged: (Float) -> Unit
+    playerViewModel: PlayerViewModel
 ) {
-    if (!showCastSheet || internalIsKeyboardVisible) return
+    if (!window.isMade || internalIsKeyboardVisible) return
 
     val castScheme = remember(albumSchemeState) { { albumSchemeState.value } }
     ProvidePlayerScheme(scheme = castScheme) {
         PlayerSchemeMaterialTheme(scheme = castScheme) {
-            CastBottomSheet(
-                playerViewModel = playerViewModel,
-                onDismiss = onDismiss,
-                onExpansionChanged = onExpansionChanged
-            )
+            CastBottomSheet(playerViewModel = playerViewModel, window = window)
         }
     }
 }
-
-

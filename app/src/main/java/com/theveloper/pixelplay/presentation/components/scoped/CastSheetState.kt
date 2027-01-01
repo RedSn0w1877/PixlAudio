@@ -5,46 +5,27 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 
 internal data class CastSheetState(
     val showCastSheet: Boolean,
     /** Animates for 220 ms on open/close: read `.value` in layout/draw or a derivedStateOf only. */
     val castSheetOpenFractionState: State<Float>,
-    val openCastSheet: () -> Unit,
-    val dismissCastSheet: () -> Unit,
-    val onCastExpansionChanged: (Float) -> Unit
+    val openCastSheet: () -> Unit
 )
 
+/** @param window the output button's: the sheet is open while that is. */
 @Composable
-internal fun rememberCastSheetState(): CastSheetState {
-    var showCastSheet by remember { mutableStateOf(false) }
+internal fun rememberCastSheetState(window: ButtonWindow): CastSheetState {
     val castSheetOpenFractionState = animateFloatAsState(
-        targetValue = if (showCastSheet) 1f else 0f,
+        targetValue = if (window.isOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "castSheetOpenFraction"
     )
-
-    val openCastSheet = remember {
-        { showCastSheet = true }
-    }
-    val dismissCastSheet = remember {
-        {
-            showCastSheet = false
-        }
-    }
-    val onCastExpansionChanged = remember {
-        { _: Float -> Unit }
-    }
-
     return CastSheetState(
-        showCastSheet = showCastSheet,
+        showCastSheet = window.isOpen,
         castSheetOpenFractionState = castSheetOpenFractionState,
-        openCastSheet = openCastSheet,
-        dismissCastSheet = dismissCastSheet,
-        onCastExpansionChanged = onCastExpansionChanged
+        openCastSheet = remember(window) { { window.open() } }
     )
 }

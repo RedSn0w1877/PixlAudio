@@ -29,6 +29,7 @@ internal fun PlayerTools(
     onSound: () -> Unit,
     onOutput: () -> Unit,
     onQueue: () -> Unit,
+    windows: PlayerWindows? = null,
 ) {
     val isCastRemoteActive by playerViewModel.isRemotePlaybackActive.collectAsStateWithLifecycle()
     val castRouteName by playerViewModel.selectedRouteName.collectAsStateWithLifecycle()
@@ -48,5 +49,6 @@ internal fun PlayerTools(
         outputName = output.spokenDescription(output.label()),
         outputIcon = { output.iconPainter() },
         outputBusy = output.isConnecting,
+        windows = windows,
     )
 }

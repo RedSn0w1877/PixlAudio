@@ -31,6 +31,7 @@ import com.theveloper.pixelplay.presentation.components.AutoplayDivider
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPageColors
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPageGround
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.components.player.newlook.GroundLook
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerGroundMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPageScheme
@@ -124,7 +125,7 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
             val colors = rememberPageColors(scheme, dark)
             val look = remember(colors) { GroundLook(!highContrastText, dark, surface = { colors.scheme().surface }) }
             val ground = rememberPageGround((song ?: Borderline).albumArtUriString, look, change)
-            Box(Modifier.fillMaxSize().testTag("queue")) {
+            WindowLayerHost(Modifier.testTag("queue")) { Box(Modifier.fillMaxSize()) {
                 QueuePage(
                     order = order,
                     showPlayed = showPlayed,
@@ -158,7 +159,7 @@ internal class QueuePageStage(songs: List<Song>, playing: Int = 0) {
                 )
                 Text("9:41", color = colors.scheme().onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.offset(32.dp, 17.dp))
                 Box(Modifier.align(Alignment.BottomCenter).offset(y = (-8).dp).size(138.dp, 5.dp).background(colors.scheme().onSurface, RoundedCornerShape(3.dp)))
-            }
+            } }
         }
     }
 }

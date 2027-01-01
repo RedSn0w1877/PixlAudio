@@ -69,6 +69,15 @@ internal class IconMotion(private val scope: CoroutineScope, private val reduceM
         if (reduceMotion()) return
         unanswered++
         tappedAt = SystemClock.uptimeMillis()
+        begin()
+    }
+
+    /** Once more without a tap: the page the button became has just fallen back into it. */
+    fun again() {
+        if (!reduceMotion()) begin()
+    }
+
+    private fun begin() {
         if (longest <= 0f) return
         move(longest)
         taps.add(now)

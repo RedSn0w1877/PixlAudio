@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay
 
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 import com.theveloper.pixelplay.presentation.navigation.navigateToTopLevelSafely
 
@@ -991,7 +992,7 @@ class MainActivity : ComponentActivity() {
             LocalHighContrastText provides highContrastText,
             LocalBarPages provides barPages
         ) {
-          run {
+          WindowLayerHost {
             RouteAwareSidebarDrawer(
                 drawerState = drawerState,
                 currentRouteProvider = currentRouteProvider,

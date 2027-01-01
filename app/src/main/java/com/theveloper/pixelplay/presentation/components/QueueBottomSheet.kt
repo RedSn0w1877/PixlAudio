@@ -94,7 +94,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -196,7 +195,6 @@ internal fun QueueBottomSheet(
     onQueueDragStart: () -> Unit,
     onQueueDrag: (Float) -> Unit,
     onQueueRelease: (Float, Float) -> Unit,
-    predictiveBackProgress: Animatable<Float, AnimationVector1D>,
     queueSheetOffset: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
 ) {
@@ -351,7 +349,7 @@ internal fun QueueBottomSheet(
         onAskHost = if (endlessActive) ({ viewModel.brainSession.endless.openHostSheet() }) else null,
         autoplayLine = { withSuggestions -> QueueAutoplayLine(viewModel, withSuggestions, colors) },
         onTop = { UndoBar(viewModel, colors, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 20.dp)) },
-        modifier = modifier.queueSheetShape(predictiveBackProgress, queueSheetOffset, remember { QuantizedCornerShapeCache() }),
+        modifier = modifier.queueSheetShape(queueSheetOffset, remember { QuantizedCornerShapeCache() }),
     )
 
     if (showTimerOptions || showClearQueueDialog || showChosenSheet) PageTheme(colors) {
@@ -453,25 +451,18 @@ private fun ClearQueueDialog(onClear: () -> Unit, onDismiss: () -> Unit) {
 }
 
 /**
- * Open, the queue fills the screen. On its way it is a sheet with round corners; the back gesture makes
- * it smaller, and a spring that runs too far stretches it instead of showing a gap. Drawing only.
+ * Open, the queue fills the screen. Under a finger it is a sheet with round corners, and a spring that runs
+ * too far stretches it instead of showing a gap. Drawing only. (Opened by its button it is a window.)
  */
 private fun Modifier.queueSheetShape(
-    back: Animatable<Float, AnimationVector1D>,
     offset: Animatable<Float, AnimationVector1D>,
     shapes: QuantizedCornerShapeCache,
 ): Modifier = graphicsLayer {
     val down = offset.value
-    val going = back.value
-    val corner = lerp(minOf(down.toDp(), 28.dp).coerceAtLeast(0.dp), 48.dp, going.coerceIn(0f, 1f))
     clip = true
-    shape = shapes.get(top = corner, bottom = 0.dp)
+    shape = shapes.get(top = minOf(down.toDp(), 28.dp).coerceAtLeast(0.dp), bottom = 0.dp)
     transformOrigin = TransformOrigin(0.5f, 1f)
-    if (going > 0f) {
-        scaleX = 1f - going * 0.1f
-        scaleY = scaleX
-        translationY = going * 80.dp.toPx()
-    } else if (down < 0f && size.height > 0f) {
+    if (down < 0f && size.height > 0f) {
         scaleY = (size.height - down) / size.height
     }
 }

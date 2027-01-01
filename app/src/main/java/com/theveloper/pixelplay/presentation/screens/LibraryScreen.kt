@@ -81,6 +81,8 @@ import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
 import com.theveloper.pixelplay.presentation.components.rememberPlaybackRowState
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.navigation.Screen
@@ -247,7 +249,7 @@ fun LibraryScreen(
         { page -> if (isCompactNavigation) page.mod(tabCount) else page.coerceIn(0, tabCount - 1) }
     }
     val currentTabIndex by remember(pagerState, tabAt) { derivedStateOf { tabAt(pagerState.currentPage) } }
-    val isSortSheetVisible by playerViewModel.isSortingSheetVisible.collectAsStateWithLifecycle()
+    val sort = rememberButtonWindow(WindowKind.CARD)
     val isSendingToWatch by songInfoBottomSheetViewModel.isSendingToWatch.collectAsStateWithLifecycle()
     val activeWatchTransfer by songInfoBottomSheetViewModel.activeWatchTransfer.collectAsStateWithLifecycle()
     var showWatchTransferDialog by remember { mutableStateOf(false) }
@@ -428,7 +430,7 @@ fun LibraryScreen(
         derivedStateOf {
             currentTabId == LibraryTabId.FOLDERS &&
                     canNavigateBackInFolders &&
-                    !isSortSheetVisible
+                    !sort.isOpen
         }
     }
 
@@ -682,7 +684,7 @@ fun LibraryScreen(
                     else -> libraryViewModel.setPlaylistsAsList(list)
                 }
             },
-            onOptions = { playerViewModel.showSortingSheet() },
+            onOptions = { sort.open() },
             onChooseAll = ::chooseAll,
             onMoreForChosen = {
                 when (currentTabId) {
@@ -750,6 +752,7 @@ fun LibraryScreen(
         },
         cover = cover,
         actions = actions,
+        sort = sort,
         reduceMotion = reduceMotion,
         insets = insets,
         bars = bars,
@@ -913,7 +916,7 @@ fun LibraryScreen(
         }
     }
 
-    if (isSortSheetVisible) {
+    if (sort.isMade) {
         val availableSortOptions by playerViewModel.availableSortOptions.collectAsStateWithLifecycle()
         val orders = remember(availableSortOptions, currentTabId) {
             (listOf(currentTabId.defaultSort).filter { default -> availableSortOptions.none { it.storageKey == default.storageKey } } + availableSortOptions)
@@ -950,7 +953,7 @@ fun LibraryScreen(
                 onGoToPlaying = goToPlaying,
                 onRandom = { if (currentTabId == LibraryTabId.ALBUMS) playerViewModel.shuffleRandomAlbum() else playerViewModel.shuffleRandomArtist() },
             ),
-            onDismiss = { playerViewModel.hideSortingSheet() },
+            window = sort,
             colors = colors,
         )
     }

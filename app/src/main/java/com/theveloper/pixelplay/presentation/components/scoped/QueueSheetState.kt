@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.MotionScheme
@@ -37,7 +38,8 @@ internal fun rememberQueueSheetState(
     density: Density,
     currentBottomPadding: Dp,
     showPlayerContentArea: Boolean,
-    isPlayerFullyExpanded: Boolean
+    isPlayerFullyExpanded: Boolean,
+    window: ButtonWindow
 ): QueueSheetState {
     val motionScheme = MotionScheme.expressive()
     val queueAnimationSpec = remember { motionScheme.defaultSpatialSpec<Float>() }
@@ -79,11 +81,13 @@ internal fun rememberQueueSheetState(
     val queueSheetController = remember(
         scope,
         queueSheetOffset,
-        queueAnimationSpec
+        queueAnimationSpec,
+        window
     ) {
         QueueSheetController(
             scope = scope,
             queueSheetOffset = queueSheetOffset,
+            window = window,
             hiddenOffsetProvider = { queueHiddenOffsetPxState.value },
             allowInteractionProvider = { allowQueueSheetInteractionState.value },
             minFlingTravelPxProvider = { queueMinFlingTravelPxState.value },

@@ -24,6 +24,7 @@ import com.theveloper.pixelplay.presentation.components.ToggleSegmentButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
 import com.theveloper.pixelplay.presentation.components.newlook.SheetRow
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 
 /** How the albums are shown. */
 internal enum class AlbumView { GRID, LIST, COVER_FLOW }
@@ -50,19 +51,20 @@ internal class LibraryOptions(
     val onRandom: () -> Unit = {},
 )
 
-/** The sheet behind the line under the slider: order, view, filters, and a few things to do. */
+/** The menu the line under the slider becomes: order, view, filters, and a few things to do. */
 @Composable
-internal fun LibraryOptionsSheet(tab: LibraryTabId, options: LibraryOptions, onDismiss: () -> Unit, colors: PageColors) {
+internal fun LibraryOptionsSheet(tab: LibraryTabId, options: LibraryOptions, window: ButtonWindow, colors: PageColors) {
     fun andClose(action: () -> Unit): () -> Unit = {
         action()
-        onDismiss()
+        window.close()
     }
     PageTheme(colors) {
         LibrarySortBottomSheet(
             title = stringResource(R.string.library_sort_by_title),
             options = options.orders,
             selectedOption = options.order,
-            onDismiss = onDismiss,
+            window = window,
+            onDismiss = window::close,
             onOptionSelected = { andClose { options.onOrder(it) }() },
             onDirectionToggle = options.onOrder,
             showViewToggle = tab == LibraryTabId.FOLDERS,

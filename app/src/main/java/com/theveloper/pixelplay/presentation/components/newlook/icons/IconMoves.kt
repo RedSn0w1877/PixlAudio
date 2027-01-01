@@ -53,7 +53,7 @@ internal object IconMoves {
         SkipMove(R.drawable.player_skip_next_24, forward = true),
         SkipMove(R.drawable.player_skip_previous_24, forward = false),
         LyricsMove, QueueMove, TuneMove, SpeakerMove, DownloadMove, PlaylistAddMove, PlusMove,
-        HomeMove, LibraryMove, SearchMove, GearMove,
+        HomeMove, LibraryMove, SearchMove, GearMove, DotsMove, DownMove,
     )
     private val byIcon = all.flatMap { move -> move.icons.map { it to move } }.toMap()
 
@@ -627,4 +627,35 @@ private object GearMove : IconMove(R.drawable.symbol_settings_24) {
 
     /** By two of its six teeth, so that it ends as it began. */
     override fun IconPen.draw() = moved(degrees = 120f * everyTap { spring(it, 0.62f, 95f) }) { whole() }
+}
+
+// ---- What opens and closes a page. These two move in the film `buttons-become-pages.mp4`.
+
+/** The three dots hop one after the other. */
+private object DotsMove : IconMove(R.drawable.player_more_vert_24, R.drawable.symbol_more_horiz_24) {
+    override val seconds = 0.95f
+
+    override fun IconPen.draw() {
+        val dots = glyph(icon).parts
+        path.rewind()
+        // From the upper one down, and from the first one on.
+        for (i in dots.indices) {
+            val late = 0.05f * if (icon == R.drawable.player_more_vert_24) dots.lastIndex - i else i
+            dots[i].addTo(path, dy = -DP * everyTap { wobble(it - late, 3f, 6f, 15f) })
+        }
+        fill(path)
+    }
+}
+
+/** The arrow's tip dips and springs back. */
+private object DownMove : IconMove(R.drawable.player_arrow_down_24) {
+    override val seconds = 0.75f
+
+    override fun IconPen.draw() {
+        val dip = DP * everyTap { wobble(it, 3f, 7f, 16f) }
+        path.rewind()
+        // The tip goes down by more than the two ends come up.
+        for (part in glyph(icon).parts) part.bendInto(path, { x, _ -> x }, { x, y -> y + dip * (0.6f - 0.15f * abs(x / DP - 12f)) })
+        fill(path)
+    }
 }

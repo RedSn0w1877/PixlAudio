@@ -214,6 +214,8 @@
     <string name="player_cd_loading">Загрузка</string>
     <string name="player_repeat_this_song">Эта песня</string>
     <string name="player_repeat_all_songs">Все песни</string>
+    <string name="player_menu_go_to_album">Перейти к альбому</string>
+    <string name="player_menu_go_to_artist">Перейти к исполнителю</string>
     <string name="player_menu_taizo_line">Поговорите о своей музыке</string>
     <string name="player_cd_more_options">Другие параметры</string>
     <string name="player_cd_ask_taizo">Спросить Taizo</string>

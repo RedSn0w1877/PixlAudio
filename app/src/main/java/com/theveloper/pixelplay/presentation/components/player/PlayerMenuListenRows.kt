@@ -2,6 +2,7 @@
 
 package com.theveloper.pixelplay.presentation.components.player
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.R
@@ -64,35 +67,48 @@ private val ListenRowBottomShape = RoundedCornerShape(
     bottomStart = ListenRowOuter, bottomEnd = ListenRowOuter
 )
 
+/** One of the things the player's menu leads to, as [PlayerMenuListenRows] and the player's own menu show it. */
+@Immutable
+internal class ListenEntry(
+    /** Behind the icon in the sheet. */
+    val badge: RoundedPolygon,
+    val icon: Painter,
+    /** The same in the player's own menu. */
+    @DrawableRes val symbol: Int,
+    val title: String,
+    val supporting: String,
+    /** What it is set to. */
+    val state: String? = null,
+    val isOn: Boolean = false,
+    /** [supporting] says what it is doing right now, and not what it is. */
+    val isBusy: Boolean = false,
+    /** It leads to a screen of its own, and the player goes down first. */
+    val leaves: Boolean = false,
+    val onClick: () -> Unit,
+)
+
 /**
- * The "Listen" group at the top of the song options sheet when it is opened for the song that is
- * playing (new UI, stage 3): Spatial audio and Sing moved here from the player's toolbar. Two
- * featured rows on the tonal container, joined like a Material 3 Expressive segmented list (24 dp
- * outer corners, 6 dp between them), each with an expressive shape behind its icon.
- *
- * Spatial audio shows the stored profile (or Off) the way the old button did, collected here so a
- * profile change recomposes only this row. Sing says what Sing is doing, with the lyrics toolbar's
- * own words.
+ * Spatial audio, Sing, Song Tap, Listen Party and Ask Taizo: what the player offers for the song that is
+ * playing. Spatial audio shows the stored profile (or Off), Sing says what it is doing, with the lyrics
+ * toolbar's own words.
  *
  * While Endless Listening is the queue's station, [onAskHostClick] is set and "Ask the host" closes the
  * group: the station plays in this normal player (it has no screen of its own), so the host's chat
  * (chips and mic) opens from here. "Less like this" is the song sheet's own "Not for me" row.
  */
 @Composable
-internal fun PlayerMenuListenRows(
+internal fun listenEntries(
     singUiFlow: StateFlow<SingUi>,
     onSpatialClick: () -> Unit,
     onSingClick: () -> Unit,
     onSongTapClick: () -> Unit,
     onListenPartyClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onAskHostClick: (() -> Unit)? = null,
-    /** Ask Taizo had its own button beside the title until the new player (30 December 2026). */
-    onAskTaizoClick: () -> Unit = {},
+    onAskHostClick: (() -> Unit)?,
+    onAskTaizoClick: () -> Unit,
     spatialViewModel: SpatialAudioViewModel = hiltViewModel(),
     songTapSettings: SongTapSettingsViewModel = hiltViewModel(),
     listenParty: ListenPartyViewModel = hiltViewModel(),
-) {
+): List<ListenEntry> {
     val partyOn by remember(listenParty) { listenParty.ui.map { it.mode != PartyMode.IDLE }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = listenParty.ui.value.mode != PartyMode.IDLE)
     val songTapOn by songTapSettings.allowed.collectAsStateWithLifecycle()
@@ -111,76 +127,98 @@ internal fun PlayerMenuListenRows(
         sing.rendering && sing.progress != null ->
             stringResource(R.string.lyrics_sing_removing, ((sing.progress ?: 0f) * 100f).roundToInt())
         sing.rendering -> stringResource(R.string.lyrics_sing_removing_queued)
-        else -> stringResource(R.string.player_menu_sing_line)
+        else -> null
     }
 
+    return listOfNotNull(
+        ListenEntry(
+            badge = MaterialShapes.Cookie9Sided,
+            icon = painterResource(R.drawable.rounded_spatial_audio_24),
+            symbol = R.drawable.symbol_spatial_audio_24,
+            title = stringResource(R.string.spatial_ui_audio),
+            supporting = stringResource(R.string.player_menu_spatial_line),
+            state = stringResource(spatialUi?.labelRes ?: R.string.spatial_ui_off),
+            isOn = spatialUi?.isOn == true && spatialUi?.heldBack != true,
+            onClick = onSpatialClick
+        ),
+        ListenEntry(
+            badge = MaterialShapes.Sunny,
+            icon = rememberVectorPainter(if (sing.active) Icons.Rounded.MicOff else Icons.Rounded.Mic),
+            symbol = if (sing.active) R.drawable.symbol_mic_off_24 else R.drawable.symbol_mic_24,
+            title = stringResource(R.string.lyrics_sing),
+            supporting = singLine ?: stringResource(R.string.player_menu_sing_line),
+            isBusy = singLine != null,
+            onClick = onSingClick
+        ),
+        ListenEntry(
+            badge = MaterialShapes.Cookie6Sided,
+            icon = rememberVectorPainter(Icons.Rounded.PhonelinkRing),
+            symbol = R.drawable.symbol_mobile_tap_24,
+            title = stringResource(R.string.songtap_title),
+            supporting = stringResource(R.string.songtap_menu_supporting),
+            state = stringResource(if (songTapOn) R.string.songtap_menu_on else R.string.songtap_menu_off),
+            isOn = songTapOn,
+            leaves = true,
+            onClick = onSongTapClick
+        ),
+        ListenEntry(
+            badge = MaterialShapes.Clover4Leaf,
+            icon = rememberVectorPainter(Icons.Rounded.SpeakerGroup),
+            symbol = R.drawable.symbol_speaker_group_24,
+            title = stringResource(R.string.listenparty_title),
+            supporting = stringResource(R.string.listenparty_menu_supporting),
+            state = stringResource(if (partyOn) R.string.listenparty_menu_on else R.string.listenparty_menu_off),
+            isOn = partyOn,
+            leaves = true,
+            onClick = onListenPartyClick
+        ),
+        ListenEntry(
+            badge = MaterialShapes.Cookie7Sided,
+            icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
+            symbol = R.drawable.symbol_auto_awesome_24,
+            title = stringResource(R.string.player_cd_ask_taizo),
+            supporting = stringResource(R.string.player_menu_taizo_line),
+            onClick = onAskTaizoClick
+        ),
+        if (onAskHostClick == null) null else ListenEntry(
+            badge = MaterialShapes.Flower,
+            icon = rememberVectorPainter(Icons.Rounded.RecordVoiceOver),
+            symbol = R.drawable.symbol_record_voice_over_24,
+            title = stringResource(R.string.endless_ask_host),
+            supporting = stringResource(R.string.host_player_menu_line),
+            onClick = onAskHostClick
+        ),
+    )
+}
+
+/**
+ * The "Listen" group at the top of the song options sheet when it is opened for the song that is
+ * playing. Featured rows on the tonal container, joined like a Material 3 Expressive segmented list
+ * (24 dp outer corners, 6 dp between them), each with an expressive shape behind its icon.
+ */
+@Composable
+internal fun PlayerMenuListenRows(entries: List<ListenEntry>, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        ListenRow(
-            shape = RoundedCornerShape(
-                topStart = ListenRowOuter, topEnd = ListenRowOuter,
-                bottomStart = ListenRowInner, bottomEnd = ListenRowInner
-            ),
-            badgeShape = MaterialShapes.Cookie9Sided.toShape(),
-            icon = painterResource(R.drawable.rounded_spatial_audio_24),
-            title = stringResource(R.string.spatial_ui_audio),
-            supporting = stringResource(R.string.player_menu_spatial_line),
-            trailingLabel = stringResource(spatialUi?.labelRes ?: R.string.spatial_ui_off),
-            trailingEmphasized = spatialUi?.isOn == true && spatialUi?.heldBack != true,
-            onClick = onSpatialClick
-        )
-        ListenRow(
-            shape = RoundedCornerShape(ListenRowInner),
-            badgeShape = MaterialShapes.Sunny.toShape(),
-            icon = rememberVectorPainter(if (sing.active) Icons.Rounded.MicOff else Icons.Rounded.Mic),
-            title = stringResource(R.string.lyrics_sing),
-            supporting = singLine,
-            trailingLabel = null,
-            trailingEmphasized = false,
-            onClick = onSingClick
-        )
-        ListenRow(
-            shape = RoundedCornerShape(ListenRowInner),
-            badgeShape = MaterialShapes.Cookie6Sided.toShape(),
-            icon = rememberVectorPainter(Icons.Rounded.PhonelinkRing),
-            title = stringResource(R.string.songtap_title),
-            supporting = stringResource(R.string.songtap_menu_supporting),
-            trailingLabel = stringResource(if (songTapOn) R.string.songtap_menu_on else R.string.songtap_menu_off),
-            trailingEmphasized = songTapOn,
-            onClick = onSongTapClick
-        )
-        ListenRow(
-            shape = RoundedCornerShape(ListenRowInner),
-            badgeShape = MaterialShapes.Clover4Leaf.toShape(),
-            icon = rememberVectorPainter(Icons.Rounded.SpeakerGroup),
-            title = stringResource(R.string.listenparty_title),
-            supporting = stringResource(R.string.listenparty_menu_supporting),
-            trailingLabel = stringResource(if (partyOn) R.string.listenparty_menu_on else R.string.listenparty_menu_off),
-            trailingEmphasized = partyOn,
-            onClick = onListenPartyClick
-        )
-        ListenRow(
-            shape = if (onAskHostClick != null) RoundedCornerShape(ListenRowInner) else ListenRowBottomShape,
-            badgeShape = MaterialShapes.Cookie7Sided.toShape(),
-            icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
-            title = stringResource(R.string.player_cd_ask_taizo),
-            supporting = stringResource(R.string.player_menu_taizo_line),
-            trailingLabel = null,
-            trailingEmphasized = false,
-            onClick = onAskTaizoClick
-        )
-        if (onAskHostClick != null) {
+        entries.forEachIndexed { index, entry ->
             ListenRow(
-                shape = ListenRowBottomShape,
-                badgeShape = MaterialShapes.Flower.toShape(),
-                icon = rememberVectorPainter(Icons.Rounded.RecordVoiceOver),
-                title = stringResource(R.string.endless_ask_host),
-                supporting = stringResource(R.string.host_player_menu_line),
-                trailingLabel = null,
-                trailingEmphasized = false,
-                onClick = onAskHostClick
+                shape = when (index) {
+                    0 -> RoundedCornerShape(
+                        topStart = ListenRowOuter, topEnd = ListenRowOuter,
+                        bottomStart = ListenRowInner, bottomEnd = ListenRowInner
+                    )
+                    entries.lastIndex -> ListenRowBottomShape
+                    else -> RoundedCornerShape(ListenRowInner)
+                },
+                badgeShape = entry.badge.toShape(),
+                icon = entry.icon,
+                title = entry.title,
+                supporting = entry.supporting,
+                trailingLabel = entry.state,
+                trailingEmphasized = entry.isOn,
+                onClick = entry.onClick
             )
         }
     }

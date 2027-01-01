@@ -210,6 +210,8 @@
     <string name="player_cd_loading">Laster inn</string>
     <string name="player_repeat_this_song">Denne sangen</string>
     <string name="player_repeat_all_songs">Alle sanger</string>
+    <string name="player_menu_go_to_album">Gå til albumet</string>
+    <string name="player_menu_go_to_artist">Gå til artisten</string>
     <string name="player_menu_taizo_line">Snakk om musikken din</string>
     <string name="player_cd_more_options">Flere valg</string>
     <string name="player_cd_ask_taizo">Spør Taizo</string>

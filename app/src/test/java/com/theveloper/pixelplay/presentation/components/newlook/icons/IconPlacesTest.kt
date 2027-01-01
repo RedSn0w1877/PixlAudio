@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import com.theveloper.pixelplay.presentation.components.ToggleSegmentButton
-import com.theveloper.pixelplay.presentation.components.newlook.PageMenuItem
 import com.theveloper.pixelplay.presentation.components.newlook.RowButton
 import com.theveloper.pixelplay.presentation.components.newlook.SheetRow
+import com.theveloper.pixelplay.presentation.components.newlook.window.CardRow
 import com.theveloper.pixelplay.presentation.screens.SettingsItem
 import com.theveloper.pixelplay.presentation.screens.SwitchSettingItem
 import com.theveloper.pixelplay.presentation.screens.ThemeSelectorItem
@@ -68,7 +68,7 @@ class IconPlacesTest {
         ThemeSelectorItem("Library", "Tabs", mapOf("a" to "Tabs"), "a", {}, leadingIcon = { Icon(movingIcon(R.drawable.symbol_library_music_24), null) }, lockedNote = null)
     }
 
-    @Test fun `a menu`() = moves { PageMenuItem(R.drawable.symbol_playlist_add_24, "New playlist") { } }
+    @Test fun `a menu`() = moves { CardRow(R.drawable.symbol_playlist_add_24, "New playlist", {}) }
     @Test fun `a sheet`() = moves { SheetRow(R.drawable.player_queue_music_24, "Add to queue", {}) }
     @Test fun `a button in a list`() = moves { RowButton(R.drawable.symbol_add_24, "Keep", { Color.White }) { } }
     @Test fun `a switch in the menu of the lyrics`() = moves {
