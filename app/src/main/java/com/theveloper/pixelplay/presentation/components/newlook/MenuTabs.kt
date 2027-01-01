@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.player.newlook.everyFrame
+import com.theveloper.pixelplay.ui.theme.rememberReduceMotion
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -81,17 +82,19 @@ internal class MenuPlaces(track: Float, private val inset: Float, overlap: Float
  * front end ahead, as in the slider of the library. Everything is drawn in one place that reads the
  * pill's place while drawing, so its way composes nothing, and no frame is asked for while it rests.
  *
+ * @param shown how much of the pill is there, 0 to 1, read while drawing. None of it while a page is open
+ *   that has no tab; [isShown] says where that is going.
  * @param names false in the compact bar: only the icons are shown. TalkBack says the names all the same.
- * @param jumps true while nobody sees the tabs: the pill is simply there.
  */
 @Composable
 internal fun MenuTabs(
     tabs: List<SliderTab>,
     selected: Int,
+    shown: () -> Float,
+    isShown: Boolean,
     colors: PageColors,
     names: Boolean,
     enabled: Boolean,
-    jumps: () -> Boolean,
     onTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,11 +102,14 @@ internal fun MenuTabs(
     // The two ends, for drawing. Written by the frame loop only.
     val pillStart = remember { mutableFloatStateOf(pill.start) }
     val pillEnd = remember { mutableFloatStateOf(pill.end) }
-    val currentJumps by rememberUpdatedState(jumps)
+    val reduceMotion by rememberUpdatedState(rememberReduceMotion())
+    val currentShown by rememberUpdatedState(shown)
     LaunchedEffect(pill, selected) {
         val goal = selected.toFloat()
+        // Nobody saw where it was: it comes up where it is wanted.
+        val jumps = reduceMotion || currentShown() < 0.5f
         everyFrame { seconds ->
-            val moves = if (currentJumps()) { pill.jump(goal); false } else pill.step(goal, seconds, held = false)
+            val moves = if (jumps) { pill.jump(goal); false } else pill.step(goal, seconds, held = false)
             pillStart.floatValue = pill.start
             pillEnd.floatValue = pill.end
             moves
@@ -131,18 +137,20 @@ internal fun MenuTabs(
                 val on = TintCache()
                 onDrawBehind {
                     drawTabs(places, words, icons, colors.onBox(), off, mirrored)
+                    val there = shown().coerceIn(0f, 1f)
+                    if (there <= 0f) return@onDrawBehind
                     val start = places.start(pillStart.floatValue)
                     val end = max(places.end(pillEnd.floatValue), start + 2f * round.x)
                     val left = if (mirrored) size.width - end else start
                     val body = Rect(left, inset, left + end - start, size.height - inset)
-                    drawRoundRect(colors.accent(), body.topLeft, body.size, round)
+                    drawRoundRect(colors.accent(), body.topLeft, body.size, round, alpha = there)
                     shape.rewind()
                     shape.addRoundRect(RoundRect(body, round))
-                    clipPath(shape) { drawTabs(places, words, iconsOn, colors.onAccent(), on, mirrored) }
+                    clipPath(shape) { drawTabs(places, words, iconsOn, colors.onAccent().let { it.copy(alpha = it.alpha * there) }, on, mirrored) }
                 }
             }
         )
-        MenuTouches(tabs, selected, colors, enabled, onTap = { i ->
+        MenuTouches(tabs, if (isShown) selected else -1, colors, enabled, onTap = { i ->
             motions[i].play()
             onTap(i)
         })

@@ -82,6 +82,7 @@ private val FaceUp = BiasAlignment(0f, -0.6f)
  * @param textSide how much further in than the cover the lines begin, and [textTop] how far below it.
  * @param titleInk another colour for the title: the song that plays.
  * @param under a third line.
+ * @param over lies on the picture, in its corners: a small button.
  */
 @Composable
 internal fun CoverTile(
@@ -101,11 +102,15 @@ internal fun CoverTile(
     textTop: Dp = 8.dp,
     titleInk: ColorProducer = colors.title,
     under: (@Composable () -> Unit)? = null,
+    over: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val touch = remember { MutableInteractionSource() }
     Column(modifier.fillMaxWidth().tileTouch(touch, onClick, onLongClick, onLongClickLabel, chosen)) {
-        TilePicture(coverUri, missing, shape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f)) {
-            if (chosen != null) TileNumber(chosen, chosenNumber, shape, colors)
+        Box {
+            TilePicture(coverUri, missing, shape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f)) {
+                if (chosen != null) TileNumber(chosen, chosenNumber, shape, colors)
+            }
+            over?.invoke(this)
         }
         Column(Modifier.padding(start = textSide, end = textSide, top = textTop)) {
             BasicText(title, style = PageText.CoverTitle, color = titleInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -115,7 +120,7 @@ internal fun CoverTile(
     }
 }
 
-/** An artist in a grid: a round picture and the name under it. */
+/** An artist in a grid: a round picture and the name under it. [over] lies on the corner of the square around it. */
 @Composable
 internal fun RoundTile(
     name: String,
@@ -123,10 +128,14 @@ internal fun RoundTile(
     colors: PageColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    over: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val touch = remember { MutableInteractionSource() }
     Column(modifier.fillMaxWidth().tileTouch(touch, onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        TilePicture(pictureUri, R.drawable.symbol_artist_24, CircleShape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f), FaceUp)
+        Box {
+            TilePicture(pictureUri, R.drawable.symbol_artist_24, CircleShape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f), FaceUp)
+            over?.invoke(this)
+        }
         BasicText(
             text = name,
             style = PageText.ArtistName.copy(textAlign = TextAlign.Center),

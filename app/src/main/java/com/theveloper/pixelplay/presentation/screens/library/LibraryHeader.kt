@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.LibraryTabId
+import com.theveloper.pixelplay.presentation.components.newlook.ChosenButtons
 import com.theveloper.pixelplay.presentation.components.newlook.ConnectedPlace
 import com.theveloper.pixelplay.presentation.components.newlook.PageButton
 import com.theveloper.pixelplay.presentation.components.newlook.PageButtonGroup
@@ -115,7 +116,7 @@ internal fun LibraryHeader(
             beside?.invoke()
             LibraryButtons(colors, actions)
         } else {
-            ChosenButtons(chosen, colors, actions)
+            ChosenButtons(chosen, colors, onAll = { actions.onChooseAll() }, onMore = { actions.onMoreForChosen() }, onStop = { actions.onStopChoosing() })
         }
     }
 }
@@ -143,34 +144,6 @@ private fun LibraryButtons(colors: PageColors, actions: LibraryActions) {
             icon = R.drawable.symbol_settings_24,
             name = stringResource(R.string.library_cd_open_settings),
             onClick = { actions.onSettings() },
-            colors = colors,
-            place = ConnectedPlace.LAST,
-        )
-    }
-}
-
-@Composable
-private fun ChosenButtons(chosen: Int, colors: PageColors, actions: LibraryActions) {
-    PageButtonGroup {
-        PageButton(
-            icon = R.drawable.symbol_select_all_24,
-            name = stringResource(R.string.common_select_all),
-            onClick = { actions.onChooseAll() },
-            colors = colors,
-            place = ConnectedPlace.FIRST,
-        )
-        PageButton(
-            icon = R.drawable.symbol_more_horiz_24,
-            name = stringResource(R.string.library_selection_more_options),
-            onClick = { actions.onMoreForChosen() },
-            colors = colors,
-            place = ConnectedPlace.MIDDLE,
-            enabled = chosen > 0,
-        )
-        PageButton(
-            icon = R.drawable.symbol_close_24,
-            name = stringResource(R.string.common_cancel),
-            onClick = { actions.onStopChoosing() },
             colors = colors,
             place = ConnectedPlace.LAST,
         )

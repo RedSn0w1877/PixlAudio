@@ -12,24 +12,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -46,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +56,6 @@ import com.theveloper.pixelplay.data.model.StorageFilter
 import com.theveloper.pixelplay.data.model.toLibraryTabIdOrNull
 import com.theveloper.pixelplay.data.preferences.LibraryNavigationMode
 import com.theveloper.pixelplay.data.worker.SyncProgress
-import com.theveloper.pixelplay.presentation.components.AdaptiveAlertDialog
 import com.theveloper.pixelplay.presentation.components.AlbumMultiSelectionOptionSheet
 import com.theveloper.pixelplay.presentation.components.CreateAiPlaylistDialog
 import com.theveloper.pixelplay.presentation.components.MiniPlayerBottomSpacer
@@ -101,6 +91,7 @@ import com.theveloper.pixelplay.presentation.screens.library.LibraryLists
 import com.theveloper.pixelplay.presentation.screens.library.LibraryOptions
 import com.theveloper.pixelplay.presentation.screens.library.LibraryOptionsSheet
 import com.theveloper.pixelplay.presentation.screens.library.LibraryPage
+import com.theveloper.pixelplay.presentation.screens.library.MergePlaylistsDialog
 import com.theveloper.pixelplay.presentation.screens.library.LibraryPlaylists
 import com.theveloper.pixelplay.presentation.screens.library.LibrarySongs
 import com.theveloper.pixelplay.presentation.screens.library.LibraryTabsSheet
@@ -1161,66 +1152,19 @@ fun LibraryScreen(
         }
     }
 
-    // Merge Playlists Dialog
     if (showMergePlaylistDialog && pendingMergePlaylistIds.isNotEmpty()) {
-        var mergePlaylistName by remember { mutableStateOf("") }
-
-        AdaptiveAlertDialog(
-            onDismissRequest = {
-                showMergePlaylistDialog = false
-                pendingMergePlaylistIds = emptyList()
-                mergePlaylistName = ""
+        val close = {
+            showMergePlaylistDialog = false
+            pendingMergePlaylistIds = emptyList()
+        }
+        MergePlaylistsDialog(
+            ids = pendingMergePlaylistIds,
+            playlists = playlistViewModel,
+            onDismiss = close,
+            onMerged = {
+                playlistMultiSelectionState.clearSelection()
+                close()
             },
-            title = { Text(stringResource(R.string.merge_playlists_dialog_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.merge_playlists_dialog_prompt))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = mergePlaylistName,
-                        onValueChange = { mergePlaylistName = it },
-                        placeholder = { Text(stringResource(R.string.merge_playlists_dialog_placeholder)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.merge_playlists_dialog_body,
-                            pendingMergePlaylistIds.size
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (mergePlaylistName.isNotEmpty()) {
-                            playlistViewModel.mergePlaylistsIntoOne(
-                                pendingMergePlaylistIds,
-                                mergePlaylistName
-                            )
-                            playlistMultiSelectionState.clearSelection()
-                            showMergePlaylistDialog = false
-                            pendingMergePlaylistIds = emptyList()
-                            mergePlaylistName = ""
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.common_merge))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showMergePlaylistDialog = false
-                    pendingMergePlaylistIds = emptyList()
-                    mergePlaylistName = ""
-                }) {
-                    Text(stringResource(R.string.common_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
         )
     }
 }

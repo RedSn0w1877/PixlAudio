@@ -34,16 +34,11 @@ data class YouTubeMusicTrack(
     val durationMs: Long
 )
 
+/** Algo de la biblioteca que se ha encontrado. */
 @Immutable
 sealed interface SearchResultItem {
     data class SongItem(val song: Song) : SearchResultItem
     data class AlbumItem(val album: Album) : SearchResultItem
     data class ArtistItem(val artist: Artist) : SearchResultItem
     data class PlaylistItem(val playlist: Playlist) : SearchResultItem
-
-    /** Resultado del catálogo, no de la biblioteca: se importa al tocarlo. */
-    data class CatalogItem(val track: CatalogTrack) : SearchResultItem
-
-    /** Resultado de buscar directamente en YouTube Music: se importa y suena al tocarlo. */
-    data class YouTubeMusicItem(val track: YouTubeMusicTrack) : SearchResultItem
 }

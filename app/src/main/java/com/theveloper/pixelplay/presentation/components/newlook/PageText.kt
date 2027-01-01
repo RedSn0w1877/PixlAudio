@@ -24,6 +24,13 @@ internal object PageText {
     val RowNumber = style(15, 20, FontWeight.SemiBold)
     val RowLength = style(13, 20, FontWeight.Normal).copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End)
 
+    /** In a large field: what is typed, and the words that say what it is for. */
+    val Field = style(17, 24, FontWeight.SemiBold)
+    val FieldHint = style(17, 24, FontWeight.Normal)
+
+    /** A word at the end of the line that names a part: "Clear". */
+    val PartAction = style(14, 22, FontWeight.SemiBold)
+
     /** The line under a name in stretched letters: the artist in bold, then the rest. */
     val NameLine = style(15, 22, FontWeight.Normal)
 
@@ -50,6 +57,8 @@ internal object PageText {
     private val BigTile = style(26, 31, FontWeight.Bold)
     private val SmallTile = style(18, 22, FontWeight.Bold)
     private val Section = style(24, 30, FontWeight.Bold)
+    private val Part = style(20, 28, FontWeight.Bold)
+    private val LowTile = style(19, 24, FontWeight.Bold).copy(lineHeight = 1.26.em)
 
     /** The name of a page: 32, bold, normal width. Stretched letters are for songs, albums and artists. */
     @Composable
@@ -58,6 +67,14 @@ internal object PageText {
     /** What the next part of a page is called. A little wider than the rest, as approved. */
     @Composable
     fun section(): TextStyle = flexStyle(Section, FlexSpec(weight = 720f, width = 128f))
+
+    /** The same on a page that is a list: in plain letters. */
+    @Composable
+    fun part(): TextStyle = flexStyle(Part, FlexSpec(weight = 700f, width = 100f))
+
+    /** The name on a low tile with its picture at the end: a genre to browse. */
+    @Composable
+    fun lowTile(): TextStyle = flexStyle(LowTile, FlexSpec(weight = 700f, width = 100f))
 
     /** The name of a tab in a slider. */
     @Composable

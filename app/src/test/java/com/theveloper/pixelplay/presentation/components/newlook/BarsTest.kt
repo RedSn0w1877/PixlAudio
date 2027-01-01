@@ -17,20 +17,17 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
@@ -147,22 +144,46 @@ class BarsTest {
         assertEquals(listOf("open library"), stage.done)
     }
 
+    /** The field is on the page. The button opens it, and on its own page it asks for the keyboard. */
     @Test
-    fun `search opens the field, writes, submits, clears and goes home`() {
+    fun `search opens its page, and a second tap begins to type`() {
         show()
         named("Search").performClick()
         compose.waitForIdle()
+        named("Search").assertIsSelected()
+        named("Library").assertIsNotSelected()
+        named("Home").assertIsNotSelected()
+        named("Search").performClick()
+        assertEquals(listOf("open search", "type"), stage.done)
+        named("Library").performClick()
+        compose.waitForIdle()
+        assertEquals("open library", stage.done.last())
+        named("Library").assertIsSelected()
+        named("Search").assertIsNotSelected()
+    }
+
+    /** An album that was found lies over the Search page, and the button leads back to it. */
+    @Test
+    fun `search stays chosen under a page that was opened from it`() {
+        show { route = Screen.Search.route }
+        stage.route = Screen.AlbumDetail.route
+        compose.waitForIdle()
+        named("Search").assertIsSelected()
+        named("Search").performClick()
         assertEquals(listOf("open search"), stage.done)
-        compose.onNode(hasSetTextAction()).performTextInput("kend")
-        assertEquals("kend", stage.query)
-        compose.onNode(hasSetTextAction()).performImeAction()
+    }
+
+    /** As in the approved picture: no pill on the track, and the button in the main colour. */
+    @Test
+    fun `on the search page the button is filled and no tab is`() {
+        show { route = Screen.Search.route }
+        val picture = compose.onRoot().captureToImage().toPixelMap()
+        assertTrue(near(picture[342, 762], DarkColorScheme.primary))
+        assertTrue(near(picture[40, 786], DarkColorScheme.secondaryContainer))
+        // Nothing of it runs on.
+        val before = compose.mainClock.currentTime
         compose.waitForIdle()
-        assertEquals("search kend", stage.done.last())
-        compose.onNodeWithContentDescription("Clear search").performClick()
-        assertEquals("", stage.query)
-        named("Home").performClick()
-        compose.waitForIdle()
-        assertEquals("open home", stage.done.last())
+        assertEquals(before, compose.mainClock.currentTime)
     }
 
     @Test

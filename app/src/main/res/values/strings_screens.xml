@@ -84,15 +84,10 @@
     <string name="setup_spotify_cd_arrow">Arrow pointing at the sign-in button</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Search…</string>
-    <string name="search_cd_search_icon">Search</string>
     <string name="search_cd_clear_search_query">Clear search</string>
     <string name="nav_search_placeholder">Songs, artists, albums</string>
     <string name="nav_search_cd_voice">Search by voice</string>
-    <string name="search_recent_searches">Recent searches</string>
     <string name="search_action_clear_all">Clear all</string>
-    <string name="search_cd_search_history_icon">History</string>
-    <string name="search_cd_delete_search_history_item">Delete search history item</string>
     <string name="search_recent_strip_title">Recent</string>
     <string name="search_history_fill_cd">Put %1$s in the search field</string>
     <string name="search_history_remove_item_cd">Remove %1$s from recent searches</string>
@@ -104,15 +99,23 @@
     <string name="search_history_kind_album">Album</string>
     <string name="search_history_kind_artist">Artist</string>
     <string name="search_history_kind_playlist">Playlist</string>
-    <string name="search_cd_no_results">No results</string>
     <string name="search_no_results_for_query">No results for \"%1$s\"</string>
-    <string name="search_nothing_found">Nothing found</string>
     <string name="search_try_different_or_filters">Try a different search term or check your filters.</string>
+    <string name="search_show_all">See all</string>
+    <string name="search_show_less">Show less</string>
+    <string name="search_more_on_spotify">More on Spotify</string>
+    <string name="search_from_youtube_music">From YouTube Music</string>
+    <string name="search_online_like">Like %1$s without playing it</string>
+    <string name="search_online_unreachable">Songs online could not be searched. Check your connection.</string>
+    <string name="search_online_liked">Liked \"%1$s\". Finding audio for it now.</string>
+    <string name="search_online_not_added">Couldn\'t add \"%1$s\".</string>
+    <string name="search_online_no_audio">Couldn\'t find audio for \"%1$s\".</string>
+    <string name="search_online_cannot_play">Couldn\'t play \"%1$s\".</string>
+    <string name="search_playlist_empty">This playlist is empty.</string>
     <string name="search_no_results_found">No results found.</string>
     <string name="browse_by_genre">Browse by genre</string>
     <string name="search_browse_categories">Browse</string>
     <string name="search_history_kind_query">Searched</string>
-    <string name="search_top_result">Top result</string>
     <string name="no_genres_available">No genres available.</string>
 
     <!-- ArtistDetailScreen -->

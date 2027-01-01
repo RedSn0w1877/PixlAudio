@@ -100,6 +100,21 @@ class GenreStations @Inject constructor(
         return names.filterTo(HashSet()) { atlas.idForName(it) != GenreAtlas.NONE && AtlasNames.isShown(atlas.genre(atlas.idForName(it))?.name) }
     }
 
+    /** For the picture of a genre's tile: covers of the listener's own songs under each of [names], the most played first. */
+    suspend fun coversFor(names: List<String>, nowMs: Long): Map<String, List<String>> {
+        val atlas = atlasProvider.atlas() ?: return emptyMap()
+        val idx = index(nowMs)
+        val under = names.associateWith { name -> atlas.idForName(name).takeIf { it != GenreAtlas.NONE }?.let { idx.byGenre[it] }.orEmpty() }
+        val played = playedWeight(under.values.flatten().mapTo(HashSet()) { it.rid }, nowMs)
+        return under.mapValues { (_, tracks) ->
+            tracks.sortedByDescending { BrainMath.orderKey(played[it.rid] ?: 0.0) }
+                .mapNotNull { track -> track.song.albumArtUriString?.takeIf { it.isNotBlank() } }
+                .distinct()
+                // Enough for every tile to get one that no other tile has.
+                .take(names.size)
+        }
+    }
+
     /** The listener's songs under the node, most played first; empty when there are none (nothing is guessed). */
     suspend fun songsFor(kind: Int, atlasId: Int, nowMs: Long): List<Song> {
         val idx = index(nowMs)

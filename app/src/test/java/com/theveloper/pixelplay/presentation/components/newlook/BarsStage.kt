@@ -54,7 +54,6 @@ internal class BarsStage {
     var compact = false
     var corner = 32
     var inset = 24.dp
-    var query by mutableStateOf("")
 
     /** What was asked for, in words. */
     val done = mutableListOf<String>()
@@ -75,14 +74,12 @@ internal class BarsStage {
             useSmoothCorners = true,
             systemNavBarInset = inset,
             colors = colors,
-            searchQuery = { query },
-            onSearchQueryChange = { query = it },
-            onSearchSubmit = { done += "search $it" },
             onOpen = {
                 done += "open $it"
                 route = it
                 true
             },
+            onSearchAgain = { done += "type" },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
         song?.let { song ->

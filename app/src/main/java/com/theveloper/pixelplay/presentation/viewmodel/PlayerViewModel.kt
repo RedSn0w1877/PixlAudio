@@ -1344,16 +1344,10 @@ class PlayerViewModel @Inject constructor(
         searchQuery = query
     }
 
-    /**
-     * Whether the nav bar's search field has focus. Written by the field's focus callback, read in the Search screen
-     * through a derived state so only the swap between the genre grid and the recent searches recomposes, never a keystroke.
-     */
-    var searchFieldFocused by mutableStateOf(false)
-        private set
-
-    fun updateSearchFieldFocused(focused: Boolean) {
-        if (searchFieldFocused != focused) searchFieldFocused = focused
-    }
+    /** The search button of the menu bar was tapped on the Search page: its field takes the keyboard. */
+    val searchFieldWanted = searchStateHolder.fieldWanted
+    fun askForSearchField() = searchStateHolder.askForField()
+    fun searchFieldGiven() = searchStateHolder.fieldGiven()
 
     /** The remembered searches, newest use first (50 at most); changes only on a write or a remove, never while typing. */
     val searchHistory = searchStateHolder.searchHistory
@@ -1962,25 +1956,6 @@ class PlayerViewModel @Inject constructor(
             }
         }
 
-        // Collect SearchStateHolder flows
-        viewModelScope.launch {
-            combine(
-                searchStateHolder.searchResults,
-                searchStateHolder.selectedSearchFilter,
-                searchStateHolder.searchHistory,
-            ) { results, filter, history ->
-                Triple(results, filter, history)
-            }.collect { (results, filter, history) ->
-                _playerUiState.update {
-                    it.copy(
-                        searchResults = results,
-                        selectedSearchFilter = filter,
-                        searchHistory = history,
-                    )
-                }
-            }
-        }
-
         // Initialize AiStateHolder
         aiStateHolder.initialize(
             scope = viewModelScope,
@@ -2350,12 +2325,6 @@ class PlayerViewModel @Inject constructor(
             else startGenreStation(com.theveloper.pixelplay.data.brain.StationCard.KIND_GENRE, id, name, onNothing = fallback)
         }
     }
-
-    /** The Search tiles the atlas knows (8.10): a genre the atlas lacks gets no tile. Null while it is not known yet. */
-    suspend fun knownGenreTiles(names: List<String>): Set<String>? =
-        withContext(kotlinx.coroutines.Dispatchers.Default) {
-            if (!brainSession.brainEngineOn()) null else brainSession.genreStations.knownNames(names)
-        }
 
     /** "More like this": the song's artist is boosted for two weeks. */
     fun moreLikeThis(song: Song) = brainSession.actions.moreLikeThis(song)
@@ -2968,12 +2937,13 @@ class PlayerViewModel @Inject constructor(
         searchStateHolder.performSearch(query)
     }
 
-    /** Resultados del catálogo de Spotify que aún no están en la biblioteca. */
-    val catalogSearchResults = searchStateHolder.catalogResults
+    /** The newest answer of the search: what the library has, and the songs that are not in it. */
+    val searchFound = searchStateHolder.found
+    val searchFilter = searchStateHolder.selectedSearchFilter
 
-    /** Resultados de buscar directamente en YouTube Music. */
-    val youtubeMusicSearchResults = searchStateHolder.youtubeMusicResults
-    val isYoutubeMusicSearching = searchStateHolder.isYoutubeMusicSearching
+    /** Online songs that were tapped and are on their way. */
+    val searchFetching = searchStateHolder.fetching
+    fun searchOnlineAgain() = searchStateHolder.searchOnlineAgain()
 
     /** Trabajos en segundo plano en marcha ahora mismo (renders, sincronizaciones, etc.). */
     val activeJobs = jobsStateHolder.activeJobs
@@ -2989,14 +2959,11 @@ class PlayerViewModel @Inject constructor(
         homeGreetingStateHolder.collapseInsight()
     }
 
-    val isCatalogSearching = searchStateHolder.isCatalogSearching
-
     /** Marca como favorita una pista del catálogo, la trae a la biblioteca y le busca audio. */
     fun likeCatalogTrack(spotifyId: String, title: String) {
         searchStateHolder.likeCatalogTrack(spotifyId) { ok ->
             sendToast(
-                if (ok) "Liked \"$title\" — finding audio for it now."
-                else "Couldn't add \"$title\"."
+                context.getString(if (ok) R.string.search_online_liked else R.string.search_online_not_added, title)
             )
         }
     }
@@ -3008,7 +2975,7 @@ class PlayerViewModel @Inject constructor(
             if (song != null) {
                 playSong(song)
             } else {
-                sendToast("Couldn't find audio for \"$title\".")
+                sendToast(context.getString(R.string.search_online_no_audio, title))
             }
         }
     }
@@ -3020,7 +2987,7 @@ class PlayerViewModel @Inject constructor(
             if (song != null) {
                 playSong(song)
             } else {
-                sendToast("Couldn't play \"$title\".")
+                sendToast(context.getString(R.string.search_online_cannot_play, title))
             }
         }
     }

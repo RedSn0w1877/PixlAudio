@@ -83,8 +83,8 @@ class BarsRenderShotsTest {
     @Test fun `across the whole screen, dark`() = still("full-width-dark", true, HOME) { style = NavBarStyle.FULL_WIDTH; corner = 24 }
     @Test fun `corners of 12, dark`() = still("corners-dark", true, HOME) { corner = 12 }
     @Test fun `three buttons, light`() = still("three-buttons-light", false, HOME) { inset = 48.dp }
-    @Test fun `the search field, dark`() = still("search-dark", true, null) { route = Screen.Search.route }
-    @Test fun `the search field with words, light`() = still("search-light", false, null) { route = Screen.Search.route; query = "kend" }
+    @Test fun `on Search, dark`() = still("search-dark", true, LIBRARY) { route = Screen.Search.route }
+    @Test fun `on Search, light`() = still("search-light", false, LIBRARY) { route = Screen.Search.route }
 
     @Test
     fun `play is pressed`() {
@@ -104,7 +104,7 @@ class BarsRenderShotsTest {
     }
 
     @Test
-    fun `the search button opens into the field`() {
+    fun `the pill goes and the search button fills`() {
         show(true, LIBRARY)
         compose.onNodeWithContentDescription("Search").performClick()
         moments("to-search-dark", 48, 96, 160, 240, 400)

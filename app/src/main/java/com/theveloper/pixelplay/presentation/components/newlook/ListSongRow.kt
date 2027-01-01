@@ -119,8 +119,7 @@ internal fun ListSongRow(
 ) {
     val current by rememberIsCurrentSong(playback, song.id)
     val sounds by rememberIsSongPlaying(playback, song.id)
-    val blockedArtists = LocalBlockedArtistsUi.current
-    val blocked = remember(song.id, song.artist, song.artistId, blockedArtists?.index) { blockedArtists?.index?.isBlocked(song) == true }
+    val blocked = isBlocked(song)
     val mark = rememberSongMark(song.spotifyId)
     val nowPlaying = stringResource(R.string.queue_now_playing)
     val moreName = stringResource(R.string.common_more_options_for, song.title)
@@ -192,6 +191,13 @@ internal fun ListSongRow(
         if (track == null) SongCover(song.albumArtUriString, RowCoverSize, RowCoverShape, chosen, colors, number)
         else TrackNumber(track.number, playing, chosen, number, ink, colors)
     }
+}
+
+/** Whether it is by an artist the listener does not want to hear. */
+@Composable
+internal fun isBlocked(song: Song): Boolean {
+    val artists = LocalBlockedArtistsUi.current
+    return remember(song.id, song.artist, song.artistId, artists?.index) { artists?.index?.isBlocked(song) == true }
 }
 
 /** A song on the page of its album. */

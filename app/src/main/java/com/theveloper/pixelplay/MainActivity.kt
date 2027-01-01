@@ -49,9 +49,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -92,7 +89,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -808,7 +804,6 @@ class MainActivity : ComponentActivity() {
             page = remember(currentBackStackEntryState) { { currentBackStackEntryState.value?.id } },
             seen = remember(playerViewModel) { { playerViewModel.playerContentExpansionFraction.value < 1f } }
         )
-        var isSearchBarActive by remember { mutableStateOf(false) }
         // Read once: the start tab only matters for the NavHost's first composition.
         val startupPrefs = remember { mainViewModel.startupPrefs.value }
 
@@ -855,20 +850,15 @@ class MainActivity : ComponentActivity() {
         }
         val shouldHideNavigationBar by remember(currentRouteProvider) {
             derivedStateOf {
-                val currentRoute = currentRouteProvider()
-                if (currentRoute == Screen.Search.route && isSearchBarActive) {
-                    true
-                } else {
-                    currentRoute?.let { route ->
-                        routesWithHiddenNavigationBar.any { hiddenRoute ->
-                            if (hiddenRoute.contains("{")) {
-                                route.startsWith(hiddenRoute.substringBefore("{"))
-                            } else {
-                                route == hiddenRoute
-                            }
+                currentRouteProvider()?.let { route ->
+                    routesWithHiddenNavigationBar.any { hiddenRoute ->
+                        if (hiddenRoute.contains("{")) {
+                            route.startsWith(hiddenRoute.substringBefore("{"))
+                        } else {
+                            route == hiddenRoute
                         }
-                    } ?: false
-                }
+                    }
+                } ?: false
             }
         }
 
@@ -1027,16 +1017,6 @@ class MainActivity : ComponentActivity() {
                         val density = LocalDensity.current
                         // The full-width band looks out over the bar, and has to go with it.
                         val overhangPx = remember(density) { with(density) { MenuBandOverhang.toPx() } }
-                        val searchQueryProvider = remember(playerViewModel) { { playerViewModel.searchQuery } }
-                        val onSearchQueryChange = remember(playerViewModel) {
-                            { query: String -> playerViewModel.updateSearchQuery(query) }
-                        }
-                        val onSearchSubmit = remember(playerViewModel) {
-                            { query: String -> playerViewModel.onSearchQuerySubmitted(query) }
-                        }
-                        val onSearchFocusChange = remember(playerViewModel) {
-                            { focused: Boolean -> playerViewModel.updateSearchFieldFocused(focused) }
-                        }
 
                         Box(
                             modifier = Modifier
@@ -1052,11 +1032,8 @@ class MainActivity : ComponentActivity() {
                                 useSmoothCorners = useSmoothCorners,
                                 systemNavBarInset = systemNavBarInset,
                                 colors = barColors,
-                                searchQuery = searchQueryProvider,
-                                onSearchQueryChange = onSearchQueryChange,
-                                onSearchSubmit = onSearchSubmit,
                                 onOpen = remember(navController) { { route -> navController.navigateToTopLevelSafely(route) } },
-                                onSearchFocusChange = onSearchFocusChange,
+                                onSearchAgain = playerViewModel::askForSearchField,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .onSizeChanged { componentHeightPx = it.height }
@@ -1131,29 +1108,6 @@ class MainActivity : ComponentActivity() {
                             derivedStateOf { expansionFractionProvider() * (1f - predictiveBackCollapseFraction) < 1f }
                         }
 
-                        // Main-root screens (the only ones that read this padding) always show
-                        // the nav bar, so their bottom padding is the bar's height whether or
-                        // not the bar is rendered right now. Using the Scaffold's live padding
-                        // made the exiting Home re-lay out its whole list ~220 ms into every
-                        // push to a screen that hides the bar.
-                        val layoutDirection = LocalLayoutDirection.current
-                        val innerPaddingStart = innerPadding.calculateStartPadding(layoutDirection)
-                        val innerPaddingTop = innerPadding.calculateTopPadding()
-                        val innerPaddingEnd = innerPadding.calculateEndPadding(layoutDirection)
-                        val rootScreenPadding = remember(
-                            innerPaddingStart,
-                            innerPaddingTop,
-                            innerPaddingEnd,
-                            navBarOccupiedHeight
-                        ) {
-                            PaddingValues(
-                                start = innerPaddingStart,
-                                top = innerPaddingTop,
-                                end = innerPaddingEnd,
-                                bottom = navBarOccupiedHeight
-                            )
-                        }
-
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1181,10 +1135,8 @@ class MainActivity : ComponentActivity() {
                                 AppNavigation(
                                     playerViewModel = playerViewModel,
                                     navController = navController,
-                                    paddingValues = rootScreenPadding,
                                     initialLaunchTab = startupPrefs?.launchTab,
                                     userPreferencesRepository = userPreferencesRepository,
-                                    onSearchBarActiveChange = { isSearchBarActive = it },
                                 )
                             }
                         }

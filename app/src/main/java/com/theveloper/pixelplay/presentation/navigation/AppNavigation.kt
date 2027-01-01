@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,9 +75,7 @@ import com.theveloper.pixelplay.presentation.components.ScreenWrapper
 fun AppNavigation(
     playerViewModel: PlayerViewModel,
     navController: NavHostController,
-    paddingValues: PaddingValues,
     userPreferencesRepository: UserPreferencesRepository,
-    onSearchBarActiveChange: (Boolean) -> Unit,
     /** The stored launch tab when already known (startup snapshot), so NavHost composes in the first frame. */
     initialLaunchTab: String? = null
 ) {
@@ -184,12 +181,7 @@ fun AppNavigation(
                 },
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
-                    SearchScreen(
-                        paddingValues = paddingValues,
-                        playerViewModel = playerViewModel,
-                        navController = navController,
-                        onSearchBarActiveChange = onSearchBarActiveChange
-                    )
+                    SearchScreen(playerViewModel = playerViewModel, navController = navController)
                 }
             }
             composable(

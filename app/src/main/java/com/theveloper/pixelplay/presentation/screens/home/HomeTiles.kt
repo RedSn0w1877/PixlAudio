@@ -3,7 +3,6 @@ package com.theveloper.pixelplay.presentation.screens.home
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -59,6 +55,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.TileGap
 import com.theveloper.pixelplay.presentation.components.newlook.emptyPlace
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverBox
+import com.theveloper.pixelplay.presentation.components.newlook.rememberSidewaysState
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.PushRowMath
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
@@ -314,14 +311,6 @@ private fun MixTile(tile: HomeMixTile, width: Dp, style: AlbumArtPaletteStyle, c
 
 // ---- Rows that go sideways
 
-/** A row that goes sideways gets three of its cards ready before it is scrolled into sight. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun rememberCardsState(): LazyListState {
-    val ahead = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 3) }
-    return rememberLazyListState(prefetchStrategy = ahead)
-}
-
 /**
  * The songs of a shelf, one beside the other.
  *
@@ -340,7 +329,7 @@ internal fun SongCards(
     onSeen: (() -> Unit)? = null,
 ) {
     LazyRow(
-        state = rememberCardsState(),
+        state = rememberSidewaysState(),
         modifier = modifier
             .fillMaxWidth()
             .then(if (onSeen == null) Modifier else Modifier.onVisibilityChanged(minDurationMs = SEEN_MS, minFractionVisible = 0.5f) { if (it) onSeen() }),
@@ -380,7 +369,7 @@ private fun SongCard(song: Song, isPlaying: Boolean, colors: PageColors, onClick
 @Composable
 internal fun StationCards(stations: HomeShelfUi.Stations, widths: HomeWidths, colors: PageColors, ask: (HomeAsk) -> Unit, modifier: Modifier = Modifier) {
     LazyRow(
-        state = rememberCardsState(),
+        state = rememberSidewaysState(),
         modifier = modifier
             .fillMaxWidth()
             .onVisibilityChanged(minDurationMs = SEEN_MS, minFractionVisible = 0.5f) { if (it) ask(HomeAsk.Saw(stations.id)) },
@@ -423,7 +412,7 @@ internal fun MoreFresh(
             }
             is HomeShelfUi.Mixes -> {
                 ShelfName(shelf.title, widths, colors)
-                LazyRow(state = rememberCardsState(), contentPadding = widths.sides, horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                LazyRow(state = rememberSidewaysState(), contentPadding = widths.sides, horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                     items(shelf.cards, key = { it.mixId }, contentType = { "mix" }) { card ->
                         MixTile(HomeMixTile(card.mixId, card.title, card.covers.firstOrNull()), widths.tile, style, colors, ask, Modifier.width(widths.tile))
                     }

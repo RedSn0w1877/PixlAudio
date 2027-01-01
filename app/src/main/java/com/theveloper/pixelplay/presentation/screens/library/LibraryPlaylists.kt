@@ -331,7 +331,7 @@ private fun Playlist.ownBox(colors: PageColors): CoverBox? {
 
 /** The picture of a playlist in the list: the cover its owner made, in the shape it was given, else its first song's. */
 @Composable
-private fun PlaylistPicture(playlist: Playlist, picture: String?, colors: PageColors) {
+internal fun PlaylistPicture(playlist: Playlist, picture: String?, colors: PageColors) {
     if (playlist.coverImageUri != null || playlist.coverColorArgb != null) {
         PageTheme(colors) { PlaylistCover(playlist, emptyList(), size = RowCoverSize) }
     } else {
@@ -368,7 +368,7 @@ internal object PlaylistFaces {
 
 /** The cover its owner gave it, or the one of its first songs. Null while these are being read for the first time. */
 @Composable
-private fun playlistPicture(playlist: Playlist, songsOf: (List<String>) -> Flow<List<Song>>): PlaylistFace? {
+internal fun playlistPicture(playlist: Playlist, songsOf: (List<String>) -> Flow<List<Song>>): PlaylistFace? {
     val ids = remember(playlist.songIds) { playlist.songIds.take(4) }
     if (playlist.coverImageUri != null || playlist.coverColorArgb != null || ids.isEmpty()) return PlaylistFace(playlist.coverImageUri)
     val faces = remember(playlist.id, ids, songsOf) {
