@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composer
@@ -23,9 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -86,7 +89,7 @@ class ButtonWindowTest {
         val ink = remember { ColorProducer { Color.Black } }
         Box(Modifier.offset(x.dp, y.dp)) {
             PressButton(
-                rememberButtonPress(), window::open, { yellow }, ink, { androidx.compose.foundation.shape.CircleShape },
+                rememberButtonPress(), window::open, { yellow }, ink, { CircleShape },
                 Modifier.size(122.dp, 48.dp), name = name, opens = window,
             ) {
                 androidx.compose.material3.Icon(movingIcon(R.drawable.player_lyrics_24), null)
@@ -424,6 +427,43 @@ class ButtonWindowTest {
         assertEquals(366f, at.right, 0.5f)
         assertEquals(54f, at.top, 0.5f)
         assertEquals(2 * 48f + 24f, at.height, 1f)
+    }
+
+    /** The ripple of the tap lies over the button's fill and outlives the tap: here it is a red that stays. */
+    @Test
+    fun `nothing of the button is left beside the rounder corner of its menu`() {
+        compose.setContent {
+            card = rememberButtonWindow(WindowKind.CARD)
+            PixelPlayTheme(darkTheme = false) {
+                WindowLayerHost(Modifier.testTag("app")) {
+                    Box(Modifier.fillMaxSize().background(Color.White)) {
+                        Box(
+                            Modifier
+                                .offset(244.dp, 54.dp)
+                                .size(122.dp, 48.dp)
+                                .emptyWhileAway(card)
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(Color.Red)
+                                }
+                                .opensWindow(card, { yellow }, { RectangleShape })
+                        )
+                    }
+                    ButtonCard(card, "Menu") { CardRow(R.drawable.symbol_share_24, "Share", {}) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertColor(Color.Red, 364, 56)
+        compose.runOnUiThread { card.open() }
+        arrive()
+        assertTrue(card.isAway)
+        // The shadow of the menu is there, and that is grey.
+        val beside = colorAt(364, 56)
+        assertTrue("$beside beside the menu", beside.red - beside.green < 0.02f)
+        compose.runOnUiThread { card.close() }
+        arrive()
+        assertColor(Color.Red, 364, 56)
     }
 
     @Test

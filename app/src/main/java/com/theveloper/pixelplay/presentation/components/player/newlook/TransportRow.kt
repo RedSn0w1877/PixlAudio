@@ -57,6 +57,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.icons.LocalIconM
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.emptyWhileAway
 import com.theveloper.pixelplay.presentation.components.newlook.window.opensWindow
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 import com.theveloper.pixelplay.ui.theme.accentFill
@@ -367,7 +368,8 @@ internal fun PressButton(
                 this.shape = shape()
                 clip = true
             }
-            .drawBehind { if (opens?.isAway != true) drawRect(container()) }
+            .emptyWhileAway(opens)
+            .drawBehind { drawRect(container()) }
             .clickable(
                 interactionSource = null,
                 indication = indication,

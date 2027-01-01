@@ -1,6 +1,7 @@
 package com.theveloper.pixelplay.presentation.components.newlook.window
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -9,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -33,7 +35,7 @@ internal val WindowOfButton = SemanticsPropertyKey<ButtonWindow>("WindowOfButton
 /**
  * The button of [window]: the window starts with its place, its [shape] and its [color], and with a picture
  * of its content, and the button is empty until it is back. Put it last, so that the content alone is in the
- * picture; whoever draws the button's own fill leaves it out while [ButtonWindow.isAway].
+ * picture; whoever draws the button's own fill leaves it out while [ButtonWindow.isAway], or uses [emptyWhileAway].
  *
  * Nothing in here is measured or drawn for a window that does not move.
  *
@@ -42,6 +44,16 @@ internal val WindowOfButton = SemanticsPropertyKey<ButtonWindow>("WindowOfButton
  */
 internal fun Modifier.opensWindow(window: ButtonWindow?, color: () -> Color, shape: () -> Shape, icon: IconMotion? = null): Modifier =
     if (window == null) this else this then WindowButtonElement(window, color, shape, icon)
+
+/**
+ * Nothing of the button is seen while its window is away: neither its fill nor the ripple of the tap that
+ * opened it, which would stand out past the window's rounder corner. Put it outside of both. What is in the
+ * button goes on being drawn into the picture the window carries.
+ */
+internal fun Modifier.emptyWhileAway(window: ButtonWindow?): Modifier =
+    if (window == null) this else drawWithContent {
+        if (window.isAway) clipRect(right = 0f, bottom = 0f) { this@drawWithContent.drawContent() } else drawContent()
+    }
 
 private data class WindowButtonElement(
     val window: ButtonWindow,

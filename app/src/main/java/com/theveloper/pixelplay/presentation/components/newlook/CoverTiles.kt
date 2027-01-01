@@ -211,6 +211,7 @@ internal fun PictureTile(
                 contentDescription = null,
                 alignment = alignment,
                 placeHolderBackgroundColor = Color.Transparent,
+                showsNote = false,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = 24.dp)
@@ -307,6 +308,7 @@ private fun TilePicture(
                 contentDescription = null,
                 alignment = alignment,
                 placeHolderBackgroundColor = Color.Transparent,
+                showsNote = false,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -326,6 +328,7 @@ internal fun RowPicture(uri: String?, @DrawableRes missing: Int, side: Dp, shape
                 contentDescription = null,
                 alignment = if (face) FaceUp else Alignment.Center,
                 placeHolderBackgroundColor = Color.Transparent,
+                showsNote = false,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {

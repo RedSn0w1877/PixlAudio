@@ -137,6 +137,7 @@ internal fun BrowseTile(
             contentDescription = null,
             alignment = PicturePart,
             placeHolderBackgroundColor = Color.Transparent,
+            showsNote = false,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxWidth(PICTURE)

@@ -27,7 +27,7 @@ class TopLevelNavigationTest {
     private fun show(start: String = HOME) {
         compose.setContent {
             nav = rememberNavController()
-            NavHost(nav, startDestination = start) { for (page in listOf(HOME, LIBRARY, SEARCH, "album")) composable(page) { } }
+            NavHost(nav, startDestination = start) { for (page in listOf(HOME, LIBRARY, SEARCH, "album", "artist/{id}?name={name}")) composable(page) { } }
         }
         compose.waitForIdle()
     }
@@ -91,6 +91,48 @@ class TopLevelNavigationTest {
         assertEquals("album", at())
         tap(HOME)
         assertEquals(HOME, at())
+    }
+
+    /** "Fans also like" on an artist's page leads to the next one, and back leads here again. */
+    @Test
+    fun `an artist opens over another artist, and a second tap opens nothing twice`() {
+        fun go(route: String) {
+            compose.runOnUiThread { nav.navigateSafely(route) }
+            compose.waitForIdle()
+        }
+        fun artist() = nav.currentBackStackEntry?.arguments?.getString("id")
+        fun back() {
+            compose.runOnUiThread { nav.popBackStack() }
+            compose.waitForIdle()
+        }
+        show()
+        go("artist/1?name=One")
+        val first = nav.currentBackStackEntry?.id
+        go("artist/2?name=Two")
+        go("artist/2?name=Two")
+        assertEquals("2", artist())
+        go("artist/3?name=Three")
+        assertEquals("3", artist())
+        back()
+        assertEquals("2", artist())
+        back()
+        assertEquals("1", artist())
+        assertEquals("the page that was there, with its place in the list", first, nav.currentBackStackEntry?.id)
+        back()
+        assertEquals(HOME, at())
+    }
+
+    /** The side menu: back to the page that lies under the others, and not one more of it. */
+    @Test
+    fun `home from an artist is the home that was there`() {
+        show()
+        val first = nav.currentBackStackEntry?.id
+        compose.runOnUiThread { nav.navigateSafely("artist/1?name=One") }
+        compose.waitForIdle()
+        compose.runOnUiThread { nav.navigateSafely(HOME) { popUpTo(HOME) { inclusive = false } } }
+        compose.waitForIdle()
+        assertEquals(first, nav.currentBackStackEntry?.id)
+        assertEquals(null, nav.previousBackStackEntry)
     }
 
     private companion object {

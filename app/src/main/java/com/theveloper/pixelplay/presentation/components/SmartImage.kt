@@ -89,6 +89,8 @@ fun SmartImage(
     alpha: Float = 1f,
     placeholderModel: Any? = null,
     placeHolderBackgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    /** false = nothing stands in while it loads or when it cannot be had: for big pictures on a colour of their own. */
+    showsNote: Boolean = true,
     onState: ((AsyncImagePainter.State) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -255,8 +257,8 @@ fun SmartImage(
             contentScale = contentScale,
             colorFilter = colorFilter,
             alpha = alpha,
-            placeholder = painterResource(placeholderResId),
-            error = painterResource(errorResId)
+            placeholder = if (showsNote) painterResource(placeholderResId) else null,
+            error = if (showsNote) painterResource(errorResId) else null
         )
     }
 }

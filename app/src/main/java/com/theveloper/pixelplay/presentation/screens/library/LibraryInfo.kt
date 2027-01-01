@@ -41,6 +41,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.ViewSwitch
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
+import com.theveloper.pixelplay.presentation.components.newlook.window.emptyWhileAway
 import com.theveloper.pixelplay.presentation.components.newlook.window.opensWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
@@ -162,6 +163,7 @@ private fun LineText(line: LibraryLine, colors: PageColors, onClick: () -> Unit,
     Column(
         modifier
             .clip(LineShape)
+            .emptyWhileAway(opens.takeIf { order != null && enabled })
             .then(
                 if (order == null) Modifier else Modifier.clickable(
                     interactionSource = null,

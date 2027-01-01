@@ -12,25 +12,39 @@ private fun NavController.isReadyForNavigation(): Boolean {
     }.getOrDefault(false)
 }
 
-fun NavController.navigateSafely(route: String): Boolean {
-    if (!isReadyForNavigation()) return false
-    navigate(route) {
-        launchSingleTop = true
-    }
-    return true
-}
+/** The route an entry was opened with, arguments and all. */
+private const val OPENED_WITH = "opened with"
+
+fun NavController.navigateSafely(route: String): Boolean = navigateSafely(route) {}
 
 fun NavController.navigateSafely(
     route: String,
     builder: NavOptionsBuilder.() -> Unit
 ): Boolean {
     if (!isReadyForNavigation()) return false
+    val isAnother = isAnotherOfItsKind(route)
     navigate(route) {
-        launchSingleTop = true
+        launchSingleTop = !isAnother
         builder()
     }
+    runCatching { currentBackStackEntry?.savedStateHandle?.set(OPENED_WITH, route) }
     return true
 }
+
+/**
+ * Whether [route] is another page of the kind that is on the screen: an artist's page leads to other artists.
+ * "Single top" would keep the one that is there. The very same page is not opened twice by a second tap.
+ */
+private fun NavController.isAnotherOfItsKind(route: String): Boolean {
+    val entry = currentBackStackEntry ?: return false
+    val pattern = entry.destination.route ?: return false
+    if (kindOf(pattern) != kindOf(route)) return false
+    val openedWith = runCatching { entry.savedStateHandle.get<String>(OPENED_WITH) }.getOrNull()
+    return route != (openedWith ?: pattern)
+}
+
+/** The name of a page, without its arguments. */
+private fun kindOf(route: String) = route.substringBefore('?').substringBefore('/')
 
 fun NavController.navigateSafelyReplacing(
     route: String,

@@ -158,6 +158,7 @@ internal fun BestCard(
             contentDescription = null,
             alignment = PhotoPart,
             placeHolderBackgroundColor = Color.Transparent,
+            showsNote = false,
             modifier = Modifier.fillMaxSize().drawWithCache {
                 val mirrored = layoutDirection == LayoutDirection.Rtl
                 val start = BestCardVeil.FROM_START.map { (at, dark) -> at to Color.Black.copy(alpha = dark) }.toTypedArray()

@@ -40,6 +40,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.UnknownHostException
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,9 +78,10 @@ class SegmentedPlaybackTest {
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val songs = listOf("0DiWol3AO6WpXZgp0goxAV", "1DiWol3AO6WpXZgp0goxAV")
-    private val asked = Collections.synchronizedList(mutableListOf<String>())
-    private val lookups = Collections.synchronizedList(mutableListOf<String>())
-    private val errors = Collections.synchronizedList(mutableListOf<PlaybackException>())
+    // Written by the servers' threads while the test reads them.
+    private val asked = CopyOnWriteArrayList<String>()
+    private val lookups = CopyOnWriteArrayList<String>()
+    private val errors = CopyOnWriteArrayList<PlaybackException>()
 
     @Volatile private var host = Host.WORKS
     @Volatile private var hostRests = false
@@ -509,7 +511,7 @@ class SegmentedPlaybackTest {
         youTubeHasIt = false
         engine.initialize()
         engine.setNextItemPreload(true)
-        val worthATry = Collections.synchronizedList(mutableListOf<Boolean>())
+        val worthATry = CopyOnWriteArrayList<Boolean>()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 errors += error
