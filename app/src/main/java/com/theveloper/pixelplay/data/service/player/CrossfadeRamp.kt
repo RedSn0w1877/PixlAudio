@@ -20,7 +20,7 @@ data class CrossfadeRequest(
 
 /**
  * The timing maths of the Sing crossfade, apart from any player so it is unit-tested with virtual time:
- * a linear equal-gain ramp, the wait for a position, and the seek lead that lines the instrumental up.
+ * a linear equal-gain ramp and the wait for a position. What lines the two players up is [StepKeeper].
  */
 internal object CrossfadeRamp {
     const val DEFAULT_FADE_MS = 700L
@@ -35,9 +35,6 @@ internal object CrossfadeRamp {
 
     /** The longest a switch waits for its planned start. */
     const val DEFAULT_MAX_WAIT_MS = 1_200L
-
-    /** The furthest ahead an aligning seek aims (a seek never takes longer than this to land). */
-    const val MAX_SEEK_LEAD_MS = 400L
 
     fun clampFadeMs(fadeMs: Long): Long = fadeMs.coerceIn(MIN_FADE_MS, MAX_FADE_MS)
 
@@ -98,14 +95,6 @@ internal object CrossfadeRamp {
         }
         return stillValid()
     }
-
-    /**
-     * Where to aim the instrumental's next seek. A seek takes time to land, and the main player keeps going
-     * meanwhile, so the instrumental ends up behind it: [driftMs] (instrumental minus main) is the
-     * [previousLeadMs] it was aimed ahead by, less that lag. Aiming the lag ahead cancels it.
-     */
-    fun nextSeekLead(previousLeadMs: Long, driftMs: Long): Long =
-        (previousLeadMs - driftMs).coerceIn(0L, MAX_SEEK_LEAD_MS)
 }
 
 /**
@@ -130,12 +119,6 @@ internal object RenditionSwapTiming {
      */
     const val LINE_UP_TOLERANCE_MS = 50L
 
-    /**
-     * How close the render must be to the song before the fade. The two are the same song through two spatial
-     * renderings, so a few tens of ms would smear the attack during the overlap; tighter than Sing's 40 ms.
-     */
-    const val ALIGN_TOLERANCE_MS = 20L
-
-    /** The time the alignment may take before the fade starts anyway (the resync keeps correcting). */
-    const val ALIGN_BUDGET_MS = 400L
+    /** The time lining the two up may take before the fade starts anyway. Nobody hears it: the song plays on. */
+    const val ALIGN_BUDGET_MS = 6_000L
 }

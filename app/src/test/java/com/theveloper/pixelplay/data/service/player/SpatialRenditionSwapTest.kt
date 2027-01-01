@@ -83,6 +83,7 @@ class SpatialRenditionSwapTest {
             every { setVolume(any()) } answers { vol = firstArg() }
             every { playWhenReady } answers { pwr }
             every { setPlayWhenReady(any()) } answers { pwr = firstArg() }
+            every { isPlaying } answers { pwr && !released && error == null }
             every { playbackState } answers { if (error != null) Player.STATE_IDLE else Player.STATE_READY }
             every { currentPosition } answers { pos }
             every { seekTo(any<Long>()) } answers { pos = firstArg() }
