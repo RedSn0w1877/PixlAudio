@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.screens.library.cover
+import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.viewmodel.HomeShelfUi
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -337,6 +338,9 @@ class HomePageTest {
     // ----
 
     private fun show(content: HomeContent = ApprovedHome): HomeStage {
+        // The colours of the mixes are there already. Made in the background they came, on a slow machine, in the middle
+        // of a count.
+        for (mix in content.mixes) mix.coverUri?.let { covers.schemes(queueSong(it.substringAfterLast('/'))) }
         // Without the stand-ins for mini player and menu bar.
         val stage = HomeStage(covers).apply {
             bars = 150.dp

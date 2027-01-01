@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.core.view.WindowCompat
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
 import io.mockk.verify
@@ -106,15 +107,12 @@ class PlayerWindowsTest {
     // ---- Lyrics
 
     @Test
-    fun `no word on the lyrics' buttons is broken in two`() {
+    fun `the lyrics' buttons are icons that say their name and are easy to hit`() {
         word("Lyrics").performTouchInput { click() }
         pass(1_000)
-        for (words in listOf("Translate", "Sing")) {
-            val set = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            compose.onNodeWithText(words, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(set) }
-            assertEquals(words, 1, set.single().lineCount)
-            // And neither is made small for it.
-            assertEquals(words, 14f, set.single().layoutInput.style.fontSize.value)
+        for (name in listOf("Translate", "Sing")) {
+            val bounds = button(name).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$name is $bounds", bounds.height >= 48.dp && bounds.width >= 48.dp)
         }
     }
 
