@@ -6,6 +6,39 @@
     <string name="library_tabs_sheet_subtitle">Tab direkt öffnen oder Reihenfolge anpassen.</string>
     <string name="library_reorder_tabs_label">Tabs neu sortieren</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s Song</item>
+        <item quantity="other">%1$s Songs</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s Album</item>
+        <item quantity="other">%1$s Alben</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s Künstler</item>
+        <item quantity="other">%1$s Künstler</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s Playlist</item>
+        <item quantity="other">%1$s Playlists</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s Ordner</item>
+        <item quantity="other">%1$s Ordner</item>
+    </plurals>
+    <string name="library_sort_recently_added">Zuletzt hinzugefügt</string>
+    <string name="library_liked_songs">Lieblingssongs</string>
+    <string name="library_action_new_playlist">Neue Playlist</string>
+    <string name="library_action_import_playlist">Playlist importieren</string>
+    <string name="library_action_random_album">Zufälliges Album abspielen</string>
+    <string name="library_action_random_artist">Zufälligen Künstler abspielen</string>
+    <string name="library_action_select">Auswählen</string>
+    <string name="library_filter_instrumental">Instrumental</string>
+    <string name="library_n_selected">%1$d ausgewählt</string>
+    <string name="library_instrumentalized_filter_off">Nur Songs mit Instrumentalversion anzeigen</string>
+    <string name="library_connect_spotify">Spotify verbinden</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Songs</string>
     <string name="library_tab_albums">Alben</string>
@@ -25,13 +58,10 @@
     <string name="library_cd_watch_transfer">Uhr-Übertragung</string>
     <string name="library_cd_open_settings">Einstellungen</string>
     <string name="library_tab_edit">Bearbeiten</string>
-    <string name="library_cd_reorder_tabs">Tabs sortieren</string>
-    <string name="library_cd_expand_tab_menu">Menü aufklappen</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Bis zu %1$d Alben auswählbar</string>
     <string name="library_folder_name_fallback">Ordner</string>
-    <string name="library_cd_folder">Ordner</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Sortieren nach</string>
@@ -59,8 +89,6 @@
     <string name="library_action_retry">Erneut versuchen</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Keine Songs in der Bibliothek gefunden.</string>
-    <string name="library_cd_no_songs_in_library">Keine Songs gefunden</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Neu</string>
@@ -558,4 +586,41 @@
     <string name="ai_state_daily_mix_updated">Daily Mix mit KI aktualisiert</string>
     <string name="ai_state_could_not_update">Konnte nicht aktualisiert werden: %s</string>
     <string name="ai_state_no_songs_for_mix">KI konnte keine Songs für diesen Mix finden</string>
+    <!-- Artist page -->
+    <string name="artist_section_albums">Alben</string>
+    <string name="artist_cd_more_options">Weitere Optionen</string>
+    <string name="artist_picture_of">Bild von %1$s</string>
+    <string name="artist_love">Diesen Künstler lieben</string>
+    <string name="artist_new_album">Neues Album</string>
+    <string name="artist_latest_album">Neuestes Album</string>
+    <string name="artist_new_ep">Neue EP</string>
+    <string name="artist_latest_ep">Neueste EP</string>
+    <string name="artist_new_single">Neue Single</string>
+    <string name="artist_latest_single">Neueste Single</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Single</string>
+    <string name="artist_about">Über</string>
+    <string name="artist_read_more">Mehr lesen</string>
+    <string name="artist_read_less">Weniger anzeigen</string>
+    <string name="artist_similar">Fans mögen auch</string>
+    <string name="artist_top_songs">Top-Songs</string>
+    <string name="artist_every_song_by">Alle Songs von %1$s</string>
+    <string name="artist_every_song">Alle Songs</string>
+    <string name="artist_singles">Singles und EPs</string>
+    <string name="artist_order">Reihenfolge und Filter</string>
+    <string name="artist_order_popular">Am beliebtesten</string>
+    <string name="artist_order_played">Von dir am meisten gehört</string>
+    <string name="artist_order_newest">Neueste zuerst</string>
+    <string name="artist_order_oldest">Älteste zuerst</string>
+    <string name="artist_order_title">Nach Titel</string>
+    <string name="artist_order_album">Nach Album</string>
+    <string name="artist_only_mine">Nur Songs aus deiner Bibliothek</string>
+    <string name="artist_find_song">Song suchen</string>
+    <string name="artist_songs_none">Noch keine Songs</string>
+    <string name="artist_songs_no_match">Kein Song passt zu „%1$s“</string>
+    <string name="artist_songs_more_coming">Weitere Songs werden gesucht</string>
+    <string name="artist_songs_unreachable">Die Songs konnten nicht geladen werden</string>
+    <string name="artist_songs_rest_unreachable">Die übrigen Songs konnten nicht geladen werden</string>
+    <string name="artist_album_unavailable">Dieses Album konnte nicht geöffnet werden</string>
+    <string name="artist_check_connection">Prüfe deine Verbindung und versuche es erneut.</string>
 </resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">Mencampur ulang</string>
+    <plurals name="pill_mixed">
+        <item quantity="other">%d lagu baru</item>
+    </plurals>
+    <string name="pill_saving_one">Menyimpan lagu</string>
+    <string name="pill_saving">Menyimpan %1$d dari %2$d lagu</string>
+    <string name="pill_saved_one">Lagu tersimpan</string>
+    <string name="pill_saved_all">Semua %1$d tersimpan</string>
+    <string name="pill_saved_some">%1$d dari %2$d tersimpan</string>
+    <string name="pill_asks">%1$s ingin bergabung</string>
+    <string name="sing_taking_voice">Menghapus vokal</string>
+    <string name="pill_taking_voice">Menghapus vokal %1$d%%</string>
+    <string name="sing_ready">Siap bernyanyi</string>
+    <string name="sing_percent">%1$d%%</string>
+</resources>

@@ -235,25 +235,4 @@ class CrossfadeRampTest {
         assertFalse(reached)
         assertTrue(currentTime < 120L)
     }
-
-    // ---- lining the instrumental up ------------------------------------------------------------
-
-    @Test
-    fun `a seek that landed behind is aimed further ahead next time`() {
-        // The instrumental ended 80 ms behind the song: aim 80 ms ahead.
-        assertEquals(80L, CrossfadeRamp.nextSeekLead(previousLeadMs = 0L, driftMs = -80L))
-        // Aimed 80 ahead and still 10 behind: aim 10 further.
-        assertEquals(90L, CrossfadeRamp.nextSeekLead(previousLeadMs = 80L, driftMs = -10L))
-    }
-
-    @Test
-    fun `a seek that overshot is aimed back`() {
-        assertEquals(50L, CrossfadeRamp.nextSeekLead(previousLeadMs = 80L, driftMs = 30L))
-    }
-
-    @Test
-    fun `the lead never goes negative or past the cap`() {
-        assertEquals(0L, CrossfadeRamp.nextSeekLead(previousLeadMs = 0L, driftMs = 50L))
-        assertEquals(CrossfadeRamp.MAX_SEEK_LEAD_MS, CrossfadeRamp.nextSeekLead(previousLeadMs = 390L, driftMs = -100L))
-    }
 }

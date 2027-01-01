@@ -128,23 +128,4 @@ class LyricsSheetLogicTest {
         assertEquals(listOf(1,1,1,1),clusterSyncedWords(cjk).map { it.words.size })
         assertTrue(clusterSyncedWords(cjk).drop(1).none { it.words.first().startsNewWord })
     }
-
-    @Test
-    fun chromeColors_material_usesFixedRoles_soLightAndDarkSchemesMatch() {
-        val light = lyricsChromeColors(androidx.compose.material3.lightColorScheme())
-        val dark = lyricsChromeColors(androidx.compose.material3.darkColorScheme())
-        val lightScheme = androidx.compose.material3.lightColorScheme()
-        assertEquals(lightScheme.primaryFixed, light.content)
-        assertEquals(lightScheme.tertiaryFixedDim, light.playPause)
-        // Fixed roles are theme-independent, so the chrome over the dark art does not flip.
-        assertEquals(light.content, dark.content)
-        assertEquals(light.container, dark.container)
-    }
-
-    @Test
-    fun chromeColors_highContrast_makesFillsHeavier() {
-        val scheme = androidx.compose.material3.darkColorScheme()
-        assertTrue(lyricsChromeColors(scheme, highContrast = true).container.alpha >
-            lyricsChromeColors(scheme).container.alpha)
-    }
 }

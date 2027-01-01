@@ -183,11 +183,6 @@
     <string name="home_daypart_afternoon">afternoon</string>
     <string name="home_daypart_evening">evening</string>
     <string name="home_daypart_night">night</string>
-    <string name="home_chip_for_you">For you</string>
-    <string name="home_chip_mixes">Mixes</string>
-    <string name="home_chip_spatial">Spatial</string>
-    <string name="home_chip_new">New</string>
-    <string name="home_jump_back_in">Jump back in</string>
     <string name="home_songs_count">%1$d songs</string>
     <string name="home_getting_to_know">Getting to know your music · %1$d of %2$d</string>
     <string name="home_artist_picker_card">Tell us three artists and Home has something to start from.</string>

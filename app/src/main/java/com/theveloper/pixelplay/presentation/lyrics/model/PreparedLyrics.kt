@@ -118,6 +118,7 @@ data class PreparedLine(
  *   `SyncedWord.endTime`). Inferred ends never drive emphasis.
  * @param wordIndex syllables sharing a `wordIndex` form one word (e.g. "su" + "gar").
  * @param emphasis the word this syllable belongs to qualifies for the long-word glow (§1.4).
+ * @param pump strength of the small pump of light on this syllable, 0 for none ([SungPump]).
  */
 @Immutable
 data class PreparedSyllable(
@@ -128,6 +129,7 @@ data class PreparedSyllable(
     val endIsExplicit: Boolean,
     val wordIndex: Int,
     val emphasis: Boolean,
+    val pump: Float = 0f,
 )
 
 /** A visual row of the lyrics list. */

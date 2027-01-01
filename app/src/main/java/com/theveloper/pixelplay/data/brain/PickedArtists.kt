@@ -65,14 +65,26 @@ class PickedArtists @Inject constructor(
             }
         }
         if (worked.isNotEmpty()) {
-            states.put(BrainStateEntity(KEY, json.encodeToString(ListSerializer(PickedArtist.serializer()), kept.values.toList()).toByteArray(Charsets.UTF_8)))
+            // The hearts on artist pages come here too: the newest ones count.
+            keep(kept.values.toList().takeLast(MOST))
             // The brain has something of the listener's own now: the mixes may be built from it.
             runCatching { brainSwitch.markBrainStateSeen() }
         }
         worked
     }
 
+    /** The listener took it back. */
+    suspend fun drop(which: (String) -> Boolean) = lock.withLock {
+        val before = all()
+        val left = before.filterNot { which(it.name) }
+        if (left.size < before.size) keep(left)
+    }
+
+    private suspend fun keep(artists: List<PickedArtist>) =
+        states.put(BrainStateEntity(KEY, json.encodeToString(ListSerializer(PickedArtist.serializer()), artists).toByteArray(Charsets.UTF_8)))
+
     companion object {
+        private const val MOST = 12
         const val KEY = "picked_artists"
         const val PICKS = 3
     }

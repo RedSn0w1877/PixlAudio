@@ -79,10 +79,6 @@ class LyricsMotionMathTest {
         assertEquals(1.0075f, EmphasisMath.peakScale(1_000), 1e-4f)
         assertEquals(1.06f, EmphasisMath.peakScale(2_000), 1e-4f)
         assertEquals(1.07f, EmphasisMath.peakScale(3_000), 5e-3f)
-
-        assertEquals(0.02f, EmphasisMath.peakGlowAlpha(1_000), 2e-3f)
-        assertEquals(0.15f, EmphasisMath.peakGlowAlpha(2_000), 3e-3f)
-        assertEquals(0.5f, EmphasisMath.peakGlowAlpha(3_000), 1e-4f)
     }
 
     @Test
@@ -101,8 +97,6 @@ class LyricsMotionMathTest {
         assertEquals(0.12f, EmphasisMath.amount(1_000, isLastWord = true), 1e-4f)
         assertEquals(1_200f, EmphasisMath.effectiveDurationMs(1_000, isLastWord = true), 1e-3f)
         assertTrue(EmphasisMath.amount(60_000, isLastWord = true) <= EmphasisMath.MAX_AMOUNT)
-        assertTrue(EmphasisMath.glow(60_000, isLastWord = true) <= EmphasisMath.MAX_GLOW)
-        assertEquals(0.3f, EmphasisMath.glowBlurEm(5f), 1e-6f)
     }
 
     @Test
@@ -123,17 +117,51 @@ class LyricsMotionMathTest {
         assertTrue(EmphasisMath.liftEm(1_500, 1_000, 500) > 0.025f) // ease-out is ahead of linear
 
         val du = 1_000f
-        assertEquals(0f, EmphasisMath.hopEm(600, 1_000f, du), 1e-6f)
-        assertEquals(0.05f, EmphasisMath.hopEm((600 + du * 1.4f / 2f).toLong(), 1_000f, du), 1e-4f)
+        assertEquals(0f, EmphasisMath.hopEm(1_000, 1_000f, du), 1e-6f) // not before it is sung
+        assertEquals(0.05f, EmphasisMath.hopEm((1_000 + du * 1.4f / 2f).toLong(), 1_000f, du), 1e-4f)
+    }
+
+    // ---- glow --------------------------------------------------------------------------------------
+
+    @Test
+    fun heldGlow_growsFromOneSecondToTwo() {
+        assertEquals(0f, EmphasisMath.heldGlow(1_000), 1e-6f)
+        assertEquals(0.08f, EmphasisMath.heldGlow(1_200), 1e-5f)
+        assertEquals(0.2f, EmphasisMath.heldGlow(1_500), 1e-5f)
+        assertEquals(0.36f, EmphasisMath.heldGlow(1_900), 1e-5f)
+        assertEquals(0.4f, EmphasisMath.heldGlow(2_000), 1e-6f)
+        assertEquals(0.4f, EmphasisMath.heldGlow(9_000), 1e-6f)
+        assertEquals(0f, EmphasisMath.heldGlow(500), 0f)
     }
 
     @Test
-    fun sweepEdge_entersAndLeavesTheSyllableFully() {
-        assertEquals(0f, EmphasisMath.sweepEdgeCenterPx(10f, 110f, 20f, 0f), 1e-6f)
-        assertEquals(120f, EmphasisMath.sweepEdgeCenterPx(10f, 110f, 20f, 1f), 1e-6f)
-        assertEquals(0.5f, EmphasisMath.syllableProgress(1_500, 1_000, 2_000), 1e-6f)
-        assertEquals(1f, EmphasisMath.syllableProgress(3_000, 1_000, 2_000), 1e-6f)
-        assertEquals(1f, EmphasisMath.syllableProgress(1_000, 1_000, 1_000), 1e-6f)
+    fun glow_risesWithTheWord_andLeavesAfterIt() {
+        val held = 2_000f
+        fun level(ms: Float) = EmphasisMath.glowLevel(ms, held, EmphasisMath.HELD_GLOW_PERIOD_MS)
+        assertEquals(0f, level(-1f), 0f)
+        assertEquals(0f, level(0f), 0f)
+        // Critically damped with the word as its period: 1 - (1 + pi) e^-pi half way, 1 - (1 + 2 pi) e^-2pi at the end.
+        assertEquals(0.8210f, level(1_000f), 1e-3f)
+        assertEquals(0.9864f, level(2_000f), 1e-3f)
+        // The spring 14 / 7 after the word: about half after 0.43 s, a tenth after 0.96 s.
+        assertEquals(0.5f, level(2_433f) / level(2_000f), 0.01f)
+        assertEquals(0.1f, level(2_955f) / level(2_000f), 0.01f)
+        assertEquals(0f, level(held + EmphasisMath.GLOW_OUT_MS), 0f)
+        // No step anywhere, also not where it is cut off.
+        var before = 0f
+        for (ms in 0..5_000) {
+            val now = level(ms.toFloat())
+            assertTrue("step at $ms", abs(now - before) < 0.003f)
+            assertTrue(now in 0f..1f)
+            before = now
+        }
+    }
+
+    @Test
+    fun glow_ofALongPiece_risesInTheLongestPeriod() {
+        val period = EmphasisMath.PUMP_PERIOD_MS
+        assertEquals(EmphasisMath.glowLevel(400f, 700f, period), EmphasisMath.glowLevel(400f, 950f, period), 1e-6f)
+        assertTrue(EmphasisMath.glowLevel(400f, 400f, period) > EmphasisMath.glowLevel(400f, 700f, period))
     }
 
     @Test
@@ -220,9 +248,9 @@ class LyricsMotionMathTest {
 
     @Test
     fun depthBlurTable() {
-        val expected = floatArrayOf(0f, 1.6f, 2.4f, 3.2f, 4.0f, 4.8f, 5.0f, 5.0f)
+        val expected = floatArrayOf(0f, 2f, 3f, 4f, 4f, 4f, 4f, 4f)
         for (d in expected.indices) assertEquals("d=$d", expected[d], LyricsBlurMath.depthSigmaDp(d, 1f), 1e-5f)
-        assertEquals(1.92f, LyricsBlurMath.depthSigmaDp(1, 1.2f), 1e-5f)
+        assertEquals(2.4f, LyricsBlurMath.depthSigmaDp(1, 1.2f), 1e-5f)
     }
 
     @Test
@@ -230,7 +258,6 @@ class LyricsMotionMathTest {
         // σ = 0.57735·r + 0.5  ⇒  r = (σ·density − 0.5) / 0.57735
         assertEquals(6.7550f, LyricsBlurMath.sigmaDpToRadiusPx(1.6f, 2.75f), 1e-3f)
         assertEquals(0f, LyricsBlurMath.sigmaDpToRadiusPx(0.1f, 1f), 0f)
-        assertEquals(LyricsBlurMath.sigmaDpToRadiusPx(5f, 3f), LyricsBlurMath.cssShadowBlurToRadiusPx(10f, 3f), 1e-5f)
         assertEquals(1.5f, LyricsBlurMath.quantizeRadiusPx(1.13f), 1e-6f)
         assertEquals(0f, LyricsBlurMath.quantizeRadiusPx(0.74f), 1e-6f)
         assertEquals(7.5f, LyricsBlurMath.quantizeRadiusPx(6.7550f), 1e-6f)

@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "drag_handle", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M197.4 611Q178.2 611 165 597.8Q151.9 584.7 151.9 565.5Q151.9 546.3 165 533.2Q178.2 520 197.4 520L762.6 520Q781.8 520 795 533.2Q808.1 546.3 808.1 565.5Q808.1 584.7 795 597.8Q781.8 611 762.6 611ZM197.4 440Q178.2 440 165 426.8Q151.9 413.7 151.9 394.5Q151.9 375.3 165 362.2Q178.2 349 197.4 349L762.6 349Q781.8 349 795 362.2Q808.1 375.3 808.1 394.5Q808.1 413.7 795 426.8Q781.8 440 762.6 440Z" />
+</vector>

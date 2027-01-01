@@ -86,6 +86,8 @@ import coil.size.Size
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.LibraryTabId
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.screens.TabAnimation
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
@@ -251,9 +253,13 @@ fun SongPickerSelectionPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val heart = rememberIconMotion()
             FilterChip(
                 selected = favoritesOnly,
-                onClick = { favoritesOnly = !favoritesOnly },
+                onClick = {
+                    heart.play()
+                    favoritesOnly = !favoritesOnly
+                },
                 label = {
                     Text(
                         text = stringResource(R.string.song_picker_filter_favorites),
@@ -280,10 +286,7 @@ fun SongPickerSelectionPane(
                 ),
                 leadingIcon = {
                     Icon(
-                        painter = painterResource(
-                            if (favoritesOnly) R.drawable.round_favorite_24
-                            else R.drawable.round_favorite_border_24
-                        ),
+                        painter = movingIcon(if (favoritesOnly) R.drawable.player_favorite_filled_24 else R.drawable.player_favorite_24, heart),
                         contentDescription = null,
                         modifier = Modifier.size(FilterChipDefaults.IconSize)
                     )

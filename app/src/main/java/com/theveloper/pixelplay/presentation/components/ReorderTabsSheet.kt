@@ -51,10 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import android.view.HapticFeedbackConstants
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.presentation.components.newlook.SheetTitle
 import com.theveloper.pixelplay.presentation.library.LibraryTabId
 import com.theveloper.pixelplay.presentation.utils.LocalAppHapticsConfig
 import com.theveloper.pixelplay.presentation.utils.performAppCompatHapticFeedback
-import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
@@ -141,11 +141,7 @@ fun ReorderTabsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        stringResource(R.string.reorder_tabs_sheet_title),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontFamily = GoogleSansRounded
-                    )
+                    SheetTitle(stringResource(R.string.reorder_tabs_sheet_title))
                 }
             },
             floatingActionButton = {

@@ -124,7 +124,7 @@
     <string name="dialog_delete_song_message">\"%1$s\" بواسطة %2$s\n\nسيتم حذف هذه الأغنية نهائياً من جهازك ولا يمكن استعادتها.</string>
 
     <!-- Home / detail shared -->
-    <string name="home_your_mix_title">المزيج\nالخاص بك</string>
+    <string name="home_your_mix_name">المزيج الخاص بك</string>
     <string name="home_empty_placeholder_title">لا توجد بيانات لعرضها بعد</string>
     <string name="home_empty_placeholder_refresh">تحديث</string>
     <string name="cd_shuffle_play">تشغيل عشوائي</string>
@@ -135,7 +135,6 @@
     <string name="cd_play_album">تشغيل الألبوم</string>
     <string name="cd_shuffle_play_album">تشغيل الألبوم عشوائياً</string>
     <string name="album_cover_for">غلاف %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
     <string name="cd_song_cover">غلاف الأغنية</string>
 
     <!-- Crash report dialog -->
@@ -152,7 +151,6 @@
     <string name="action_share">مشاركة</string>
 
     <!-- Search screen -->
-    <string name="search_placeholder">بحث…</string>
     <string name="cd_search_icon">بحث</string>
     <string name="cd_clear_search_query">مسح البحث</string>
     <string name="recent_searches">عمليات البحث الأخيرة</string>
@@ -161,8 +159,33 @@
     <string name="cd_delete_search_history_item">حذف عنصر من سجل البحث</string>
     <string name="cd_no_search_results">لا توجد نتائج</string>
     <string name="search_no_results_for_query">لا توجد نتائج لـ \"%1$s\"</string>
-    <string name="search_nothing_found">لم يتم العثور على شيء</string>
     <string name="search_try_different_or_filters">جرّب مصطلح بحث آخر أو تحقق من الفلاتر الخاصة بك.</string>
+    <string name="search_recent_strip_title">الأخيرة</string>
+    <string name="search_history_fill_cd">ضع %1$s في حقل البحث</string>
+    <string name="search_history_remove_item_cd">إزالة %1$s من عمليات البحث الأخيرة</string>
+    <string name="search_history_remove_action">إزالة من الأخيرة</string>
+    <string name="search_history_removed">أُزيل من عمليات البحث الأخيرة</string>
+    <string name="search_history_cleared">تم مسح عمليات البحث الأخيرة</string>
+    <string name="search_history_private_hint">الجلسة الخاصة مفعّلة، لذلك لا تُحفظ عمليات البحث.</string>
+    <string name="search_history_kind_song">أغنية</string>
+    <string name="search_history_kind_album">ألبوم</string>
+    <string name="search_history_kind_artist">فنان</string>
+    <string name="search_history_kind_playlist">قائمة تشغيل</string>
+    <string name="search_history_kind_query">تم البحث عنه</string>
+    <string name="search_browse_categories">تصفّح</string>
+    <string name="nav_search_placeholder">أغانٍ وفنانون وألبومات</string>
+    <string name="nav_search_cd_voice">البحث بالصوت</string>
+    <string name="search_show_all">عرض الكل</string>
+    <string name="search_show_less">عرض أقل</string>
+    <string name="search_more_on_spotify">المزيد على Spotify</string>
+    <string name="search_from_youtube_music">من YouTube Music</string>
+    <string name="search_online_like">إعجاب بـ %1$s دون تشغيلها</string>
+    <string name="search_online_unreachable">تعذّر البحث عن أغانٍ على الإنترنت. تحقّق من اتصالك.</string>
+    <string name="search_online_liked">أعجبتك \"%1$s\". جارٍ البحث عن الصوت.</string>
+    <string name="search_online_not_added">تعذّرت إضافة \"%1$s\".</string>
+    <string name="search_online_no_audio">لم يُعثر على صوت لـ \"%1$s\".</string>
+    <string name="search_online_cannot_play">تعذّر تشغيل \"%1$s\".</string>
+    <string name="search_playlist_empty">قائمة التشغيل هذه فارغة.</string>
     <string name="search_no_results_found">لم يتم العثور على نتائج.</string>
 
     <!-- Genre browse -->

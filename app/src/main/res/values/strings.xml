@@ -10,6 +10,7 @@
     <string name="nav_bar_home">Home</string>
     <string name="nav_bar_search">Search</string>
     <string name="nav_bar_library">Library</string>
+    <string name="nav_bar_open_menu">Open the menu</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">Special Permission Required</string>
@@ -143,7 +144,6 @@
     <string name="common_share_all">Share all</string>
     <string name="common_play_album">Play album</string>
     <string name="common_shuffle_play_album">Shuffle play album</string>
-    <string name="common_album_art_for_title">Album art for %1$s</string>
 
     <!-- "Sync it yourself" lyrics editor -->
     <string name="lyrics_sync_yourself_title">Sync the words yourself</string>
@@ -336,7 +336,6 @@
     <string name="settings_claude_budget_title">Monthly cloud AI budget</string>
     <string name="settings_claude_budget_subtitle">%1$s of %2$s used this month on this phone</string>
     <string name="settings_claude_generation_note">The cloud AI ignores these; they apply to the on-device model and to your own cloud assistant.</string>
-    <string name="home_ask_taizo">Ask Taizo</string>
     <string name="taizo_name">Taizo</string>
     <string name="taizo_subtitle_cloud">Online</string>
     <string name="taizo_subtitle_on_device">On this phone</string>

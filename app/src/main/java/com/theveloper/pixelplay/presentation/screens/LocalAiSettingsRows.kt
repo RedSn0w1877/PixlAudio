@@ -300,7 +300,7 @@ private fun LocalAiRowSurface(content: @Composable () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp)),
+            .clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape),
     ) {
         Column(modifier = Modifier.padding(16.dp)) { content() }
     }

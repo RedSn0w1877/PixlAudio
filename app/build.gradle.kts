@@ -267,8 +267,13 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
-            // All tests share one process, and Gradle's 512 MB no longer hold them.
+            // Gradle's 512 MB no longer hold them.
             it.maxHeapSize = "1g"
+            // The pictures the render tests draw live outside of that, and a process never gives them back: after
+            // some classes a new one starts. Without it GitHub's machine ran out of memory half way.
+            it.setForkEvery(60L)
+            // How many of them at once: -Ppixelplay.testForks=2 where there is room for it.
+            it.maxParallelForks = providers.gradleProperty("pixelplay.testForks").orNull?.toIntOrNull()?.coerceIn(1, 4) ?: 1
         }
     }
 

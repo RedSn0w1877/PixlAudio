@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -97,6 +96,8 @@ import java.util.Locale
 import android.text.format.DateFormat as AndroidDateFormat
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import androidx.compose.ui.res.stringResource
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -315,11 +316,11 @@ fun RecentlyPlayedScreen(
                     showSongInfoBottomSheet = false
                 },
                 onNavigateToArtist = {
-                    navController.navigateSafely(Screen.ArtistDetail.createRoute(song.artistId))
+                    navController.navigateSafely(Screen.ArtistDetail.createRoute(of = song))
                     showSongInfoBottomSheet = false
                 },
                 onNavigateToArtistById = { artistId ->
-                    navController.navigateSafely(Screen.ArtistDetail.createRoute(artistId))
+                    navController.navigateSafely(Screen.ArtistDetail.createRoute(of = song, artistId = artistId))
                     showSongInfoBottomSheet = false
                 },
                 onNavigateToGenre = {
@@ -494,6 +495,7 @@ private fun RecentlyPlayedActions(
     shuffleLabel: String,
     modifier: Modifier = Modifier
 ) {
+    val shuffle = rememberIconMotion()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -529,7 +531,10 @@ private fun RecentlyPlayedActions(
         }
 
         FilledTonalButton(
-            onClick = onShuffle,
+            onClick = {
+                shuffle.play()
+                onShuffle()
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxSize(),
@@ -542,7 +547,7 @@ private fun RecentlyPlayedActions(
             contentPadding = PaddingValues(horizontal = 10.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Shuffle,
+                painter = movingIcon(R.drawable.symbol_shuffle_24, shuffle),
                 contentDescription = null,
                 modifier = Modifier.size(ButtonDefaults.IconSize)
             )

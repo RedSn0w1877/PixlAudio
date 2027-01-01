@@ -19,7 +19,7 @@ class CloudJobToRenderJobTest {
         streamed: Boolean = false,
         importedInstrumental: Boolean = false,
         progressPercent: Int? = null,
-        tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS),
+        tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL),
         origin: CloudJobOrigin = CloudJobOrigin.SING,
         error: String? = null,
     ) = CloudJobRecord(
@@ -42,7 +42,7 @@ class CloudJobToRenderJobTest {
 
     @Test
     fun `a job that makes no instrumental is not a render job`() {
-        assertNull(map(record(CloudJobState.RUNNING, tasks = listOf(CloudTask.LYRICS))))
+        assertNull(map(record(CloudJobState.RUNNING, tasks = listOf(CloudTask.VOCALS))))
     }
 
     @Test
@@ -96,7 +96,7 @@ class CloudJobToRenderJobTest {
 
     @Test
     fun `the instrumental imported is a success before the whole job is imported`() {
-        // The lyrics import comes first and the job only reaches IMPORTED after both: the Sing switch must not wait.
+        // The job only reaches IMPORTED after everything it asked for: the Sing switch must not wait.
         val job = map(record(CloudJobState.DOWNLOADING, importedInstrumental = true), path = "/stems/1_cloud_inst.m4a")!!
 
         assertEquals(RenderJobState.SUCCEEDED, job.state)
@@ -115,8 +115,8 @@ class CloudJobToRenderJobTest {
 
     @Test
     fun `an imported instrumental outlives a later failure of the job`() {
-        // The lyrics step can fail after the instrumental came in: the instrumental is still there.
-        val job = map(record(CloudJobState.FAILED, importedInstrumental = true, error = "lyrics"), path = "/p")!!
+        // A later step can fail after the instrumental came in: the instrumental is still there.
+        val job = map(record(CloudJobState.FAILED, importedInstrumental = true, error = "spatial"), path = "/p")!!
 
         assertEquals(RenderJobState.SUCCEEDED, job.state)
         assertNull(job.failureReason)

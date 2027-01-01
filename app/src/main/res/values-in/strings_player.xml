@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Pemutaran lokal</string>
     <string name="player_connecting">Menghubungkan…</string>
+    <string name="mini_player_preparing">Menyiapkan pemutaran…</string>
+    <string name="mini_player_loading">Memuat audio…</string>
     <string name="player_cd_open_queue">Buka Antrean</string>    
 
     <!-- CastBottomSheet -->
@@ -97,21 +99,28 @@
         <item quantity="other">%d trek telah siap.</item>
     </plurals>
     <string name="queue_source_fallback_label">Antrean</string>
-    <string name="queue_empty_label">Antrean kosong.</string>
-    <string name="queue_cd_reorder_song">Urutkan ulang lagu</string>
-    <string name="queue_cd_toggle_shuffle_action">Alihkan acak</string>
-    <string name="queue_cd_toggle_repeat_action">Alihkan ulangi</string>
+    <string name="queue_up_next">Berikutnya</string>
+    <plurals name="queue_song_count">
+        <item quantity="other">%d lagu</item>
+    </plurals>
+    <string name="queue_cd_move_up">Pindahkan ke atas</string>
+    <string name="queue_cd_move_down">Pindahkan ke bawah</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">Opsi lainnya</string>
     <string name="queue_action_locate_current_song">Temukan lagu saat ini</string>
+    <string name="queue_action_select_songs">Pilih lagu</string>
+    <string name="queue_action_remove_selected">Hapus dari antrean</string>
+    <string name="queue_choose_hint">Ketuk lagu untuk memilihnya</string>
     <string name="queue_action_clear_queue">Bersihkan antrean</string>
     <string name="queue_dialog_clear_queue_title">Bersihkan antrean</string>
     <string name="queue_dialog_clear_queue_message">Apakah Anda yakin ingin menghapus semua lagu dari antrean kecuali yang sedang diputar?</string>
     <string name="queue_action_save_as_playlist">Simpan sebagai playlist</string>
     <string name="queue_save_playlist_named">Antrean %1$s</string>
     <string name="queue_save_playlist_current">Antrean saat ini</string>
-    <string name="queue_cd_dismiss_song">Tutup lagu</string>
     <string name="queue_song_removed">dihapus</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="other">%d lagu dihapus</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">Simpan sebagai playlist</string>
     <string name="queue_save_as_playlist_deselect_all">Batalkan pilihan semua</string>
     <string name="queue_save_as_playlist_name_label">Nama playlist</string>
@@ -149,7 +158,7 @@
     <string name="lyrics_embedded_already_available">Lirik yang tertanam sudah ditemukan. Pengambilan online dilewati.</string>
     <string name="lyrics_local_lrc_already_available">Lirik lokal (.lrc) sudah ditemukan. Pengambilan online dilewati.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Simpan Lirik</string>
     <string name="lyrics_translate_via_ai">Terjemahkan via AI</string>
     <string name="lyrics_translate_already_translated">Lirik ini sudah memiliki terjemahan</string>
@@ -160,12 +169,10 @@
     <string name="lyrics_reset_imported">Reset lirik yang diimpor</string>
     <string name="lyrics_reset_dialog_title">Reset lirik?</string>
     <string name="lyrics_reset_dialog_message">Apakah Anda yakin ingin mengatur ulang lirik untuk lagu ini?</string>
-    <string name="lyrics_appearance_section">Tampilan</string>
     <string name="lyrics_appearance_alignment">Perataan</string>
     <string name="lyrics_appearance_align_left">Rata kiri lirik</string>
     <string name="lyrics_appearance_align_center">Rata tengah lirik</string>
     <string name="lyrics_appearance_align_right">Rata kanan lirik</string>
-    <string name="lyrics_controls_section">Kontrol</string>
     <string name="lyrics_controls_adjust_sync">Sesuaikan sinkronisasi</string>
     <string name="lyrics_controls_hide_sync">Sembunyikan kontrol sinkronisasi</string>
     <string name="lyrics_controls_show_romanization">Tampilkan romanisasi</string>
@@ -192,4 +199,19 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Lirik disediakan oleh</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Suara</string>
+    <string name="player_cd_position">Posisi pemutaran</string>
+    <string name="player_cd_loading">Memuat</string>
+    <string name="player_repeat_this_song">Lagu ini</string>
+    <string name="player_repeat_all_songs">Semua lagu</string>
+    <string name="player_menu_go_to_album">Buka album</string>
+    <string name="player_menu_go_to_artist">Buka artis</string>
+    <string name="player_menu_taizo_line">Ngobrol tentang musikmu</string>
+    <string name="player_cd_more_options">Opsi lainnya</string>
+    <string name="player_cd_ask_taizo">Tanya Taizo</string>
+    <string name="player_cd_output_this_phone">Diputar di ponsel ini</string>
+    <string name="player_cd_output_connecting_to">Menghubungkan ke %1$s</string>
+    <string name="player_cd_output_playing_on">Diputar di %1$s</string>
 </resources>

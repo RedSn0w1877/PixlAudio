@@ -83,6 +83,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.songtap.ble.BleStatus
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.utils.LocalAppHapticsConfig
 import com.theveloper.pixelplay.presentation.utils.performAppHapticFeedback
 import com.theveloper.pixelplay.presentation.viewmodel.SongTapCodeKind
@@ -216,7 +217,7 @@ fun SongTapScreen(
                         ReceiveContent(ui = ui, viewModel = viewModel)
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(roomUnderMiniPlayer()))
             }
         }
 

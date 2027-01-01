@@ -93,7 +93,7 @@ import kotlin.math.roundToInt
  * @param textScale multiplier on the 34 sp main size (the user's lyrics text-size setting).
  * @param brightArt the artwork is bright (§1.2): normal blending, inactive alpha 0.50.
  * @param highContrast increased contrast (§1.2): normal blending, inactive 0.55, no gradient, no blur.
- * @param blurStrength multiplier on the §1.3 σ table (1 = the spec's 1.6 / 2.4 / … dp).
+ * @param blurStrength multiplier on the §1.3 σ table (1 = 2 / 3 / 4 dp).
  */
 @Immutable
 data class KaraokeLyricsAppearance(
@@ -278,6 +278,7 @@ fun KaraokeLyricsView(
                 while (isActive && !engine.needsFrame && !currentRows.fillPending) {
                     val woke = withTimeoutOrNull(IDLE_POLL_MS) { wake.receive() } != null
                     if (woke) break
+                    // Only when the player itself moved: what the clock still owes it waits for playback.
                     if (clock.peekMs() != clock.currentMs) break
                 }
             }
@@ -342,9 +343,10 @@ fun KaraokeLyricsView(
     }
 
     val blend = if (appearance.brightArt || appearance.highContrast) BlendMode.SrcOver else BlendMode.Plus
-    val onLineTap: (Int) -> Unit = remember(engine, prepared) {
+    val onLineTap: (Int) -> Unit = remember(engine, clock, prepared) {
         { lineIndex ->
             engine.onLineTapped(lineIndex)
+            clock.expectJump()
             wake.trySend(Unit)
             onSeek(prepared.lines[lineIndex])
         }
@@ -409,6 +411,7 @@ fun KaraokeLyricsView(
                             up.consume()
                             val lineRow = prepared.rows[row] as Row.Line
                             engine.onLineTapped(lineRow.lineIndex)
+                            clock.expectJump()
                             wake.trySend(Unit)
                             onSeek(prepared.lines[lineRow.lineIndex])
                         }
@@ -851,7 +854,8 @@ private fun buildRenderStyle(
         ),
         emPx = emPx,
         density = density,
-        padVerticalPx = 15f * density,
+        // 66 dp from line to line, as measured in iPhone pictures (iOS 27 and 27.3).
+        padVerticalPx = 12.5f * density,
         padStartPx = 24f * density,
         padEndPx = 44f * density,
         extraGapPx = 4f * density,

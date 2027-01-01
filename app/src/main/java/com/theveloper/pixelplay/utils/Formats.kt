@@ -2,7 +2,6 @@ package com.theveloper.pixelplay.utils
 
 import com.theveloper.pixelplay.PixelPlayApplication
 import com.theveloper.pixelplay.R
-import com.theveloper.pixelplay.data.model.Song
 import java.util.concurrent.TimeUnit
 
 fun formatDuration(milliseconds: Long): String {
@@ -17,18 +16,6 @@ fun formatDuration(milliseconds: Long): String {
         String.format("%02d:%02d:%02d", hours, minutes, seconds)
     } else {
         String.format("%02d:%02d", minutes, seconds)
-    }
-}
-
-fun formatTotalDuration(songs: List<Song>): String {
-    val totalMillis = songs.sumOf { it.duration }
-    val hours = TimeUnit.MILLISECONDS.toHours(totalMillis)
-    val minutes = TimeUnit.MILLISECONDS.toMinutes(totalMillis) % 60
-    val context = PixelPlayApplication.instance.applicationContext
-    return if (hours > 0) {
-        context.getString(R.string.duration_hours_minutes_long, hours, minutes)
-    } else {
-        context.getString(R.string.duration_minutes_long, minutes)
     }
 }
 

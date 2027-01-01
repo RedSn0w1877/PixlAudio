@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Lokal avspilling</string>
     <string name="player_connecting">Kobler til…</string>
+    <string name="mini_player_preparing">Forbereder avspilling…</string>
+    <string name="mini_player_loading">Laster inn lyd…</string>
     <string name="player_cd_open_queue">Åpne kø</string>    
 
     <!-- CastBottomSheet -->
@@ -97,21 +99,30 @@
         <item quantity="other">%d spor i kø.</item>
     </plurals>
     <string name="queue_source_fallback_label">Kø</string>
-    <string name="queue_empty_label">Køen er tom.</string>
-    <string name="queue_cd_reorder_song">Endre rekkefølge på sang</string>
-    <string name="queue_cd_toggle_shuffle_action">Bland sanger</string>
-    <string name="queue_cd_toggle_repeat_action">Gjenta sanger</string>
+    <string name="queue_up_next">Neste</string>
+    <plurals name="queue_song_count">
+        <item quantity="one">%d sang</item>
+        <item quantity="other">%d sanger</item>
+    </plurals>
+    <string name="queue_cd_move_up">Flytt opp</string>
+    <string name="queue_cd_move_down">Flytt ned</string>
     <string name="queue_cd_sleep_timer_action">Sleep timer</string>
     <string name="queue_cd_more_action">Flere handlinger</string>
     <string name="queue_action_locate_current_song">Finn gjeldende sang</string>
+    <string name="queue_action_select_songs">Velg sanger</string>
+    <string name="queue_action_remove_selected">Fjern fra køen</string>
+    <string name="queue_choose_hint">Trykk på sanger for å velge dem</string>
     <string name="queue_action_clear_queue">Tøm kø</string>
     <string name="queue_dialog_clear_queue_title">Tøm kø</string>
     <string name="queue_dialog_clear_queue_message">Er du sikker på at du vil tømme alle sanger fra køen, bortsett fra den gjeldende?</string>
     <string name="queue_action_save_as_playlist">Lagre som spilleliste</string>
     <string name="queue_save_playlist_named">%1$s-kø</string>
     <string name="queue_save_playlist_current">Gjeldende kø</string>
-    <string name="queue_cd_dismiss_song">Fjern sang</string>
     <string name="queue_song_removed">fjernet</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="one">%d sang fjernet</item>
+        <item quantity="other">%d sanger fjernet</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">Lagre som spilleliste</string>
     <string name="queue_save_as_playlist_deselect_all">Velg bort alle</string>
     <string name="queue_save_as_playlist_name_label">Navn på spilleliste</string>
@@ -149,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Innebygde sangtekster allerede funnet. Hoppet over netthenting.</string>
     <string name="lyrics_local_lrc_already_available">Lokale (.lrc) sangtekster allerede funnet. Hoppet over netthenting.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Lagre sangtekster</string>
     <string name="lyrics_translate_via_ai">Oversett via AI</string>
     <string name="lyrics_translate_already_translated">Disse sangtekstene har allerede en oversettelse</string>
@@ -160,12 +171,10 @@
     <string name="lyrics_reset_imported">Nullstill importerte sangtekster</string>
     <string name="lyrics_reset_dialog_title">Nullstill sangtekst?</string>
     <string name="lyrics_reset_dialog_message">Er du sikker på at du vil nullstille sangteksten for denne sangen?</string>
-    <string name="lyrics_appearance_section">Utseende</string>
     <string name="lyrics_appearance_alignment">Justering</string>
     <string name="lyrics_appearance_align_left">Venstrejuster tekst</string>
     <string name="lyrics_appearance_align_center">Midtstill tekst</string>
     <string name="lyrics_appearance_align_right">Høyrejuster tekst</string>
-    <string name="lyrics_controls_section">Kontroller</string>
     <string name="lyrics_controls_adjust_sync">Juster synkronisering</string>
     <string name="lyrics_controls_hide_sync">Skjul synkroniseringskontroller</string>
     <string name="lyrics_controls_show_romanization">Vis romanisering</string>
@@ -192,4 +201,19 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">Sangtekster levert av</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Lyd</string>
+    <string name="player_cd_position">Avspillingsposisjon</string>
+    <string name="player_cd_loading">Laster inn</string>
+    <string name="player_repeat_this_song">Denne sangen</string>
+    <string name="player_repeat_all_songs">Alle sanger</string>
+    <string name="player_menu_go_to_album">Gå til albumet</string>
+    <string name="player_menu_go_to_artist">Gå til artisten</string>
+    <string name="player_menu_taizo_line">Snakk om musikken din</string>
+    <string name="player_cd_more_options">Flere valg</string>
+    <string name="player_cd_ask_taizo">Spør Taizo</string>
+    <string name="player_cd_output_this_phone">Spiller på denne telefonen</string>
+    <string name="player_cd_output_connecting_to">Kobler til %1$s</string>
+    <string name="player_cd_output_playing_on">Spiller på %1$s</string>
 </resources>

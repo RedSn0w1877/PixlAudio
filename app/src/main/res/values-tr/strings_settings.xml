@@ -635,4 +635,17 @@
     <string name="settings_volume_section">Ses</string>
     <string name="settings_pause_on_volume_zero">Ses sıfıra ulaştığında duraklat</string>
     <string name="settings_pause_on_volume_zero_desc">Ses seviyesi 0\'a ayarlandığında oynatmayı otomatik olarak duraklat</string>
+    <string name="settings_home_sound">Ses</string>
+    <string name="settings_home_listening">Dinlerken</string>
+    <string name="settings_home_together">Birlikte</string>
+    <string name="settings_home_connected">Spotify bağlı</string>
+    <string name="settings_home_on_phone">Bu telefonda %1$s</string>
+    <string name="settings_home_version">Sürüm %1$s</string>
+    <string name="settings_home_playback">Kalite: %1$s</string>
+    <string name="settings_home_playback_crossfade">Geçiş %1$d sn, %2$s</string>
+    <string name="settings_home_vibration_on">Titreşim açık</string>
+    <string name="settings_home_vibration_off">Titreşim kapalı</string>
+    <string name="settings_home_plus">Uygulamayı destekle</string>
+    <string name="settings_search">Ayarlarda ara</string>
+    <string name="settings_search_nothing">“%1$s” için sonuç yok</string>
 </resources>

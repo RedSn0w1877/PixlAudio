@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.sin
@@ -27,18 +29,55 @@ fun PlayingEqIcon(
     bars: Int = 3,
     minHeightFraction: Float = 0.28f,
     maxHeightFraction: Float = 1.0f,
+    phaseDurationMillis: Int = 3600,
+    wanderDurationMillis: Int = 12000,
+    gapFraction: Float = 0.30f,
+    restsAsBars: Boolean = false,
+) = PlayingEqIcon(
+    ink = remember(color) { ColorProducer { color } },
+    modifier = modifier,
+    isPlaying = isPlaying,
+    bars = bars,
+    minHeightFraction = minHeightFraction,
+    maxHeightFraction = maxHeightFraction,
+    phaseDurationMillis = phaseDurationMillis,
+    wanderDurationMillis = wanderDurationMillis,
+    gapFraction = gapFraction,
+    restsAsBars = restsAsBars,
+)
+
+/** The bars without sound, as shares of the height: short, and no two alike. */
+private val RestingBars = floatArrayOf(0.36f, 0.64f, 0.48f)
+
+/**
+ * The bars rest where they are while their page cannot be seen ([LocalPageSeen]).
+ *
+ * @param ink read while drawing, so a colour that fades composes nothing.
+ * @param restsAsBars without sound they stay short bars. Else they shrink to three dots, which beside
+ *   the three dots of a menu look like a second menu.
+ */
+@Composable
+internal fun PlayingEqIcon(
+    ink: ColorProducer,
+    modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
+    bars: Int = 3,
+    minHeightFraction: Float = 0.28f,
+    maxHeightFraction: Float = 1.0f,
     // Slower cycles mean fewer animation frames / Canvas redraws per second while the icon
     // is visible. With many current-song indicators potentially on screen (home, queue,
     // lyrics sheet), this noticeably lowers screen-on CPU on weaker devices.
     phaseDurationMillis: Int = 3600,   // ciclo más lento
     wanderDurationMillis: Int = 12000, // patrón más largo
-    gapFraction: Float = 0.30f
+    gapFraction: Float = 0.30f,
+    restsAsBars: Boolean = false,
 ) {
     val fullRotation = (2f * PI).toFloat()
     val phaseAnim = remember { Animatable(0f) }
     val wanderAnim = remember { Animatable(0f) }
-    LaunchedEffect(isPlaying, phaseDurationMillis) {
-        if (!isPlaying) return@LaunchedEffect
+    val moves = isPlaying && LocalPageSeen.current.value
+    LaunchedEffect(moves, phaseDurationMillis) {
+        if (!moves) return@LaunchedEffect
         while (isActive) {
             val start = (phaseAnim.value % fullRotation).let { if (it < 0f) it + fullRotation else it }
             phaseAnim.snapTo(start)
@@ -49,8 +88,8 @@ fun PlayingEqIcon(
         }
     }
 
-    LaunchedEffect(isPlaying, wanderDurationMillis) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(moves, wanderDurationMillis) {
+        if (!moves) return@LaunchedEffect
         while (isActive) {
             val start = (wanderAnim.value % fullRotation).let { if (it < 0f) it + fullRotation else it }
             wanderAnim.snapTo(start)
@@ -73,6 +112,7 @@ fun PlayingEqIcon(
     val shifts = remember(bars) { List(bars) { i -> i * 0.9f } }
 
     Canvas(modifier = modifier) {
+        val color = ink()
         val phase = phaseAnim.value
         val wander = wanderAnim.value
         val w = size.width
@@ -100,7 +140,7 @@ fun PlayingEqIcon(
             val barH = h * fracBars
 
             // Altura 「punto」 (círculo → alto = ancho)
-            val dotH = barW
+            val dotH = if (restsAsBars) h * RestingBars[i % RestingBars.size] else barW
 
             // Morph: puntito ⇄ barra (sin importar el frame)
             val blendedH = dotH + (barH - dotH) * activity

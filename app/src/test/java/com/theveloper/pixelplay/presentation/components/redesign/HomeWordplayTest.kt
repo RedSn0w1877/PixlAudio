@@ -59,7 +59,6 @@ class HomeWordplayTest {
     fun `a set of one line or none is index zero`() {
         assertThat(HomeWordplay.rotate(123L, 1, 4)).isEqualTo(0)
         assertThat(HomeWordplay.rotate(123L, 0, 4)).isEqualTo(0)
-        assertThat(HomeWordplay.section(-5L, HomeWordplay.Section.FRESH, 1)).isEqualTo(0)
     }
 
     @Test

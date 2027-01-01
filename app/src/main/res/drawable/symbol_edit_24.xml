@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "edit", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M202.6 757.1L259.9 757.1L634.6 382.4L577.8 325.4L202.6 700.6ZM157.4 848.1Q138.2 848.1 125 835Q111.9 821.8 111.9 802.6L111.9 700.4Q111.9 682.2 118.7 665.7Q125.5 649.2 138.2 636.5L639.4 136.1Q651.9 124.3 667.1 118.1Q682.3 111.9 699 111.9Q715.5 111.9 731.2 118.1Q746.9 124.3 758.9 136.8L824.2 202.4Q836.7 214.1 842.5 229.9Q848.4 245.8 848.4 261.7Q848.4 278.5 842.5 293.8Q836.7 309.1 824.2 321.6L324 821.8Q311.3 834.5 294.8 841.3Q278.3 848.1 260.1 848.1ZM754.7 261.7L754.7 261.7L698.5 205.3L698.5 205.3ZM605.8 354.2L577.8 325.4L577.8 325.4L634.6 382.4L634.6 382.4Z" />
+</vector>

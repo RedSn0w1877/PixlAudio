@@ -53,6 +53,11 @@ class ListeningStatsTracker @Inject constructor(
     private val _playbackHistory = MutableStateFlow<List<PlaybackStatsRepository.PlaybackHistoryEntry>>(emptyList())
     val playbackHistory: StateFlow<List<PlaybackStatsRepository.PlaybackHistoryEntry>> = _playbackHistory.asStateFlow()
 
+    private val _isHistoryRead = MutableStateFlow(false)
+
+    /** Whether [playbackHistory] has been read from its file. Before, an empty one says nothing. */
+    val isHistoryRead: StateFlow<Boolean> = _isHistoryRead.asStateFlow()
+
     /**
      * Must be called to set the coroutine scope for async operations.
      */
@@ -62,9 +67,14 @@ class ListeningStatsTracker @Inject constructor(
             scope = coroutineScope
         }
         coroutineScope.launch(Dispatchers.IO) {
-            _playbackHistory.value = playbackStatsRepository.loadPlaybackHistory(
-                limit = MAX_INTERNAL_PLAYBACK_HISTORY_ITEMS
-            )
+            try {
+                _playbackHistory.value = playbackStatsRepository.loadPlaybackHistory(
+                    limit = MAX_INTERNAL_PLAYBACK_HISTORY_ITEMS
+                )
+            } finally {
+                // One that cannot be read is an empty one: nobody has to wait for it any longer.
+                _isHistoryRead.value = true
+            }
         }
     }
 

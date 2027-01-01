@@ -82,7 +82,7 @@ class InstrumentalCrossfadeControllerTest {
     }
 
     /** A second player on a local instrumental: ready at once, sought where it is told. */
-    private class FakeInstrumental {
+    private class FakeInstrumental(private val landsOffBy: Long = 0L) {
         var vol = 1f
         var pwr = false
         var pos = 0L
@@ -92,9 +92,10 @@ class InstrumentalCrossfadeControllerTest {
             every { setVolume(any()) } answers { vol = firstArg() }
             every { playWhenReady } answers { pwr }
             every { setPlayWhenReady(any()) } answers { pwr = firstArg() }
+            every { isPlaying } answers { pwr && !released }
             every { playbackState } returns Player.STATE_READY
             every { currentPosition } answers { pos }
-            every { seekTo(any<Long>()) } answers { pos = firstArg() }
+            every { seekTo(any<Long>()) } answers { pos = firstArg<Long>() + landsOffBy }
             every { playerError } returns null
             every { playbackParameters } returns PlaybackParameters.DEFAULT
             every { release() } answers { released = true }
@@ -105,12 +106,13 @@ class InstrumentalCrossfadeControllerTest {
         val main = FakeMain()
         val instrumentals = mutableListOf<FakeInstrumental>()
         var transitionRunning = false
+        var landsOffBy = 0L
         val fullInstrumental = tempFile("song_inst")
         val controller = InstrumentalCrossfadeController(
             context = mockk<Context>(relaxed = true),
             scope = scope.backgroundScope,
             isTransitionRunning = { transitionRunning },
-            newPlayer = { FakeInstrumental().also { instrumentals += it }.player },
+            newPlayer = { FakeInstrumental(landsOffBy).also { instrumentals += it }.player },
             instrumentalFileFor = { fullInstrumental },
             ioDispatcher = StandardTestDispatcher(scope.testScheduler),
             clock = { scope.testScheduler.currentTime },
@@ -155,6 +157,30 @@ class InstrumentalCrossfadeControllerTest {
         assertEquals(1, rig.alive().size)
         assertEquals(0f, rig.main.vol)
         assertEquals(1, rig.heard().size)
+    }
+
+    @Test
+    fun `two versions that cannot be brought together are never heard at once`() = runTest {
+        val rig = Rig(this)
+        // Every jump ends two seconds behind, whatever it aims at.
+        rig.landsOffBy = -2_000L
+        val on = async { rig.controller.crossfadeToInstrumental(rig.main.player) }
+        while (!on.isCompleted) {
+            advanceTimeBy(8)
+            runCurrent()
+            assertTrue(rig.heard().size <= 1, "${rig.heard()}")
+        }
+        assertTrue(on.await())
+        assertEquals(listOf(0.8f), rig.heard())
+        // And back again.
+        val off = async { rig.controller.crossfadeToOriginal(rig.main.player) }
+        while (!off.isCompleted) {
+            advanceTimeBy(8)
+            runCurrent()
+            assertTrue(rig.heard().size <= 1, "${rig.heard()}")
+        }
+        assertTrue(off.await())
+        assertEquals(0.8f, rig.main.vol)
     }
 
     @Test
@@ -272,7 +298,8 @@ class InstrumentalCrossfadeControllerTest {
         rig.main.playing = true
         rig.controller.onMainIsPlayingChanged()
         assertTrue(instrumental.pwr)
-        assertEquals(61_500L, instrumental.pos)
+        // A jump takes a moment until it is heard: it aims that much ahead.
+        assertEquals(61_500L + StepKeeper.FIRST_JUMP_MS, instrumental.pos)
 
         // A seek outside the buffer: the stream reloads, the instrumental holds at the new place.
         rig.main.pos = 90_000L

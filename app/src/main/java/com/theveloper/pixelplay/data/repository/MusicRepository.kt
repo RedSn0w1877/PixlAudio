@@ -280,6 +280,9 @@ interface MusicRepository {
      */
     fun getGenres(): Flow<List<com.theveloper.pixelplay.data.model.Genre>>
 
+    /** Covers of the songs of each genre, by the genre's name in small letters, those of the most songs first. */
+    suspend fun getGenreCovers(): Map<String, List<String>>
+
     suspend fun getLyrics(
         song: Song,
         sourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,

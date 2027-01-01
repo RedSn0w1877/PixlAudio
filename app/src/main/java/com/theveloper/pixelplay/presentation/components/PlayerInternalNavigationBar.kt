@@ -1,20 +1,28 @@
 package com.theveloper.pixelplay.presentation.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.theveloper.pixelplay.data.preferences.NavBarStyle
 
-// Shared measurements of the bottom navigation area. The bar itself is SplitPillNavigationBar;
-// everything that pads for it (screens, the mini player's anchor, bottom gradients) goes through
-// these helpers so it stays in step with the pills.
+// Shared measurements of the menu bar and the mini player (components/newlook/MenuBar.kt, MiniPlayer.kt).
+// Everything that keeps clear of them goes through these helpers, so it stays in step with the bars.
+// Together with a phone's gesture bar they take 168 dp, as in the approved pictures.
 
-// Pill (68) + 12 below + 6 above. The 6 above plus MiniPlayerBottomSpacer is the gap between the
-// nav pills and the floating mini player.
-internal val NavBarContentHeight = 86.dp
-// Compact pill (52) + 8 below + 4 above.
-internal val NavBarCompactContentHeight = 64.dp
-internal val NavBarContentHeightFullWidth = NavBarContentHeight
+internal val NavPillHeight = 64.dp
+internal val NavPillCompactHeight = 52.dp
+
+/** Between the track with the tabs and the round search button. */
+internal val NavPillGap = 10.dp
+
+/** How far both bars stand from the sides of the screen. */
+internal val NavPillSideMargin = 16.dp
+
+/** Air between the last thing on a page and the bars over it. */
+private val AirOverBars = 12.dp
+
 private val MainScreenBottomGradientExtraHeight = MiniPlayerHeight + MiniPlayerBottomSpacer + 8.dp
 // Some OEM freeform/floating-window modes can report a bottom inset close to the whole window height.
 internal val MaxNavigationBarBottomInset = 96.dp
@@ -40,39 +48,39 @@ internal fun calculatePlayerSheetCollapsedTargetY(
         .coerceIn(0f, maxTargetY)
 }
 
-internal fun resolveNavBarContentHeight(compactMode: Boolean): Dp =
-    if (compactMode) NavBarCompactContentHeight else NavBarContentHeight
-
-internal fun resolveMainScreenBottomGradientHeight(compactMode: Boolean): Dp =
-    resolveNavBarContentHeight(compactMode) + MainScreenBottomGradientExtraHeight
+internal fun resolveNavPillHeight(compactMode: Boolean): Dp =
+    if (compactMode) NavPillCompactHeight else NavPillHeight
 
 /**
- * Height of the nav surface for [navBarStyle]: just the pill area when floating, the band down
- * to the screen edge (under the system navigation bar) for FULL_WIDTH.
+ * From the menu bar down to the system's own bar. That of a phone with gestures is 24 high and empty but
+ * for its thin line, so the menu bar stands right over it, 26 from the edge. Three buttons need room for
+ * the finger, and without any bar the edge of the screen itself has to keep its distance.
  */
-internal fun resolveNavBarSurfaceHeight(
-    navBarStyle: String,
-    systemNavBarInset: Dp,
-    compactMode: Boolean
-): Dp {
-    val contentHeight = resolveNavBarContentHeight(compactMode)
-    return if (navBarStyle == NavBarStyle.FULL_WIDTH) {
-        contentHeight + systemNavBarInset
-    } else {
-        contentHeight
-    }
+internal fun navPillBottomGap(systemNavBarInset: Dp): Dp = when {
+    systemNavBarInset <= 0.dp -> NavPillSideMargin
+    systemNavBarInset < 40.dp -> 2.dp
+    else -> 8.dp
 }
 
+internal fun resolveMainScreenBottomGradientHeight(compactMode: Boolean): Dp =
+    resolveNavPillHeight(compactMode) + 2.dp + MainScreenBottomGradientExtraHeight
+
+/** What the menu bar takes from the lower edge of the screen, the system's bar included. */
 internal fun resolveNavBarOccupiedHeight(
     systemNavBarInset: Dp,
     compactMode: Boolean
-): Dp = resolveNavBarContentHeight(compactMode) + systemNavBarInset
+): Dp = resolveNavPillHeight(compactMode) + navPillBottomGap(systemNavBarInset) + systemNavBarInset
 
-/**
- * How far the *visible* nav pills sit from the left/right screen edge, so page content can line
- * up with them instead of picking its own margin. Same in both nav styles: on FULL_WIDTH the
- * pills keep their margin inside the band.
- */
-@Suppress("UNUSED_PARAMETER")
+/** What a page without the menu bar leaves free at its end, so its last row can stand over the mini player. */
 @Composable
-internal fun navBarEdgeInset(navBarStyle: String): Dp = NavPillSideMargin
+internal fun roomUnderMiniPlayer(): Dp =
+    systemBarInset() + MiniPlayerBottomSpacer + MiniPlayerHeight + AirOverBars
+
+/** The same for a page with both bars. */
+@Composable
+internal fun roomUnderBothBars(compactMode: Boolean = false): Dp =
+    resolveNavBarOccupiedHeight(systemBarInset(), compactMode) + MiniPlayerBottomSpacer + MiniPlayerHeight + AirOverBars
+
+@Composable
+private fun systemBarInset(): Dp =
+    sanitizeNavigationBarBottomInset(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())

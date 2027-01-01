@@ -14,6 +14,7 @@ import com.theveloper.pixelplay.data.spatial.SpatialRender
 import com.theveloper.pixelplay.data.spatial.playback.SpatialSwapMath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -70,6 +71,12 @@ class SpatialRenditionSwap(
     private var echoVolume: Float? = null
     private var generation = 0
     private val switchLock = Mutex()
+
+    /** Keeps the render in step with the song. Kept for all songs: what a jump takes is the phone's. */
+    private val steps = StepKeeper(clock)
+
+    /** Wakes the resync early: the song has jumped or started again. */
+    private val checkSoon = Channel<Unit>(Channel.CONFLATED)
 
     /** Follows the main player's own play state ([followMain]). */
     private val mainListener = object : Player.Listener {
@@ -159,12 +166,11 @@ class SpatialRenditionSwap(
             var completed = false
             isRamping = true
             try {
-                completed = CrossfadeRamp.ramp(
+                completed = CrossfadeRamp.cross(
+                    apart = steps.areApart(main(), player) { it },
                     durationMs = RenditionSwapTiming.FADE_MS,
-                    outFrom = base, outTo = 0f,
-                    inFrom = 0f, inTo = base,
-                    setOut = { main().volume = it },
-                    setIn = { player.volume = it },
+                    outFrom = base, setOut = { main().volume = it },
+                    inFrom = 0f, inTo = base, setIn = { player.volume = it },
                     stillValid = valid,
                     clock = clock,
                 )
@@ -202,12 +208,11 @@ class SpatialRenditionSwap(
                 if (awaitReady(next, valid) && align(main, next, render, valid)) {
                     isRamping = true
                     try {
-                        completed = CrossfadeRamp.ramp(
+                        completed = CrossfadeRamp.cross(
+                            apart = steps.areApart(old, next) { it },
                             durationMs = RenditionSwapTiming.FADE_MS,
-                            outFrom = old.volume, outTo = 0f,
-                            inFrom = 0f, inTo = baseVolume,
-                            setOut = { old.volume = it },
-                            setIn = { next.volume = it },
+                            outFrom = old.volume, setOut = { old.volume = it },
+                            inFrom = 0f, inTo = baseVolume, setIn = { next.volume = it },
                             stillValid = valid,
                             clock = clock,
                         )
@@ -245,12 +250,11 @@ class SpatialRenditionSwap(
         var completed = false
         isRamping = true
         try {
-            completed = CrossfadeRamp.ramp(
+            completed = CrossfadeRamp.cross(
+                apart = steps.areApart(main(), player) { it },
                 durationMs = RenditionSwapTiming.FADE_MS,
-                outFrom = player.volume, outTo = 0f,
-                inFrom = main().volume, inTo = base,
-                setOut = { player.volume = it },
-                setIn = { main().volume = it },
+                outFrom = player.volume, setOut = { player.volume = it },
+                inFrom = main().volume, inTo = base, setIn = { main().volume = it },
                 stillValid = valid,
                 clock = clock,
             )
@@ -300,7 +304,8 @@ class SpatialRenditionSwap(
                 setMediaItem(MediaItem.fromUri(Uri.fromFile(render.file)))
                 prepare()
                 playbackParameters = mainPlayer.playbackParameters
-                seekTo(SpatialSwapMath.alignTargetMs(mainPlayer.currentPosition, 0L, SpatialSwapMath.renderDurationMs(render)))
+                seekTo(SpatialSwapMath.alignTargetMs(mainPlayer.currentPosition, steps.ahead(mainPlayer), SpatialSwapMath.renderDurationMs(render)))
+                steps.hasJumped(this)
                 // Only while the main player moves, not while it buffers ([followMain]).
                 playWhenReady = mainPlayer.isPlaying
             }
@@ -315,13 +320,16 @@ class SpatialRenditionSwap(
         resyncJob?.cancel()
         resyncJob = scope.launch {
             while (true) {
-                delay(RESYNC_INTERVAL_MS)
+                // After a jump of the song a little time for both to run again, else now and then.
+                if (withTimeoutOrNull(RESYNC_INTERVAL_MS) { checkSoon.receive() } != null) delay(AFTER_JUMP_MS)
                 val shadow = shadowPlayer ?: break
                 val main = mainPlayerRef ?: break
                 try {
-                    if (!main.isPlaying || isRamping) continue
-                    val target = main.currentPosition
-                    if (abs(shadow.currentPosition - target) > DRIFT_TOLERANCE_MS) shadow.seekTo(target)
+                    // A switch lines the two up itself, and a fade is left alone.
+                    if (!main.isPlaying || switchLock.isLocked) continue
+                    val valid = { shadowPlayer === shadow && !switchLock.isLocked }
+                    if (audibleRender != null) steps.catchUp(main, shadow, { it }, valid) { baseVolume }
+                    else steps.lineUp(main, shadow, { it }, valid, RenditionSwapTiming.ALIGN_BUDGET_MS)
                 } catch (e: IllegalStateException) {
                     Timber.tag(TAG).d(e, "Resync skipped: a player was released")
                 }
@@ -333,6 +341,7 @@ class SpatialRenditionSwap(
     fun onMainSeek(positionMs: Long) {
         shadowPlayer?.seekTo(positionMs)
         incomingPlayer?.seekTo(positionMs)
+        checkSoon.trySend(Unit)
     }
 
     fun onPlaybackParametersChanged(parameters: PlaybackParameters) {
@@ -362,9 +371,12 @@ class SpatialRenditionSwap(
         val moving = main.isPlaying
         val shadow = shadowPlayer
         // Not in the middle of a fade: a seek there would be heard (the resync waits for the same reason).
-        if (moving && shadow != null && !isRamping) {
-            val target = main.currentPosition
-            if (abs(shadow.currentPosition - target) > DRIFT_TOLERANCE_MS) shadow.seekTo(target)
+        if (moving && shadow != null && !shadow.playWhenReady && !isRamping) {
+            if (abs(shadow.currentPosition - main.currentPosition) > START_TOLERANCE_MS) {
+                shadow.seekTo(main.currentPosition + steps.ahead(main))
+                steps.hasJumped(shadow)
+            }
+            checkSoon.trySend(Unit)
         }
         if (shadow != null && shadow.playWhenReady != moving) shadow.playWhenReady = moving
         incomingPlayer?.let { if (it.playWhenReady != moving) it.playWhenReady = moving }
@@ -383,9 +395,9 @@ class SpatialRenditionSwap(
     }
 
     /**
-     * Puts the render on the main player's media time: seek, measure how far behind it landed, aim ahead by that, until
-     * within [RenditionSwapTiming.ALIGN_TOLERANCE_MS] or out of [RenditionSwapTiming.ALIGN_BUDGET_MS]. Positions are
-     * milliseconds of media time on both players, whatever their sample rates.
+     * Puts the render, unheard so far, on the main player's media time ([StepKeeper.lineUp]), or as near as
+     * [RenditionSwapTiming.ALIGN_BUDGET_MS] allows. Positions are milliseconds of media time on both players, whatever
+     * their sample rates.
      */
     private suspend fun align(main: Player, player: ExoPlayer, render: SpatialRender, valid: () -> Boolean): Boolean {
         val renderMs = SpatialSwapMath.renderDurationMs(render)
@@ -398,17 +410,7 @@ class SpatialRenditionSwap(
             }
             return valid()
         }
-        val giveUpAt = clock() + RenditionSwapTiming.ALIGN_BUDGET_MS
-        var lead = 0L
-        var drift = player.currentPosition - main.currentPosition
-        while (abs(drift) > RenditionSwapTiming.ALIGN_TOLERANCE_MS && clock() < giveUpAt) {
-            lead = CrossfadeRamp.nextSeekLead(lead, drift)
-            player.seekTo(SpatialSwapMath.alignTargetMs(main.currentPosition, lead, renderMs))
-            awaitSeekLanded(player, valid)
-            if (!valid()) return false
-            drift = player.currentPosition - main.currentPosition
-        }
-        if (abs(drift) > RenditionSwapTiming.ALIGN_TOLERANCE_MS) Timber.tag(TAG).d("Render starts %d ms off the song", drift)
+        steps.lineUp(main, player, { SpatialSwapMath.alignTargetMs(it, 0L, renderMs) }, valid, RenditionSwapTiming.ALIGN_BUDGET_MS)
         return valid()
     }
 
@@ -525,7 +527,10 @@ class SpatialRenditionSwap(
     private companion object {
         const val TAG = "SpatialRenditionSwap"
         const val RESYNC_INTERVAL_MS = 4_000L
-        const val DRIFT_TOLERANCE_MS = 200L
+        const val AFTER_JUMP_MS = 400L
+
+        /** A render that starts with the song may be this far off: less than a jump would cost, and it is walked off. */
+        const val START_TOLERANCE_MS = 120L
         const val READY_TIMEOUT_MS = 1_500L
         const val READY_POLL_MS = 8L
         const val VOLUME_EPSILON = 0.001f

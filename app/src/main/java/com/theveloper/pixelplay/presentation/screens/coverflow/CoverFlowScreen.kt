@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -52,9 +53,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +88,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -138,6 +139,10 @@ import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.motion.motionBlur
 import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import com.theveloper.pixelplay.presentation.components.motion.springyPress
+import com.theveloper.pixelplay.presentation.components.newlook.icons.MovedBy
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
 import com.theveloper.pixelplay.presentation.viewmodel.CoverFlowBack
@@ -508,7 +513,7 @@ private fun TopRow(
             .padding(horizontal = Redesign.Gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cover_flow_back), onBack)
+        RoundButton({ rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBack) }, stringResource(R.string.cover_flow_back), onBack)
         Spacer(Modifier.width(12.dp))
         Text(
             text = stringResource(R.string.cover_flow_title),
@@ -521,7 +526,7 @@ private fun TopRow(
         if (showPlayPause) {
             Spacer(Modifier.width(8.dp))
             RoundButton(
-                icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                icon = { movingIcon(playIcon(isPlaying)) },
                 contentDescription = stringResource(R.string.cover_flow_play_pause),
                 onClick = onPlayPause,
             )
@@ -530,8 +535,9 @@ private fun TopRow(
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
+private fun RoundButton(icon: @Composable () -> Painter, contentDescription: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val motion = rememberIconMotion()
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -539,11 +545,14 @@ private fun RoundButton(icon: ImageVector, contentDescription: String, onClick: 
             .size(Redesign.HeaderButtonSize)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHigh)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
+                motion.play()
+                onClick()
+            }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+        MovedBy(motion) { Icon(icon(), contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(24.dp)) }
     }
 }
 
@@ -902,7 +911,7 @@ private fun CoverBack(
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BackAction(
-                icon = Icons.Rounded.PlayArrow,
+                icon = R.drawable.player_play_24,
                 label = stringResource(R.string.cover_flow_play),
                 container = scheme.primary,
                 content = scheme.onPrimary,
@@ -911,7 +920,7 @@ private fun CoverBack(
                 modifier = Modifier.weight(1f),
             )
             BackAction(
-                icon = Icons.Rounded.Shuffle,
+                icon = R.drawable.symbol_shuffle_24,
                 label = stringResource(R.string.cover_flow_shuffle),
                 container = scheme.secondaryContainer,
                 content = scheme.onSecondaryContainer,
@@ -967,7 +976,7 @@ private fun CoverBack(
 
 @Composable
 private fun BackAction(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     label: String,
     container: Color,
     content: Color,
@@ -976,17 +985,21 @@ private fun BackAction(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val motion = rememberIconMotion()
     Row(
         modifier = modifier
             .springyPress(interaction)
             .height(36.dp)
             .clip(CircleShape)
             .background(container.copy(alpha = if (enabled) 1f else 0.5f))
-            .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button) {
+                motion.play()
+                onClick()
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        Icon(movingIcon(icon, motion), contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, style = TrackTitleStyle, color = content, maxLines = 1)
     }
@@ -1105,19 +1118,23 @@ private fun ShuffleButton(enabled: Boolean, onClick: () -> Unit, modifier: Modif
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val cd = stringResource(R.string.cover_flow_shuffle_cd)
+    val motion = rememberIconMotion()
     Row(
         modifier = modifier
             .springyPress(interaction)
             .height(48.dp)
             .clip(ShuffleShape)
             .background(if (enabled) scheme.primary else scheme.primary.copy(alpha = 0.5f))
-            .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button) {
+                motion.play()
+                onClick()
+            }
             .semantics { contentDescription = cd }
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
+        Icon(movingIcon(R.drawable.symbol_shuffle_24, motion), contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.cover_flow_shuffle), style = ShuffleLabelStyle, color = scheme.onPrimary, maxLines = 1)
     }

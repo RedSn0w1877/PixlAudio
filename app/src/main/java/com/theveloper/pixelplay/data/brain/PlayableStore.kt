@@ -28,7 +28,8 @@ class PlayableStore @Inject constructor(
     override suspend fun videoIdFor(synthId: String): String? {
         videoIdBySynthId[synthId]?.let { return it }
         return try {
-            dao.videoIdFor(synthId)?.also { remember(synthId, it) }
+            // Blank: a song of the online catalogue nobody has looked up yet ([rememberVideo]).
+            dao.videoIdFor(synthId)?.takeIf { it.isNotBlank() }?.also { remember(synthId, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -49,8 +50,23 @@ class PlayableStore @Inject constructor(
     /** Stores [tracks] so they can play. Suspends until the rows are written. */
     suspend fun register(tracks: List<EngineTrack>, nowMs: Long = System.currentTimeMillis()) {
         if (tracks.isEmpty()) return
-        for (track in tracks) remember(track.synthId, track.videoId)
-        dao.upsert(tracks.map { it.toPlayable(nowMs) })
+        val (known, unknown) = tracks.partition { it.videoId.isNotBlank() }
+        for (track in known) remember(track.synthId, track.videoId)
+        // A video that was found for one of them before must not be forgotten.
+        val found = HashMap<String, String>()
+        for (chunk in unknown.chunked(SQLITE_CHUNK)) for (row in dao.getAll(chunk.map { it.synthId })) found[row.synthId] = row.videoId
+        dao.upsert(tracks.map { track -> track.toPlayable(nowMs).let { if (it.videoId.isBlank()) it.copy(videoId = found[it.synthId].orEmpty()) else it } })
+    }
+
+    override suspend fun rememberVideo(synthId: String, videoId: String) {
+        remember(synthId, videoId)
+        try {
+            dao.get(synthId)?.let { dao.upsert(listOf(it.copy(videoId = videoId))) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "keeping the video of a playable track failed")
+        }
     }
 
     /** Songs for the media ids in [songIds] that are engine tracks; ids that are not are left out. */

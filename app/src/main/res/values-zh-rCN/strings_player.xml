@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">蓝牙</string>
     <string name="player_cd_local_playback">本地播放</string>
     <string name="player_connecting">正在连接…</string>
+    <string name="mini_player_preparing">正在准备播放…</string>
+    <string name="mini_player_loading">正在加载音频…</string>
     <string name="player_cd_open_queue">打开队列</string>  
 
     <!-- CastBottomSheet -->
@@ -97,21 +99,28 @@
         <item quantity="other">%d 首曲目在列。</item>
     </plurals>
     <string name="queue_source_fallback_label">队列</string>
-    <string name="queue_empty_label">队列为空。</string>
-    <string name="queue_cd_reorder_song">重新排序歌曲</string>
-    <string name="queue_cd_toggle_shuffle_action">切换随机播放</string>
-    <string name="queue_cd_toggle_repeat_action">切换循环播放</string>
+    <string name="queue_up_next">接下来播放</string>
+    <plurals name="queue_song_count">
+        <item quantity="other">%d 首歌曲</item>
+    </plurals>
+    <string name="queue_cd_move_up">上移</string>
+    <string name="queue_cd_move_down">下移</string>
     <string name="queue_cd_sleep_timer_action">睡眠定时器</string>
     <string name="queue_cd_more_action">更多操作</string>
     <string name="queue_action_locate_current_song">定位当前歌曲</string>
+    <string name="queue_action_select_songs">选择歌曲</string>
+    <string name="queue_action_remove_selected">从队列中移除</string>
+    <string name="queue_choose_hint">点按歌曲即可选择</string>
     <string name="queue_action_clear_queue">清空队列</string>
     <string name="queue_dialog_clear_queue_title">清空队列</string>
     <string name="queue_dialog_clear_queue_message">您确定要清空队列中除当前正在播放之外的所有歌曲吗？</string>
     <string name="queue_action_save_as_playlist">保存为播放列表</string>
     <string name="queue_save_playlist_named">%1$s 队列</string>
     <string name="queue_save_playlist_current">当前队列</string>
-    <string name="queue_cd_dismiss_song">移除歌曲</string>
     <string name="queue_song_removed">已移除</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="other">已移除 %d 首歌曲</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">保存为播放列表</string>
     <string name="queue_save_as_playlist_deselect_all">取消全选</string>
     <string name="queue_save_as_playlist_name_label">播放列表名称</string>
@@ -149,7 +158,7 @@
     <string name="lyrics_embedded_already_available">已找到内嵌歌词，跳过在线获取。</string>
     <string name="lyrics_local_lrc_already_available">已找到本地 (.lrc) 歌词，跳过在线获取。</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">保存歌词</string>
     <string name="lyrics_translate_via_ai">使用 AI 翻译</string>
     <string name="lyrics_translate_already_translated">此歌词已有翻译</string>
@@ -160,12 +169,10 @@
     <string name="lyrics_reset_imported">重置已导入的歌词</string>
     <string name="lyrics_reset_dialog_title">重置歌词？</string>
     <string name="lyrics_reset_dialog_message">您确定要重置此歌曲的歌词吗？</string>
-    <string name="lyrics_appearance_section">外观</string>
     <string name="lyrics_appearance_alignment">对齐方式</string>
     <string name="lyrics_appearance_align_left">歌词左对齐</string>
     <string name="lyrics_appearance_align_center">歌词居中</string>
     <string name="lyrics_appearance_align_right">歌词右对齐</string>
-    <string name="lyrics_controls_section">控制</string>
     <string name="lyrics_controls_adjust_sync">调整同步</string>
     <string name="lyrics_controls_hide_sync">隐藏同步控制</string>
     <string name="lyrics_controls_show_romanization">显示罗马音</string>
@@ -192,4 +199,19 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">歌词提供者</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">音效</string>
+    <string name="player_cd_position">播放位置</string>
+    <string name="player_cd_loading">正在加载</string>
+    <string name="player_repeat_this_song">这首歌</string>
+    <string name="player_repeat_all_songs">所有歌曲</string>
+    <string name="player_menu_go_to_album">前往专辑</string>
+    <string name="player_menu_go_to_artist">前往艺术家</string>
+    <string name="player_menu_taizo_line">聊聊你的音乐</string>
+    <string name="player_cd_more_options">更多选项</string>
+    <string name="player_cd_ask_taizo">问问 Taizo</string>
+    <string name="player_cd_output_this_phone">正在此手机上播放</string>
+    <string name="player_cd_output_connecting_to">正在连接到 %1$s</string>
+    <string name="player_cd_output_playing_on">正在 %1$s 上播放</string>
 </resources>

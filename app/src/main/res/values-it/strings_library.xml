@@ -6,6 +6,39 @@
     <string name="library_tabs_sheet_subtitle">Passa direttamente a qualsiasi scheda o riordinala.</string>
     <string name="library_reorder_tabs_label">Riordina schede</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s brano</item>
+        <item quantity="other">%1$s brani</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s album</item>
+        <item quantity="other">%1$s album</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s artista</item>
+        <item quantity="other">%1$s artisti</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s playlist</item>
+        <item quantity="other">%1$s playlist</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s cartella</item>
+        <item quantity="other">%1$s cartelle</item>
+    </plurals>
+    <string name="library_sort_recently_added">Aggiunti di recente</string>
+    <string name="library_liked_songs">Brani che ti piacciono</string>
+    <string name="library_action_new_playlist">Nuova playlist</string>
+    <string name="library_action_import_playlist">Importa playlist</string>
+    <string name="library_action_random_album">Riproduci un album a caso</string>
+    <string name="library_action_random_artist">Riproduci un artista a caso</string>
+    <string name="library_action_select">Seleziona</string>
+    <string name="library_filter_instrumental">Strumentale</string>
+    <string name="library_n_selected">%1$d selezionati</string>
+    <string name="library_instrumentalized_filter_off">Mostra solo i brani con versione strumentale</string>
+    <string name="library_connect_spotify">Collega Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Brani</string>
     <string name="library_tab_albums">Album</string>
@@ -25,13 +58,10 @@
     <string name="library_cd_watch_transfer">Trasferimento smartwatch</string>
     <string name="library_cd_open_settings">Impostazioni</string>
     <string name="library_tab_edit">Modifica</string>
-    <string name="library_cd_reorder_tabs">Riordina schede</string>
-    <string name="library_cd_expand_tab_menu">Espandi menu</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Puoi selezionare fino a %1$d album</string>
     <string name="library_folder_name_fallback">Cartella</string>
-    <string name="library_cd_folder">Cartella</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Ordina per</string>
@@ -59,8 +89,6 @@
     <string name="library_action_retry">Riprova</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Nessun brano trovato nella tua libreria.</string>
-    <string name="library_cd_no_songs_in_library">Nessun brano trovato</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Nuovo</string>
@@ -558,4 +586,41 @@
     <string name="ai_state_daily_mix_updated">Daily Mix aggiornato con IA</string>
     <string name="ai_state_could_not_update">Impossibile aggiornare: %s</string>
     <string name="ai_state_no_songs_for_mix">L\'AI non è riuscita a trovare brani per questo mix</string>
+    <!-- Artist page -->
+    <string name="artist_section_albums">Album</string>
+    <string name="artist_cd_more_options">Altre opzioni</string>
+    <string name="artist_picture_of">Foto di %1$s</string>
+    <string name="artist_love">Adoro questo artista</string>
+    <string name="artist_new_album">Nuovo album</string>
+    <string name="artist_latest_album">Ultimo album</string>
+    <string name="artist_new_ep">Nuovo EP</string>
+    <string name="artist_latest_ep">Ultimo EP</string>
+    <string name="artist_new_single">Nuovo singolo</string>
+    <string name="artist_latest_single">Ultimo singolo</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Singolo</string>
+    <string name="artist_about">Informazioni</string>
+    <string name="artist_read_more">Leggi di più</string>
+    <string name="artist_read_less">Mostra meno</string>
+    <string name="artist_similar">Ai fan piacciono anche</string>
+    <string name="artist_top_songs">Brani più ascoltati</string>
+    <string name="artist_every_song_by">Tutti i brani di %1$s</string>
+    <string name="artist_every_song">Tutti i brani</string>
+    <string name="artist_singles">Singoli ed EP</string>
+    <string name="artist_order">Ordine e filtro</string>
+    <string name="artist_order_popular">Più popolari</string>
+    <string name="artist_order_played">Più ascoltati da te</string>
+    <string name="artist_order_newest">Prima i più recenti</string>
+    <string name="artist_order_oldest">Prima i più vecchi</string>
+    <string name="artist_order_title">Per titolo</string>
+    <string name="artist_order_album">Per album</string>
+    <string name="artist_only_mine">Solo brani della tua libreria</string>
+    <string name="artist_find_song">Cerca un brano</string>
+    <string name="artist_songs_none">Ancora nessun brano</string>
+    <string name="artist_songs_no_match">Nessun brano corrisponde a “%1$s”</string>
+    <string name="artist_songs_more_coming">Ricerca di altri brani</string>
+    <string name="artist_songs_unreachable">Impossibile caricare i brani</string>
+    <string name="artist_songs_rest_unreachable">Impossibile caricare gli altri brani</string>
+    <string name="artist_album_unavailable">Impossibile aprire questo album</string>
+    <string name="artist_check_connection">Controlla la connessione e riprova.</string>
 </resources>

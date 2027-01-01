@@ -294,7 +294,8 @@ class BaselineProfileGenerator {
         }
 
         findByDescription(playPausePattern, SHORT_WAIT_MS)?.let { playButton ->
-            val sliderY = (playButton.visibleBounds.top - (device.displayHeight * 0.12).toInt())
+            // The line runs 46 dp above the transport row (24 of its touch area, 14 gap, 8 of the times).
+            val sliderY = (playButton.visibleBounds.top - (device.displayHeight * 0.055).toInt())
                 .coerceIn((device.displayHeight * 0.18).toInt(), (device.displayHeight * 0.8).toInt())
             swipe(leftX, sliderY, rightX, sliderY, 80, "seek forward")
             waitForUi()

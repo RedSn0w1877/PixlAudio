@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "search", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M378.1 645.5Q266.9 645.5 189.8 568.3Q112.6 491.2 112.6 380Q112.6 268.8 189.8 191.7Q266.9 114.5 378.1 114.5Q489.2 114.5 566.4 191.7Q643.6 268.8 643.6 380Q643.6 424.5 630.1 463.1Q616.5 501.8 593.5 531.3L815.6 753.6Q828.3 766.5 828.3 785.6Q828.3 804.6 815.3 817.3Q802.7 829.9 783.5 829.9Q764.4 829.9 751.7 817.3L529.8 595.4Q500.1 618.5 461.2 632Q422.3 645.5 378.1 645.5ZM378.1 554.5Q450.9 554.5 501.8 503.7Q552.6 452.8 552.6 380Q552.6 307.2 501.8 256.3Q450.9 205.5 378.1 205.5Q305.2 205.5 254.4 256.3Q203.6 307.2 203.6 380Q203.6 452.8 254.4 503.7Q305.2 554.5 378.1 554.5Z" />
+</vector>

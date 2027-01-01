@@ -6,7 +6,6 @@ import com.theveloper.pixelplay.data.database.AlbumArtThemeDao
 import com.google.common.util.concurrent.ListenableFuture
 import com.theveloper.pixelplay.data.model.SearchFilterType
 import com.theveloper.pixelplay.data.model.SearchHistoryItem
-import com.theveloper.pixelplay.data.model.SearchResultItem
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Artist
 import com.theveloper.pixelplay.data.model.Song
@@ -124,7 +123,7 @@ class PlayerViewModelTest {
     private val _allSongsFlow = MutableStateFlow<ImmutableList<Song>>(persistentListOf())
     // Fix: Use ImmutableList for Search Flows as per SearchStateHolder definition
     private val _searchHistoryFlow = MutableStateFlow<ImmutableList<SearchHistoryItem>>(persistentListOf())
-    private val _searchResultsFlow = MutableStateFlow<ImmutableList<SearchResultItem>>(persistentListOf())
+    private val _searchFoundFlow = MutableStateFlow(SearchFound())
     private val _selectedSearchFilterFlow = MutableStateFlow(SearchFilterType.ALL)
     private val _castSessionFlow = MutableStateFlow<com.google.android.gms.cast.framework.CastSession?>(null)
     private val _repeatModeFlow = MutableStateFlow(Player.REPEAT_MODE_OFF)
@@ -175,6 +174,7 @@ class PlayerViewModelTest {
         every { mockLibraryStateHolder.isLoadingCategories } returns MutableStateFlow(false)
         every { mockLibraryStateHolder.genres } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.albums } returns MutableStateFlow(persistentListOf())
+        every { mockLibraryStateHolder.newestAlbumCover } returns MutableStateFlow(null)
         every { mockLibraryStateHolder.artists } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.musicFolders } returns MutableStateFlow(persistentListOf())
         every { mockLibraryStateHolder.currentSongSortOption } returns MutableStateFlow<SortOption>(SortOption.SongTitleAZ)
@@ -185,7 +185,7 @@ class PlayerViewModelTest {
         every { mockLibraryStateHolder.currentStorageFilter } returns MutableStateFlow(StorageFilter.ALL)
 
         every { mockSearchStateHolder.searchHistory } returns _searchHistoryFlow
-        every { mockSearchStateHolder.searchResults } returns _searchResultsFlow
+        every { mockSearchStateHolder.found } returns _searchFoundFlow
         every { mockSearchStateHolder.selectedSearchFilter } returns _selectedSearchFilterFlow
         every { mockSearchStateHolder.loadSearchHistory(any()) } just runs
         every { mockSearchStateHolder.clearSearchHistory() } just runs
@@ -515,7 +515,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `album navigation from player stays where it is when the library has no such album`() = runTest {
+        every { mockMusicRepository.getAlbumById(-43L) } returns flowOf(null)
+        playerViewModel.albumNavigationRequests.test {
+            playerViewModel.triggerAlbumNavigationFromPlayer(-43L)
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+    }
+
+    @Test
     fun `album navigation from player accepts synthetic negative album ids`() = runTest {
+        every { mockMusicRepository.getAlbumById(-42L) } returns flowOf(mockk())
         playerViewModel.albumNavigationRequests.test {
             playerViewModel.triggerAlbumNavigationFromPlayer(-42L)
             advanceUntilIdle()
@@ -714,116 +726,21 @@ class PlayerViewModelTest {
     }
 
     @Nested
-    @DisplayName("Search History")
-    inner class SearchHistoryTests {
+    @DisplayName("Search")
+    inner class SearchTests {
 
+        /** What the holder does is tested with the holder. Here: nothing of the search lies in the player's state any more. */
         @Test
-        fun `test_loadSearchHistory_updatesUiState`() = runTest {
-            val historyItems = listOf(SearchHistoryItem(query = "q1", timestamp = 1L))
-             // Mock the SearchStateHolder's loadSearchHistory to update the flow
-            every { mockSearchStateHolder.loadSearchHistory(any()) } answers {
-                _searchHistoryFlow.value = historyItems.toImmutableList()
-            }
-
-            playerViewModel.playerUiState.test {
-                // Skip initial state from init
-                val initialState = awaitItem()
-                if (initialState.searchHistory == historyItems) {
-                    cancelAndConsumeRemainingEvents()
-                    return@test
-                }
-
-                playerViewModel.loadSearchHistory()
-                
-                val currentItem = awaitItem()
-                assertEquals(historyItems, currentItem.searchHistory)
-                cancelAndConsumeRemainingEvents()
-            }
-        }
-
-
-        @Test
-        fun `test_clearSearchHistory_callsRepository_andUpdatesUiState`() = runTest {
-            // Initialize with some history
-            val initialHistory = listOf(SearchHistoryItem(query = "q1", timestamp = 1L))
-            _searchHistoryFlow.value = initialHistory.toImmutableList()
-            
-            // Mock clear behavior
-            every { mockSearchStateHolder.clearSearchHistory() } answers {
-                _searchHistoryFlow.value = persistentListOf()
-            }
-
-            playerViewModel.playerUiState.test {
-               // Await initial state with history
-               var state = awaitItem()
-               while (state.searchHistory != initialHistory) {
-                   state = awaitItem()
-               }
-
-                playerViewModel.clearSearchHistory()
-
-                var emitted = awaitItem()
-                while (emitted.searchHistory.isNotEmpty()) {
-                    emitted = awaitItem()
-                }
-                assertTrue(emitted.searchHistory.isEmpty())
-                verify { mockSearchStateHolder.clearSearchHistory() }
-                cancelAndConsumeRemainingEvents()
-            }
-        }
-
-        @Test
-        fun `test_deleteSearchHistoryItem_callsRepository_andRefreshesHistory`() = runTest {
-            val queryToDelete = "delete me"
-            val keepQuery = "keep me"
-            val initialHistory = listOf(SearchHistoryItem(query = queryToDelete, timestamp = 1L), SearchHistoryItem(query = keepQuery, timestamp = 2L))
-            val finalHistory = listOf(SearchHistoryItem(query = keepQuery, timestamp = 2L))
-
-            // Initial state
-            _searchHistoryFlow.value = initialHistory.toImmutableList()
-            
-            // Mock delete behavior
-            every { mockSearchStateHolder.deleteSearchHistoryItem(queryToDelete) } answers {
-                _searchHistoryFlow.value = finalHistory.toImmutableList()
-            }
-
-            playerViewModel.playerUiState.test {
-                // Await initial state
-               var state = awaitItem()
-               while (state.searchHistory != initialHistory) {
-                   state = awaitItem()
-               }
-
-                playerViewModel.deleteSearchHistoryItem(queryToDelete)
-
-                var emitted = awaitItem()
-                while (emitted.searchHistory != finalHistory) {
-                    emitted = awaitItem()
-                }
-                assertEquals(finalHistory, emitted.searchHistory)
-                
-                cancelAndConsumeRemainingEvents()
-            }
-        }
-        
-        @Test
-        fun `test_updateSearchFilter_updatesUiState`() = runTest {
-             val newFilter = SearchFilterType.ARTISTS
-             
-             // Mock update behavior
-             coEvery { mockSearchStateHolder.updateSearchFilter(newFilter) } answers {
-                 _selectedSearchFilterFlow.value = newFilter
-             }
-
-            playerViewModel.playerUiState.test {
-                skipItems(1) // Skip initial
-
-                playerViewModel.updateSearchFilter(newFilter)
-                
-                val emittedItem = awaitItem()
-                assertEquals(newFilter, emittedItem.selectedSearchFilter)
-                cancelAndConsumeRemainingEvents()
-            }
+        fun `the search is the holder's`() {
+            assertEquals(mockSearchStateHolder.found, playerViewModel.searchFound)
+            assertEquals(mockSearchStateHolder.selectedSearchFilter, playerViewModel.searchFilter)
+            assertEquals(mockSearchStateHolder.searchHistory, playerViewModel.searchHistory)
+            playerViewModel.updateSearchFilter(SearchFilterType.ARTISTS)
+            playerViewModel.deleteSearchHistoryItem("key")
+            playerViewModel.clearSearchHistory()
+            verify { mockSearchStateHolder.updateSearchFilter(SearchFilterType.ARTISTS) }
+            verify { mockSearchStateHolder.deleteSearchHistoryItem("key") }
+            verify { mockSearchStateHolder.clearSearchHistory() }
         }
     }
 

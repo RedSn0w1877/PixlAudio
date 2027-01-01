@@ -94,6 +94,9 @@ class MusicRepositoryImpl @Inject constructor(
     companion object {
         /** Maximum number of search results to load at once to avoid memory issues with large libraries. */
         private const val SEARCH_RESULTS_LIMIT = 100
+
+        /** More than enough to give each genre tile a cover of its own. */
+        private const val GENRE_COVERS_LIMIT = 1_000
         private const val UNKNOWN_GENRE_NAME = "Unknown"
         private const val UNKNOWN_GENRE_ID = "unknown"
         /** Prefix [com.theveloper.pixelplay.data.database.toSong] puts on Spotify song ids. */
@@ -593,10 +596,6 @@ class MusicRepositoryImpl @Inject constructor(
                 SearchFilterType.ALBUMS -> searchAlbums(query, minTracks).map { albums -> albums.map { SearchResultItem.AlbumItem(it) } }
                 SearchFilterType.ARTISTS -> searchArtists(query).map { artists -> artists.map { SearchResultItem.ArtistItem(it) } }
                 SearchFilterType.PLAYLISTS -> playlistsFlow.map { playlists -> playlists.map { SearchResultItem.PlaylistItem(it) } }
-                // El catálogo y YouTube Music no salen de Room; los resuelve SearchStateHolder
-                // contra la API de Spotify / InnerTube y los publica en sus propios flujos.
-                SearchFilterType.CATALOG -> flowOf(emptyList())
-                SearchFilterType.YOUTUBE_MUSIC -> flowOf(emptyList())
             }
         }.flowOn(Dispatchers.Default)
     }
@@ -835,6 +834,20 @@ class MusicRepositoryImpl @Inject constructor(
             mirrored?.toSong()?.copy(id = songId)
                 ?: spotifyDao.getSongBySpotifyId(spotifyId)?.toSong()
         }.flowOn(Dispatchers.IO)
+    }
+
+    override suspend fun getGenreCovers(): Map<String, List<String>> = withContext(Dispatchers.IO) {
+        val (allowedParentDirs, applyDirectoryFilter) = computeAllowedDirs(
+            userPreferencesRepository.allowedDirectoriesFlow.first(),
+            userPreferencesRepository.blockedDirectoriesFlow.first()
+        )
+        val covers = HashMap<String, LinkedHashSet<String>>()
+        for (row in musicDao.getGenreCovers(allowedParentDirs, applyDirectoryFilter, GENRE_COVERS_LIMIT)) {
+            for (name in row.genre.split(",")) {
+                name.trim().lowercase().takeIf { it.isNotEmpty() }?.let { covers.getOrPut(it) { LinkedHashSet() } += row.cover }
+            }
+        }
+        covers.mapValues { it.value.toList() }
     }
 
     override fun getGenres(): Flow<List<Genre>> {

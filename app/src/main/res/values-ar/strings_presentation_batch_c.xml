@@ -7,7 +7,6 @@
     <string name="library_retry">إعادة المحاولة</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">لم يتم العثور على أغانٍ في مكتبتك.</string>
     <string name="cd_no_songs_in_library">لم يتم العثور على أغانٍ</string>
 
     <!-- Library action row -->

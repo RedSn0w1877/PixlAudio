@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">Bluetooth</string>
     <string name="player_cd_local_playback">Reproducción local</string>
     <string name="player_connecting">Conectando…</string>
+    <string name="mini_player_preparing">Preparando la reproducción…</string>
+    <string name="mini_player_loading">Cargando el audio…</string>
     <string name="player_cd_open_queue">Abrir cola</string>    
 
     <!-- CastBottomSheet -->
@@ -97,21 +99,30 @@
         <item quantity="other">%d pistas en cola.</item>
     </plurals>
     <string name="queue_source_fallback_label">Cola</string>
-    <string name="queue_empty_label">La cola está vacía.</string>
-    <string name="queue_cd_reorder_song">Reorder canción</string>
-    <string name="queue_cd_toggle_shuffle_action">Alternar modo aleatorio</string>
-    <string name="queue_cd_toggle_repeat_action">Alternar repetición</string>
+    <string name="queue_up_next">A continuación</string>
+    <plurals name="queue_song_count">
+        <item quantity="one">%d canción</item>
+        <item quantity="other">%d canciones</item>
+    </plurals>
+    <string name="queue_cd_move_up">Subir</string>
+    <string name="queue_cd_move_down">Bajar</string>
     <string name="queue_cd_sleep_timer_action">Temporizador de apagado</string>
     <string name="queue_cd_more_action">Más acciones</string>
     <string name="queue_action_locate_current_song">Localizar canción actual</string>
+    <string name="queue_action_select_songs">Seleccionar canciones</string>
+    <string name="queue_action_remove_selected">Quitar de la cola</string>
+    <string name="queue_choose_hint">Toca canciones para seleccionarlas</string>
     <string name="queue_action_clear_queue">Limpiar cola</string>
     <string name="queue_dialog_clear_queue_title">Limpiar cola</string>
     <string name="queue_dialog_clear_queue_message">¿Estás seguro de que quieres eliminar todas las canciones de la cola excepto la actual?</string>
     <string name="queue_action_save_as_playlist">Guardar como lista de reproducción</string>
     <string name="queue_save_playlist_named">Cola de %1$s</string>
     <string name="queue_save_playlist_current">Cola actual</string>
-    <string name="queue_cd_dismiss_song">Descartar canción</string>
     <string name="queue_song_removed">eliminada</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="one">%d canción eliminada</item>
+        <item quantity="other">%d canciones eliminadas</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">Guardar como lista de reproducción</string>
     <string name="queue_save_as_playlist_deselect_all">Deseleccionar todo</string>
     <string name="queue_save_as_playlist_name_label">Nombre de la lista</string>
@@ -149,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Letras incrustadas ya encontradas. Omitiendo búsqueda en línea.</string>
     <string name="lyrics_local_lrc_already_available">Letras locales (.lrc) ya encontradas. Omitiendo búsqueda en línea.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Guardar letras</string>
     <string name="lyrics_translate_via_ai">Traducir mediante IA</string>
     <string name="lyrics_translate_already_translated">Estas letras ya tienen una traducción</string>
@@ -160,12 +171,10 @@
     <string name="lyrics_reset_imported">Restablecer letras importadas</string>
     <string name="lyrics_reset_dialog_title">¿Restablecer letras?</string>
     <string name="lyrics_reset_dialog_message">¿Estás seguro de que quieres restablecer las letras de esta canción?</string>
-    <string name="lyrics_appearance_section">Apariencia</string>
     <string name="lyrics_appearance_alignment">Alineación</string>
     <string name="lyrics_appearance_align_left">Alinear letras a la izquierda</string>
     <string name="lyrics_appearance_align_center">Alinear letras al centro</string>
     <string name="lyrics_appearance_align_right">Alinear letras a la derecha</string>
-    <string name="lyrics_controls_section">Controles</string>
     <string name="lyrics_controls_adjust_sync">Ajustar sincronización</string>
     <string name="lyrics_controls_hide_sync">Ocultar controles de sincronización</string>
     <string name="lyrics_controls_show_romanization">Mostrar romanización</string>
@@ -197,4 +206,18 @@
     <string name="player_cd_more_options">Más opciones</string>
     <string name="player_menu_spatial_line">Toca para cambiar</string>
     <string name="player_menu_sing_line">Canta con la voz quitada</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">Sonido</string>
+    <string name="player_cd_position">Posición de reproducción</string>
+    <string name="player_cd_loading">Cargando</string>
+    <string name="player_repeat_this_song">Esta canción</string>
+    <string name="player_repeat_all_songs">Todas las canciones</string>
+    <string name="player_menu_go_to_album">Ir al álbum</string>
+    <string name="player_menu_go_to_artist">Ir al artista</string>
+    <string name="player_menu_taizo_line">Habla sobre tu música</string>
+    <string name="player_cd_ask_taizo">Preguntar a Taizo</string>
+    <string name="player_cd_output_this_phone">Reproduciendo en este teléfono</string>
+    <string name="player_cd_output_connecting_to">Conectando con %1$s</string>
+    <string name="player_cd_output_playing_on">Reproduciendo en %1$s</string>
 </resources>

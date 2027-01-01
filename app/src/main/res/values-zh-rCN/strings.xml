@@ -10,6 +10,7 @@
     <string name="nav_bar_home">首页</string>
     <string name="nav_bar_search">搜索</string>
     <string name="nav_bar_library">音乐库</string>
+    <string name="nav_bar_open_menu">打开菜单</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">需要特殊权限</string>
@@ -124,5 +125,4 @@
     <string name="common_share_all">分享全部</string>
     <string name="common_play_album">播放专辑</string>
     <string name="common_shuffle_play_album">随机播放专辑</string>
-    <string name="common_album_art_for_title">%1$s 的专辑封面</string>
 </resources>

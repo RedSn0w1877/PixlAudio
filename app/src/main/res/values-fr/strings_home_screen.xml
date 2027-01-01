@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">Votre Mix</string>
+    <string name="home_empty_placeholder_subtitle">Connectez Spotify et votre mix apparaîtra ici.</string>
+    <string name="home_recently_added_title">Ajoutés récemment</string>
+    <string name="home_your_mix_check_out_action">Voir votre mix</string>
+    <string name="home_mix_artists">%1$s et plus</string>
+    <string name="home_jump_back_in">Reprendre l\'écoute</string>
+    <string name="home_made_for_you">Fait pour vous</string>
+    <string name="home_friends">Amis</string>
+    <string name="home_new_for_you">Nouveau pour vous</string>
+    <string name="home_more">Plus</string>
+    <string name="home_see_all_of">Tout voir : %1$s</string>
+    <string name="home_show_less_of">Voir moins : %1$s</string>
+    <string name="home_shelf_open">Ouvert</string>
+    <string name="home_shelf_closed">Fermé</string>
+    <string name="home_account">Compte et paramètres</string>
+    <string name="home_start_party">Lancer une Listen Party</string>
+    <string name="home_new_picks">Chercher de nouvelles idées</string>
+    <string name="home_friend_listens">%1$s écoute %2$s</string>
+    <string name="home_friend_listened">%1$s a écouté %2$s</string>
+    <string name="home_friend_in_spotify">Ouvrir dans Spotify</string>
+    <string name="home_ago_now">maintenant</string>
+    <string name="home_ago_minutes">il y a %1$d min</string>
+    <string name="home_ago_hours">il y a %1$d h</string>
+    <string name="home_ago_days">il y a %1$d j</string>
+    <string name="home_friends_connect">Voir les amis</string>
+    <string name="home_friends_connect_line">ce qu\'ils jouent</string>
+    <string name="home_friends_again">Reconnexion</string>
+    <string name="home_friends_again_line">pour la suite</string>
+    <string name="home_friends_loading">Un instant</string>
+    <string name="home_friends_loading_line">on les cherche</string>
+    <string name="home_friends_nobody">Aucun ami</string>
+    <string name="home_friends_nobody_line">touchez ici</string>
+    <string name="home_friends_offline">Hors ligne</string>
+    <string name="home_friends_offline_line">nouvel essai</string>
+    <string name="home_friends_quiet">Tout est calme</string>
+    <string name="home_friends_quiet_line">personne n\'écoute</string>
+    <string name="home_friends_invite">Inviter</string>
+    <string name="home_friends_invite_line">pour la course</string>
+    <string name="home_race">La course de la semaine</string>
+    <string name="home_race_place">Place %1$d sur %2$d · %3$s</string>
+    <string name="home_race_alone">%1$s de musique pour l\'instant. Invitez des amis à la course.</string>
+    <string name="home_race_sign_in">Connectez-vous à Spotify pour participer.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">Votre\nMix</string>
     <string name="home_empty_placeholder_title">Aucune donnée à afficher pour le moment</string>
     <string name="home_empty_placeholder_refresh">Actualiser</string>
 
@@ -110,20 +153,9 @@
 
     <!-- DailyMixScreen -->
     <string name="daily_mix_title">Daily Mix</string>
-    <plurals name="daily_mix_songs_dot_duration">
-        <item quantity="one">%1$d chanson • %2$s</item>
-        <item quantity="other">%1$d chansons • %2$s</item>
-    </plurals>
-    <string name="daily_mix_action_play_it">Lancer la lecture</string>
     <string name="daily_mix_cd_ai_playlist_generator">Générateur de liste de lecture IA</string>
 
     <!-- DailyMixMenu -->
-    <string name="daily_mix_how_title">Comment votre Daily Mix est construit</string>
-    <string name="daily_mix_how_body">Votre Daily Mix est construit à partir de vos chansons préférées et les plus écoutées. Nous ajoutons également des pistes d\'artistes et de genres que vous aimez pour vous faire découvrir de nouvelles musiques.</string>
-    <string name="daily_mix_prompt_label">Dites à l\'IA ce que vous voulez écouter aujourd\'hui</string>
-    <string name="daily_mix_cost_hint">We use a small sample to keep costs low</string>
-    <string name="daily_mix_updating">Mise à jour…</string>
-    <string name="daily_mix_update">Mettre à jour le Daily Mix</string>
 
     <!-- AIPlaylistSheet -->
     <string name="ai_playlist_headline_perfect">Parfaitement sélectionnée</string>
@@ -155,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">Statistiques d\'écoute</string>
-    <string name="home_stats_overview_total_plays">Total des lectures</string>
     <string name="home_stats_overview_avg_per_day">Moy. par jour</string>
     <string name="home_stats_overview_top_track">Titre le plus écouté</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d lectures</string>

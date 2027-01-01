@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -109,6 +110,12 @@ class InstrumentalCrossfadeController(
 
     /** A volume we just wrote to the main player, whose echo in [onMainVolumeChanged] is not a foreign write. */
     private var echoVolume: Float? = null
+
+    /** Keeps the second player in step with the song. Kept for all songs: what a jump takes is the phone's. */
+    private val steps = StepKeeper(clock)
+
+    /** Wakes the resync early: the song has jumped or started again. */
+    private val checkSoon = Channel<Unit>(Channel.CONFLATED)
 
     /** Bumped by every [teardown], so a switch in flight can tell its player is gone. */
     private var generation = 0
@@ -209,13 +216,14 @@ class InstrumentalCrossfadeController(
 
     private fun buildShadow(file: java.io.File, mainPlayer: Player): ExoPlayer? {
         mainWantsToPlay = mainPlayer.playWhenReady
-        val player = createPlayer(file, mainPlayer, shadowTargetMs(mainPlayer.currentPosition))
+        val player = createPlayer(file, mainPlayer, shadowTargetMs(mainPlayer.currentPosition + steps.ahead(mainPlayer)))
         if (player == null) {
             shadowPlayer = null
             return null
         }
         // A clip being read can't be deleted under the player (a seek reopens the file).
         clip?.let { SingClipStore.markInUse(it.file) }
+        steps.hasJumped(player)
         shadowPlayer = player
         mainPlayerRef = mainPlayer
         isCrossfadedToInstrumental = false
@@ -270,15 +278,20 @@ class InstrumentalCrossfadeController(
         }
         shadowPlayer?.let { shadow ->
             if (play && !shadow.playWhenReady) {
-                val target = shadowTargetMs(main.currentPosition)
-                if (abs(shadow.currentPosition - target) > ALIGN_TOLERANCE_MS) shadow.seekTo(target)
+                if (abs(shadow.currentPosition - shadowTargetMs(main.currentPosition)) > START_TOLERANCE_MS) {
+                    shadow.seekTo(shadowTargetMs(main.currentPosition + steps.ahead(main)))
+                    steps.hasJumped(shadow)
+                }
+                checkSoon.trySend(Unit)
             }
             shadow.playWhenReady = play
         }
         incomingPlayer?.let { next ->
             if (play && !next.playWhenReady) {
-                val target = main.currentPosition
-                if (abs(next.currentPosition - target) > ALIGN_TOLERANCE_MS) next.seekTo(target)
+                if (abs(next.currentPosition - main.currentPosition) > START_TOLERANCE_MS) {
+                    next.seekTo(main.currentPosition + steps.ahead(main))
+                    steps.hasJumped(next)
+                }
             }
             next.playWhenReady = play
         }
@@ -310,7 +323,8 @@ class InstrumentalCrossfadeController(
         resyncJob?.cancel()
         resyncJob = scope.launch {
             while (true) {
-                delay(RESYNC_INTERVAL_MS)
+                // After a jump of the song a little time for both to run again, else now and then.
+                if (withTimeoutOrNull(RESYNC_INTERVAL_MS) { checkSoon.receive() } != null) delay(AFTER_JUMP_MS)
                 val shadow = shadowPlayer ?: break
                 // Read every round: a player swap or rebuild hands the loop a new main player.
                 val main = mainPlayerRef ?: break
@@ -318,18 +332,15 @@ class InstrumentalCrossfadeController(
                     // A write that reached the main player unseen (its listener was on another player then) is
                     // caught here at the latest: the vocals never stay on under the instrumental.
                     keepMainSilent(main)
-                    // Keeps running while suspended too: it only ever seeks the shadow, never the main
-                    // player, and the shadow must stay aligned for when it is audible again. A seek in
-                    // the middle of a fade would be heard, so a fade is left alone.
-                    if (!main.isPlaying || isRamping) continue
-                    val songMs = main.currentPosition
+                    // Keeps running while suspended too: it only ever moves the shadow, never the main
+                    // player, and the shadow must stay aligned for when it is audible again. A switch lines
+                    // the two up itself, and a fade is left alone.
+                    if (!main.isPlaying || switchLock.isLocked) continue
                     // Outside a clip there is nothing to line up: the clip watch brings the vocals back.
-                    if (clip?.window?.covers(songMs) == false) continue
-                    val target = shadowTargetMs(songMs)
-                    val drift = abs(shadow.currentPosition - target)
-                    if (drift > DRIFT_TOLERANCE_MS) {
-                        shadow.seekTo(target)
-                    }
+                    if (clip?.window?.covers(main.currentPosition) == false) continue
+                    val valid = { shadowPlayer === shadow && !switchLock.isLocked }
+                    if (isCrossfadedToInstrumental) steps.catchUp(main, shadow, ::shadowTargetMs, valid) { baseVolume }
+                    else steps.lineUp(main, shadow, ::shadowTargetMs, valid, ALIGN_BUDGET_MS)
                 } catch (e: IllegalStateException) {
                     // One of the two players was released under us (a rebuild); the owner rebinds or tears down.
                     Timber.tag(TAG).d(e, "Resync skipped: a player was released")
@@ -353,6 +364,7 @@ class InstrumentalCrossfadeController(
             return
         }
         shadow.seekTo(shadowTargetMs(positionMs))
+        checkSoon.trySend(Unit)
     }
 
     /** Keeps the shadow at the main player's speed (e.g. the lyrics sync editor's slower speeds). */
@@ -410,12 +422,13 @@ class InstrumentalCrossfadeController(
             val gen = generation
             val window = clipSource?.window
             // A clip holds only part of the song: the switch is off as soon as the song is outside it.
+            var off: Long? = null
             val valid = {
                 generation == gen && shadowPlayer === shadow && currentSongId == songId && !isSuspended &&
                     !isTransitionRunning() &&
                     (window == null || window.covers((mainPlayerRef ?: mainPlayer).currentPosition))
             }
-            if (!awaitReady(shadow, valid) || !alignShadow(mainPlayer, shadow, valid, window)) {
+            if (!awaitReady(shadow, valid) || !alignShadow(mainPlayer, shadow, valid, window) { off = it }) {
                 // Not startable now: free the second player instead of leaving it open until the song ends.
                 if (generation == gen) teardown()
                 return@withLock false
@@ -442,12 +455,11 @@ class InstrumentalCrossfadeController(
             isRamping = true
             fadeDrivesMain = true
             try {
-                completed = CrossfadeRamp.ramp(
+                completed = CrossfadeRamp.cross(
+                    apart = abs(off ?: 0L) > StepKeeper.APART_MS,
                     durationMs = CrossfadeRamp.clampFadeMs(request.fadeMs),
-                    outFrom = base, outTo = 0f,
-                    inFrom = 0f, inTo = base,
-                    setOut = { main().volume = it },
-                    setIn = { shadow.volume = it },
+                    outFrom = base, setOut = { main().volume = it },
+                    inFrom = 0f, inTo = base, setIn = { shadow.volume = it },
                     stillValid = valid,
                     clock = clock,
                 )
@@ -489,12 +501,11 @@ class InstrumentalCrossfadeController(
         isRamping = true
         fadeDrivesMain = true
         try {
-            completed = CrossfadeRamp.ramp(
+            completed = CrossfadeRamp.cross(
+                apart = steps.areApart(main(), shadow, ::shadowTargetMs),
                 durationMs = CrossfadeRamp.clampFadeMs(durationMs),
-                outFrom = shadow.volume, outTo = 0f,
-                inFrom = main().volume, inTo = base,
-                setOut = { shadow.volume = it },
-                setIn = { main().volume = it },
+                outFrom = shadow.volume, setOut = { shadow.volume = it },
+                inFrom = main().volume, inTo = base, setIn = { main().volume = it },
                 stillValid = valid,
                 clock = clock,
             )
@@ -618,7 +629,8 @@ class InstrumentalCrossfadeController(
         val file = withContext(ioDispatcher) { instrumentalFileFor(songId) } ?: return false
         if (currentSongId != songId || shadowPlayer !== old || clip !== oldClip) return false
         val main = mainPlayerRef ?: mainPlayer
-        val next = createPlayer(file, main, main.currentPosition) ?: return false
+        val next = createPlayer(file, main, main.currentPosition + steps.ahead(main)) ?: return false
+        steps.hasJumped(next)
         incomingPlayer = next
         val gen = generation
         val valid = { generation == gen && shadowPlayer === old && incomingPlayer === next && currentSongId == songId && !isSuspended }
@@ -709,13 +721,18 @@ class InstrumentalCrossfadeController(
     }
 
     /**
-     * Puts the instrumental on the main player's timestamp. If the two are not within [ALIGN_TOLERANCE_MS]
-     * (a fresh player starts a little behind), seek again, aiming ahead by the lag the last seek showed, and
-     * look once more. Gives up improving after [ALIGN_BUDGET_MS] (the periodic resync keeps correcting
-     * afterwards). False only when the switch stopped being valid. [window] is the preview clip [shadow] plays
-     * (null: the full instrumental, on the song's own timeline).
+     * Puts the instrumental, unheard so far, on the main player's timestamp ([StepKeeper.lineUp]). Gives up
+     * improving after [ALIGN_BUDGET_MS] (the periodic resync keeps correcting afterwards). False only when the
+     * switch stopped being valid. [window] is the preview clip [shadow] plays
+     * (null: the full instrumental, on the song's own timeline). [onOff] hears how far apart they still are.
      */
-    private suspend fun alignShadow(main: Player, shadow: ExoPlayer, valid: () -> Boolean, window: SingClipWindow?): Boolean {
+    private suspend fun alignShadow(
+        main: Player,
+        shadow: ExoPlayer,
+        valid: () -> Boolean,
+        window: SingClipWindow?,
+        onOff: (Long?) -> Unit = {},
+    ): Boolean {
         val target = { songMs: Long -> window?.clipPositionMs(songMs) ?: songMs }
         // (Held while the song buffers: it starts with it, from where it is — see followMain.)
         shadow.playWhenReady = shouldPlay(main)
@@ -728,23 +745,13 @@ class InstrumentalCrossfadeController(
             }
             return valid()
         }
-        val giveUpAt = clock() + ALIGN_BUDGET_MS
-        var lead = 0L
-        var drift = shadow.currentPosition - target(main.currentPosition)
-        while (abs(drift) > ALIGN_TOLERANCE_MS && clock() < giveUpAt) {
-            lead = CrossfadeRamp.nextSeekLead(lead, drift)
-            shadow.seekTo(target(main.currentPosition + lead))
-            awaitSeekLanded(shadow, valid)
-            if (!valid()) return false
-            drift = shadow.currentPosition - target(main.currentPosition)
-        }
-        if (abs(drift) > ALIGN_TOLERANCE_MS) Timber.tag(TAG).d("Instrumental starts %d ms off the song", drift)
+        onOff(steps.lineUp(main, shadow, target, valid, ALIGN_BUDGET_MS))
         return valid()
     }
 
     /** A seek puts the player back to buffering until it has landed. */
     private suspend fun awaitSeekLanded(shadow: ExoPlayer, valid: () -> Boolean) {
-        withTimeoutOrNull(ALIGN_BUDGET_MS) {
+        withTimeoutOrNull(SEEK_TIMEOUT_MS) {
             while (valid() && shadow.playbackState != Player.STATE_READY) delay(READY_POLL_MS)
         }
     }
@@ -896,13 +903,16 @@ class InstrumentalCrossfadeController(
 
         private const val TAG = "InstrumentalCrossfade"
         private const val RESYNC_INTERVAL_MS = 4000L
-        private const val DRIFT_TOLERANCE_MS = 200L
+        private const val AFTER_JUMP_MS = 400L
         private const val READY_TIMEOUT_MS = 1_500L
         private const val READY_POLL_MS = 8L
 
-        /** How well the instrumental must line up with the song before the fade (the two overlap, so a few tens of ms is audible as a phase smear). */
-        private const val ALIGN_TOLERANCE_MS = 40L
-        private const val ALIGN_BUDGET_MS = 250L
+        /** A player that starts with the song may be this far off: less than a jump would cost, and it is walked off. */
+        private const val START_TOLERANCE_MS = 120L
+
+        /** The longest a switch takes to line the two up. Nobody hears it: the song plays on. */
+        private const val ALIGN_BUDGET_MS = 6_000L
+        private const val SEEK_TIMEOUT_MS = 1_000L
         private const val VOLUME_EPSILON = 0.001f
     }
 }

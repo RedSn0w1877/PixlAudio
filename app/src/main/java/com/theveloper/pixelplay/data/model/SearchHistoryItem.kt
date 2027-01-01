@@ -20,6 +20,8 @@ data class SearchHistoryItem(
     val targetTitle: String? = null,
     val imageUrl: String? = null,
     override val count: Int = 1,
+    /** Whose song or album it is, as the library knows it now. Not stored. */
+    val artist: String? = null,
 ) : SearchHistoryOrdered {
     /** The kind a row opens, or null for a plain query row. */
     val openKind: SearchHistoryKind?

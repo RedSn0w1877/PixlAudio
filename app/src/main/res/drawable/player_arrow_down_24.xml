@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "keyboard_arrow_down", weight 500, as in the approved picture of the player. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M447.9 591.6 264.2 407.8Q251.5 395.2 251.5 376Q251.5 356.8 264.2 344.2Q276.8 331.5 296 331.5Q315.2 331.5 327.8 344.2L480 496.3L632.2 344.2Q644.8 331.5 664 331.5Q683.2 331.5 695.8 344.2Q708.5 356.8 708.5 376Q708.5 395.2 695.8 407.8L512.1 591.6Q505.3 598.3 497.2 601.4Q489 604.5 480 604.5Q471 604.5 462.8 601.4Q454.7 598.3 447.9 591.6Z" />
+</vector>

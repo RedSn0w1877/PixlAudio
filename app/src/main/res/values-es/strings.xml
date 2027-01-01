@@ -10,6 +10,7 @@
     <string name="nav_bar_home">Inicio</string>
     <string name="nav_bar_search">Buscar</string>
     <string name="nav_bar_library">Biblioteca</string>
+    <string name="nav_bar_open_menu">Abrir el menú</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">Permiso especial requerido</string>
@@ -124,5 +125,4 @@
     <string name="common_share_all">Compartir todo</string>
     <string name="common_play_album">Reproducir álbum</string>
     <string name="common_shuffle_play_album">Reproducción aleatoria del álbum</string>
-    <string name="common_album_art_for_title">Carátula del álbum para %1$s</string>
 </resources>

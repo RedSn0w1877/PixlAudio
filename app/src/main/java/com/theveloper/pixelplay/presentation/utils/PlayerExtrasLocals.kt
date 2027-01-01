@@ -42,7 +42,7 @@ class PlayerGestureHost(
     val queueSongIfAbsent: (song: Song, playNext: Boolean) -> Boolean,
     val showToast: (String) -> Unit,
     /**
-     * Rows of the song options sheet that act on the full player (Spatial audio, Sing). The sheet
+     * Rows of the song options sheet that act on the full player (Spatial audio, Sing, Ask Taizo). The sheet
      * lives in the overlay layer, the Spatial sheet and the lyrics view in the full player, so the
      * sheet asks and the full player (which collects this) opens them.
      */
@@ -58,11 +58,14 @@ class PlayerGestureHost(
 
 /** What a player row of the song options sheet asks the full player to open. */
 enum class PlayerMenuRequest {
-    /** The Spatial audio sheet, exactly as the old player button opened it. */
+    /** The Spatial audio sheet, the same one the player's sound button opens. */
     SPATIAL_AUDIO,
 
     /** Sing (vocals off / back on), then the lyrics view when it was switched on. */
     SING,
+
+    /** The Ask Taizo chat about the song that is playing. */
+    ASK_TAIZO,
 }
 
 val LocalPlayerGestureHost = compositionLocalOf<PlayerGestureHost?> { null }

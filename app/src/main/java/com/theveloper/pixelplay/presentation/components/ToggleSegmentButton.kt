@@ -32,7 +32,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -42,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.LocalMaterialTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.theveloper.pixelplay.presentation.components.newlook.WholeWords
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
 
 @Composable
@@ -58,6 +60,7 @@ fun ToggleSegmentButton(
     iconId: Int,
     contentDesc: String
 ) {
+    val motion = rememberIconMotion()
     ToggleSegmentButtonContainer(
         modifier = modifier,
         active = active,
@@ -65,10 +68,13 @@ fun ToggleSegmentButton(
         activeColor = activeColor,
         inactiveColor = inactiveColor,
         activeCornerRadius = activeCornerRadius,
-        onClick = onClick
+        onClick = {
+            motion.play()
+            onClick()
+        }
     ) {
         Icon(
-            painter = painterResource(iconId),
+            painter = movingIcon(iconId, motion),
             contentDescription = contentDesc,
             tint = if (active) activeContentColor else inactiveContentColor,
             modifier = Modifier.size(24.dp)
@@ -189,7 +195,6 @@ fun ToggleSegmentButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
         ) {
             Icon(
                 imageVector = imageVector,
@@ -197,7 +202,7 @@ fun ToggleSegmentButton(
                 tint = if (active) activeContentColor else inactiveContentColor,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = text,
                 color = if (active) activeContentColor else inactiveContentColor,
@@ -205,12 +210,16 @@ fun ToggleSegmentButton(
                 fontWeight = FontWeight.Bold,
                 maxLines = maxLines,
                 overflow = overflow,
-                textAlign = textAlign
+                textAlign = textAlign,
+                // "Translate" must not become "Trans / late".
+                autoSize = SegmentWords
             )
         }
     }
 }
 
+
+private val SegmentWords = WholeWords(largest = 14, smallest = 10)
 
 @Composable
 private fun ToggleSegmentButtonContainer(

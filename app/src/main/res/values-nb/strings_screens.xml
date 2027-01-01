@@ -68,26 +68,42 @@
     <string name="setup_all_set_body">Du er klar til å nyte musikken din.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Søk…</string>
-    <string name="search_cd_search_icon">Søk</string>
     <string name="search_cd_clear_search_query">Tøm søk</string>
-    <string name="search_recent_searches">Nylige søk</string>
     <string name="search_action_clear_all">Tøm alt</string>
-    <string name="search_cd_search_history_icon">Historikk</string>
-    <string name="search_cd_delete_search_history_item">Slett søkehistorikk-element</string>
-    <string name="search_cd_no_results">Ingen resultater</string>
     <string name="search_no_results_for_query">Ingen resultater for \"%1$s\"</string>
-    <string name="search_nothing_found">Fant ingenting</string>
     <string name="search_try_different_or_filters">Prøv et annet søkeord eller sjekk filtrene dine.</string>
+    <string name="search_recent_strip_title">Nylige</string>
+    <string name="search_history_fill_cd">Sett %1$s i søkefeltet</string>
+    <string name="search_history_remove_item_cd">Fjern %1$s fra nylige søk</string>
+    <string name="search_history_remove_action">Fjern fra nylige</string>
+    <string name="search_history_removed">Fjernet fra nylige søk</string>
+    <string name="search_history_cleared">Nylige søk er slettet</string>
+    <string name="search_history_private_hint">Privat økt er på, så søk blir ikke lagret.</string>
+    <string name="search_history_kind_song">Sang</string>
+    <string name="search_history_kind_album">Album</string>
+    <string name="search_history_kind_artist">Artist</string>
+    <string name="search_history_kind_playlist">Spilleliste</string>
+    <string name="search_history_kind_query">Søkt etter</string>
+    <string name="search_browse_categories">Utforsk</string>
+    <string name="nav_search_placeholder">Sanger, artister, album</string>
+    <string name="nav_search_cd_voice">Søk med stemmen</string>
+    <string name="search_show_all">Vis alle</string>
+    <string name="search_show_less">Vis færre</string>
+    <string name="search_more_on_spotify">Mer på Spotify</string>
+    <string name="search_from_youtube_music">Fra YouTube Music</string>
+    <string name="search_online_like">Lik %1$s uten å spille den</string>
+    <string name="search_online_unreachable">Kunne ikke søke etter sanger på nettet. Sjekk tilkoblingen.</string>
+    <string name="search_online_liked">Likte «%1$s». Leter etter lyden nå.</string>
+    <string name="search_online_not_added">Kunne ikke legge til «%1$s».</string>
+    <string name="search_online_no_audio">Fant ingen lyd for «%1$s».</string>
+    <string name="search_online_cannot_play">Kunne ikke spille «%1$s».</string>
+    <string name="search_playlist_empty">Denne spillelisten er tom.</string>
     <string name="search_no_results_found">Ingen resultater funnet.</string>
     <string name="browse_by_genre">Finn via sjanger</string>
     <string name="no_genres_available">Ingen sjangere tilgjengelig.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Spill %1$s</string>
-    <string name="artist_cd_collapse_title">Slå sammen %1$s</string>
-    <string name="artist_cd_expand_title">Utvid %1$s</string>
-    <string name="artist_cd_edit_image">Rediger artistbilde</string>
     <string name="artist_action_change_photo">Endre bilde</string>
     <string name="artist_action_reset_to_default">Nullstill til standard</string>
     <string name="artist_cd_shuffle_play">Bland artist</string>
@@ -95,16 +111,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disk %d</string>
     <string name="album_cover_for">Cover for %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Spilleliste ikke funnet.</string>
     <string name="playlist_empty_title">Denne spillelisten er tom.</string>
-    <string name="playlist_empty_add_hint">Trykk på \'Legg til sanger\' for å starte.</string>
     <string name="playlist_empty_folder_label">Denne mappen inneholder ingen sanger.</string>
     <string name="playlist_sort_songs_title">Sorter sanger</string>
     <string name="playlist_more_options_title">Flere alternativer</string>
-    <string name="playlist_options_title">Alternativer for spilleliste</string>
     <string name="playlist_action_edit_playlist">Rediger spilleliste</string>
     <string name="playlist_action_delete_playlist">Slett spilleliste</string>
     <string name="playlist_dialog_delete_title">Slett spilleliste?</string>
@@ -113,11 +126,8 @@
     <string name="playlist_action_export_playlist">Eksporter spilleliste</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Spill den</string>
-    <string name="playlist_action_add_songs">Legg til</string>
     <string name="playlist_cd_add_songs">Legg til sanger</string>
-    <string name="playlist_action_remove_songs">Fjern</string>
     <string name="playlist_cd_remove_songs">Fjern sanger</string>
-    <string name="playlist_action_reorder_songs">Endre rekkefølge</string>
     <string name="playlist_cd_reorder_songs">Endre rekkefølge på sanger</string>
 
     <!-- EditTransitionScreen -->

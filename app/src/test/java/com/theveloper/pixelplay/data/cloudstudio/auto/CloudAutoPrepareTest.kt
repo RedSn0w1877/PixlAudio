@@ -268,7 +268,7 @@ class CloudAutoPrepareTest {
     // ─── What the settings screen says ──────────────────────────────────────────────────────
 
     @Test fun `about N songs a month comes from the cost model`() {
-        // The built-in endpoint runs three at once: a batch of three wakes three workers, so each 4-minute song pays
+        // An endpoint that runs three at once: a batch of three wakes three workers, so each 4-minute song pays
         // 33 s of GPU plus a whole 15 s cold start, at $0.000192 a second.
         assertEquals(108, CloudAutoPrepare.songsPerMonth(1_000_000, 3))
         assertEquals(27, CloudAutoPrepare.songsPerMonth(250_000, 3))

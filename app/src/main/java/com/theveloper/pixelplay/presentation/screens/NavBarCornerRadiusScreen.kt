@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,9 +73,10 @@ import com.theveloper.pixelplay.presentation.components.NavPillGap
 import com.theveloper.pixelplay.presentation.components.NavPillSideMargin
 import com.theveloper.pixelplay.presentation.components.SplitPillMath
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
-import com.theveloper.pixelplay.presentation.components.resolveNavPillBottomMargin
+import com.theveloper.pixelplay.presentation.components.navPillBottomGap
 import com.theveloper.pixelplay.presentation.components.resolveNavPillHeight
 import com.theveloper.pixelplay.presentation.components.ValueSlider
+import com.theveloper.pixelplay.presentation.components.newlook.MenuBandOverhang
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.res.stringResource
 
@@ -323,7 +325,7 @@ fun NavBarCornerRadiusContent(
                     }
                 }
 
-                // Preview of the split-pill nav at the slider's radius: the pills themselves when
+                // Preview of the menu bar at the slider's radius: its track and its search button when
                 // floating (capped at a full pill), the band's top corners on full width.
                 val bottomPadding = paddingValues.calculateBottomPadding()
                 val previewHeight = resolveNavBarOccupiedHeight(
@@ -350,7 +352,10 @@ fun NavBarCornerRadiusContent(
                     if (isFullWidth) {
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
+                                .align(Alignment.BottomCenter)
+                                .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                                .fillMaxWidth()
+                                .height(previewHeight + MenuBandOverhang)
                                 .background(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     shape = AbsoluteSmoothCornerShape(
@@ -373,7 +378,7 @@ fun NavBarCornerRadiusContent(
                             .padding(
                                 start = NavPillSideMargin,
                                 end = NavPillSideMargin,
-                                bottom = bottomPadding + resolveNavPillBottomMargin(isCompactMode)
+                                bottom = bottomPadding + navPillBottomGap(bottomPadding)
                             )
                             .height(pillHeight),
                         horizontalArrangement = Arrangement.spacedBy(NavPillGap)
@@ -382,19 +387,20 @@ fun NavBarCornerRadiusContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .background(
-                                    color = if (isFullWidth) {
-                                        MaterialTheme.colorScheme.surfaceContainerHighest
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    shape = pillShape
-                                )
-                        )
+                                .background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                .padding(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .size(pillHeight)
-                                .background(MaterialTheme.colorScheme.primaryContainer, pillShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
                         )
                     }
                 }

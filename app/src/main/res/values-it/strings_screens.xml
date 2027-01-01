@@ -68,26 +68,42 @@
     <string name="setup_all_set_body">Sei pronto per goderti la tua musica.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Cerca…</string>
-    <string name="search_cd_search_icon">Cerca</string>
     <string name="search_cd_clear_search_query">Cancella ricerca</string>
-    <string name="search_recent_searches">Ricerche recenti</string>
     <string name="search_action_clear_all">Cancella tutto</string>
-    <string name="search_cd_search_history_icon">Cronologia</string>
-    <string name="search_cd_delete_search_history_item">Elimina elemento della cronologia delle ricerche</string>
-    <string name="search_cd_no_results">Nessun risultato</string>
     <string name="search_no_results_for_query">Nessun risultato per \"%1$s\"</string>
-    <string name="search_nothing_found">Nessun risultato trovato</string>
     <string name="search_try_different_or_filters">Prova un termine di ricerca diverso o controlla i filtri.</string>
+    <string name="search_recent_strip_title">Recenti</string>
+    <string name="search_history_fill_cd">Metti %1$s nel campo di ricerca</string>
+    <string name="search_history_remove_item_cd">Rimuovi %1$s dalle ricerche recenti</string>
+    <string name="search_history_remove_action">Rimuovi dalle recenti</string>
+    <string name="search_history_removed">Rimosso dalle ricerche recenti</string>
+    <string name="search_history_cleared">Ricerche recenti cancellate</string>
+    <string name="search_history_private_hint">La sessione privata è attiva: le ricerche non vengono salvate.</string>
+    <string name="search_history_kind_song">Brano</string>
+    <string name="search_history_kind_album">Album</string>
+    <string name="search_history_kind_artist">Artista</string>
+    <string name="search_history_kind_playlist">Playlist</string>
+    <string name="search_history_kind_query">Cercato</string>
+    <string name="search_browse_categories">Sfoglia</string>
+    <string name="nav_search_placeholder">Brani, artisti, album</string>
+    <string name="nav_search_cd_voice">Cerca con la voce</string>
+    <string name="search_show_all">Mostra tutto</string>
+    <string name="search_show_less">Mostra meno</string>
+    <string name="search_more_on_spotify">Altro su Spotify</string>
+    <string name="search_from_youtube_music">Da YouTube Music</string>
+    <string name="search_online_like">Metti mi piace a %1$s senza riprodurlo</string>
+    <string name="search_online_unreachable">Impossibile cercare brani online. Controlla la connessione.</string>
+    <string name="search_online_liked">Ti piace \"%1$s\". Sto cercando l\'audio.</string>
+    <string name="search_online_not_added">Impossibile aggiungere \"%1$s\".</string>
+    <string name="search_online_no_audio">Nessun audio trovato per \"%1$s\".</string>
+    <string name="search_online_cannot_play">Impossibile riprodurre \"%1$s\".</string>
+    <string name="search_playlist_empty">Questa playlist è vuota.</string>
     <string name="search_no_results_found">Nessun risultato trovato.</string>
     <string name="browse_by_genre">Esplora per genere</string>
     <string name="no_genres_available">Nessun genere disponibile.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Riproduci %1$s</string>
-    <string name="artist_cd_collapse_title">Comprimi %1$s</string>
-    <string name="artist_cd_expand_title">Espandi %1$s</string>
-    <string name="artist_cd_edit_image">Modifica immagine artista</string>
     <string name="artist_action_change_photo">Cambia foto</string>
     <string name="artist_action_reset_to_default">Reimposta a predefinito</string>
     <string name="artist_cd_shuffle_play">Riproduzione casuale artista</string>
@@ -95,16 +111,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disco %d</string>
     <string name="album_cover_for">Copertina di %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Playlist non trovata.</string>
     <string name="playlist_empty_title">Questa playlist è vuota.</string>
-    <string name="playlist_empty_add_hint">Tocca su \'Aggiungi brani\' per iniziare.</string>
     <string name="playlist_empty_folder_label">Questa cartella non contiene brani.</string>
     <string name="playlist_sort_songs_title">Ordina brani</string>
     <string name="playlist_more_options_title">Altre opzioni</string>
-    <string name="playlist_options_title">Opzioni playlist</string>
     <string name="playlist_action_edit_playlist">Modifica playlist</string>
     <string name="playlist_action_delete_playlist">Elimina playlist</string>
     <string name="playlist_dialog_delete_title">Eliminare playlist?</string>
@@ -113,11 +126,8 @@
     <string name="playlist_action_export_playlist">Esporta playlist</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Riproduci</string>
-    <string name="playlist_action_add_songs">Aggiungi</string>
     <string name="playlist_cd_add_songs">Aggiungi brani</string>
-    <string name="playlist_action_remove_songs">Rimuovi</string>
     <string name="playlist_cd_remove_songs">Rimuovi brani</string>
-    <string name="playlist_action_reorder_songs">Riordina</string>
     <string name="playlist_cd_reorder_songs">Riordina brani</string>
 
     <!-- EditTransitionScreen -->

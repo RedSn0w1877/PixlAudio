@@ -138,10 +138,10 @@ object CloudKeyChoice {
     const val BUILT_IN_MONTHLY_CAP_MICRO_USD: Long = 3_000_000
 
     /**
-     * How many jobs PixlAudio's own endpoint runs at once (its `workers.max`, 2026-10-23: 3 GPUs instead of 1). Per-second
+     * How many jobs PixlAudio's own endpoint runs at once (its `workers.max`, 5 GPUs since 2027-01-01). Per-second
      * billing keeps the cost of a song the same; the jobs just finish sooner. The same number as the iOS app's.
      */
-    const val BUILT_IN_PARALLEL_WORKERS = 3
+    const val BUILT_IN_PARALLEL_WORKERS = 5
 
     /**
      * How many jobs may run at RunPod at once: [BUILT_IN_PARALLEL_WORKERS] on PixlAudio's endpoint, 1 on the person's own

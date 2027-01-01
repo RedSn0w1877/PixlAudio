@@ -6,6 +6,39 @@
     <string name="library_tabs_sheet_subtitle">Hopp direkte til en fane eller endre rekkefølgen.</string>
     <string name="library_reorder_tabs_label">Endre fanerekkefølge</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="one">%1$s sang</item>
+        <item quantity="other">%1$s sanger</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="one">%1$s album</item>
+        <item quantity="other">%1$s albumer</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="one">%1$s artist</item>
+        <item quantity="other">%1$s artister</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="one">%1$s spilleliste</item>
+        <item quantity="other">%1$s spillelister</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="one">%1$s mappe</item>
+        <item quantity="other">%1$s mapper</item>
+    </plurals>
+    <string name="library_sort_recently_added">Nylig lagt til</string>
+    <string name="library_liked_songs">Likte sanger</string>
+    <string name="library_action_new_playlist">Ny spilleliste</string>
+    <string name="library_action_import_playlist">Importer spilleliste</string>
+    <string name="library_action_random_album">Spill et tilfeldig album</string>
+    <string name="library_action_random_artist">Spill en tilfeldig artist</string>
+    <string name="library_action_select">Velg</string>
+    <string name="library_filter_instrumental">Instrumental</string>
+    <string name="library_n_selected">%1$d valgt</string>
+    <string name="library_instrumentalized_filter_off">Vis bare sanger med instrumentalversjon</string>
+    <string name="library_connect_spotify">Koble til Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Sanger</string>
     <string name="library_tab_albums">Albumer</string>
@@ -25,13 +58,10 @@
     <string name="library_cd_watch_transfer">Se overføring</string>
     <string name="library_cd_open_settings">Innstillinger</string>
     <string name="library_tab_edit">Rediger</string>
-    <string name="library_cd_reorder_tabs">Endre fanerekkefølge</string>
-    <string name="library_cd_expand_tab_menu">Utvid meny</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Du kan velge opptil %1$d album</string>
     <string name="library_folder_name_fallback">Mappe</string>
-    <string name="library_cd_folder">Mappe</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Sorter etter</string>
@@ -59,8 +89,6 @@
     <string name="library_action_retry">Prøv igjen</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Ingen sanger funnet i biblioteket ditt.</string>
-    <string name="library_cd_no_songs_in_library">Ingen sanger funnet</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Ny</string>
@@ -558,4 +586,41 @@
     <string name="ai_state_daily_mix_updated">Daily Mix oppdatert med AI</string>
     <string name="ai_state_could_not_update">Kunne ikke oppdatere: %s</string>
     <string name="ai_state_no_songs_for_mix">AI kunne ikke finne sanger for denne miksen</string>
+    <!-- Artist page -->
+    <string name="artist_section_albums">Album</string>
+    <string name="artist_cd_more_options">Flere valg</string>
+    <string name="artist_picture_of">Bilde av %1$s</string>
+    <string name="artist_love">Elsker denne artisten</string>
+    <string name="artist_new_album">Nytt album</string>
+    <string name="artist_latest_album">Siste album</string>
+    <string name="artist_new_ep">Ny EP</string>
+    <string name="artist_latest_ep">Siste EP</string>
+    <string name="artist_new_single">Ny singel</string>
+    <string name="artist_latest_single">Siste singel</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Singel</string>
+    <string name="artist_about">Om</string>
+    <string name="artist_read_more">Les mer</string>
+    <string name="artist_read_less">Vis mindre</string>
+    <string name="artist_similar">Fans liker også</string>
+    <string name="artist_top_songs">Toppsanger</string>
+    <string name="artist_every_song_by">Alle sanger av %1$s</string>
+    <string name="artist_every_song">Alle sanger</string>
+    <string name="artist_singles">Singler og EP-er</string>
+    <string name="artist_order">Rekkefølge og filter</string>
+    <string name="artist_order_popular">Mest populære</string>
+    <string name="artist_order_played">Mest spilt av deg</string>
+    <string name="artist_order_newest">Nyeste først</string>
+    <string name="artist_order_oldest">Eldste først</string>
+    <string name="artist_order_title">Etter tittel</string>
+    <string name="artist_order_album">Etter album</string>
+    <string name="artist_only_mine">Bare sanger i biblioteket ditt</string>
+    <string name="artist_find_song">Finn en sang</string>
+    <string name="artist_songs_none">Ingen sanger ennå</string>
+    <string name="artist_songs_no_match">Ingen sanger passer til «%1$s»</string>
+    <string name="artist_songs_more_coming">Finner flere sanger</string>
+    <string name="artist_songs_unreachable">Kunne ikke laste inn sangene</string>
+    <string name="artist_songs_rest_unreachable">Kunne ikke laste inn resten av sangene</string>
+    <string name="artist_album_unavailable">Kunne ikke åpne dette albumet</string>
+    <string name="artist_check_connection">Sjekk tilkoblingen og prøv igjen.</string>
 </resources>

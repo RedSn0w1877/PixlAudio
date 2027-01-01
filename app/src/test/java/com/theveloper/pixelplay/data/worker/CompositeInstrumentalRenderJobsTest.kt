@@ -46,7 +46,7 @@ class CompositeInstrumentalRenderJobsTest {
     ) = CloudJobRecord(
         jobKey = "job-1",
         songId = "1",
-        tasks = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS),
+        tasks = listOf(CloudTask.INSTRUMENTAL),
         state = state,
         isStreamed = streamed,
         importedInstrumental = importedInstrumental,
@@ -97,7 +97,7 @@ class CompositeInstrumentalRenderJobsTest {
 
     @Test
     fun `a cloud job is done when its instrumental is imported, with the file that is on disk`() = runTest {
-        // The lyrics import comes first and the job itself is still downloading: the instrumental is already there.
+        // The job itself is still downloading: the instrumental is already there.
         val f = fixture(
             records = flowOf(listOf(record(CloudJobState.DOWNLOADING, importedInstrumental = true))),
             pathOnDisk = "/stems/1_cloud_inst.m4a",
@@ -146,7 +146,7 @@ class CompositeInstrumentalRenderJobsTest {
 
     @Test
     fun `a job that makes no instrumental is left out`() = runTest {
-        val noInstrumental = record(CloudJobState.RUNNING).copy(tasks = listOf(CloudTask.LYRICS))
+        val noInstrumental = record(CloudJobState.RUNNING).copy(tasks = listOf(CloudTask.VOCALS))
         val f = fixture(work = listOf(workJob()), records = flowOf(listOf(noInstrumental)))
 
         assertEquals(listOf("work-1"), f.jobs.jobsFor("1").first().map { it.id })

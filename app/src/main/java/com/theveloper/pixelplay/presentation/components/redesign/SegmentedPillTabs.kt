@@ -1,10 +1,8 @@
 package com.theveloper.pixelplay.presentation.components.redesign
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,7 +15,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -73,8 +70,6 @@ import com.theveloper.pixelplay.ui.theme.FlexPresets
 import com.theveloper.pixelplay.ui.theme.FlexRampText
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
 import com.theveloper.pixelplay.ui.theme.rememberFlexRamp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -84,7 +79,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /*
- * Segmented track with a springy selection pill (owner item 2): Library tabs and Search filters.
+ * Segmented track with a springy selection pill (owner item 2): the Search filters. The library has a
+ * slider of its own (newlook/TabSlider).
  *
  *   track   48 dp, fully round, surfaceContainerHigh; tabs side by side, 4 dp in from the ends.
  *           Each tab = its label (14/20 sp, Google Sans Flex) + 16 dp each side. When all tabs
@@ -118,70 +114,6 @@ interface PillTabsDriver {
     /** [position] = fractional tab index under the finger. */
     fun onDrag(position: Float)
     fun onDragEnd(snapIndex: Int)
-}
-
-private val TravelSpec: AnimationSpec<Float> =
-    spring(dampingRatio = PillMotion.TRAVEL_DAMPING, stiffness = PillMotion.TRAVEL_STIFFNESS)
-
-/**
- * The pill and a [PagerState] share one state: the pill follows the pager's position (so swiping
- * the pages moves it live), dragging the pill scrolls the pager under the finger, a tap or a
- * release travels the pager there with the TRAVEL spring.
- */
-@Stable
-class PagerPillDriver internal constructor(
-    private val pagerState: PagerState,
-    private val scope: CoroutineScope,
-    private val count: () -> Int,
-) : PillTabsDriver {
-    private val dragTarget = mutableFloatStateOf(0f)
-    private var dragJob: Job? = null
-
-    override fun target(): Float {
-        val n = count()
-        if (n <= 1) return 0f
-        return (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, (n - 1).toFloat())
-    }
-
-    override fun onTap(index: Int) {
-        dragJob?.cancel()
-        dragJob = null
-        scope.launch { pagerState.animateScrollToPage(page = index, animationSpec = TravelSpec) }
-    }
-
-    override fun onDragStart() {
-        dragJob?.cancel()
-        dragTarget.floatValue = target()
-        dragJob = scope.launch {
-            pagerState.scroll(MutatePriority.UserInput) {
-                snapshotFlow { dragTarget.floatValue }.collect { t ->
-                    val info = pagerState.layoutInfo
-                    val pageSize = info.pageSize + info.pageSpacing
-                    if (pageSize > 0) {
-                        val current = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                        scrollBy((t - current) * pageSize)
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onDrag(position: Float) {
-        dragTarget.floatValue = position
-    }
-
-    override fun onDragEnd(snapIndex: Int) {
-        dragJob?.cancel()
-        dragJob = null
-        scope.launch { pagerState.animateScrollToPage(page = snapIndex, animationSpec = TravelSpec) }
-    }
-}
-
-@Composable
-fun rememberPagerPillDriver(pagerState: PagerState, count: Int): PagerPillDriver {
-    val scope = rememberCoroutineScope()
-    val countState = rememberUpdatedState(count)
-    return remember(pagerState, scope) { PagerPillDriver(pagerState, scope) { countState.value } }
 }
 
 /**

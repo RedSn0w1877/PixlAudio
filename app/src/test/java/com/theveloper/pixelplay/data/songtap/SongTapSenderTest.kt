@@ -1,6 +1,8 @@
 package com.theveloper.pixelplay.data.songtap
 
 import com.google.common.truth.Truth.assertThat
+import com.theveloper.pixelplay.data.artist.OnlineTrack
+import com.theveloper.pixelplay.data.brain.EngineTrack
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.spotify.SpotifyRepository
 import kotlinx.coroutines.test.runTest
@@ -35,6 +37,16 @@ class SongTapSenderTest {
         val synthetic = SpotifyRepository.syntheticIdForVideo("dQw4w9WgXcQ")
         val p = SongTapSender(Ids("dQw4w9WgXcQ")).payloadFor(song(synthetic), 5L)!!
         assertThat(p.spotifyId).isNull()
+        assertThat(p.ytVideoId).isEqualTo("dQw4w9WgXcQ")
+    }
+
+    /** Its id is made from the catalogue's number, and not from its video: that is made up as well. */
+    @Test
+    fun `a song of the online catalogue sends no made-up id either`() = runTest {
+        val own = EngineTrack.ofCatalog(OnlineTrack("1440857781", "Title", "Artist")).synthId
+        val p = SongTapSender(Ids("dQw4w9WgXcQ", "GBARL9300135")).payloadFor(song(own), 5L)!!
+        assertThat(p.spotifyId).isNull()
+        assertThat(p.isrc).isNull()
         assertThat(p.ytVideoId).isEqualTo("dQw4w9WgXcQ")
     }
 

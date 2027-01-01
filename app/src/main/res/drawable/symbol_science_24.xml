@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "science", weight 500, as the other icons of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M200 848.1Q144 848.1 120.2 798Q96.4 747.8 131.8 705L351.9 437.1L351.9 205.5L319.3 205.5Q300.1 205.5 287 192.3Q273.8 179.2 273.8 160Q273.8 140.8 287 127.7Q300.1 114.5 319.3 114.5L640.7 114.5Q659.9 114.5 673 127.7Q686.2 140.8 686.2 160Q686.2 179.2 673 192.3Q659.9 205.5 640.7 205.5L608.1 205.5L608.1 437.1L828.2 705Q863.6 747.8 839.8 798Q816 848.1 760 848.1ZM206.2 757.1L753.8 757.1L517.1 469.2L517.1 205.5L442.9 205.5L442.9 469.2ZM480 481.2L480 481.2L480 481.2L480 481.2L480 481.2L480 481.2Z" />
+</vector>

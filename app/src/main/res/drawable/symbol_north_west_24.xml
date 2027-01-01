@@ -1,0 +1,11 @@
+<!-- Material Symbols Rounded "north_west", weight 500, as in the approved pictures of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:autoMirrored="true"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M283.1 346.8L283.1 557.6Q283.1 576.8 269.9 589.9Q256.8 603.1 237.6 603.1Q218.5 603.1 205.3 589.9Q192.1 576.8 192.1 557.6L192.1 237.6Q192.1 218.5 205.3 205.3Q218.5 192.1 237.6 192.1L557.6 192.1Q576.8 192.1 589.9 205.3Q603.1 218.5 603.1 237.6Q603.1 256.8 589.9 269.9Q576.8 283.1 557.6 283.1L346.8 283.1L775.8 712.2Q788.5 724.8 788.5 744Q788.5 763.2 775.8 775.8Q763.2 788.5 744 788.5Q724.8 788.5 712.2 775.8Z" />
+</vector>

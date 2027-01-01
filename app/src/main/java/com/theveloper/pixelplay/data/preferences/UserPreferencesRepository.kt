@@ -378,6 +378,8 @@ class UserPreferencesRepository @Inject constructor(
         // View preferences
         val IS_GENRE_GRID_VIEW = booleanPreferencesKey("is_genre_grid_view")
         val IS_ALBUMS_LIST_VIEW = booleanPreferencesKey("is_albums_list_view")
+        val IS_ARTISTS_LIST_VIEW = booleanPreferencesKey("is_artists_list_view")
+        val IS_PLAYLISTS_LIST_VIEW = booleanPreferencesKey("is_playlists_list_view")
         // Albums in Cover Flow (wins over list / grid while on; list / grid is kept for when it is off).
         val IS_ALBUMS_COVER_FLOW = booleanPreferencesKey("is_albums_cover_flow")
 
@@ -1216,6 +1218,20 @@ suspend fun markDirectoryRulesVersionApplied(version: Int) {
             preferences[PreferencesKeys.IS_ALBUMS_LIST_VIEW] = isList
             preferences[PreferencesKeys.IS_ALBUMS_COVER_FLOW] = false
         }
+    }
+
+    val isArtistsListViewFlow: Flow<Boolean> =
+        dataStore.prefFlow { preferences -> preferences[PreferencesKeys.IS_ARTISTS_LIST_VIEW] ?: false }
+
+    suspend fun setArtistsListView(isList: Boolean) {
+        dataStore.edit { preferences -> preferences[PreferencesKeys.IS_ARTISTS_LIST_VIEW] = isList }
+    }
+
+    val isPlaylistsListViewFlow: Flow<Boolean> =
+        dataStore.prefFlow { preferences -> preferences[PreferencesKeys.IS_PLAYLISTS_LIST_VIEW] ?: false }
+
+    suspend fun setPlaylistsListView(isList: Boolean) {
+        dataStore.edit { preferences -> preferences[PreferencesKeys.IS_PLAYLISTS_LIST_VIEW] = isList }
     }
 
     val isAlbumsCoverFlowFlow: Flow<Boolean> =

@@ -10,6 +10,7 @@
     <string name="nav_bar_home">홈</string>
     <string name="nav_bar_search">검색</string>
     <string name="nav_bar_library">라이브러리</string>
+    <string name="nav_bar_open_menu">메뉴 열기</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">특별 권한 필요</string>
@@ -124,5 +125,4 @@
     <string name="common_share_all">모두 공유</string>
     <string name="common_play_album">앨범 재생</string>
     <string name="common_shuffle_play_album">앨범 셔플 재생</string>
-    <string name="common_album_art_for_title">%1$s의 앨범 아트</string>
 </resources>

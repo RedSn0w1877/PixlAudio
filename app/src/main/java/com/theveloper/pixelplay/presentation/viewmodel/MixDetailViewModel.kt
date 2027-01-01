@@ -50,7 +50,7 @@ class MixDetailViewModel @Inject constructor(
     private val weeklyNote: com.theveloper.pixelplay.data.brain.WeeklyNoteRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
-    private val mixId: String = savedState.get<String>("mixId").orEmpty()
+    val mixId: String = savedState.get<String>("mixId").orEmpty()
     private val mutable = MutableStateFlow(MixDetailUi())
     val state: StateFlow<MixDetailUi> = mutable.asStateFlow()
     private var tags: Map<String, com.theveloper.pixelplay.data.brain.BrainItemTag> = emptyMap()

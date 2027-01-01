@@ -1,236 +1,145 @@
 package com.theveloper.pixelplay.presentation.components
 
+import android.os.SystemClock
 import android.widget.Toast
-import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.model.Lyrics
-import com.theveloper.pixelplay.R
-import androidx.activity.compose.BackHandler
-import com.theveloper.pixelplay.presentation.components.scoped.LyricsPredictiveBackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.ui.zIndex
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.layout.ContentScale
-import com.theveloper.pixelplay.presentation.components.SmartImage
-import com.theveloper.pixelplay.presentation.components.AutoScrollingText
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.util.lerp
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateTo
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ClearAll
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.layout.onGloballyPositioned
-import android.os.SystemClock
-import kotlinx.coroutines.isActive
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animate
-import kotlinx.coroutines.Job
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.consumePositionChange
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-
-import com.theveloper.pixelplay.data.model.SyncedLine
-import com.theveloper.pixelplay.data.model.SyncedWord
-import com.theveloper.pixelplay.data.repository.LyricsSearchResult
-import com.theveloper.pixelplay.presentation.screens.TabAnimation
-import com.theveloper.pixelplay.presentation.components.subcomps.FetchLyricsDialog
-import com.theveloper.pixelplay.presentation.components.subcomps.PlayerSeekBar
-import com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState
-import com.theveloper.pixelplay.presentation.viewmodel.StablePlayerState
-import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
-import com.theveloper.pixelplay.utils.BubblesLine
-import com.theveloper.pixelplay.utils.ProviderText
-import com.theveloper.pixelplay.presentation.components.snapping.ExperimentalSnapperApi
-import com.theveloper.pixelplay.presentation.components.snapping.SnapperLayoutInfo
-import com.theveloper.pixelplay.presentation.components.snapping.rememberLazyListSnapperLayoutInfo
-import com.theveloper.pixelplay.presentation.components.snapping.rememberSnapperFlingBehavior
-import com.theveloper.pixelplay.utils.LyricsUtils
-import com.theveloper.pixelplay.presentation.components.subcomps.LyricsMoreBottomSheet
-import androidx.compose.ui.platform.LocalView
-import com.theveloper.pixelplay.presentation.lyrics.model.LyricsDisplay
-import com.theveloper.pixelplay.presentation.lyrics.model.plainLinesFor
-import com.theveloper.pixelplay.presentation.lyrics.model.resolveLyricsDisplay
-import com.theveloper.pixelplay.presentation.viewmodel.LyricsTranslateUiState
-import com.theveloper.pixelplay.presentation.viewmodel.SingUi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.data.model.Lyrics
+import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.dataStore
-
-import kotlin.math.abs
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.text.style.TextGeometricTransform
-import androidx.compose.ui.text.style.TextOverflow
-import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
-import com.theveloper.pixelplay.utils.MultiLangRomanizer
-import com.theveloper.pixelplay.presentation.lyrics.KaraokeAlignment
-import com.theveloper.pixelplay.presentation.lyrics.KaraokeLyricsAppearance
+import com.theveloper.pixelplay.data.repository.LyricsSearchResult
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.PageSide
+import com.theveloper.pixelplay.presentation.components.newlook.PageText
+import com.theveloper.pixelplay.presentation.components.newlook.PageTopGap
+import com.theveloper.pixelplay.presentation.components.newlook.TintCache
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsControlActions
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsControlsBottom
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsDetailsDialog
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsMenu
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsMenuActions
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsMenuCard
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsPageControls
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsPageHead
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsResetDialog
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsTranslate
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.SingStageHost
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.SingStageState
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.behindStage
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.isTimedByListener
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
+import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
+import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerProgressState
+import com.theveloper.pixelplay.presentation.components.subcomps.FetchLyricsDialog
 import com.theveloper.pixelplay.presentation.lyrics.KaraokeLyricsView
-import com.theveloper.pixelplay.presentation.lyrics.LyricsFontCoverage
-import com.theveloper.pixelplay.presentation.lyrics.lyricsEdgeFade
 import com.theveloper.pixelplay.presentation.lyrics.LongSource
-import com.theveloper.pixelplay.presentation.lyrics.LyricsClock
-import com.theveloper.pixelplay.presentation.lyrics.rememberLyricsClock
-import com.theveloper.pixelplay.presentation.lyrics.rememberLyricsEngine
+import com.theveloper.pixelplay.presentation.lyrics.LyricsFontCoverage
 import com.theveloper.pixelplay.presentation.lyrics.background.LyricsArtworkBackground
 import com.theveloper.pixelplay.presentation.lyrics.background.rememberLyricsBackgroundState
+import com.theveloper.pixelplay.presentation.lyrics.lyricsEdgeFade
+import com.theveloper.pixelplay.presentation.lyrics.model.LyricsDisplay
 import com.theveloper.pixelplay.presentation.lyrics.model.PreparedLyrics
 import com.theveloper.pixelplay.presentation.lyrics.model.PreparedLyricsBuilder
+import com.theveloper.pixelplay.presentation.lyrics.model.plainLinesFor
+import com.theveloper.pixelplay.presentation.lyrics.model.resolveLyricsDisplay
 import com.theveloper.pixelplay.presentation.lyrics.model.sanitizeLyricLineText
-import com.theveloper.pixelplay.ui.theme.LyricsDisplayFamily
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.unit.em
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.layout.onSizeChanged
+import com.theveloper.pixelplay.presentation.lyrics.rememberLyricsClock
+import com.theveloper.pixelplay.presentation.lyrics.rememberLyricsEngine
+import com.theveloper.pixelplay.presentation.model.LocalDeveloperMode
+import com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState
+import com.theveloper.pixelplay.presentation.viewmodel.LyricsTranslateUiState
+import com.theveloper.pixelplay.presentation.viewmodel.SingUi
+import com.theveloper.pixelplay.presentation.viewmodel.StablePlayerState
 import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
-import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
+import com.theveloper.pixelplay.ui.theme.LyricsDisplayFamily
+import com.theveloper.pixelplay.ui.theme.accentFill
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
+import com.theveloper.pixelplay.utils.MultiLangRomanizer
+import kotlin.math.abs
 import kotlin.math.max
-
-/**
- * Colours of the lyrics screen's chrome (header, controls). The chrome always sits over the
- * dark, graded artwork background, so it is built for a dark backdrop regardless of the app's
- * light/dark setting: tonal pills from the album's *fixed* roles (identical in light and dark
- * schemes), a translucent tone-30 container with tone-90 glyphs and tone-80 accents.
- */
-@androidx.compose.runtime.Immutable
-internal data class LyricsChromeColors(
-    val container: Color,
-    val content: Color,
-    val contentVariant: Color,
-    val accent: Color,
-    val accentTrack: Color,
-    val selected: Color,
-    val onSelected: Color,
-    val playPause: Color,
-    val onPlayPause: Color,
-    val syncAccent: Color,
-    val onSyncAccent: Color,
-    val emphasis: Color,
-    val onEmphasis: Color,
-)
-
-internal fun lyricsChromeColors(colorScheme: ColorScheme, highContrast: Boolean = false): LyricsChromeColors =
-    LyricsChromeColors(
-        container = colorScheme.onPrimaryFixedVariant.copy(alpha = if (highContrast) 0.92f else 0.62f),
-        content = colorScheme.primaryFixed,
-        contentVariant = colorScheme.primaryFixed.copy(alpha = 0.74f),
-        accent = colorScheme.primaryFixedDim,
-        accentTrack = colorScheme.primaryFixedDim.copy(alpha = 0.26f),
-        selected = colorScheme.primaryFixedDim,
-        onSelected = colorScheme.onPrimaryFixed,
-        playPause = colorScheme.tertiaryFixedDim,
-        onPlayPause = colorScheme.onTertiaryFixed,
-        syncAccent = colorScheme.secondaryFixedDim,
-        onSyncAccent = colorScheme.onSecondaryFixed,
-        emphasis = colorScheme.primaryFixedDim,
-        onEmphasis = colorScheme.onPrimaryFixed,
-    )
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LyricsSheet(
+internal fun LyricsSheet(
     stablePlayerStateFlow: StateFlow<StablePlayerState>,
     playbackPositionFlow: StateFlow<Long>,
     // Frame-accurate, speed-aware position for the karaoke lyrics (main thread, every frame).
@@ -247,6 +156,8 @@ fun LyricsSheet(
     singUiFlow: StateFlow<SingUi>? = null,
     /** Sing: vocals off / on, rendering the instrumental first when there is none. */
     onSing: () -> Unit = {},
+    /** While the stage of Sing is open the song does not change over by itself. */
+    onHoldSing: (Boolean) -> Unit = {},
     /**
      * Keeps the screen on while the lyrics are open (owner decision: always, paused too). The full
      * player stays composed when it collapses, so the caller passes false while it is collapsed:
@@ -263,7 +174,10 @@ fun LyricsSheet(
     lyricsSyncOffset: Int,
     onLyricsSyncOffsetChange: (Int) -> Unit,
     lyricsTextStyle: TextStyle,
+    /** What the moving artwork and the dialogs wear. */
     colorScheme: ColorScheme,
+    /** What the buttons wear: the cover's dark colours, in both themes. */
+    page: PageScheme,
     onBackClick: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onPlayPause: () -> Unit,
@@ -275,7 +189,7 @@ fun LyricsSheet(
     onSetImmersiveTemporarilyDisabled: (Boolean) -> Unit,
     onSaveLyricsToFile: (Song, Lyrics, Boolean) -> Unit,
     onTranslateViaAi: () -> Unit,
-    // BottomToggleRow Params
+    // For its menu
     isShuffleEnabled: Boolean,
     repeatMode: Int,
     isFavoriteProvider: () -> Boolean,
@@ -296,36 +210,6 @@ fun LyricsSheet(
     @Suppress("UNUSED_PARAMETER") highlightOffsetDp: Dp = 32.dp,
     @Suppress("UNUSED_PARAMETER") autoscrollAnimationSpec: AnimationSpec<Float>? = null
 ) {
-    // ─── Enter / Exit animation state ────────────────────────────────────────
-    // Mirrors the player-sheet pattern: a plain Float in state drives graphicsLayer
-    // at draw-phase (no recomposition per frame). 0f = fully visible, 1f = dismissed.
-    // The state object itself is held (never delegated): reading it in this body would subscribe
-    // the whole sheet to every frame of the enter spring and of the predictive-back gesture.
-    val backProgressState = remember { mutableFloatStateOf(1f) }
-
-    // Draw-phase provider — read only inside graphicsLayer so neither composition nor layout is
-    // re-triggered during the gesture (same technique as SheetVisualState).
-    val backProgressProvider = remember(backProgressState) { { backProgressState.floatValue } }
-
-    // Enter animation: slide up from +6 % height + fade in.
-    LaunchedEffect(Unit) {
-        val anim = Animatable(1f)
-        anim.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                stiffness = Spring.StiffnessMediumLow,
-                dampingRatio = Spring.DampingRatioLowBouncy
-            )
-        ) { backProgressState.floatValue = value }
-    }
-
-    // Predictive-back (Android 13+) or plain back on older devices.
-    LyricsPredictiveBackHandler(
-        enabled = true,
-        onProgressChanged = { backProgressState.floatValue = it },
-        onBack = onBackClick
-    )
-
     // The State object is held, never read in this body: each field below is derived, so the sheet
     // recomposes only when one it shows changes (not on buffering flips, index, shuffle, …).
     val playerState = stablePlayerStateFlow.collectAsStateWithLifecycle()
@@ -379,7 +263,6 @@ fun LyricsSheet(
     // Save lyrics dialog state
     var showSaveLyricsDialog by remember { mutableStateOf(false) }
     var showSyncControls by remember { mutableStateOf(false) }
-    var previewSeekPositionMs by remember(currentSong?.id) { mutableStateOf<Long?>(null) }
 
     // Synced vs plain is automatic: synced when there are synced lines.
     val showSyncedLyrics: Boolean? = remember(lyrics) {
@@ -410,8 +293,10 @@ fun LyricsSheet(
     // Last touch, kept out of composition: every pointer-down and every drag event writes it,
     // and an observed state here would recompose the whole sheet on each of them.
     val lastInteractionAt = remember { longArrayOf(SystemClock.uptimeMillis()) }
-    var showMoreSheet by remember { mutableStateOf(false) }
-    val moreSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val menu = rememberButtonWindow(WindowKind.CARD)
+    val translateMenu = rememberButtonWindow(WindowKind.CARD)
+    var showResetDialog by remember { mutableStateOf(false) }
+    var showDetailsDialog by remember { mutableStateOf(false) }
 
     // Swipe Gesture State
     val hapticFeedback = LocalHapticFeedback.current
@@ -435,6 +320,8 @@ fun LyricsSheet(
         if (immersiveLyricsEnabled && showSyncedLyrics == true && !isImmersiveTemporarilyDisabled) {
             if (!immersiveMode) {
                 while (true) {
+                    // Not under an open menu, and not for somebody who finds the buttons by ear.
+                    if (menu.isOpen || translateMenu.isOpen || context.isReadOut()) lastInteractionAt[0] = SystemClock.uptimeMillis()
                     val remaining = immersiveLyricsTimeout - (SystemClock.uptimeMillis() - lastInteractionAt[0])
                     if (remaining <= 0L) {
                         immersiveMode = true
@@ -495,9 +382,24 @@ fun LyricsSheet(
         }
     }
 
+    val reduceMotion = remember(context) { readReduceMotion(context) }
+    // The controls are there when the page opens, like all of it.
+    val controlsVisibility = remember { Animatable(1f) }
+    val awake by rememberUpdatedState(screenAwake)
+    val progress = rememberPlayerProgressState(
+        songId = currentSong?.id.orEmpty(),
+        positionSource = positionProvider,
+        reportedDurationMs = totalDuration,
+        songDurationMs = currentSong?.duration ?: 0L,
+        isPlaying = { isPlaying },
+        // No frame loop behind buttons that are gone, or in a player that is closed.
+        isVisible = { awake && controlsVisibility.value > 0.001f },
+        isLive = { true },
+        reduceMotion = reduceMotion,
+    )
+
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val syncOffsetState = rememberUpdatedState(lyricsSyncOffset)
-    val previewSeekState = rememberUpdatedState(previewSeekPositionMs)
     val lastRawPosition = remember { longArrayOf(0L) }
     val lyricsClock = rememberLyricsClock(
         positionProvider = {
@@ -506,7 +408,7 @@ fun LyricsSheet(
                 lastRawPosition[0]
             } else {
                 // While the seek bar is being dragged the lyrics follow the finger.
-                val raw = previewSeekState.value ?: currentPositionProvider.getAsLong()
+                val raw = progress.fingerMs() ?: currentPositionProvider.getAsLong()
                 lastRawPosition[0] = raw
                 raw
             }
@@ -514,6 +416,10 @@ fun LyricsSheet(
         offsetMsProvider = { syncOffsetState.value.toLong() }
     )
     val lyricsEngine = rememberLyricsEngine(lyricsClock)
+    // The page opens finished: lines that are there already stand in their places from the first frame on,
+    // and run at the song's pace while the window around them still grows. Those of the next song come up
+    // from below as ever.
+    remember(lyricsEngine) { shownPrepared?.let { lyricsEngine.setLyrics(it, animateIn = false) } }
     val backgroundState = rememberLyricsBackgroundState()
     val highContrast = appearancePrefs.highContrast
     val karaokeAppearance = remember(lyricsFontFamily, lyricsTextStyle.fontSize, backgroundState.isBrightArt, appearancePrefs) {
@@ -537,6 +443,15 @@ fun LyricsSheet(
         immersiveMode = false
     }
 
+    fun setShowTranslation(enabled: Boolean) {
+        resetImmersiveTimer()
+        coroutineScope.launch {
+            context.dataStore.edit { preferences ->
+                preferences[booleanPreferencesKey("show_lyrics_translation")] = enabled
+            }
+        }
+    }
+
     fun setShowRomanization(enabled: Boolean) {
         resetImmersiveTimer()
         coroutineScope.launch {
@@ -546,13 +461,13 @@ fun LyricsSheet(
         }
     }
 
-    // ─── Toolbar: Translate · Sing ──────────────────────────────────────────
+    // ─── Translate · Sing ───────────────────────────────────────────────────
     // Both count as touching the screen, so immersive mode never hides the controls right after.
-    val translateSegment = LyricsTranslateSegment(
-        active = hasTranslatedLyrics && showLyricsTranslation,
+    val translateSwitch = LyricsTranslate(
+        on = hasTranslatedLyrics && showLyricsTranslation,
         available = hasSyncedLyrics,
         hasRomanization = hasRomanizedLyrics,
-        showRomanization = showLyricsRomanization,
+        showsRomanization = showLyricsRomanization,
     )
     val onTranslateTap: () -> Unit = {
         resetImmersiveTimer()
@@ -564,13 +479,7 @@ fun LyricsSheet(
                 context.getString(R.string.lyrics_translate_needs_synced),
                 Toast.LENGTH_SHORT
             ).show()
-            hasTranslatedLyrics -> {
-                coroutineScope.launch {
-                    context.dataStore.edit { preferences ->
-                        preferences[booleanPreferencesKey("show_lyrics_translation")] = !showLyricsTranslation
-                    }
-                }
-            }
+            hasTranslatedLyrics -> setShowTranslation(!showLyricsTranslation)
             // No translation yet: translate with AI (the on-device translator was removed).
             else -> onTranslateViaAi()
         }
@@ -579,8 +488,10 @@ fun LyricsSheet(
         resetImmersiveTimer()
         onTranslateViaAi()
     }
+    val singStage = remember(coroutineScope) { SingStageState(coroutineScope) }
     val onSingTap: () -> Unit = {
         resetImmersiveTimer()
+        singStage.isAskedFor = true
         onSing()
     }
     val idleTranslation = remember { MutableStateFlow(LyricsTranslateUiState()) }
@@ -670,58 +581,28 @@ fun LyricsSheet(
 
     
 
-    // ─── Chrome: colours, immersive show/hide ───────────────────────────────
-    val highContrastText = LocalHighContrastText.current
-    val chrome = remember(colorScheme, highContrastText, highContrast) {
-        lyricsChromeColors(colorScheme, highContrastText || highContrast)
-    }
-    val reduceMotion = remember(context) { readReduceMotion(context) }
+    // ─── Buttons: colours, immersive show/hide ──────────────────────────────
+    val strongText = LocalHighContrastText.current || highContrast
+    val colors = remember(page, strongText) { PageColors(page, dark = true, strongText) }
     val density = LocalDensity.current
     // Plain lyrics start at the top for every song.
     val staticListState = remember(currentSong?.id) { LazyListState() }
 
-    // Immersive show/hide is one progress value per element, read only in draw / layer blocks, so
-    // nothing re-lays out and the lyrics viewport never changes size.
-    // Starts hidden, so on first open the controls rise in.
-    val controlsVisibility = remember { Animatable(0f) }
-    val showButtonVisibility = remember { Animatable(0f) }
+    // Immersive show/hide is one value, read only in draw / layer blocks, so nothing re-lays out and the
+    // lyrics viewport never changes size.
     LaunchedEffect(immersiveMode, reduceMotion) {
-        val spec: AnimationSpec<Float> =
+        controlsVisibility.animateTo(
+            if (immersiveMode) 0f else 1f,
             if (reduceMotion) tween(120) else spring(dampingRatio = 1f, stiffness = 420f)
-        if (immersiveMode) {
-            controlsVisibility.animateTo(0f, spec)
-            showButtonVisibility.animateTo(1f, spec)
-        } else {
-            showButtonVisibility.animateTo(
-                0f,
-                if (reduceMotion) tween(80) else spring(dampingRatio = 1f, stiffness = 1400f)
-            )
-            controlsVisibility.animateTo(1f, spec)
-        }
+        )
     }
     val controlsPresent by remember { derivedStateOf { controlsVisibility.value > 0.001f } }
-    val showButtonPresent by remember { derivedStateOf { showButtonVisibility.value > 0.001f } }
-    val controlsProgress: () -> Float = remember { { controlsVisibility.value } }
-    val showButtonProgress: () -> Float = remember { { showButtonVisibility.value } }
     val karaokeAlpha: () -> Float = remember { { karaokeFade.value } }
     var controlsHeightPx by remember { mutableFloatStateOf(0f) }
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            // ─── Enter / Predictive-back exit transformation ──────────────────
-            // Read backProgressProvider inside graphicsLayer (draw-phase) — no layout
-            // pass is triggered per gesture frame, same pattern as SheetVisualState.
-            // 0f = fully visible, 1f = fully dismissed.
-            // Effect: scale down to 92 % + slide down 8 % of height.
-            .graphicsLayer {
-                val p = backProgressProvider()
-                val scale = lerp(1f, 0.92f, p)
-                scaleX = scale
-                scaleY = scale
-                translationY = lerp(0f, size.height * 0.08f, p)
-            }
-            .clip(RoundedCornerShape(32.dp))
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = {
@@ -778,16 +659,12 @@ fun LyricsSheet(
         // hidden there and fade in over the next [LyricsTopFade], so they dissolve before they
         // reach the header instead of being cut by it.
         val topChrome = statusTop + LyricsHeaderInset + if (showSyncChip) SyncChipInset else 0.dp
-        val showButtonAreaPx = with(density) { (navBottom + ShowControlsBottomGap + ShowControlsSize).toPx() }
-        // The bottom chrome's current height (px): the control cluster, or the "show controls"
-        // button while immersive. Read in the draw phase only.
-        val bottomChromePx: () -> Float = remember(showButtonAreaPx) {
-            {
-                max(
-                    controlsHeightPx * controlsVisibility.value,
-                    showButtonAreaPx * showButtonVisibility.value
-                )
-            }
+        // The bottom chrome's current height (px): the buttons, or the quiet edge that stays when they are
+        // gone. Read in the draw phase only.
+        val quietBottom = navBottom + QuietBottom
+        val bottomChromePx: () -> Float = remember(quietBottom, density) {
+            val quietPx = with(density) { quietBottom.toPx() };
+            { max(controlsHeightPx * controlsVisibility.value, quietPx * (1f - controlsVisibility.value)) }
         }
         val listPadding = remember(topChrome, density) {
             LyricsListPadding(
@@ -800,6 +677,7 @@ fun LyricsSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(remember(singStage) { Modifier.behindStage(singStage) })
                 // Any touch anywhere keeps the controls up (observed, never consumed).
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -818,25 +696,29 @@ fun LyricsSheet(
                 colorScheme = colorScheme
             )
 
-            // A soft scrim grounds the control cluster over bright or busy art.
+            // The page's own dark colour comes up behind the buttons, over bright or busy art.
             Spacer(
                 modifier = Modifier
                     .matchParentSize()
                     .drawWithCache {
-                        val scrimHeight = (controlsHeightPx + M3ScrimExtra.toPx()).coerceAtMost(size.height)
-                        val top = size.height - scrimHeight
-                        val brush = Brush.verticalGradient(
+                        val high = (controlsHeightPx + ShadeExtra.toPx()).coerceAtMost(size.height)
+                        val top = size.height - high
+                        // One white gradient for all colours; the tint is the page's.
+                        val shade = Brush.verticalGradient(
                             0f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = M3ScrimAlpha),
+                            0.5f to Color.White.copy(alpha = 0.78f),
+                            1f to Color.White.copy(alpha = 0.95f),
                             startY = top,
                             endY = size.height
                         )
+                        val tint = TintCache()
                         onDrawBehind {
                             drawRect(
-                                brush,
+                                shade,
                                 topLeft = Offset(0f, top),
-                                size = Size(size.width, scrimHeight),
-                                alpha = controlsVisibility.value
+                                size = Size(size.width, high),
+                                alpha = controlsVisibility.value.coerceIn(0f, 1f),
+                                colorFilter = tint.of(colors.scheme().surface)
                             )
                         }
                     }
@@ -891,8 +773,8 @@ fun LyricsSheet(
                     isLoading = isLoadingLyrics,
                     song = currentSong,
                     colorScheme = colorScheme,
-                    accent = chrome.accent,
-                    accentTrack = chrome.accentTrack,
+                    accent = colors.target.accentFill,
+                    accentTrack = colors.target.accentFill.copy(alpha = 0.26f),
                     contentPadding = listPadding,
                     studioInstrumentalActive = studioInstrumentalActive,
                     onPlayInstrumental = onPlayInstrumental,
@@ -943,25 +825,29 @@ fun LyricsSheet(
                 }
             }
 
-            // ─── Header: track pill, then the "sync it yourself" chip ────────
+            // ─── Top: close, the song, its menu; then the "sync it yourself" chip ──
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = statusTop + 4.dp, start = 18.dp, end = 18.dp)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .padding(top = statusTop + PageTopGap)
             ) {
-                LyricsHeader(
+                LyricsPageHead(
                     song = currentSong,
-                    isPlaying = isPlaying,
-                    chrome = chrome,
+                    colors = colors,
+                    runs = awake && !reduceMotion,
+                    onClose = onBackClick,
+                    menu = menu,
                 )
                 // "Make the words light up - Sync it yourself": line-only or plain lyrics only.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showSyncChip && !immersiveMode,
                     enter = fadeIn(),
                     exit = fadeOut(),
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = 8.dp, start = PageSide, end = PageSide)
                 ) {
                     LyricsSyncChip(
+                        colors = colors,
                         onClick = { onSyncYourself?.invoke() },
                         onDismiss = onDismissSyncChip,
                     )
@@ -970,46 +856,45 @@ fun LyricsSheet(
 
             // ─── Bottom controls (overlaid; hidden in immersive mode) ─────────
             if (controlsPresent) {
-                LyricsControlCluster(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onSizeChanged { controlsHeightPx = it.height.toFloat() },
-                    progress = controlsProgress,
-                    navBottom = navBottom,
-                    chrome = chrome,
-                    showSyncControls = showSyncedLyrics == true && lyrics?.synced != null && showSyncControls,
-                    lyricsSyncOffset = lyricsSyncOffset,
-                    onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+                val sing by (singUiFlow ?: idleSing).collectAsStateWithLifecycle()
+                val translation by (translationStateFlow ?: idleTranslation).collectAsStateWithLifecycle()
+                LyricsPageControls(
+                    colors = colors,
                     isPlaying = isPlaying,
-                    onPlayPause = onPlayPause,
-                    positionSource = positionProvider,
-                    totalDuration = totalDuration,
-                    onSeekTo = onSeekTo,
-                    onSeekPreviewChange = { previewSeekPositionMs = it },
+                    progress = progress,
                     hasLyrics = showSyncedLyrics != null,
-                    translate = translateSegment,
-                    translationStateFlow = translationStateFlow ?: idleTranslation,
-                    onTranslate = onTranslateTap,
-                    onTranslateViaAi = onTranslateViaAiTap,
-                    onShowRomanizationChange = ::setShowRomanization,
-                    singUiFlow = singUiFlow ?: idleSing,
-                    onSing = onSingTap,
-                    menuColorScheme = colorScheme,
-                    onNavigateBack = onBackClick,
-                    onMoreClick = { showMoreSheet = true },
-                    backProgressProvider = backProgressProvider,
-                )
-            }
-
-            // ─── Show-controls button (immersive mode) ───────────────────────
-            if (showButtonPresent) {
-                LyricsShowControlsButton(
-                    onClick = { resetImmersiveTimer() },
-                    progress = showButtonProgress,
-                    chrome = chrome,
+                    translate = translateSwitch.copy(busy = translation.busy),
+                    translateMenu = translateMenu,
+                    sing = sing,
+                    timing = if (showSyncedLyrics == true && showSyncControls) lyricsSyncOffset else null,
+                    actions = LyricsControlActions(
+                        onPlayPause = onPlayPause,
+                        onSeek = onSeekTo,
+                        onTranslate = onTranslateTap,
+                        onTranslateWithAi = onTranslateViaAiTap,
+                        onRomanization = ::setShowRomanization,
+                        onSing = onSingTap,
+                        onTiming = onLyricsSyncOffsetChange,
+                    ),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navBottom + ShowControlsBottomGap)
+                        .onSizeChanged { controlsHeightPx = it.height.toFloat() }
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .padding(bottom = navBottom + LyricsControlsBottom)
+                        .graphicsLayer {
+                            val p = controlsVisibility.value
+                            alpha = p.coerceIn(0f, 1f)
+                            translationY = (1f - p) * ControlsSlide.toPx()
+                        }
+                )
+            } else {
+                // Where the buttons were a tap only brings them back: the line under it is not meant.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(quietBottom)
+                        .pointerInput(Unit) { detectTapGestures { resetImmersiveTimer() } }
                 )
             }
 
@@ -1036,7 +921,7 @@ fun LyricsSheet(
                             scaleY = 0.8f + (progress * 0.2f)
                         }
                         .background(
-                            color = chrome.emphasis,
+                            color = colors.target.accentFill,
                             shape = RoundedCornerShape(
                                 topStart = if (isNext) 360.dp else 8.dp,
                                 bottomStart = if (isNext) 360.dp else 8.dp,
@@ -1050,83 +935,75 @@ fun LyricsSheet(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = chrome.onEmphasis
+                        tint = colors.target.onPrimary
                     )
                 }
             }
         }
+        SingStageHost(
+            stage = singStage,
+            singFlow = singUiFlow ?: idleSing,
+            songId = currentSong?.id,
+            isFront = screenAwake,
+            colors = colors,
+            onHold = onHoldSing,
+        )
         }
 
-        if (showMoreSheet) {
-            MaterialTheme(
-                colorScheme = colorScheme,
-                typography = MaterialTheme.typography,
-                shapes = MaterialTheme.shapes
-            ) {
-                LyricsMoreBottomSheet(
-                    onDismissRequest = { showMoreSheet = false },
-                    sheetState = moreSheetState,
-                    lyrics = lyrics,
-                    showSyncedLyrics = showSyncedLyrics == true,
-                    isSyncControlsVisible = showSyncControls,
-                    onSaveLyricsAsLrc = { showSaveLyricsDialog = true },
-                    onResetImportedLyrics = {
-                        wasResetTriggered = true
-                        resetLyricsForCurrentSong()
-                    },
-                    onTranslateViaAi = onTranslateViaAi,
-                    onToggleSyncControls = {
-                        resetImmersiveTimer()
-                        showSyncControls = !showSyncControls
-                    },
-                    isImmersiveTemporarilyDisabled = isImmersiveTemporarilyDisabled,
-                    onSetImmersiveTemporarilyDisabled = {
-                        resetImmersiveTimer()
-                        onSetImmersiveTemporarilyDisabled(it)
-                    },
-                    lyricsAlignment = lyricsAlignment,
-                    onLyricsAlignmentChange = { newAlignment ->
-                        coroutineScope.launch {
-                            context.dataStore.edit { preferences ->
-                                preferences[stringPreferencesKey("lyrics_alignment")] = newAlignment
-                            }
-                        }
-                    },
-                    hasTranslatedLyrics = hasTranslatedLyrics,
-                    hasRomanizedLyrics = hasRomanizedLyrics,
-                    showTranslation = showLyricsTranslation,
-                    showRomanization = showLyricsRomanization,
-                    onShowTranslationChange = { enabled ->
-                        resetImmersiveTimer()
-                        coroutineScope.launch {
-                            context.dataStore.edit { preferences ->
-                                preferences[booleanPreferencesKey("show_lyrics_translation")] = enabled
-                            }
-                        }
-                    },
-                    onShowRomanizationChange = ::setShowRomanization,
-                    immersiveLyricsEnabled = immersiveLyricsEnabled,
-                    isShuffleEnabled = isShuffleEnabled,
-                    isShuffleTransitionInProgress = isShuffleTransitionInProgress,
-                    repeatMode = repeatMode,
-                    isFavoriteProvider = isFavoriteProvider,
-                    onShuffleToggle = {
-                        resetImmersiveTimer()
-                        onShuffleToggle()
-                    },
-                    onRepeatToggle = {
-                        resetImmersiveTimer()
-                        onRepeatToggle()
-                    },
-                    onFavoriteToggle = {
-                        resetImmersiveTimer()
-                        onFavoriteToggle()
-                    },
-                    onSyncYourself = if (currentSong != null) onSyncYourself else null,
-                )
-            }
-        }
+    LyricsMenuCard(
+        window = menu,
+        colors = colors,
+        menu = LyricsMenu(
+            shuffle = isShuffleEnabled,
+            shuffleLocked = isShuffleTransitionInProgress,
+            repeatMode = repeatMode,
+            isFavorite = isFavoriteProvider,
+            hasLyrics = lyrics != null,
+            isOwnTiming = lyrics?.isTimedByListener() == true,
+            hasWordTiming = lyrics?.synced.orEmpty().any { !it.words.isNullOrEmpty() },
+            timing = if (showSyncedLyrics == true) showSyncControls else null,
+            translation = if (hasTranslatedLyrics) showLyricsTranslation else null,
+            romanization = if (hasRomanizedLyrics) showLyricsRomanization else null,
+            buttonsStay = if (showSyncedLyrics == true && immersiveLyricsEnabled) isImmersiveTemporarilyDisabled else null,
+            alignment = lyricsAlignment,
+            isDeveloper = LocalDeveloperMode.current,
+        ),
+        actions = LyricsMenuActions(
+            onShuffle = onShuffleToggle,
+            onRepeat = onRepeatToggle,
+            onLike = onFavoriteToggle,
+            onSyncYourself = if (currentSong != null) onSyncYourself else null,
+            onTiming = {
+                resetImmersiveTimer()
+                showSyncControls = !showSyncControls
+            },
+            onTranslation = ::setShowTranslation,
+            onRomanization = ::setShowRomanization,
+            onButtonsStay = {
+                resetImmersiveTimer()
+                onSetImmersiveTemporarilyDisabled(it)
+            },
+            onAlign = { way ->
+                coroutineScope.launch {
+                    context.dataStore.edit { preferences -> preferences[stringPreferencesKey("lyrics_alignment")] = way }
+                }
+            },
+            onTranslateWithAi = onTranslateViaAi,
+            onSave = { showSaveLyricsDialog = true },
+            onReset = { showResetDialog = true },
+            onDetails = { showDetailsDialog = true },
+        ),
+    )
+    if (showResetDialog) LyricsResetDialog(lyrics?.isTimedByListener() == true, colors, onDismiss = { showResetDialog = false }) {
+        wasResetTriggered = true
+        resetLyricsForCurrentSong()
+    }
+    if (showDetailsDialog) LyricsDetailsDialog(lyrics, colors) { showDetailsDialog = false }
 }
+
+/** Somebody finds the buttons by ear: then they may not go away. */
+private fun android.content.Context.isReadOut(): Boolean =
+    getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.run { isEnabled && isTouchExplorationEnabled } == true
 
 /** Content padding for the plain/status lists; the bottom follows the measured controls. */
 @androidx.compose.runtime.Stable
@@ -1140,252 +1017,6 @@ private class LyricsListPadding(
     override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection): Dp = horizontal
     // Read during the list's measure, so a new controls height re-measures, never recomposes.
     override fun calculateBottomPadding(): Dp = bottom()
-}
-
-@Composable
-private fun LyricsHeader(
-    song: Song?,
-    isPlaying: Boolean,
-    chrome: LyricsChromeColors,
-    modifier: Modifier = Modifier,
-) {
-    if (song == null) return
-    LyricsHeaderContainer(
-        modifier = modifier,
-        chrome = chrome,
-    ) {
-        AnimatedContent(
-            targetState = song,
-            contentKey = { it.id },
-            transitionSpec = {
-                (fadeIn(animationSpec = tween(300)) +
-                    scaleIn(initialScale = 0.9f, animationSpec = tween(300)))
-                    .togetherWith(fadeOut(animationSpec = tween(200)))
-            },
-            label = "headerAnimation"
-        ) { shown ->
-            LyricsTrackInfo(
-                song = shown,
-                contentColor = chrome.content,
-                contentVariantColor = chrome.contentVariant,
-                isPlaying = isPlaying
-            )
-        }
-    }
-}
-
-/** The header's container: the Material 3 tonal capsule. */
-@Composable
-private fun LyricsHeaderContainer(
-    modifier: Modifier,
-    chrome: LyricsChromeColors,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(chrome.container)
-            .animateContentSize()
-    ) {
-        content()
-    }
-}
-
-/**
- * The bottom control cluster, sliding and fading with [progress]: the sync-offset row (when
- * shown), play/pause with the seek bar, and the toolbar (Back · Translate · Sing · More).
- *
- * Material 3: the familiar tonal pills over a soft scrim.
- */
-@Composable
-private fun LyricsControlCluster(
-    modifier: Modifier,
-    progress: () -> Float,
-    navBottom: Dp,
-    chrome: LyricsChromeColors,
-    showSyncControls: Boolean,
-    lyricsSyncOffset: Int,
-    onLyricsSyncOffsetChange: (Int) -> Unit,
-    isPlaying: Boolean,
-    onPlayPause: () -> Unit,
-    positionSource: LongSource,
-    totalDuration: Long,
-    onSeekTo: (Long) -> Unit,
-    onSeekPreviewChange: (Long?) -> Unit,
-    hasLyrics: Boolean,
-    translate: LyricsTranslateSegment,
-    translationStateFlow: StateFlow<LyricsTranslateUiState>,
-    onTranslate: () -> Unit,
-    onTranslateViaAi: () -> Unit,
-    onShowRomanizationChange: (Boolean) -> Unit,
-    singUiFlow: StateFlow<SingUi>,
-    onSing: () -> Unit,
-    menuColorScheme: ColorScheme,
-    onNavigateBack: () -> Unit,
-    onMoreClick: () -> Unit,
-    backProgressProvider: () -> Float,
-) {
-    val slidePx = with(LocalDensity.current) { ControlsSlide.toPx() }
-    // Two small dedicated states, collected here so only the cluster hears a progress tick or a
-    // translation phase change, never the whole lyrics sheet.
-    val translateUi by translationStateFlow.collectAsStateWithLifecycle()
-    val singUi by singUiFlow.collectAsStateWithLifecycle()
-    val translateState = translate.copy(busy = translateUi.busy)
-    val haptic = LocalHapticFeedback.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = navBottom + 10.dp, start = 16.dp, end = 16.dp)
-            .graphicsLayer {
-                val p = progress()
-                alpha = p.coerceIn(0f, 1f)
-                translationY = (1f - p) * slidePx
-            }
-    ) {
-            AnimatedVisibility(
-                visible = showSyncControls,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                LyricsSyncControls(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // 12 dp: the gap the play/seek row below uses between its own parts.
-                        .padding(bottom = 12.dp),
-                    offsetMillis = lyricsSyncOffset,
-                    onOffsetChange = onLyricsSyncOffsetChange,
-                    backgroundColor = chrome.container,
-                    accentColor = chrome.syncAccent,
-                    onAccentColor = chrome.onSyncAccent,
-                    onBackgroundColor = chrome.content
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LyricsPlayPauseButton(
-                    isPlaying = isPlaying,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onPlayPause()
-                    },
-                    container = chrome.playPause,
-                    content = chrome.onPlayPause
-                )
-                LyricsPlaybackSeekBar(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    positionSource = positionSource,
-                    backgroundColor = chrome.container,
-                    onBackgroundColor = chrome.content,
-                    accentColor = chrome.accent,
-                    totalDuration = totalDuration,
-                    onSeekTo = onSeekTo,
-                    onSeekPreviewChange = onSeekPreviewChange,
-                    isPlaying = isPlaying
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            LyricsFloatingToolbar(
-                hasLyrics = hasLyrics,
-                translate = translateState,
-                onTranslate = onTranslate,
-                onTranslateViaAi = onTranslateViaAi,
-                onShowRomanizationChange = onShowRomanizationChange,
-                sing = singUi,
-                onSing = onSing,
-                onNavigateBack = onNavigateBack,
-                onMoreClick = onMoreClick,
-                backgroundColor = chrome.container,
-                onBackgroundColor = chrome.content,
-                accentColor = chrome.selected,
-                onAccentColor = chrome.onSelected,
-                menuColorScheme = menuColorScheme,
-                // Pass progress so the back button animates with the gesture (draw-phase).
-                backProgressProvider = backProgressProvider,
-            )
-    }
-}
-
-/** Play/pause: a squircle while playing, a circle while paused; the morph is read in the layer. */
-@Composable
-private fun LyricsPlayPauseButton(
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    container: Color,
-    content: Color,
-) {
-    val corner = remember { Animatable(if (isPlaying) PlayingCornerDp else PausedCornerDp) }
-    LaunchedEffect(isPlaying) {
-        corner.animateTo(
-            if (isPlaying) PlayingCornerDp else PausedCornerDp,
-            spring(stiffness = Spring.StiffnessLow)
-        )
-    }
-    val shapes = remember { QuantizedCornerShapeCache() }
-    Box(
-        modifier = Modifier
-            .size(78.dp)
-            .graphicsLayer {
-                shape = shapes.get(corner.value.dp)
-                clip = true
-            }
-            .background(container)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        AnimatedContent(
-            targetState = isPlaying,
-            label = "playPauseIconAnimation"
-        ) { playing ->
-            Icon(
-                modifier = Modifier.size(32.dp),
-                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (playing) "Pause" else stringResource(R.string.common_play),
-                tint = content
-            )
-        }
-    }
-}
-
-/**
- * Brings the controls back in immersive mode: an accent disc that fades and scales in.
- */
-@Composable
-private fun LyricsShowControlsButton(
-    onClick: () -> Unit,
-    progress: () -> Float,
-    chrome: LyricsChromeColors,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .size(ShowControlsSize)
-            .graphicsLayer {
-                val p = progress().coerceIn(0f, 1f)
-                alpha = p
-                val s = lerp(0.8f, 1f, p)
-                scaleX = s
-                scaleY = s
-            }
-            .clip(CircleShape)
-            .background(chrome.emphasis)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowUp,
-            contentDescription = "Show Controls",
-            tint = chrome.onEmphasis
-        )
-    }
 }
 
 /** Loading and "no lyrics" states. The loader only appears if loading takes a moment. */
@@ -1500,67 +1131,6 @@ private fun LyricsStatusContent(
 }
 
 @Composable
-private fun LyricsPlaybackSeekBar(
-    positionSource: LongSource,
-    backgroundColor: Color,
-    onBackgroundColor: Color,
-    accentColor: Color,
-    totalDuration: Long,
-    onSeekTo: (Long) -> Unit,
-    onSeekPreviewChange: (Long?) -> Unit,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier
-) {
-    // The same frame-accurate model the full player's slider uses: one frame loop samples the
-    // player position into a single snapshot Long that only the slider's draw reads. This bar used
-    // to follow the 250 ms poll through a per-sample tween, whose two rates aliased into a stutter.
-    val latestSource by rememberUpdatedState(positionSource)
-    val progressClock = remember {
-        LyricsClock(LongSource { latestSource.getAsLong() }).also {
-            // Publish the real position before the first frame so the thumb never starts at 0.
-            it.tick(System.nanoTime())
-        }
-    }
-    LaunchedEffect(progressClock, isPlaying) {
-        progressClock.isPlaying = isPlaying
-        if (isPlaying) {
-            progressClock.rebase()
-            while (true) {
-                withFrameNanos { progressClock.tick(it) }
-            }
-        } else {
-            // Paused: sample once, then only look for a seek made elsewhere (restart, notification,
-            // watch, car) a few times a second. No frame loop while nothing moves.
-            withFrameNanos { progressClock.tick(it) }
-            while (true) {
-                delay(PAUSED_SEEK_BAR_CHECK_MS)
-                if (progressClock.peekMs() != progressClock.currentMs) {
-                    withFrameNanos { progressClock.tick(it) }
-                }
-            }
-        }
-    }
-    // Held as a lambda over snapshot state: read only in the slider's draw / derived state.
-    val positionProvider = remember(progressClock) { { progressClock.nowMs } }
-
-    PlayerSeekBar(
-        backgroundColor = backgroundColor,
-        onBackgroundColor = onBackgroundColor,
-        primaryColor = accentColor,
-        currentPosition = positionProvider,
-        totalDuration = totalDuration,
-        onSeek = onSeekTo,
-        onSeekPreview = onSeekPreviewChange,
-        isPlaying = isPlaying,
-        // The pill is translucent over the artwork: a shadow would show through it.
-        shadowElevation = 0.dp,
-        inactiveTrackColor = accentTrackFor(accentColor),
-        frameAccurate = true,
-        modifier = modifier
-    )
-}
-
-@Composable
 fun PlainLyricsLine(
     line: String,
     style: TextStyle,
@@ -1644,7 +1214,7 @@ fun PlainLyricsLine(
     }
 }
 
-/** Height of the track-info pill that overlays the top of the lyrics (4 dp margin + 66 dp art). */
+/** The top of the page with its gap. The lyrics begin under it, where they always did. */
 private val LyricsHeaderInset = 78.dp
 
 /** Extra top inset while the "sync it yourself" chip sits under the header. */
@@ -1654,66 +1224,37 @@ private val SyncChipInset = 48.dp
 private val LyricsTopFade = 48.dp
 private val LyricsBottomFade = 96.dp
 
-/** Immersive mode's "show controls" disc and its gap above the navigation bar. */
-private val ShowControlsSize = 52.dp
-private val ShowControlsBottomGap = 24.dp
+/** At the bottom the lyrics keep this much free of the edge when the buttons are gone. */
+private val QuietBottom = 76.dp
 
-/** How far the Material 3 controls slide while they hide. */
+/** How far the buttons slide while they hide. */
 private val ControlsSlide = 24.dp
 
-/** How often the seek bar looks for a seek made elsewhere while playback is paused. */
-private const val PAUSED_SEEK_BAR_CHECK_MS = 250L
-
-/** Material 3 bottom scrim: extends this far above the controls, up to this darkness. */
-private val M3ScrimExtra = 72.dp
-private const val M3ScrimAlpha = 0.38f
-
-/** Play/pause corner radius: a squircle while playing, a full circle (78 dp / 2) while paused. */
-private const val PlayingCornerDp = 18f
-private const val PausedCornerDp = 39f
+/** The shade behind the buttons begins this far above them. */
+private val ShadeExtra = 72.dp
 
 /** Outgoing lyrics fade on a song change; the loader waits this long before showing. */
 private const val SONG_CHANGE_FADE_MS = 180
 private const val LOADER_DELAY_MS = 400L
 
-private fun accentTrackFor(accent: Color): Color = accent.copy(alpha = accent.alpha * 0.26f)
-
-/** "Make the words light up - Sync it yourself": a soft white fill over the art. */
+/** "Make the words light up - Sync it yourself", in the colours of the buttons beside it. */
 @Composable
-private fun LyricsSyncChip(
-    onClick: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    LyricsSyncChipContent(
-        onClick,
-        onDismiss,
-        Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
-    )
-}
-
-@Composable
-private fun LyricsSyncChipContent(onClick: () -> Unit, onDismiss: () -> Unit, container: Modifier) {
+private fun LyricsSyncChip(colors: PageColors, onClick: () -> Unit, onDismiss: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .height(40.dp)
-            .then(container)
+            .clip(CircleShape)
+            .drawBehind { drawRect(colors.topButton()) }
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(start = 14.dp)
     ) {
-        Icon(
-            imageVector = androidx.compose.material.icons.Icons.Rounded.TouchApp,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(18.dp)
-        )
+        Icon(painterResource(R.drawable.symbol_touch_app_24), tint = colors.onBox, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = stringResource(R.string.lyrics_sync_chip),
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge,
+            color = colors.onBox,
+            style = PageText.SmallTitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
@@ -1725,12 +1266,7 @@ private fun LyricsSyncChipContent(onClick: () -> Unit, onDismiss: () -> Unit, co
                 .clip(CircleShape)
                 .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDismiss)
         ) {
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.common_dismiss),
-                tint = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.size(16.dp)
-            )
+            Icon(painterResource(R.drawable.symbol_close_24), tint = colors.onBox, contentDescription = stringResource(R.string.common_dismiss), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -1743,104 +1279,3 @@ internal fun resolveSeekPositionMs(
     lineTimeMs: Long,
     lyricsSyncOffsetMs: Int
 ): Long = (lineTimeMs - lyricsSyncOffsetMs.toLong()).coerceAtLeast(0L)
-
-@Composable
-private fun LyricsTrackInfo(
-    song: Song?,
-    modifier: Modifier = Modifier,
-    contentColor: Color,
-    contentVariantColor: Color,
-    isPlaying: Boolean
-) {
-    if (song == null) return
-
-    val albumShape = CircleShape
-
-    // Helper state to stop rotation when paused, but we want it to pause in place?
-    // Using infiniteTransition.animateFloat will reset on recomposition if spec changes or stops.
-    // For a realistic vinyl pause, we need a manual Animatable that loops.
-    // But for simplicity requested: "Animate the cover art to rotate... when music is playing".
-    // If we just use conditional Modifier.graphicsLayer rotation, it might jump.
-    // Let's use a simpler approach: if isPlaying, rotate.
-    
-    // Better approach for pausing rotation in place is non-trivial without a dedicated running time state.
-    // Given the constraints, I will use a simple AnimatedVisibility or just let it reset, OR
-    // use a monotonic clock if possible.
-    // Let's stick to infinite transition for running, and maybe 0f for static?
-    // Actually, user said "simulate a vinyl record". This implies continuous storage of rotation?
-    // I'll try to implement continuous rotation.
-    
-    val currentRotation = remember { Animatable(0f) }
-    
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            // Spin forever. 8s per revolution halves the effective per-second animation work
-            // vs the original 4s cadence — visually still clearly a rotating "vinyl", but
-            // drives fewer Compose invalidations during long listening sessions.
-            while (true) {
-                currentRotation.animateTo(
-                    targetValue = currentRotation.value + 360f,
-                    animationSpec = tween(8000, easing = LinearEasing)
-                )
-            }
-        } else {
-             currentRotation.stop()
-        }
-    }
-
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        SmartImage(
-            model = song.albumArtUriString ?: R.drawable.rounded_album_24,
-            shape = albumShape,
-            contentDescription = "Cover Art",
-            modifier = Modifier
-                .size(66.dp)
-                .padding(6.dp)
-                .graphicsLayer {
-                    rotationZ = currentRotation.value % 360f
-                }
-                .clip(albumShape),
-            contentScale = ContentScale.Crop
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false) // Allow shrinking if content is small
-                .padding(vertical = 6.dp)
-                .padding(end = 6.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
-                    //textGeometricTransform = TextGeometricTransform(scaleX = (0.9f)),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = song.displayArtist,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = contentVariantColor,
-                    //textGeometricTransform = TextGeometricTransform(scaleX = (0.9f)),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        PlayingEqIcon(
-            modifier = Modifier
-                .padding(start = 8.dp, end = 18.dp)
-                .size(width = 18.dp, height = 16.dp),
-            color = contentColor,
-            isPlaying = isPlaying
-        )
-    }
-}

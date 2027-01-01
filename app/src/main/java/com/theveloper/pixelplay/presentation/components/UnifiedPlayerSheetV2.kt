@@ -1,17 +1,15 @@
 package com.theveloper.pixelplay.presentation.components
 
+import com.theveloper.pixelplay.presentation.components.player.newlook.rememberPlayerWindows
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import android.widget.Toast
 import com.theveloper.pixelplay.presentation.components.ExpressiveOfflineDialog
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,12 +64,19 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.theveloper.pixelplay.data.diagnostics.AdvancedPerformanceDiagnostics
 import com.theveloper.pixelplay.data.preferences.sanitizeNavBarCornerRadius
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
+import com.theveloper.pixelplay.presentation.components.newlook.soft.softTopGround
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberEdgePaint
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerAlbumNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerArtistNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetPredictiveBackHandler
 import com.theveloper.pixelplay.presentation.components.scoped.QueueSheetRuntimeEffects
 import com.theveloper.pixelplay.presentation.components.scoped.SheetMotionController
 import com.theveloper.pixelplay.presentation.components.scoped.miniPlayerDismissHorizontalGesture
+import com.theveloper.pixelplay.presentation.components.scoped.playerCard
+import com.theveloper.pixelplay.presentation.components.scoped.playerCardColor
+import com.theveloper.pixelplay.presentation.components.scoped.playerCardPage
 import com.theveloper.pixelplay.presentation.components.scoped.playerSheetVerticalDragGesture
 import com.theveloper.pixelplay.presentation.components.scoped.rememberFullPlayerCompositionPolicy
 import com.theveloper.pixelplay.presentation.components.scoped.rememberCastSheetState
@@ -117,7 +122,7 @@ private data class PlayerUiSheetSliceV2(
  */
 @androidx.annotation.OptIn(UnstableApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UnifiedPlayerSheetV2(
+internal fun UnifiedPlayerSheetV2(
     playerViewModel: PlayerViewModel,
     /**
      * The mini player's resting Y. It follows the nav bar's show/hide animation frame by frame,
@@ -126,10 +131,13 @@ fun UnifiedPlayerSheetV2(
      */
     sheetCollapsedTargetYProvider: () -> Float,
     containerHeight: Dp,
-    collapsedStateHorizontalPadding: Dp = 12.dp,
+    /** Those of the page the mini player stands on. */
+    barColors: PageColors,
+    collapsedStateHorizontalPadding: Dp = NavPillSideMargin,
     navController: NavHostController,
     hideMiniPlayer: Boolean = false,
-    isNavBarHidden: Boolean = false
+    isNavBarHidden: Boolean = false,
+    fold: BarFold? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -250,7 +258,7 @@ fun UnifiedPlayerSheetV2(
     val screenHeightPx = remember(configuration, density) {
         with(density) { configuration.screenHeightDp.dp.toPx() }
     }
-    val miniPlayerContentHeightPx = remember { with(density) { MiniPlayerHeight.toPx() } }
+    val miniPlayerContentHeightPx: () -> Float = remember(density, fold) { { fold?.playerHeight(density) ?: with(density) { MiniPlayerHeight.toPx() } } }
 
     val isCastConnecting by playerViewModel.isCastConnecting.collectAsStateWithLifecycle()
     if (isRemotePlaybackActive || isCastConnecting) {
@@ -423,6 +431,7 @@ fun UnifiedPlayerSheetV2(
         containerHeight = containerHeight,
         currentSheetTranslationY = currentSheetTranslationY,
         sheetCollapsedTargetYProvider = sheetCollapsedTargetYProvider,
+        fold = fold,
     )
     val currentBottomPadding = sheetVisualState.currentBottomPadding
     val playerContentAreaHeightPxProvider = sheetVisualState.playerContentAreaHeightPxProvider
@@ -432,13 +441,15 @@ fun UnifiedPlayerSheetV2(
     val currentHorizontalPaddingStartPxProvider = sheetVisualState.currentHorizontalPaddingStartPxProvider
     val currentHorizontalPaddingEndPxProvider = sheetVisualState.currentHorizontalPaddingEndPxProvider
 
+    val windows = rememberPlayerWindows()
     val queueSheetState = rememberQueueSheetState(
         scope = scope,
         screenHeightPx = screenHeightPx,
         density = density,
         currentBottomPadding = currentBottomPadding,
         showPlayerContentArea = showPlayerContentArea,
-        isPlayerFullyExpanded = isPlayerFullyExpanded
+        isPlayerFullyExpanded = isPlayerFullyExpanded,
+        window = windows.queue
     )
     val showQueueSheet = queueSheetState.showQueueSheet
     val allowQueueSheetInteraction = queueSheetState.allowQueueSheetInteraction
@@ -448,7 +459,7 @@ fun UnifiedPlayerSheetV2(
     val queueSheetController = queueSheetState.queueSheetController
     val onQueueSheetHeightPxChange = queueSheetState.onQueueSheetHeightPxChange
 
-    val castSheetState = rememberCastSheetState()
+    val castSheetState = rememberCastSheetState(windows.output)
     val sheetBackAndDragState = rememberSheetBackAndDragState(
         showPlayerContentArea = showPlayerContentArea,
         currentSheetContentState = currentSheetContentState
@@ -501,8 +512,15 @@ fun UnifiedPlayerSheetV2(
 
     // Long-press on the artwork or the mini player asks for the song's options (share, add to
     // playlist, go to artist, block artist): the sheet that already holds those actions.
-    LaunchedEffect(gestureHost) {
-        gestureHost?.songOptionsRequests?.collect { sheetActionHandlers.onSelectedSongForInfoChange(it) }
+    val isPlayerFullyExpandedNow = rememberUpdatedState(isPlayerFullyExpanded)
+    val queueSheetOpenNow = rememberUpdatedState(showQueueSheet)
+    LaunchedEffect(gestureHost, windows) {
+        gestureHost?.songOptionsRequests?.collect { song ->
+            // In the open player the menu lives in the three dots, however it was asked for.
+            val isPlayersOwn = isPlayerFullyExpandedNow.value && !queueSheetOpenNow.value &&
+                song.id == infrequentPlayerStateReference.value.currentSong?.id
+            if (isPlayersOwn) windows.menu.open() else sheetActionHandlers.onSelectedSongForInfoChange(song)
+        }
     }
 
     QueueSheetRuntimeEffects(
@@ -527,9 +545,6 @@ fun UnifiedPlayerSheetV2(
         registrationKey = currentBackStackEntry?.id
     )
 
-    val queuePredictiveBackProgress = remember { Animatable(0f) }
-    var queuePredictiveBackSwipeEdge by remember { mutableStateOf<Int?>(null) }
-
     val sheetOverlayState = rememberSheetOverlayState(
         density = density,
         showPlayerContentArea = showPlayerContentArea,
@@ -539,17 +554,16 @@ fun UnifiedPlayerSheetV2(
         queueHiddenOffsetPx = queueHiddenOffsetPx,
         screenHeightPx = screenHeightPx,
         castSheetOpenFractionState = castSheetState.castSheetOpenFractionState,
-        queueSheetOffset = queueSheetOffset,
-        queuePredictiveBackProgress = queuePredictiveBackProgress
+        queueSheetOffset = queueSheetOffset
     )
     val internalIsKeyboardVisible = sheetOverlayState.internalIsKeyboardVisible
     val actuallyShowSheetContent = sheetOverlayState.actuallyShowSheetContent
     val isQueueVisible = sheetOverlayState.isQueueVisible
     val bottomSheetOpenFractionState = sheetOverlayState.bottomSheetOpenFractionState
     val queueScrimAlphaState = sheetOverlayState.queueScrimAlphaState
-    val shouldRenderQueueHost by remember(internalIsKeyboardVisible, selectedSongForInfo) {
+    val shouldRenderQueueHost by remember(internalIsKeyboardVisible, selectedSongForInfo, windows) {
         derivedStateOf {
-            !internalIsKeyboardVisible || selectedSongForInfo != null
+            !internalIsKeyboardVisible || selectedSongForInfo != null || windows.menu.isMade
         }
     }
     val isQueueTelemetryActive = showQueueSheet
@@ -592,31 +606,22 @@ fun UnifiedPlayerSheetV2(
     // of the colour fade (skip) and of the mini-player appear animation.
     val albumSchemeState = sheetThemeState.albumSchemeState
     val targetSchemeState = sheetThemeState.targetSchemeState
+    val lyricsSchemeState = sheetThemeState.lyricsSchemeState
+    val lyricsTargetSchemeState = sheetThemeState.lyricsTargetSchemeState
     val isPreparingPlayback = sheetThemeState.isPreparingPlayback
     val miniAppearProgress = sheetThemeState.miniAppearProgress
-    val playerAreaBackgroundProvider = remember(albumSchemeState) {
-        { albumSchemeState.value.primaryContainer }
-    }
-
-    // Elevation is only visible in the mini/collapsed state (expansion < 0.18).
-    // miniAppearProgress fades the shadow in during the initial song-appear animation.
-    val isDragging = sheetBackAndDragState.isDragging
-    // Read in the card's layer only: it animates with the mini-player appear (and crosses
-    // thresholds during drags), so reading it here would recompose the whole sheet per frame.
-    val visualCardShadowElevationState = remember(showQueueSheet, miniAppearProgress, isDragging) {
-        derivedStateOf {
-            if (
-                showQueueSheet ||
-                isDragging ||
-                playerContentExpansionFraction.isRunning ||
-                playerContentExpansionFraction.value > 0.18f
-            ) {
-                0.dp
-            } else {
-                (3f * miniAppearProgress.value).dp
-            }
+    val playerAreaBackgroundProvider = remember(albumSchemeState, barColors, playerContentExpansionFraction) {
+        {
+            val expansion = playerContentExpansionFraction.value
+            // The song's colours fade with every skip: at rest the mini player must not hear of it.
+            if (expansion <= 0f) barColors.box()
+            else playerCardColor(expansion, barColors.box(), albumSchemeState.value.primaryContainer)
         }
     }
+
+    val isDragging = sheetBackAndDragState.isDragging
+
+    val miniEdge = rememberEdgePaint()
 
     // Mini player press source.
     val miniPressSource = remember { MutableInteractionSource() }
@@ -690,7 +695,8 @@ fun UnifiedPlayerSheetV2(
         maxBucket = com.theveloper.pixelplay.presentation.components.motion.MotionBlurMath.SHEET_MAX_BUCKET,
     )
 
-    Surface(
+    // A plain box on purpose: a Surface takes every touch, and the menu bar lies under this one.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .layout { measurable, constraints ->
@@ -710,9 +716,7 @@ fun UnifiedPlayerSheetV2(
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     placeable.placeRelative(0, translationY)
                 }
-            },
-        shadowElevation = 0.dp,
-        color = Color.Transparent
+            }
     ) {
         Box(
             modifier = Modifier
@@ -734,70 +738,20 @@ fun UnifiedPlayerSheetV2(
                                 transformOrigin = TransformOrigin(0.5f, 1f)
                                 renderEffect = sheetBlur.effect()
                             }
-                            // outerLayout:
-                            // Measures downstream chain with innerWidth and targetHeightPx.
-                            // Places child at startPaddingPx to center it horizontally.
-                            // Reports full screen width to parent to satisfy fillMaxWidth() constraints.
-                            .layout { measurable, constraints ->
-                                val targetHeightPx = playerContentAreaHeightPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val startPaddingPx = currentHorizontalPaddingStartPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val endPaddingPx = currentHorizontalPaddingEndPxProvider()
-                                    .toInt().coerceAtLeast(0)
-                                val innerWidth = (constraints.maxWidth - startPaddingPx - endPaddingPx)
-                                    .coerceAtLeast(0)
-                                
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = innerWidth,
-                                        maxWidth = innerWidth,
-                                        minHeight = targetHeightPx,
-                                        maxHeight = targetHeightPx
-                                    )
-                                )
-                                layout(constraints.maxWidth, targetHeightPx) {
-                                    placeable.placeRelative(startPaddingPx, 0)
-                                }
-                            }
-                            // Modifier.shadow's layer, with the elevation read at draw time
-                            // (0 renders nothing). The layer is always present, so the chain
-                            // never restructures when the elevation crosses 0 during
-                            // expand/collapse or right after play/pause.
-                            .graphicsLayer {
-                                shadowElevation = visualCardShadowElevationState.value.toPx()
-                                shape = sheetInteractionState.playerShadowShape
-                                clip = false
-                            }
+                            .playerCard(
+                                heightPx = playerContentAreaHeightPxProvider,
+                                startPx = currentHorizontalPaddingStartPxProvider,
+                                endPx = currentHorizontalPaddingEndPxProvider
+                            )
                     val cardInnerModifier = Modifier
                             .clip(sheetInteractionState.playerShadowShape)
-                            // innerLayout:
-                            // Measures the actual player content with full screen height targetContentHeightPx
-                            // so that it can render correctly, while reporting targetHeightPx to the outer
-                            // clip/background/shadow so that they are perfectly constrained to the miniplayer card bounds.
-                            // During drag/animation, we measure at stable full-screen constraints to prevent jank.
-                            .layout { measurable, constraints ->
-                                val targetContentHeightPx = containerHeight.roundToPx()
-                                val fraction = playerContentExpansionFraction.value
-                                val startPaddingPx = currentHorizontalPaddingStartPxProvider().toInt()
-                                val measureWidth = if (fraction > 0f) {
-                                    screenWidthPx.roundToInt()
-                                } else {
-                                    constraints.maxWidth
-                                }
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = measureWidth,
-                                        maxWidth = measureWidth,
-                                        minHeight = targetContentHeightPx,
-                                        maxHeight = targetContentHeightPx
-                                    )
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    val xOffset = if (fraction > 0f) -startPaddingPx else 0
-                                    placeable.placeRelative(xOffset, 0)
-                                }
-                            }
+                            // The real content at its full size, cut by the card around it.
+                            .playerCardPage(
+                                pageHeightPx = with(density) { containerHeight.roundToPx() },
+                                expansion = { playerContentExpansionFraction.value },
+                                startPx = currentHorizontalPaddingStartPxProvider,
+                                endPx = currentHorizontalPaddingEndPxProvider
+                            )
                             .horizontalIntentSwipe(
                                 enabled = currentSheetContentState == PlayerSheetState.COLLAPSED && miniGestures.miniSwipeSkip && gestureHost != null,
                                 threshold = 56.dp,
@@ -853,12 +807,17 @@ fun UnifiedPlayerSheetV2(
                         androidx.compose.runtime.CompositionLocalProvider(LocalMiniArtDrag provides miniArtDrag) {
                         UnifiedPlayerMiniAndFullLayers(
                             fieldStates = playerFieldStates,
+                            barColors = barColors,
                             albumSchemeState = albumSchemeState,
                             targetSchemeState = targetSchemeState,
+                            lyricsSchemeState = lyricsSchemeState,
+                            lyricsTargetSchemeState = lyricsTargetSchemeState,
+                            coverGround = sheetThemeState.coverGround,
                             isCastConnecting = isCastConnecting,
                             isPreparingPlayback = isPreparingPlayback,
                             playerContentExpansionFraction = playerContentExpansionFraction,
                             bottomSheetOpenFractionState = bottomSheetOpenFractionState,
+                            queuePullFractionState = sheetOverlayState.queueVisualOpenFractionState,
                             fullPlayerVisualState = fullPlayerVisualState,
                             containerHeight = containerHeight,
                             currentQueueSourceName = currentQueueSourceName,
@@ -877,16 +836,25 @@ fun UnifiedPlayerSheetV2(
                             onQueueDrag = sheetActionHandlers.dragQueueBy,
                             onQueueRelease = sheetActionHandlers.endQueueDrag,
                             onShowCastClicked = castSheetState.openCastSheet,
+                            onOpenEqualizer = sheetActionHandlers.onOpenEqualizer,
+                            windows = windows,
+                            fold = fold,
                         )
                         }
                     }
                         Box(
                             modifier = cardOuterModifier
-                                // Same pixels as .background(color, shape); the colour is read at
-                                // draw time so the album colour fade only redraws the card.
-                                .drawBackgroundOutline(
+                                // The colour is read at draw time, so the album colour fade only redraws the card.
+                                // Over the page its upper edge is a little soft; in the menu's row, and as soon as
+                                // it grows into the player, it is plain.
+                                .softTopGround(
                                     shape = sheetInteractionState.playerShadowShape,
-                                    color = playerAreaBackgroundProvider
+                                    color = playerAreaBackgroundProvider,
+                                    corner = overallSheetTopCornerRadiusProvider,
+                                    soft = { (1f - playerContentExpansionFraction.value * 14f - (fold?.player ?: 0f)).coerceIn(0f, 1f) },
+                                    accent = { barColors.accent() },
+                                    dark = barColors.dark,
+                                    edge = miniEdge
                                 )
                                 .then(cardInnerModifier)
                         ) {
@@ -899,6 +867,8 @@ fun UnifiedPlayerSheetV2(
                     fieldStates = playerFieldStates,
                     containerHeight = containerHeight,
                     targetSchemeState = targetSchemeState,
+                    lyricsTargetSchemeState = lyricsTargetSchemeState,
+                    coverGround = sheetThemeState.coverGround,
                     currentQueueSourceName = currentQueueSourceName,
                     carouselStyle = carouselStyle,
                     fullPlayerLoadingTweaks = fullPlayerLoadingTweaks,
@@ -913,43 +883,6 @@ fun UnifiedPlayerSheetV2(
                 )
             }
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                PredictiveBackHandler(enabled = isQueueVisible && !internalIsKeyboardVisible) { progressFlow ->
-                    try {
-                        progressFlow.collect { backEvent ->
-                            queuePredictiveBackSwipeEdge = backEvent.swipeEdge
-                            queuePredictiveBackProgress.snapTo(backEvent.progress)
-                        }
-                        scope.launch {
-                            launch {
-                                sheetActionHandlers.animateQueueSheet(false)
-                            }
-                            launch {
-                                queuePredictiveBackProgress.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = tween(ANIMATION_DURATION_MS)
-                                )
-                                queuePredictiveBackSwipeEdge = null
-                            }
-                        }
-                    } catch (_: kotlin.coroutines.cancellation.CancellationException) {
-                        scope.launch {
-                            queuePredictiveBackProgress.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(ANIMATION_DURATION_MS)
-                            )
-                            queuePredictiveBackSwipeEdge = null
-                        }
-                    }
-                }
-            } else {
-                BackHandler(enabled = isQueueVisible && !internalIsKeyboardVisible) {
-                    sheetActionHandlers.animateQueueSheet(false)
-                }
-            }
-
-            val queuePredictiveBackSwipeEdgeState = rememberUpdatedState(queuePredictiveBackSwipeEdge)
-
             UnifiedPlayerQueueAndSongInfoHost(
                 shouldRenderHost = shouldRenderQueueHost,
                 keepQueueSheetWarm = currentSheetContentState == PlayerSheetState.EXPANDED &&
@@ -957,14 +890,15 @@ fun UnifiedPlayerSheetV2(
                 isQueueTelemetryActive = isQueueTelemetryActive,
                 albumSchemeState = albumSchemeState,
                 targetSchemeState = targetSchemeState,
+                coverGround = sheetThemeState.coverGround,
                 queueScrimAlphaState = queueScrimAlphaState,
                 showQueueSheet = showQueueSheet,
-                isQueueCollapsing = queueSheetState.isCollapsing,
                 queueHiddenOffsetPx = queueHiddenOffsetPx,
                 queueSheetOffset = queueSheetOffset,
+                queueWindow = windows.queue,
+                queueTakesBack = isQueueVisible && !internalIsKeyboardVisible,
                 queueSheetHeightPx = queueSheetHeightPx,
                 onQueueSheetHeightPxChange = onQueueSheetHeightPxChange,
-                configurationResetKey = configuration,
                 currentQueueSourceName = currentQueueSourceName,
                 fieldStates = playerFieldStates,
                 playerViewModel = playerViewModel,
@@ -978,8 +912,9 @@ fun UnifiedPlayerSheetV2(
                 onNavigateToAlbum = sheetActionHandlers.onNavigateToAlbum,
                 onNavigateToArtist = sheetActionHandlers.onNavigateToArtist,
                 onNavigateToGenre = sheetActionHandlers.onNavigateToGenre,
-                queuePredictiveBackProgress = queuePredictiveBackProgress,
-                queuePredictiveBackSwipeEdge = queuePredictiveBackSwipeEdgeState,
+                menuWindow = windows.menu,
+                infoStartPage = sheetModalOverlayController.infoStartPage,
+                onShowSongInfo = remember(sheetModalOverlayController) { sheetModalOverlayController::showSongInfo },
                 onOpenSongTap = sheetActionHandlers.onOpenSongTap,
                 onOpenListenParty = sheetActionHandlers.onOpenListenParty
             )
@@ -987,12 +922,10 @@ fun UnifiedPlayerSheetV2(
     }
 
     UnifiedPlayerCastLayer(
-        showCastSheet = castSheetState.showCastSheet,
+        window = windows.output,
         internalIsKeyboardVisible = internalIsKeyboardVisible,
         albumSchemeState = albumSchemeState,
-        playerViewModel = playerViewModel,
-        onDismiss = castSheetState.dismissCastSheet,
-        onExpansionChanged = castSheetState.onCastExpansionChanged
+        playerViewModel = playerViewModel
     )
 
     UnifiedPlayerSaveQueueLayer(

@@ -1540,6 +1540,22 @@ interface MusicDao {
         applyDirectoryFilter: Boolean
     ): Flow<List<String>>
 
+    /** The covers of the songs of every genre tag, those of the most songs first: one pass over the table. */
+    @Query("""
+        SELECT genre, album_art_uri_string AS cover, COUNT(*) AS songs FROM songs
+        WHERE genre IS NOT NULL AND genre != ''
+        AND album_art_uri_string IS NOT NULL AND album_art_uri_string != ''
+        AND (:applyDirectoryFilter = 0 OR id < 0 OR parent_directory_path IN (:allowedParentDirs))
+        GROUP BY genre, album_art_uri_string
+        ORDER BY songs DESC, cover ASC
+        LIMIT :limit
+    """)
+    suspend fun getGenreCovers(
+        allowedParentDirs: List<String>,
+        applyDirectoryFilter: Boolean,
+        limit: Int
+    ): List<GenreCoverRow>
+
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM songs

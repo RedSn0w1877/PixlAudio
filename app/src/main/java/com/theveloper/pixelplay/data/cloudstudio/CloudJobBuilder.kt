@@ -12,10 +12,7 @@ import com.theveloper.pixelplay.data.spatial.SpatialProfile
 typealias CloudPresign = (method: String, key: String, expiresSeconds: Int) -> String?
 
 object CloudJobBuilder {
-    /**
-     * The `output.put` slots a job needs: its tasks' audio slots, `lyrics` when lyrics were asked for, and always
-     * `manifest`.
-     */
+    /** The `output.put` slots a job needs: its tasks' audio slots, and always `manifest`. */
     fun outputSlots(tasks: List<CloudTask>): List<String> {
         val slots = mutableListOf<String>()
         for (task in tasks) for (slot in task.outputSlots) if (slot !in slots) slots += slot
@@ -23,9 +20,9 @@ object CloudJobBuilder {
         return slots
     }
 
-    /** `out/<jobKey>/<slot>.<ext>`: audio slots in the output codec's extension, `lyrics` and `manifest` as JSON. */
+    /** `out/<jobKey>/<slot>.<ext>`: audio slots in the output codec's extension, `manifest` as JSON. */
     fun outputKey(jobKey: String, slot: String, codec: CloudOutputCodec): String {
-        val ext = if (slot == "lyrics" || slot == "manifest") "json" else codec.fileExtension
+        val ext = if (slot == "manifest") "json" else codec.fileExtension
         return CloudKeys.output(jobKey, slot, ext)
     }
 
@@ -34,54 +31,13 @@ object CloudJobBuilder {
         presign("PUT", CloudKeys.input(jobKey, ext), CloudTiming.UPLOAD_PRESIGN_SECONDS)
 
     /**
-     * `input.lyrics` for a job: the known lines (when the job aligns), the language hint and whether the line
-     * times can be trusted. A job set to align whose lyrics disappeared since selection asks for `auto`.
-     */
-    fun lyricsRequest(
-        mode: CloudLyricsMode,
-        lines: List<CloudLyricsInputLine>?,
-        hasLineTimes: Boolean,
-        language: String?,
-        lyricsReferenceDurationMs: Long?,
-        audioDurationMs: Long,
-    ): CloudLyricsRequest {
-        val known = lines?.takeIf { it.isNotEmpty() }
-        val effectiveMode = if (mode == CloudLyricsMode.ALIGN && known == null) CloudLyricsMode.AUTO else mode
-        val synced = known != null &&
-            CloudSelector.syncedHint(hasLineTimes, lyricsReferenceDurationMs, audioDurationMs)
-        return CloudLyricsRequest(
-            mode = effectiveMode.wire,
-            language = normalizedLanguage(language),
-            synced = synced,
-            lines = if (effectiveMode == CloudLyricsMode.TRANSCRIBE) null else known,
-        )
-    }
-
-    /**
-     * The language hint as the worker's schema wants it (`^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$`): the primary subtag
-     * lower-cased, the rest kept; null for anything else ("und", empty, malformed).
-     */
-    fun normalizedLanguage(language: String?): String? {
-        val raw = language?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val parts = raw.split('-', '_').toMutableList()
-        val primary = parts.first().lowercase()
-        if (primary.length !in 2..3 || !primary.all { it in 'a'..'z' } || primary == "und") return null
-        parts[0] = primary
-        for (part in parts.drop(1)) {
-            if (part.length !in 2..8 || !part.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }) return primary
-        }
-        return parts.joinToString("-")
-    }
-
-    /**
      * The whole `/run` body for a prepared and uploaded job, or null when its input isn't known or a URL can't be
-     * signed. [lyrics] is required when the job has the lyrics task. [lastInBatch] marks the last job of a submit
+     * signed. [lastInBatch] marks the last job of a submit
      * burst ([CloudSubmitBurst]; [CloudJobRequest.markingLastInBatch] sets it on a body built earlier).
      */
     fun request(
         record: CloudJobRecord,
         build: String,
-        lyrics: CloudLyricsRequest?,
         lastInBatch: Boolean = false,
         presign: CloudPresign,
     ): CloudJobRequest? {
@@ -105,13 +61,11 @@ object CloudJobBuilder {
         val manifestGet = presign("GET", manifestKey, seconds) ?: return null
         val attemptGet = presign("GET", attemptKey, seconds) ?: return null
         val attemptPut = presign("PUT", attemptKey, seconds) ?: return null
-        val wantsLyrics = CloudTask.LYRICS in record.tasks
-        if (wantsLyrics && lyrics == null) return null
         val library = if (CloudTask.SPATIAL in record.tasks) {
             libraryRequest(record.library ?: return null, seconds, presign) ?: return null
         } else null
         // The codec is about the audio slots: a job with none (Spatial audio only) sends none (spec §4).
-        val hasAudioSlots = record.tasks.any { task -> task.outputSlots.any { it != "lyrics" } }
+        val hasAudioSlots = record.tasks.any { it.outputSlots.isNotEmpty() }
         val quality = CloudSelector.quality(record.quality, durationMs)
         val input = CloudJobInput(
             jobKey = jobKey,
@@ -120,10 +74,8 @@ object CloudJobBuilder {
             audio = CloudAudioInput(get = get, delete = delete, ext = ext, bytes = bytes, sha256 = sha.lowercase(),
                 durationMs = durationMs),
             tasks = record.tasks.map { it.wire },
-            // Lyrics alone still separate first (the aligner listens to the isolated vocals). The six-stem separator of
-            // a Spatial audio render follows the same setting.
+            // The six-stem separator of a Spatial audio render follows the same setting.
             separation = CloudSeparation(quality.wire),
-            lyrics = if (wantsLyrics) lyrics else null,
             library = library,
             output = CloudOutputRequest(
                 codec = record.outputCodec.wire.takeIf { hasAudioSlots },
@@ -177,7 +129,7 @@ object CloudJobBuilder {
 
     /**
      * Every object a job may leave in the bucket (deleted after import or on cancel): its input and outputs, the
-     * lyrics, the manifest and the guard's attempt marker.
+     * manifest and the guard's attempt marker.
      */
     fun objectKeys(record: CloudJobRecord): List<String> {
         val keys = mutableListOf<String>()
@@ -187,9 +139,6 @@ object CloudJobBuilder {
         val prefix = CloudKeys.outputPrefix(record.jobKey)
         for (file in record.outputs.orEmpty().values.sortedBy { it.key }) {
             if (file.key.startsWith(prefix) && ".." !in file.key && file.key !in keys) keys += file.key
-        }
-        record.lyricsKey?.let { lyrics ->
-            if (lyrics.startsWith(prefix) && ".." !in lyrics && lyrics !in keys) keys += lyrics
         }
         keys += CloudKeys.attempt(record.jobKey)
         return keys

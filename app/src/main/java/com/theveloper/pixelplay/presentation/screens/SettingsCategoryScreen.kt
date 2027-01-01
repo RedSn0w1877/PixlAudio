@@ -1,13 +1,14 @@
 package com.theveloper.pixelplay.presentation.screens
 
-import com.theveloper.pixelplay.presentation.components.CollapsingHeaderHeight
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsPage
+import com.theveloper.pixelplay.presentation.components.newlook.settings.rememberSettingsCover
 import com.theveloper.pixelplay.presentation.components.AdaptivePressSurface
 import com.theveloper.pixelplay.presentation.components.AdaptiveFullScreenDialog
 import com.theveloper.pixelplay.presentation.components.AdaptiveDialogSurface
 import com.theveloper.pixelplay.presentation.components.AdaptiveAlertDialog
 import com.theveloper.pixelplay.presentation.components.AdaptiveModalBottomSheet
 import androidx.compose.material3.Switch
-import com.theveloper.pixelplay.presentation.components.ScreenChrome
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
 import com.theveloper.pixelplay.presentation.components.BackupModuleSelectionDialog
 import com.theveloper.pixelplay.data.preferences.AiPreferencesRepository
@@ -23,8 +24,6 @@ import android.content.Context
 import android.content.Intent
 import android.app.Activity
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.Formatter
@@ -35,9 +34,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -55,18 +52,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.clickable
@@ -75,15 +69,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
@@ -100,15 +91,12 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.IconButtonDefaults
@@ -137,14 +125,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -182,24 +164,17 @@ import com.theveloper.pixelplay.data.preferences.NavBarStyle
 import com.theveloper.pixelplay.data.preferences.ThemePreference
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.model.LyricsSourcePreference
-import com.theveloper.pixelplay.presentation.components.CollapsibleCommonTopBar
-import com.theveloper.pixelplay.presentation.components.rememberCollapseFraction
-import com.theveloper.pixelplay.presentation.components.rememberCollapsingHeaderContentPadding
-import com.theveloper.pixelplay.presentation.components.ExpressiveTopBarContent
-import com.theveloper.pixelplay.presentation.components.FileExplorerDialog
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import com.theveloper.pixelplay.presentation.model.LocalDeveloperMode
 import com.theveloper.pixelplay.presentation.model.SettingsCategory
 import com.theveloper.pixelplay.presentation.model.visibleBackupSections
 import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.spatial.SpatialAudioDeveloperRows
 import com.theveloper.pixelplay.presentation.spatial.SpatialAudioSettingsRows
-import com.theveloper.pixelplay.presentation.viewmodel.LyricsRefreshProgress
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.SettingsViewModel
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Notes
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 
 /** Playback: the queue, the sound, then Tidal. */
 private const val TIDAL_ITEM = 2
@@ -369,9 +344,6 @@ fun SettingsCategoryScreen(
         }
     }
 
-    // TopBar Animations (identical to SettingsScreen)
-    // TopBar Animations (identical to SettingsScreen)
-    val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     var goToTidal by rememberSaveable(toTidal) { mutableStateOf(toTidal) }
@@ -382,392 +354,1168 @@ fun SettingsCategoryScreen(
     }
     
     val categoryTitle = stringResource(category.titleRes)
-    val isLongTitle = categoryTitle.length > 13
-    
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val minTopBarHeight = 64.dp + statusBarHeight
-    val maxTopBarHeight = if (isLongTitle) 200.dp else 180.dp //for 2 lines use 220 and make text use \n
-
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
-    
-    val titleMaxLines = if (isLongTitle) 2 else 1
-
-    val topBarHeight = remember(maxTopBarHeightPx) { CollapsingHeaderHeight(maxTopBarHeightPx) }
-    // Derived, and read only by the top bar below: the per-frame header height never recomposes
-    // this (very large) screen body.
-    val collapseFraction by rememberCollapseFraction(topBarHeight, minTopBarHeightPx, maxTopBarHeightPx)
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val isScrollingDown = delta < 0
-
-                if (!isScrollingDown &&
-                                (lazyListState.firstVisibleItemIndex > 0 ||
-                                        lazyListState.firstVisibleItemScrollOffset > 0)
-                ) {
-                    return Offset.Zero
-                }
-
-                val previousHeight = topBarHeight.value
-                val newHeight =
-                        (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val consumed = newHeight - previousHeight
-
-                if (consumed.roundToInt() != 0) {
-                    topBarHeight.snapTo(newHeight)
-                }
-
-                val canConsumeScroll = !(isScrollingDown && newHeight == minTopBarHeightPx)
-                return if (canConsumeScroll) Offset(0f, consumed) else Offset.Zero
-            }
-        }
-    }
-
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            val shouldExpand = topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-            val canExpand =
-                    lazyListState.firstVisibleItemIndex == 0 &&
-                            lazyListState.firstVisibleItemScrollOffset == 0
-
-            val targetValue =
-                    if (shouldExpand && canExpand) maxTopBarHeightPx else minTopBarHeightPx
-
-            if (topBarHeight.value != targetValue) {
-                coroutineScope.launch {
-                    topBarHeight.animateTo(targetValue, spring(stiffness = Spring.StiffnessMedium))
-                }
-            }
-        }
-    }
-
-    Box(
-        modifier =
-            Modifier.nestedScroll(nestedScrollConnection).fillMaxSize()
+    SettingsPage(
+        title = categoryTitle,
+        cover = rememberSettingsCover(playerViewModel),
+        onBack = onBackClick,
+        list = lazyListState,
     ) {
-        // Top padding follows the header height, read by the list's measure pass (layout only).
-        val listContentPadding = rememberCollapsingHeaderContentPadding(
-            height = topBarHeight,
-            extraTop = 8.dp,
-            start = 16.dp,
-            end = 16.dp,
-            bottom = MiniPlayerHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
-        )
+        // Each subsection is its own lazy item, so opening a category composes only what is
+        // on screen and a state change recomposes only the subsection that reads it.
+        when (category) {
+            SettingsCategory.LIBRARY -> {
+                item(key = "library_blocked_artists", contentType = "settings_subsection") {
+                    SettingsBlockedArtistsSection(navController = navController)
+                }
+                item(key = "library_listening_history", contentType = "settings_subsection") {
+                    SettingsListeningHistorySection(navController = navController)
+                }
+                item(key = "library_storage", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_storage_section),
+                            addBottomSpace = developerMode
+                        ) {
+                            val storageUsage by settingsViewModel.storageUsage.collectAsStateWithLifecycle()
 
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = listContentPadding
-        ) {
-            // Each subsection is its own lazy item, so opening a category composes only what is
-            // on screen and a state change recomposes only the subsection that reads it.
-            when (category) {
-                SettingsCategory.LIBRARY -> {
-                    item(key = "library_blocked_artists", contentType = "settings_subsection") {
-                        SettingsBlockedArtistsSection(navController = navController)
+                            val reclaimable = storageUsage?.autoCachedBytes ?: 0L
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_storage_title),
+                                subtitle = storageUsage?.let {
+                                    stringResource(
+                                        R.string.settings_storage_subtitle,
+                                        formatOfflineBytes(context, it.downloadedBytes),
+                                        it.downloadedCount,
+                                        formatOfflineBytes(context, it.autoCachedBytes)
+                                    )
+                                } ?: stringResource(R.string.settings_storage_subtitle_loading),
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DownloadDone,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                },
+                                // Solo se ofrece liberar la caché temporal: borrar lo que el
+                                // usuario descargó a mano no es "liberar espacio", es perder
+                                // algo que pidió guardar.
+                                primaryActionLabel = if (reclaimable > 0L) {
+                                    stringResource(R.string.settings_storage_action_free, formatOfflineBytes(context, reclaimable))
+                                } else {
+                                    stringResource(R.string.settings_storage_action_nothing)
+                                },
+                                onPrimaryAction = {
+                                    settingsViewModel.clearAutoCache { freed ->
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.settings_storage_freed, formatOfflineBytes(context, freed)),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                enabled = reclaimable > 0L
+                            )
+                            LosslessStreamCacheSettingsCard()
+                        }
                     }
-                    item(key = "library_listening_history", contentType = "settings_subsection") {
-                        SettingsListeningHistorySection(navController = navController)
-                    }
-                    item(key = "library_storage", contentType = "settings_subsection") {
+                }
+                if (developerMode) {
+                    item(key = "library_advanced", contentType = "settings_subsection") {
                         Column {
                             SettingsSubsection(
-                                title = stringResource(R.string.settings_storage_section),
-                                addBottomSpace = developerMode
+                                title = stringResource(R.string.settings_section_advanced),
+                                addBottomSpace = false
                             ) {
-                                val storageUsage by settingsViewModel.storageUsage.collectAsStateWithLifecycle()
+                                SettingsItem(
+                                    title = stringResource(R.string.settings_artists_title),
+                                    subtitle = stringResource(R.string.settings_artists_subtitle),
+                                    leadingIcon = { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely(Screen.ArtistSettings.route) }
+                                )
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.settings_min_tracks_per_album),
+                                    value = minTracksPerAlbumDraft,
+                                    valueRange = 1f..5f,
+                                    steps = 3, // 1, 2, 3, 4, 5
+                                    onValueChange = { minTracksPerAlbumDraft = it },
+                                    onValueChangeFinished = {
+                                        val selectedTracks = minTracksPerAlbumDraft.toInt()
+                                        if (selectedTracks != uiState.minTracksPerAlbum) {
+                                            settingsViewModel.setMinTracksPerAlbum(selectedTracks)
+                                        }
+                                    },
+                                    valueText = { value -> "${value.toInt()}" }
+                                )
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.settings_album_art_cache_limit),
+                                    value = albumArtCacheLimitDraft,
+                                    valueRange = 50f..1500f,
+                                    steps = 28, // 50, 100, 150, ... 1500 (30 stops)
+                                    onValueChange = { albumArtCacheLimitDraft = it },
+                                    onValueChangeFinished = {
+                                        val selectedLimit = albumArtCacheLimitDraft.toInt()
+                                        if (selectedLimit != uiState.albumArtCacheLimitMb) {
+                                            settingsViewModel.setAlbumArtCacheLimitMb(selectedLimit)
+                                        }
+                                    },
+                                    valueText = { value -> "${value.toInt()} MB" }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsCategory.APPEARANCE -> {
+                item(key = "appearance_theme", contentType = "settings_subsection") {
+                    Column {
+                        val useSmoothCorners by settingsViewModel.useSmoothCorners.collectAsStateWithLifecycle()
+                        val accentColor by settingsViewModel.accentColor.collectAsStateWithLifecycle()
+                        SettingsSubsection(title = stringResource(R.string.settings_global_theme_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_app_language_title),
+                                description = stringResource(R.string.settings_app_language_subtitle),
+                                options = AppLanguage.getLanguageOptions(context),
+                                selectedKey = uiState.appLanguageTag,
+                                onSelectionChanged = {
+                                    settingsViewModel.setAppLanguage(it)
+                                    (context as? Activity)?.recreate()
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.Language, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_app_theme_title),
+                                description = stringResource(R.string.settings_app_theme_subtitle),
+                                options = mapOf(
+                                    AppThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                                    AppThemeMode.DARK to stringResource(R.string.settings_theme_dark),
+                                    AppThemeMode.FOLLOW_SYSTEM to stringResource(R.string.settings_theme_follow_system)
+                                ),
+                                selectedKey = uiState.appThemeMode,
+                                onSelectionChanged = { settingsViewModel.setAppThemeMode(it) },
+                                leadingIcon = { Icon(Icons.Outlined.LightMode, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            AccentColorSettingItem(
+                                selectedHex = accentColor,
+                                onSelect = settingsViewModel::setAccentColor
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_disable_blur_all_over_title),
+                                subtitle = stringResource(R.string.settings_disable_blur_all_over_subtitle),
+                                checked = uiState.disableBlurAllOver,
+                                onCheckedChange = { settingsViewModel.setDisableBlurAllOver(it) },
+                                leadingIcon = { Icon(Icons.Rounded.BlurOff, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_show_scrollbar_title),
+                                subtitle = stringResource(R.string.settings_show_scrollbar_subtitle),
+                                checked = uiState.showScrollbar,
+                                onCheckedChange = { settingsViewModel.setShowScrollbar(it) },
+                                leadingIcon = { Icon(Icons.Rounded.UnfoldMore, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_smooth_corners_title),
+                                subtitle = stringResource(R.string.settings_smooth_corners_subtitle),
+                                checked = useSmoothCorners,
+                                onCheckedChange = settingsViewModel::setUseSmoothCorners,
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_rounded_corner_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "appearance_now_playing", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_now_playing_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_player_theme_title),
+                                description = stringResource(R.string.settings_player_theme_subtitle),
+                                options = mapOf(
+                                    ThemePreference.ALBUM_ART to stringResource(R.string.settings_player_theme_album_art),
+                                    // Stored as "dynamic" (backups); the player uses the app's accent.
+                                    ThemePreference.DYNAMIC to stringResource(R.string.settings_player_theme_accent)
+                                ),
+                                selectedKey = uiState.playerThemePreference,
+                                onSelectionChanged = { settingsViewModel.setPlayerThemePreference(it) },
+                                leadingIcon = { Icon(Icons.Outlined.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) },
+                                // Locked (album art) until it is fixed.
+                                lockedNote = stringResource(R.string.common_broken_fix_soon)
+                            )
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_player_ambient_effects_title),
+                                description = stringResource(R.string.settings_player_ambient_effects_subtitle),
+                                options = linkedMapOf(
+                                    PlayerAmbientStyle.OFF.name to stringResource(R.string.settings_player_ambient_style_off),
+                                    PlayerAmbientStyle.BLENDED_COVER.name to stringResource(R.string.settings_player_ambient_style_blended_cover),
+                                    PlayerAmbientStyle.FLOWING_GRADIENT.name to stringResource(R.string.settings_player_ambient_style_flowing_gradient),
+                                    PlayerAmbientStyle.LOW_POLY_MESH.name to stringResource(R.string.settings_player_ambient_style_low_poly_mesh),
+                                    PlayerAmbientStyle.AUDIO_WAVEFORM.name to stringResource(R.string.settings_player_ambient_style_audio_waveform)
+                                ),
+                                selectedKey = uiState.playerAmbientStyle.name,
+                                onSelectionChanged = { key ->
+                                    runCatching { PlayerAmbientStyle.valueOf(key) }.getOrNull()?.let { settingsViewModel.setPlayerAmbientStyle(it) }
+                                },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            // Animated covers (data/canvas): Always / Wi-Fi only (default) / Off.
+                            val animatedCoversMode by playerViewModel.animatedCover.mode.collectAsStateWithLifecycle()
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_animated_covers_title),
+                                description = stringResource(R.string.settings_animated_covers_subtitle),
+                                options = linkedMapOf(
+                                    com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.ALWAYS.storageKey to stringResource(R.string.settings_animated_covers_always),
+                                    com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.WIFI_ONLY.storageKey to stringResource(R.string.settings_animated_covers_wifi_only),
+                                    com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.OFF.storageKey to stringResource(R.string.settings_animated_covers_off)
+                                ),
+                                selectedKey = animatedCoversMode.storageKey,
+                                onSelectionChanged = { key ->
+                                    playerViewModel.animatedCover.setMode(
+                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.fromStorageKey(key)
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SettingsItem(
+                                title = stringResource(R.string.settings_album_art_palette_title),
+                                subtitle = stringResource(R.string.settings_album_art_palette_subtitle, uiState.albumArtPaletteStyle.label),
+                                leadingIcon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) },
+                                trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = { navController.navigateSafely(Screen.PaletteStyle.route) }
+                            )
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_carousel_style_title),
+                                description = stringResource(R.string.settings_carousel_style_subtitle),
+                                options = mapOf(
+                                    CarouselStyle.NO_PEEK to stringResource(R.string.settings_carousel_no_peek),
+                                    CarouselStyle.ONE_PEEK to stringResource(R.string.settings_carousel_one_peek)
+                                ),
+                                selectedKey = uiState.carouselStyle,
+                                onSelectionChanged = { settingsViewModel.setCarouselStyle(it) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_view_carousel_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "appearance_collage", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_home_collage_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_collage_pattern_title),
+                                description = stringResource(R.string.settings_collage_pattern_subtitle),
+                                options = CollagePattern.entries.associate { it.storageKey to it.label },
+                                selectedKey = uiState.collagePattern.storageKey,
+                                onSelectionChanged = { key ->
+                                    settingsViewModel.setCollagePattern(CollagePattern.fromStorageKey(key))
+                                },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_view_column_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_auto_rotate_patterns_title),
+                                subtitle = stringResource(R.string.settings_auto_rotate_patterns_subtitle),
+                                checked = uiState.collageAutoRotate,
+                                onCheckedChange = { settingsViewModel.setCollageAutoRotate(it) },
+                                leadingIcon = { Icon(movingIcon(R.drawable.symbol_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "appearance_navigation", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_navigation_section),
+                            addBottomSpace = developerMode
+                        ) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_default_tab_title),
+                                description = stringResource(R.string.settings_default_tab_subtitle),
+                                options = mapOf(
+                                    LaunchTab.HOME to stringResource(R.string.settings_default_tab_home),
+                                    LaunchTab.SEARCH to stringResource(R.string.common_search),
+                                    LaunchTab.LIBRARY to stringResource(R.string.settings_default_tab_library),
+                                ),
+                                selectedKey = uiState.launchTab,
+                                onSelectionChanged = { settingsViewModel.setLaunchTab(it) },
+                                leadingIcon = { Icon(painterResource(R.drawable.tab_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_library_navigation_title),
+                                description = stringResource(R.string.settings_library_navigation_subtitle),
+                                options = mapOf(
+                                    LibraryNavigationMode.TAB_ROW to stringResource(R.string.settings_library_nav_tab_row),
+                                    LibraryNavigationMode.COMPACT_PILL to stringResource(R.string.settings_library_nav_compact_pill)
+                                ),
+                                selectedKey = uiState.libraryNavigationMode,
+                                onSelectionChanged = { settingsViewModel.setLibraryNavigationMode(it) },
+                                leadingIcon = { Icon(movingIcon(R.drawable.symbol_library_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_navbar_style_title),
+                                description = stringResource(R.string.settings_navbar_style_subtitle),
+                                options = mapOf(
+                                    NavBarStyle.DEFAULT to stringResource(R.string.settings_navbar_style_default),
+                                    NavBarStyle.FULL_WIDTH to stringResource(R.string.settings_navbar_style_full_width)
+                                ),
+                                selectedKey = uiState.navBarStyle,
+                                onSelectionChanged = { settingsViewModel.setNavBarStyle(it) },
+                                leadingIcon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_compact_mode_title),
+                                subtitle = stringResource(R.string.settings_compact_mode_subtitle),
+                                checked = uiState.navBarCompactMode,
+                                onCheckedChange = { settingsViewModel.setNavBarCompactMode(it) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(R.drawable.rounded_view_week_24),
+                                        null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                if (developerMode) {
+                    item(key = "appearance_advanced", contentType = "settings_subsection") {
+                        Column {
+                            SettingsSubsection(
+                                title = stringResource(R.string.settings_section_advanced),
+                                addBottomSpace = false
+                            ) {
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_show_player_file_info_title),
+                                    subtitle = stringResource(R.string.settings_show_player_file_info_subtitle),
+                                    checked = uiState.showPlayerFileInfo,
+                                    onCheckedChange = { settingsViewModel.setShowPlayerFileInfo(it) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_attach_file_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                // Moved here from Experimental.
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_exp_album_art_resolution),
+                                    description = stringResource(R.string.settings_exp_album_art_resolution_subtitle),
+                                    options = AlbumArtQuality.entries.associate { quality ->
+                                        quality.name to stringResource(albumArtQualityLineRes(quality))
+                                    },
+                                    selectedKey = uiState.albumArtQuality.name,
+                                    onSelectionChanged = { key ->
+                                        runCatching { AlbumArtQuality.valueOf(key) }.getOrNull()?.let { settingsViewModel.setAlbumArtQuality(it) }
+                                    },
+                                    leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.settings_navbar_corner_title),
+                                    subtitle = stringResource(R.string.settings_navbar_corner_subtitle),
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_rounded_corner_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely("nav_bar_corner_radius") }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsCategory.PLAYBACK -> {
+                item(key = "playback_queue", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_queue_transitions_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_crossfade_title),
+                                description = stringResource(R.string.settings_crossfade_subtitle),
+                                options = mapOf("true" to stringResource(R.string.settings_label_enabled), "false" to stringResource(R.string.settings_label_disabled)),
+                                selectedKey = if (uiState.isCrossfadeEnabled) "true" else "false",
+                                onSelectionChanged = { settingsViewModel.setCrossfadeEnabled(it.toBoolean()) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            if (uiState.isCrossfadeEnabled) {
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.settings_crossfade_duration_title),
+                                    value = uiState.crossfadeDuration.toFloat(),
+                                    valueRange = 1000f..12000f,
+                                    steps= 10,
+                                    onValueChange = { settingsViewModel.setCrossfadeDuration(it.toInt()) },
+                                    valueText = { value -> "${(value / 1000).toInt()}s" }
+                                )
+                            }
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_persistent_shuffle_title),
+                                subtitle = stringResource(R.string.settings_persistent_shuffle_subtitle),
+                                checked = uiState.persistentShuffleEnabled,
+                                onCheckedChange = { settingsViewModel.setPersistentShuffleEnabled(it) },
+                                leadingIcon = { Icon(movingIcon(R.drawable.symbol_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_show_queue_history_title),
+                                subtitle = stringResource(R.string.settings_show_queue_history_subtitle),
+                                checked = uiState.showQueueHistory,
+                                onCheckedChange = { settingsViewModel.setShowQueueHistory(it) },
+                                leadingIcon = { Icon(movingIcon(R.drawable.player_queue_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "playback_quality", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_sound_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_audio_quality_title),
+                                description = stringResource(R.string.settings_audio_quality_subtitle),
+                                options = linkedMapOf(
+                                    AudioQuality.LOW.name to stringResource(R.string.settings_audio_quality_low),
+                                    AudioQuality.MEDIUM.name to stringResource(R.string.settings_audio_quality_medium),
+                                    AudioQuality.HIGH.name to stringResource(R.string.settings_audio_quality_high),
+                                    AudioQuality.PRO.name to stringResource(R.string.settings_audio_quality_pro),
+                                    AudioQuality.STUDIO_PRO.name to stringResource(R.string.settings_audio_quality_studio_pro)
+                                ),
+                                selectedKey = uiState.audioQuality.name,
+                                onSelectionChanged = { key ->
+                                    settingsViewModel.setAudioQuality(AudioQuality.fromStoredName(key))
+                                },
+                                leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            // Spatial audio (cloud-audio-spec §6.5): profile, cloud renders, prepare ahead, songs ready.
+                            SpatialAudioSettingsRows(navController = navController)
+                        }
+                    }
+                }
+                item(key = "playback_remote_lossless", contentType = "settings_subsection") {
+                    Column {
+                        RemoteLosslessCatalogSettingsSection(onSignIn = { navController.navigateSafely(Screen.TidalLogin.route) })
+                    }
+                }
+                item(key = "playback_headphones_volume", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_headphones_volume_section)) {
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_headphones_resume_title),
+                                subtitle = stringResource(R.string.settings_headphones_resume_subtitle),
+                                checked = uiState.resumeOnHeadsetReconnect,
+                                onCheckedChange = { settingsViewModel.setResumeOnHeadsetReconnect(it) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_pause_on_volume_zero),
+                                subtitle = stringResource(R.string.settings_pause_on_volume_zero_desc),
+                                checked = uiState.pauseOnVolumeZero,
+                                onCheckedChange = { settingsViewModel.setPauseOnVolumeZero(it) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "playback_cast", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_cast_section)) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_cast_autoplay_title),
+                                description = stringResource(R.string.settings_cast_autoplay_subtitle),
+                                options = mapOf("false" to stringResource(R.string.settings_label_enabled), "true" to stringResource(R.string.settings_label_disabled)),
+                                selectedKey = if (uiState.disableCastAutoplay) "true" else "false",
+                                onSelectionChanged = { settingsViewModel.setDisableCastAutoplay(it.toBoolean()) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_cast_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                item(key = "playback_background", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_background_playback_section),
+                            addBottomSpace = developerMode
+                        ) {
+                            ThemeSelectorItem(
+                                label = stringResource(R.string.settings_keep_playing_title),
+                                description = stringResource(R.string.settings_keep_playing_subtitle),
+                                options = mapOf("true" to stringResource(R.string.settings_label_on), "false" to stringResource(R.string.settings_label_off)),
+                                selectedKey = if (uiState.keepPlayingInBackground) "true" else "false",
+                                onSelectionChanged = { settingsViewModel.setKeepPlayingInBackground(it.toBoolean()) },
+                                leadingIcon = { Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SettingsItem(
+                                title = stringResource(R.string.settings_battery_optimization_title),
+                                subtitle = stringResource(R.string.settings_battery_optimization_subtitle),
+                                onClick = {
+                                    val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+                                    if (powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
+                                        Toast.makeText(context, toastBatteryAlreadyDisabled, Toast.LENGTH_SHORT).show()
+                                        return@SettingsItem
+                                    }
+                                    try {
+                                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                            data = "package:${context.packageName}".toUri()
+                                        }
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) {
+                                        try {
+                                            val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                            context.startActivity(fallbackIntent)
+                                        } catch (e2: Exception) {
+                                            Toast.makeText(context, toastBatterySettingsUnavailable, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_all_inclusive_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                        }
+                    }
+                }
+                if (developerMode) {
+                    item(key = "playback_advanced", contentType = "settings_subsection") {
+                        Column {
+                            SettingsSubsection(
+                                title = stringResource(R.string.settings_section_advanced),
+                                addBottomSpace = false
+                            ) {
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_replaygain_enable_title),
+                                    subtitle = stringResource(R.string.settings_replaygain_enable_subtitle),
+                                    checked = uiState.replayGainEnabled,
+                                    onCheckedChange = { settingsViewModel.setReplayGainEnabled(it) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                AnimatedVisibility(
+                                    visible = uiState.replayGainEnabled,
+                                    enter = expandVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f)) + fadeIn(animationSpec = spring(stiffness = 400f)),
+                                    exit = shrinkVertically(animationSpec = spring(stiffness = 500f)) + fadeOut(animationSpec = spring(stiffness = 500f))
+                                ) {
+                                    ThemeSelectorItem(
+                                        label = stringResource(R.string.settings_gain_mode_title),
+                                        description = stringResource(R.string.settings_gain_mode_subtitle),
+                                        options = mapOf("track" to stringResource(R.string.settings_gain_mode_track), "album" to stringResource(R.string.settings_gain_mode_album)),
+                                        selectedKey = if (uiState.replayGainUseAlbumGain) "album" else "track",
+                                        onSelectionChanged = { settingsViewModel.setReplayGainUseAlbumGain(it == "album") },
+                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    )
+                                }
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_hifi_mode_title),
+                                    subtitle = if (uiState.hiFiModeDeviceSupported)
+                                        stringResource(R.string.settings_hifi_mode_supported_subtitle)
+                                    else
+                                        stringResource(R.string.settings_hifi_mode_unsupported_subtitle),
+                                    checked = uiState.hiFiModeEnabled,
+                                    onCheckedChange = { settingsViewModel.setHiFiModeEnabled(it) },
+                                    enabled = uiState.hiFiModeDeviceSupported,
+                                    leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                // Spatial audio's Developer mode rows (§6.5): route, caps, storage, diagnostics.
+                                SpatialAudioDeveloperRows()
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsCategory.LYRICS -> {
+                item(key = "lyrics_screen", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_lyrics_screen_section),
+                            addBottomSpace = developerMode
+                        ) {
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_immersive_lyrics_title),
+                                subtitle = stringResource(R.string.settings_immersive_lyrics_subtitle),
+                                checked = uiState.immersiveLyricsEnabled,
+                                onCheckedChange = { settingsViewModel.setImmersiveLyricsEnabled(it) },
+                                leadingIcon = { Icon(movingIcon(R.drawable.player_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
 
-                                val reclaimable = storageUsage?.autoCachedBytes ?: 0L
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_storage_title),
-                                    subtitle = storageUsage?.let {
-                                        stringResource(
-                                            R.string.settings_storage_subtitle,
-                                            formatOfflineBytes(context, it.downloadedBytes),
-                                            it.downloadedCount,
-                                            formatOfflineBytes(context, it.autoCachedBytes)
+                            if (uiState.immersiveLyricsEnabled) {
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_auto_hide_delay_title),
+                                    description = stringResource(R.string.settings_auto_hide_delay_subtitle),
+                                    options = mapOf(
+                                        "3000" to stringResource(R.string.settings_auto_hide_delay_3s),
+                                        "4000" to stringResource(R.string.settings_auto_hide_delay_4s),
+                                        "5000" to stringResource(R.string.settings_auto_hide_delay_5s),
+                                        "6000" to stringResource(R.string.settings_auto_hide_delay_6s)
+                                    ),
+                                    selectedKey = uiState.immersiveLyricsTimeout.toString(),
+                                    onSelectionChanged = { settingsViewModel.setImmersiveLyricsTimeout(it.toLong()) },
+                                    leadingIcon = { Icon(Icons.Rounded.Timer, null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                            }
+
+                            // Moved here from Experimental.
+                            LyricBlurSettingItems(
+                                enabled = uiState.animatedLyricsBlurEnabled,
+                                strength = uiState.animatedLyricsBlurStrength,
+                                onEnabledChange = settingsViewModel::setAnimatedLyricsBlurEnabled,
+                                onStrengthChange = settingsViewModel::setAnimatedLyricsBlurStrength
+                            )
+                        }
+                    }
+                }
+                if (developerMode) {
+                    item(key = "lyrics_advanced", contentType = "settings_subsection") {
+                        Column {
+                            SettingsSubsection(
+                                title = stringResource(R.string.settings_section_advanced),
+                                addBottomSpace = false
+                            ) {
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_lyrics_source_priority_title),
+                                    description = stringResource(R.string.settings_lyrics_source_priority_subtitle),
+                                    options = mapOf(
+                                        LyricsSourcePreference.EMBEDDED_FIRST.name to stringResource(R.string.settings_lyrics_embedded_first),
+                                        LyricsSourcePreference.API_FIRST.name to stringResource(R.string.settings_lyrics_online_first),
+                                        LyricsSourcePreference.LOCAL_FIRST.name to stringResource(R.string.settings_lyrics_local_first)
+                                    ),
+                                    selectedKey = uiState.lyricsSourcePreference.name,
+                                    onSelectionChanged = { key ->
+                                        settingsViewModel.setLyricsSourcePreference(
+                                            LyricsSourcePreference.fromName(key)
                                         )
-                                    } ?: stringResource(R.string.settings_storage_subtitle_loading),
+                                    },
+                                    leadingIcon = { Icon(movingIcon(R.drawable.player_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                val lyricsTapOffsetMs by settingsViewModel.lyricsTapOffsetMs.collectAsStateWithLifecycle()
+                                SettingsItem(
+                                    title = stringResource(R.string.settings_lyrics_tap_timing),
+                                    subtitle = stringResource(R.string.settings_lyrics_tap_timing_sub, lyricsTapOffsetMs),
+                                    leadingIcon = { Icon(Icons.Rounded.TouchApp, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    onClick = { showTapTimingDialog = true }
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.settings_reset_imported_lyrics_title),
+                                    subtitle = stringResource(R.string.settings_reset_imported_lyrics_subtitle),
+                                    leadingIcon = { Icon(Icons.Outlined.ClearAll, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    onClick = { showClearLyricsDialog = true }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsCategory.SING -> {
+                item(key = "sing_ready", contentType = "settings_subsection") {
+                    Column {
+                        com.theveloper.pixelplay.presentation.components.AutomaticStudioSettingsCard()
+                        Spacer(Modifier.height(20.dp))
+                    }
+                }
+                item(key = "sing_cloud", contentType = "settings_subsection") {
+                    SettingsSingCloudSection(navController = navController)
+                }
+            }
+            SettingsCategory.ENDLESS -> {
+                item(key = "endless_section", contentType = "settings_subsection") {
+                    EndlessSettingsSection(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            SettingsCategory.SONG_TAP -> {
+                item(key = "song_tap_settings", contentType = "settings_subsection") {
+                    SettingsSongTap(navController = navController)
+                }
+            }
+            SettingsCategory.LISTEN_PARTY -> {
+                item(key = "listen_party_settings", contentType = "settings_subsection") {
+                    SettingsListenParty(navController = navController)
+                }
+            }
+            SettingsCategory.BEHAVIOR -> {
+                item(key = "behavior_gestures_haptics", contentType = "settings_subsection") {
+                    SettingsGesturesAndHaptics(
+                        tapBackgroundClosesPlayer = uiState.tapBackgroundClosesPlayer,
+                        onTapBackgroundClosesPlayer = { settingsViewModel.setTapBackgroundClosesPlayer(it) },
+                        hapticFeedbackEnabled = uiState.hapticsEnabled,
+                        onHapticFeedbackEnabled = { settingsViewModel.setHapticsEnabled(it) }
+                    )
+                }
+            }
+            SettingsCategory.AI_INTEGRATION -> {
+                // Where AI runs (one plain line) and Ask Taizo, for everyone.
+                item(key = "ai_claude_status", contentType = "settings_subsection") {
+                    Column {
+                        ClaudeStatusAndAssistantRows(playerViewModel = playerViewModel)
+                        Spacer(Modifier.height(20.dp))
+                    }
+                }
+                item(key = "ai_prompt", contentType = "settings_subsection") {
+                    Column {
+                        // Prompt Behavior Section
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_prompt_behavior_section),
+                            addBottomSpace = developerMode
+                        ) {
+                            AiSystemPromptItem(
+                                systemPrompt = currentAiSystemPrompt,
+                                defaultPrompt = com.theveloper.pixelplay.data.preferences.AiPreferencesRepository.DEFAULT_SYSTEM_PROMPT,
+                                onSystemPromptSave = { settingsViewModel.onAiSystemPromptChange(it) },
+                                onReset = { settingsViewModel.resetAiSystemPrompt() },
+                                title = stringResource(R.string.settings_system_prompt_title),
+                                subtitle = stringResource(R.string.settings_system_prompt_subtitle)
+                            )
+                        }
+                    }
+                }
+                val provider = com.theveloper.pixelplay.data.ai.provider.AiProvider.fromString(aiProvider)
+                val isCloudAssistantOn = provider != com.theveloper.pixelplay.data.ai.provider.AiProvider.ON_DEVICE
+                // Everything below is Developer mode only (where the AI runs, keys, models, tuning),
+                // so a normal listener's list ends with the personality card above.
+                if (!developerMode) return@SettingsPage
+                item(key = "ai_advanced_header", contentType = "settings_subsection") {
+                    SettingsAdvancedHeader()
+                }
+                // On-device AI first: it is the default for every AI feature. Each row collects
+                // only the flows it shows.
+                item(key = "ai_on_device", contentType = "settings_subsection") {
+                    Column {
+                        val nanoStatus by settingsViewModel.nanoStatus.collectAsStateWithLifecycle()
+                        val modelState by settingsViewModel.downloadedModelState.collectAsStateWithLifecycle()
+                        val useDownloadedModel by settingsViewModel.useDownloadedModel.collectAsStateWithLifecycle()
+                        val modelLoadError by settingsViewModel.downloadedModelLoadError.collectAsStateWithLifecycle()
+                        val legacyModelBytes by settingsViewModel.legacyImportedModelBytes.collectAsStateWithLifecycle()
+                        var showDownloadDialog by remember { mutableStateOf(false) }
+                        var showDeleteDialog by remember { mutableStateOf(false) }
+                        val spec = settingsViewModel.downloadedModelSpec
+                        val modelReady = modelState is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.Ready
+                        val answerer = when {
+                            isCloudAssistantOn -> LocalAiAnswerer.CLOUD
+                            useDownloadedModel && modelReady -> LocalAiAnswerer.DOWNLOADED_MODEL
+                            else -> LocalAiAnswerer.NANO
+                        }
+
+                        SettingsSubsection(title = stringResource(R.string.settings_local_ai_section)) {
+                            GeminiNanoStatusRow(
+                                status = nanoStatus,
+                                answerer = answerer,
+                                onGetReady = { settingsViewModel.prepareNano() }
+                            )
+                            if (settingsViewModel.isDownloadedModelSupported) {
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_local_ai_use_downloaded_title),
+                                    subtitle = stringResource(
+                                        R.string.settings_local_ai_use_downloaded_subtitle,
+                                        spec.displayName,
+                                        android.text.format.Formatter.formatShortFileSize(context, spec.sizeBytes)
+                                    ),
+                                    checked = useDownloadedModel,
+                                    onCheckedChange = { enabled ->
+                                        settingsViewModel.setUseDownloadedModel(enabled)
+                                        // Offer the download; never start one by itself.
+                                        if (enabled && modelState is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.NotDownloaded) {
+                                            showDownloadDialog = true
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary)
+                                    }
+                                )
+                                if (useDownloadedModel || modelState !is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.NotDownloaded) {
+                                    DownloadedModelRow(
+                                        spec = spec,
+                                        state = modelState,
+                                        loadError = modelLoadError,
+                                        cloudIsOn = isCloudAssistantOn,
+                                        onDownload = { showDownloadDialog = true },
+                                        onCancel = { settingsViewModel.cancelModelDownload() },
+                                        onDelete = { showDeleteDialog = true }
+                                    )
+                                }
+                            }
+                            legacyModelBytes?.let { bytes ->
+                                ActionSettingsItem(
+                                    title = stringResource(R.string.settings_local_ai_legacy_title),
+                                    subtitle = stringResource(
+                                        R.string.settings_local_ai_legacy_subtitle,
+                                        android.text.format.Formatter.formatShortFileSize(context, bytes)
+                                    ),
                                     icon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.DownloadDone,
+                                            painter = painterResource(R.drawable.rounded_upload_file_24),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.secondary
                                         )
                                     },
-                                    // Solo se ofrece liberar la caché temporal: borrar lo que el
-                                    // usuario descargó a mano no es "liberar espacio", es perder
-                                    // algo que pidió guardar.
-                                    primaryActionLabel = if (reclaimable > 0L) {
-                                        stringResource(R.string.settings_storage_action_free, formatOfflineBytes(context, reclaimable))
-                                    } else {
-                                        stringResource(R.string.settings_storage_action_nothing)
-                                    },
-                                    onPrimaryAction = {
-                                        settingsViewModel.clearAutoCache { freed ->
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.settings_storage_freed, formatOfflineBytes(context, freed)),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    },
-                                    enabled = reclaimable > 0L
+                                    primaryActionLabel = stringResource(R.string.settings_local_ai_legacy_action),
+                                    onPrimaryAction = { settingsViewModel.removeLegacyImportedModel() }
                                 )
-                                LosslessStreamCacheSettingsCard()
                             }
                         }
+
+                        if (showDownloadDialog) {
+                            // Free space is checked off the main thread; the button waits for it.
+                            val hasRoomForModel by androidx.compose.runtime.produceState(initialValue = true) {
+                                value = settingsViewModel.checkRoomForModelDownload()
+                            }
+                            DownloadModelDialog(
+                                spec = spec,
+                                hasRoom = hasRoomForModel,
+                                onConfirm = { allowMetered ->
+                                    showDownloadDialog = false
+                                    settingsViewModel.downloadModel(allowMetered)
+                                },
+                                onDismiss = { showDownloadDialog = false }
+                            )
+                        }
+                        if (showDeleteDialog) {
+                            DeleteModelDialog(
+                                sizeBytes = (modelState as? com.theveloper.pixelplay.data.ai.local.DownloadedModelState.Ready)?.sizeBytes
+                                    ?: spec.sizeBytes,
+                                onConfirm = {
+                                    showDeleteDialog = false
+                                    settingsViewModel.deleteDownloadedModel()
+                                },
+                                onDismiss = { showDeleteDialog = false }
+                            )
+                        }
                     }
-                    if (developerMode) {
-                        item(key = "library_advanced", contentType = "settings_subsection") {
-                            Column {
-                                SettingsSubsection(
-                                    title = stringResource(R.string.settings_section_advanced),
-                                    addBottomSpace = false
-                                ) {
-                                    SettingsItem(
-                                        title = stringResource(R.string.settings_artists_title),
-                                        subtitle = stringResource(R.string.settings_artists_subtitle),
-                                        leadingIcon = { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.secondary) },
-                                        trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                        onClick = { navController.navigateSafely(Screen.ArtistSettings.route) }
-                                    )
-                                    SliderSettingsItem(
-                                        label = stringResource(R.string.settings_min_tracks_per_album),
-                                        value = minTracksPerAlbumDraft,
-                                        valueRange = 1f..5f,
-                                        steps = 3, // 1, 2, 3, 4, 5
-                                        onValueChange = { minTracksPerAlbumDraft = it },
-                                        onValueChangeFinished = {
-                                            val selectedTracks = minTracksPerAlbumDraft.toInt()
-                                            if (selectedTracks != uiState.minTracksPerAlbum) {
-                                                settingsViewModel.setMinTracksPerAlbum(selectedTracks)
-                                            }
-                                        },
-                                        valueText = { value -> "${value.toInt()}" }
-                                    )
-                                    SliderSettingsItem(
-                                        label = stringResource(R.string.settings_album_art_cache_limit),
-                                        value = albumArtCacheLimitDraft,
-                                        valueRange = 50f..1500f,
-                                        steps = 28, // 50, 100, 150, ... 1500 (30 stops)
-                                        onValueChange = { albumArtCacheLimitDraft = it },
-                                        onValueChangeFinished = {
-                                            val selectedLimit = albumArtCacheLimitDraft.toInt()
-                                            if (selectedLimit != uiState.albumArtCacheLimitMb) {
-                                                settingsViewModel.setAlbumArtCacheLimitMb(selectedLimit)
-                                            }
-                                        },
-                                        valueText = { value -> "${value.toInt()} MB" }
-                                    )
-                                }
+                }
+                // The built-in Claude key's monthly budget (device-local).
+                item(key = "ai_claude_budget", contentType = "settings_subsection") {
+                    Column {
+                        ClaudeBudgetRows()
+                    }
+                }
+                // Cloud assistants: optional, off by default, and never an automatic fallback.
+                item(key = "ai_provider", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_cloud_ai_section)) {
+                            SwitchSettingItem(
+                                title = stringResource(R.string.settings_cloud_ai_switch_title),
+                                subtitle = if (isCloudAssistantOn) {
+                                    stringResource(R.string.settings_cloud_ai_switch_on, provider.displayName)
+                                } else {
+                                    stringResource(R.string.settings_cloud_ai_switch_off)
+                                },
+                                checked = isCloudAssistantOn,
+                                onCheckedChange = { settingsViewModel.setCloudAssistantEnabled(it) },
+                                leadingIcon = { Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            if (isCloudAssistantOn) {
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_cloud_ai_provider_title),
+                                    description = stringResource(R.string.settings_cloud_ai_provider_subtitle),
+                                    options = com.theveloper.pixelplay.data.ai.provider.AiProvider.cloudProviders.associate {
+                                        it.name to it.displayName
+                                    },
+                                    selectedKey = aiProvider,
+                                    onSelectionChanged = { settingsViewModel.onAiProviderChange(it) },
+                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_safe_token_title),
+                                    subtitle = if (uiState.isSafeTokenLimitEnabled) {
+                                        stringResource(R.string.settings_safe_token_on)
+                                    } else {
+                                        stringResource(R.string.settings_safe_token_off)
+                                    },
+                                    checked = uiState.isSafeTokenLimitEnabled,
+                                    onCheckedChange = { settingsViewModel.setSafeTokenLimitEnabled(it) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.rounded_monitoring_24),
+                                            null,
+                                            tint = if (uiState.isSafeTokenLimitEnabled) MaterialTheme.colorScheme.primary
+                                                   else MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                )
                             }
                         }
                     }
                 }
-                SettingsCategory.APPEARANCE -> {
-                    item(key = "appearance_theme", contentType = "settings_subsection") {
+                // Consolidated API Key Section — only for a cloud assistant (on-device has no key).
+                if (isCloudAssistantOn) {
+                    item(key = "ai_credentials", contentType = "settings_subsection") {
                         Column {
-                            val useSmoothCorners by settingsViewModel.useSmoothCorners.collectAsStateWithLifecycle()
-                            val accentColor by settingsViewModel.accentColor.collectAsStateWithLifecycle()
-                            SettingsSubsection(title = stringResource(R.string.settings_global_theme_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_app_language_title),
-                                    description = stringResource(R.string.settings_app_language_subtitle),
-                                    options = AppLanguage.getLanguageOptions(context),
-                                    selectedKey = uiState.appLanguageTag,
-                                    onSelectionChanged = {
-                                        settingsViewModel.setAppLanguage(it)
-                                        (context as? Activity)?.recreate()
-                                    },
-                                    leadingIcon = { Icon(Icons.Outlined.Language, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_app_theme_title),
-                                    description = stringResource(R.string.settings_app_theme_subtitle),
-                                    options = mapOf(
-                                        AppThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
-                                        AppThemeMode.DARK to stringResource(R.string.settings_theme_dark),
-                                        AppThemeMode.FOLLOW_SYSTEM to stringResource(R.string.settings_theme_follow_system)
-                                    ),
-                                    selectedKey = uiState.appThemeMode,
-                                    onSelectionChanged = { settingsViewModel.setAppThemeMode(it) },
-                                    leadingIcon = { Icon(Icons.Outlined.LightMode, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                AccentColorSettingItem(
-                                    selectedHex = accentColor,
-                                    onSelect = settingsViewModel::setAccentColor
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_disable_blur_all_over_title),
-                                    subtitle = stringResource(R.string.settings_disable_blur_all_over_subtitle),
-                                    checked = uiState.disableBlurAllOver,
-                                    onCheckedChange = { settingsViewModel.setDisableBlurAllOver(it) },
-                                    leadingIcon = { Icon(Icons.Rounded.BlurOff, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_show_scrollbar_title),
-                                    subtitle = stringResource(R.string.settings_show_scrollbar_subtitle),
-                                    checked = uiState.showScrollbar,
-                                    onCheckedChange = { settingsViewModel.setShowScrollbar(it) },
-                                    leadingIcon = { Icon(Icons.Rounded.UnfoldMore, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_smooth_corners_title),
-                                    subtitle = stringResource(R.string.settings_smooth_corners_subtitle),
-                                    checked = useSmoothCorners,
-                                    onCheckedChange = settingsViewModel::setUseSmoothCorners,
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_rounded_corner_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            SettingsSubsection(title = stringResource(R.string.settings_credentials_section)) {
+                                val sourceLabel = when(provider) {
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.GEMINI -> stringResource(R.string.settings_ai_source_gemini)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.DEEPSEEK -> stringResource(R.string.settings_ai_source_deepseek)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.GROQ -> stringResource(R.string.settings_ai_source_groq)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.MISTRAL -> stringResource(R.string.settings_ai_source_mistral)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.NVIDIA -> stringResource(R.string.settings_ai_source_nvidia)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.KIMI -> stringResource(R.string.settings_ai_source_kimi)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.GLM -> stringResource(R.string.settings_ai_source_glm)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.OPENAI -> stringResource(R.string.settings_ai_source_openai)
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.OPENROUTER -> "OpenRouter (openrouter.ai)"
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.OLLAMA -> "Ollama (local server)"
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.CUSTOM -> "Custom Provider"
+                                    com.theveloper.pixelplay.data.ai.provider.AiProvider.ON_DEVICE -> "On-device"
+                                }
+
+                                // Gemini is the one provider with a genuine no-cost, no-card-required
+                                // free tier — surfacing the signup link right here turns "go find an
+                                // API key somewhere" into a single tap, for the provider where that
+                                // tap actually leads somewhere free.
+                                if (provider == com.theveloper.pixelplay.data.ai.provider.AiProvider.GEMINI && currentAiApiKey.isBlank()) {
+                                    SettingsItem(
+                                        title = stringResource(R.string.settings_ai_get_free_key),
+                                        subtitle = stringResource(R.string.settings_ai_get_free_key_subtitle),
+                                        onClick = {
+                                            try {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, "https://aistudio.google.com/apikey".toUri())
+                                                )
+                                            } catch (e: Exception) {
+                                                Toast.makeText(context, "Couldn't open the browser", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.primary) }
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+
+                                AiApiKeyItem(
+                                    apiKey = currentAiApiKey,
+                                    onApiKeySave = { settingsViewModel.onAiApiKeyChange(it) },
+                                    title = stringResource(R.string.settings_ai_api_key_title, provider.displayName),
+                                    subtitle = stringResource(R.string.settings_ai_api_key_subtitle, sourceLabel)
                                 )
                             }
                         }
                     }
-                    item(key = "appearance_now_playing", contentType = "settings_subsection") {
+                }
+                // Model Selection Section
+                if (isCloudAssistantOn && currentAiApiKey.isNotBlank()) {
+                    item(key = "ai_model", contentType = "settings_subsection") {
                         Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_now_playing_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_player_theme_title),
-                                    description = stringResource(R.string.settings_player_theme_subtitle),
-                                    options = mapOf(
-                                        ThemePreference.ALBUM_ART to stringResource(R.string.settings_player_theme_album_art),
-                                        // Stored as "dynamic" (backups); the player uses the app's accent.
-                                        ThemePreference.DYNAMIC to stringResource(R.string.settings_player_theme_accent)
-                                    ),
-                                    selectedKey = uiState.playerThemePreference,
-                                    onSelectionChanged = { settingsViewModel.setPlayerThemePreference(it) },
-                                    leadingIcon = { Icon(Icons.Outlined.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    // Locked (album art) until it is fixed.
-                                    lockedNote = stringResource(R.string.common_broken_fix_soon)
-                                )
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_player_ambient_effects_title),
-                                    description = stringResource(R.string.settings_player_ambient_effects_subtitle),
-                                    options = linkedMapOf(
-                                        PlayerAmbientStyle.OFF.name to stringResource(R.string.settings_player_ambient_style_off),
-                                        PlayerAmbientStyle.BLENDED_COVER.name to stringResource(R.string.settings_player_ambient_style_blended_cover),
-                                        PlayerAmbientStyle.FLOWING_GRADIENT.name to stringResource(R.string.settings_player_ambient_style_flowing_gradient),
-                                        PlayerAmbientStyle.LOW_POLY_MESH.name to stringResource(R.string.settings_player_ambient_style_low_poly_mesh),
-                                        PlayerAmbientStyle.AUDIO_WAVEFORM.name to stringResource(R.string.settings_player_ambient_style_audio_waveform)
-                                    ),
-                                    selectedKey = uiState.playerAmbientStyle.name,
-                                    onSelectionChanged = { key ->
-                                        runCatching { PlayerAmbientStyle.valueOf(key) }.getOrNull()?.let { settingsViewModel.setPlayerAmbientStyle(it) }
-                                    },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                // Animated covers (data/canvas): Always / Wi-Fi only (default) / Off.
-                                val animatedCoversMode by playerViewModel.animatedCover.mode.collectAsStateWithLifecycle()
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_animated_covers_title),
-                                    description = stringResource(R.string.settings_animated_covers_subtitle),
-                                    options = linkedMapOf(
-                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.ALWAYS.storageKey to stringResource(R.string.settings_animated_covers_always),
-                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.WIFI_ONLY.storageKey to stringResource(R.string.settings_animated_covers_wifi_only),
-                                        com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.OFF.storageKey to stringResource(R.string.settings_animated_covers_off)
-                                    ),
-                                    selectedKey = animatedCoversMode.storageKey,
-                                    onSelectionChanged = { key ->
-                                        playerViewModel.animatedCover.setMode(
-                                            com.theveloper.pixelplay.data.canvas.AnimatedCoversMode.fromStorageKey(key)
+                                SettingsSubsection(title = stringResource(R.string.settings_model_selection_section)) {
+                                    if (uiState.isLoadingModels) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.settings_loading_models),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else if (uiState.modelsFetchError != null) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.errorContainer,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = uiState.modelsFetchError ?: stringResource(R.string.settings_models_fetch_failed),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.padding(16.dp)
+                                            )
+                                        }
+                                    } else if (uiState.availableModels.isNotEmpty()) {
+                                        SearchableModelSelector(
+                                            label = stringResource(R.string.settings_ai_model_title),
+                                            description = stringResource(R.string.settings_ai_model_subtitle),
+                                            models = uiState.availableModels,
+                                            selectedModelName = currentAiModel.ifEmpty { uiState.availableModels.firstOrNull()?.name ?: "" },
+                                            onModelSelected = { settingsViewModel.onAiModelChange(it) },
+                                            leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
                                         )
-                                    },
-                                    leadingIcon = { Icon(Icons.Outlined.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.settings_album_art_palette_title),
-                                    subtitle = stringResource(R.string.settings_album_art_palette_subtitle, uiState.albumArtPaletteStyle.label),
-                                    leadingIcon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    onClick = { navController.navigateSafely(Screen.PaletteStyle.route) }
-                                )
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_carousel_style_title),
-                                    description = stringResource(R.string.settings_carousel_style_subtitle),
-                                    options = mapOf(
-                                        CarouselStyle.NO_PEEK to stringResource(R.string.settings_carousel_no_peek),
-                                        CarouselStyle.ONE_PEEK to stringResource(R.string.settings_carousel_one_peek)
-                                    ),
-                                    selectedKey = uiState.carouselStyle,
-                                    onSelectionChanged = { settingsViewModel.setCarouselStyle(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_view_carousel_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
+                                    }
+                                }
                         }
                     }
-                    item(key = "appearance_collage", contentType = "settings_subsection") {
+                }
+                // Base URL Section (only for configurable URL providers)
+                if (isCloudAssistantOn && provider.hasConfigurableUrl) {
+                    item(key = "ai_base_url", contentType = "settings_subsection") {
                         Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_home_collage_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_collage_pattern_title),
-                                    description = stringResource(R.string.settings_collage_pattern_subtitle),
-                                    options = CollagePattern.entries.associate { it.storageKey to it.label },
-                                    selectedKey = uiState.collagePattern.storageKey,
-                                    onSelectionChanged = { key ->
-                                        settingsViewModel.setCollagePattern(CollagePattern.fromStorageKey(key))
-                                    },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_view_column_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_auto_rotate_patterns_title),
-                                    subtitle = stringResource(R.string.settings_auto_rotate_patterns_subtitle),
-                                    checked = uiState.collageAutoRotate,
-                                    onCheckedChange = { settingsViewModel.setCollageAutoRotate(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
+                            val currentAiBaseUrl by settingsViewModel.currentAiBaseUrl.collectAsStateWithLifecycle()
+                                SettingsSubsection(title = "API Base URL") {
+                                    AiApiKeyItem(
+                                        apiKey = currentAiBaseUrl,
+                                        onApiKeySave = { settingsViewModel.onAiBaseUrlChange(provider, it) },
+                                        title = "Base URL",
+                                        subtitle = if (provider == com.theveloper.pixelplay.data.ai.provider.AiProvider.OLLAMA)
+                                            "e.g. http://192.168.1.50:11434/v1 (your Ollama server's LAN address)"
+                                        else
+                                            "e.g. https://api.example.com/v1"
+                                    )
+                                }
                         }
                     }
-                    item(key = "appearance_navigation", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_navigation_section),
-                                addBottomSpace = developerMode
+                }
+                item(key = "ai_advanced_toggle", contentType = "settings_subsection") {
+                    Column {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val advancedRotation by animateFloatAsState(targetValue = if (showAdvancedAiSettings) 180f else 0f)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(SettingsBlock.RowShape)
+                                .clickable { showAdvancedAiSettings = !showAdvancedAiSettings },
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_default_tab_title),
-                                    description = stringResource(R.string.settings_default_tab_subtitle),
-                                    options = mapOf(
-                                        LaunchTab.HOME to stringResource(R.string.settings_default_tab_home),
-                                        LaunchTab.SEARCH to stringResource(R.string.common_search),
-                                        LaunchTab.LIBRARY to stringResource(R.string.settings_default_tab_library),
-                                    ),
-                                    selectedKey = uiState.launchTab,
-                                    onSelectionChanged = { settingsViewModel.setLaunchTab(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.tab_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                Text(
+                                    text = "Generation and usage",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.rotate(advancedRotation)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                if (showAdvancedAiSettings) {
+                    item(key = "ai_generation", contentType = "settings_subsection") {
+                        Column {
+                            // Generation Parameters Section
+                            SettingsSubsection(title = "Generation Parameters") {
+                                Text(
+                                    text = stringResource(R.string.settings_claude_generation_note),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                SliderSettingsItem(
+                                    label = "Temperature",
+                                    value = settingsViewModel.aiTemperature.collectAsStateWithLifecycle().value,
+                                    valueRange = 0.0f..2.0f,
+                                    steps = 20,
+                                    onValueChange = { settingsViewModel.onAiTemperatureChange(it) },
+                                    valueText = { String.format(Locale.US, "%.2f", it) }
+                                )
+                                Text(
+                                    text = "Controls randomness. Lower = more deterministic, higher = more creative.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                if (isCloudAssistantOn) {
+                                SliderSettingsItem(
+                                    label = "Top P",
+                                    value = settingsViewModel.aiTopP.collectAsStateWithLifecycle().value,
+                                    valueRange = 0.0f..1.0f,
+                                    steps = 20,
+                                    onValueChange = { settingsViewModel.onAiTopPChange(it) },
+                                    valueText = { String.format(Locale.US, "%.2f", it) }
+                                )
+                                Text(
+                                    text = "Nucleus sampling. Higher = more diverse tokens considered.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                SliderSettingsItem(
+                                    label = "Top K",
+                                    value = settingsViewModel.aiTopK.collectAsStateWithLifecycle().value.toFloat(),
+                                    valueRange = 1f..100f,
+                                    steps = 99,
+                                    onValueChange = { settingsViewModel.onAiTopKChange(it.toInt()) },
+                                    valueText = { it.toInt().toString() }
+                                )
+                                Text(
+                                    text = "Limits token selection to the K most likely candidates.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                SliderSettingsItem(
+                                    label = "Max Output Tokens",
+                                    value = settingsViewModel.aiMaxTokens.collectAsStateWithLifecycle().value.toFloat(),
+                                    valueRange = 128f..8192f,
+                                    steps = 63,
+                                    onValueChange = { settingsViewModel.onAiMaxTokensChange(it.toInt()) },
+                                    valueText = { it.toInt().toString() }
+                                )
+                                Text(
+                                    text = "Maximum length of the AI response. Higher = longer but more expensive.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                SliderSettingsItem(
+                                    label = "Presence Penalty",
+                                    value = settingsViewModel.aiPresencePenalty.collectAsStateWithLifecycle().value,
+                                    valueRange = -2.0f..2.0f,
+                                    steps = 40,
+                                    onValueChange = { settingsViewModel.onAiPresencePenaltyChange(it) },
+                                    valueText = { String.format(Locale.US, "%.1f", it) }
+                                )
+                                Text(
+                                    text = "Penalizes repeated topics. Positive = more diverse topics.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                SliderSettingsItem(
+                                    label = "Frequency Penalty",
+                                    value = settingsViewModel.aiFrequencyPenalty.collectAsStateWithLifecycle().value,
+                                    valueRange = -2.0f..2.0f,
+                                    steps = 40,
+                                    onValueChange = { settingsViewModel.onAiFrequencyPenaltyChange(it) },
+                                    valueText = { String.format(Locale.US, "%.1f", it) }
+                                )
+                                Text(
+                                    text = "Penalizes repeated phrases. Positive = more natural language.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                )
+                                }
+                            }
+                        }
+                    }
+                    if (isCloudAssistantOn) {
+                    item(key = "ai_song_data", contentType = "settings_subsection") {
+                        Column {
+                            // Song Data Configuration Section
+                            SettingsSubsection(title = "Song Data Configuration") {
+                                val aiSampleSize by settingsViewModel.aiSampleSize.collectAsStateWithLifecycle()
+                                SliderSettingsItem(
+                                    label = "Sample Size",
+                                    value = aiSampleSize.toFloat(),
+                                    valueRange = 10f..120f,
+                                    steps = 11,
+                                    onValueChange = { settingsViewModel.onAiSampleSizeChange(it.toInt()) },
+                                    valueText = { "${it.toInt()} songs" }
+                                )
+                                Text(
+                                    text = "Number of songs sent to the AI for playlist generation. More = better context but higher cost.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                                 )
                                 ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_library_navigation_title),
-                                    description = stringResource(R.string.settings_library_navigation_subtitle),
-                                    options = mapOf(
-                                        LibraryNavigationMode.TAB_ROW to stringResource(R.string.settings_library_nav_tab_row),
-                                        LibraryNavigationMode.COMPACT_PILL to stringResource(R.string.settings_library_nav_compact_pill)
-                                    ),
-                                    selectedKey = uiState.libraryNavigationMode,
-                                    onSelectionChanged = { settingsViewModel.setLibraryNavigationMode(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_library_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_navbar_style_title),
-                                    description = stringResource(R.string.settings_navbar_style_subtitle),
-                                    options = mapOf(
-                                        NavBarStyle.DEFAULT to stringResource(R.string.settings_navbar_style_default),
-                                        NavBarStyle.FULL_WIDTH to stringResource(R.string.settings_navbar_style_full_width)
-                                    ),
-                                    selectedKey = uiState.navBarStyle,
-                                    onSelectionChanged = { settingsViewModel.setNavBarStyle(it) },
-                                    leadingIcon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_compact_mode_title),
-                                    subtitle = stringResource(R.string.settings_compact_mode_subtitle),
-                                    checked = uiState.navBarCompactMode,
-                                    onCheckedChange = { settingsViewModel.setNavBarCompactMode(it) },
+                                    label = "Digest Detail",
+                                    description = "Controls how much listening history data is included",
+                                    options = mapOf("safe" to "Concise (faster)", "full" to "Full (better quality)"),
+                                    selectedKey = settingsViewModel.aiDigestMode.collectAsStateWithLifecycle().value,
+                                    onSelectionChanged = { settingsViewModel.onAiDigestModeChange(it) },
                                     leadingIcon = {
                                         Icon(
-                                            painterResource(R.drawable.rounded_view_week_24),
+                                            painterResource(R.drawable.rounded_monitoring_24),
+                                            null,
+                                            tint = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                )
+                                SwitchSettingItem(
+                                    title = "Extended Song Fields",
+                                    subtitle = "Include album, year, and genre info in song data sent to AI",
+                                    checked = settingsViewModel.aiIncludeExtendedFields.collectAsStateWithLifecycle().value,
+                                    onCheckedChange = { settingsViewModel.onAiIncludeExtendedFieldsChange(it) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.rounded_music_note_24),
                                             null,
                                             tint = MaterialTheme.colorScheme.secondary
                                         )
@@ -776,1176 +1524,309 @@ fun SettingsCategoryScreen(
                             }
                         }
                     }
-                    if (developerMode) {
-                        item(key = "appearance_advanced", contentType = "settings_subsection") {
-                            Column {
-                                SettingsSubsection(
-                                    title = stringResource(R.string.settings_section_advanced),
-                                    addBottomSpace = false
-                                ) {
-                                    SwitchSettingItem(
-                                        title = stringResource(R.string.settings_show_player_file_info_title),
-                                        subtitle = stringResource(R.string.settings_show_player_file_info_subtitle),
-                                        checked = uiState.showPlayerFileInfo,
-                                        onCheckedChange = { settingsViewModel.setShowPlayerFileInfo(it) },
-                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_attach_file_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    // Moved here from Experimental.
-                                    ThemeSelectorItem(
-                                        label = stringResource(R.string.settings_exp_album_art_resolution),
-                                        description = stringResource(R.string.settings_exp_album_art_resolution_subtitle),
-                                        options = AlbumArtQuality.entries.associate { quality ->
-                                            quality.name to stringResource(albumArtQualityLineRes(quality))
-                                        },
-                                        selectedKey = uiState.albumArtQuality.name,
-                                        onSelectionChanged = { key ->
-                                            runCatching { AlbumArtQuality.valueOf(key) }.getOrNull()?.let { settingsViewModel.setAlbumArtQuality(it) }
-                                        },
-                                        leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    SettingsItem(
-                                        title = stringResource(R.string.settings_navbar_corner_title),
-                                        subtitle = stringResource(R.string.settings_navbar_corner_subtitle),
-                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_rounded_corner_24), null, tint = MaterialTheme.colorScheme.secondary) },
-                                        trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                        onClick = { navController.navigateSafely("nav_bar_corner_radius") }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                SettingsCategory.PLAYBACK -> {
-                    item(key = "playback_queue", contentType = "settings_subsection") {
+                    item(key = "ai_usage", contentType = "settings_subsection") {
                         Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_queue_transitions_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_crossfade_title),
-                                    description = stringResource(R.string.settings_crossfade_subtitle),
-                                    options = mapOf("true" to stringResource(R.string.settings_label_enabled), "false" to stringResource(R.string.settings_label_disabled)),
-                                    selectedKey = if (uiState.isCrossfadeEnabled) "true" else "false",
-                                    onSelectionChanged = { settingsViewModel.setCrossfadeEnabled(it.toBoolean()) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                if (uiState.isCrossfadeEnabled) {
-                                    SliderSettingsItem(
-                                        label = stringResource(R.string.settings_crossfade_duration_title),
-                                        value = uiState.crossfadeDuration.toFloat(),
-                                        valueRange = 1000f..12000f,
-                                        steps= 10,
-                                        onValueChange = { settingsViewModel.setCrossfadeDuration(it.toInt()) },
-                                        valueText = { value -> "${(value / 1000).toInt()}s" }
-                                    )
-                                }
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_persistent_shuffle_title),
-                                    subtitle = stringResource(R.string.settings_persistent_shuffle_subtitle),
-                                    checked = uiState.persistentShuffleEnabled,
-                                    onCheckedChange = { settingsViewModel.setPersistentShuffleEnabled(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_shuffle_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_show_queue_history_title),
-                                    subtitle = stringResource(R.string.settings_show_queue_history_subtitle),
-                                    checked = uiState.showQueueHistory,
-                                    onCheckedChange = { settingsViewModel.setShowQueueHistory(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_queue_music_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
-                        }
-                    }
-                    item(key = "playback_quality", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_sound_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_audio_quality_title),
-                                    description = stringResource(R.string.settings_audio_quality_subtitle),
-                                    options = linkedMapOf(
-                                        AudioQuality.LOW.name to stringResource(R.string.settings_audio_quality_low),
-                                        AudioQuality.MEDIUM.name to stringResource(R.string.settings_audio_quality_medium),
-                                        AudioQuality.HIGH.name to stringResource(R.string.settings_audio_quality_high),
-                                        AudioQuality.PRO.name to stringResource(R.string.settings_audio_quality_pro),
-                                        AudioQuality.STUDIO_PRO.name to stringResource(R.string.settings_audio_quality_studio_pro)
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            SettingsSubsection(title = stringResource(R.string.settings_ai_usage_report_section)) {
+                                val recentAiUsage by settingsViewModel.recentAiUsage.collectAsStateWithLifecycle()
+                                val totalPromptTokens by settingsViewModel.totalPromptTokens.collectAsStateWithLifecycle()
+                                val totalOutputTokens by settingsViewModel.totalOutputTokens.collectAsStateWithLifecycle()
+                                val totalThoughtTokens by settingsViewModel.totalThoughtTokens.collectAsStateWithLifecycle()
+
+                                val totalTokens = totalPromptTokens + totalOutputTokens + totalThoughtTokens
+                                val totalTokStr = String.format(Locale.US, "%,d", totalTokens)
+                                val promptTokStr = String.format(Locale.US, "%,d", totalPromptTokens)
+                                val outputTokStr = String.format(Locale.US, "%,d", totalOutputTokens)
+                                val thoughtTokStr = String.format(Locale.US, "%,d", totalThoughtTokens)
+
+                                ActionSettingsItem(
+                                    title = stringResource(R.string.settings_total_consumption_title),
+                                    subtitle = stringResource(
+                                        R.string.settings_ai_usage_tokens_subtitle,
+                                        totalTokStr,
+                                        promptTokStr,
+                                        outputTokStr,
+                                        thoughtTokStr
                                     ),
-                                    selectedKey = uiState.audioQuality.name,
-                                    onSelectionChanged = { key ->
-                                        settingsViewModel.setAudioQuality(AudioQuality.fromStoredName(key))
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.rounded_monitoring_24),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary
+                                        )
                                     },
-                                    leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                    primaryActionLabel = stringResource(R.string.settings_ai_clear_logs),
+                                    onPrimaryAction = { settingsViewModel.clearAiUsageData() }
                                 )
-                                // Spatial audio (cloud-audio-spec §6.5): profile, cloud renders, prepare ahead, songs ready.
-                                SpatialAudioSettingsRows(navController = navController)
-                            }
-                        }
-                    }
-                    item(key = "playback_remote_lossless", contentType = "settings_subsection") {
-                        Column {
-                            RemoteLosslessCatalogSettingsSection(onSignIn = { navController.navigateSafely(Screen.TidalLogin.route) })
-                        }
-                    }
-                    item(key = "playback_headphones_volume", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_headphones_volume_section)) {
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_headphones_resume_title),
-                                    subtitle = stringResource(R.string.settings_headphones_resume_subtitle),
-                                    checked = uiState.resumeOnHeadsetReconnect,
-                                    onCheckedChange = { settingsViewModel.setResumeOnHeadsetReconnect(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_pause_on_volume_zero),
-                                    subtitle = stringResource(R.string.settings_pause_on_volume_zero_desc),
-                                    checked = uiState.pauseOnVolumeZero,
-                                    onCheckedChange = { settingsViewModel.setPauseOnVolumeZero(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
-                        }
-                    }
-                    item(key = "playback_cast", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_cast_section)) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_cast_autoplay_title),
-                                    description = stringResource(R.string.settings_cast_autoplay_subtitle),
-                                    options = mapOf("false" to stringResource(R.string.settings_label_enabled), "true" to stringResource(R.string.settings_label_disabled)),
-                                    selectedKey = if (uiState.disableCastAutoplay) "true" else "false",
-                                    onSelectionChanged = { settingsViewModel.setDisableCastAutoplay(it.toBoolean()) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_cast_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
-                        }
-                    }
-                    item(key = "playback_background", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_background_playback_section),
-                                addBottomSpace = developerMode
-                            ) {
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.settings_keep_playing_title),
-                                    description = stringResource(R.string.settings_keep_playing_subtitle),
-                                    options = mapOf("true" to stringResource(R.string.settings_label_on), "false" to stringResource(R.string.settings_label_off)),
-                                    selectedKey = if (uiState.keepPlayingInBackground) "true" else "false",
-                                    onSelectionChanged = { settingsViewModel.setKeepPlayingInBackground(it.toBoolean()) },
-                                    leadingIcon = { Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.settings_battery_optimization_title),
-                                    subtitle = stringResource(R.string.settings_battery_optimization_subtitle),
-                                    onClick = {
-                                        val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
-                                        if (powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
-                                            Toast.makeText(context, toastBatteryAlreadyDisabled, Toast.LENGTH_SHORT).show()
-                                            return@SettingsItem
-                                        }
-                                        try {
-                                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                                data = "package:${context.packageName}".toUri()
-                                            }
-                                            context.startActivity(intent)
-                                        } catch (e: Exception) {
-                                            try {
-                                                val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                                context.startActivity(fallbackIntent)
-                                            } catch (e2: Exception) {
-                                                Toast.makeText(context, toastBatterySettingsUnavailable, Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_all_inclusive_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                            }
-                        }
-                    }
-                    if (developerMode) {
-                        item(key = "playback_advanced", contentType = "settings_subsection") {
-                            Column {
-                                SettingsSubsection(
-                                    title = stringResource(R.string.settings_section_advanced),
-                                    addBottomSpace = false
-                                ) {
-                                    SwitchSettingItem(
-                                        title = stringResource(R.string.settings_replaygain_enable_title),
-                                        subtitle = stringResource(R.string.settings_replaygain_enable_subtitle),
-                                        checked = uiState.replayGainEnabled,
-                                        onCheckedChange = { settingsViewModel.setReplayGainEnabled(it) },
-                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    AnimatedVisibility(
-                                        visible = uiState.replayGainEnabled,
-                                        enter = expandVertically(animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f)) + fadeIn(animationSpec = spring(stiffness = 400f)),
-                                        exit = shrinkVertically(animationSpec = spring(stiffness = 500f)) + fadeOut(animationSpec = spring(stiffness = 500f))
+
+                                if (recentAiUsage.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                                    val rotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f)
+                                    
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { expanded = !expanded },
+                                        color = Color.Transparent
                                     ) {
-                                        ThemeSelectorItem(
-                                            label = stringResource(R.string.settings_gain_mode_title),
-                                            description = stringResource(R.string.settings_gain_mode_subtitle),
-                                            options = mapOf("track" to stringResource(R.string.settings_gain_mode_track), "album" to stringResource(R.string.settings_gain_mode_album)),
-                                            selectedKey = if (uiState.replayGainUseAlbumGain) "album" else "track",
-                                            onSelectionChanged = { settingsViewModel.setReplayGainUseAlbumGain(it == "album") },
-                                            leadingIcon = { Icon(painterResource(R.drawable.rounded_volume_down_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                        )
-                                    }
-                                    SwitchSettingItem(
-                                        title = stringResource(R.string.settings_hifi_mode_title),
-                                        subtitle = if (uiState.hiFiModeDeviceSupported)
-                                            stringResource(R.string.settings_hifi_mode_supported_subtitle)
-                                        else
-                                            stringResource(R.string.settings_hifi_mode_unsupported_subtitle),
-                                        checked = uiState.hiFiModeEnabled,
-                                        onCheckedChange = { settingsViewModel.setHiFiModeEnabled(it) },
-                                        enabled = uiState.hiFiModeDeviceSupported,
-                                        leadingIcon = { Icon(painterResource(R.drawable.outline_high_quality_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    // Spatial audio's Developer mode rows (§6.5): route, caps, storage, diagnostics.
-                                    SpatialAudioDeveloperRows()
-                                }
-                            }
-                        }
-                    }
-                }
-                SettingsCategory.LYRICS -> {
-                    item(key = "lyrics_screen", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_lyrics_screen_section),
-                                addBottomSpace = developerMode
-                            ) {
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_immersive_lyrics_title),
-                                    subtitle = stringResource(R.string.settings_immersive_lyrics_subtitle),
-                                    checked = uiState.immersiveLyricsEnabled,
-                                    onCheckedChange = { settingsViewModel.setImmersiveLyricsEnabled(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-
-                                if (uiState.immersiveLyricsEnabled) {
-                                    ThemeSelectorItem(
-                                        label = stringResource(R.string.settings_auto_hide_delay_title),
-                                        description = stringResource(R.string.settings_auto_hide_delay_subtitle),
-                                        options = mapOf(
-                                            "3000" to stringResource(R.string.settings_auto_hide_delay_3s),
-                                            "4000" to stringResource(R.string.settings_auto_hide_delay_4s),
-                                            "5000" to stringResource(R.string.settings_auto_hide_delay_5s),
-                                            "6000" to stringResource(R.string.settings_auto_hide_delay_6s)
-                                        ),
-                                        selectedKey = uiState.immersiveLyricsTimeout.toString(),
-                                        onSelectionChanged = { settingsViewModel.setImmersiveLyricsTimeout(it.toLong()) },
-                                        leadingIcon = { Icon(Icons.Rounded.Timer, null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                }
-
-                                // Moved here from Experimental.
-                                LyricBlurSettingItems(
-                                    enabled = uiState.animatedLyricsBlurEnabled,
-                                    strength = uiState.animatedLyricsBlurStrength,
-                                    onEnabledChange = settingsViewModel::setAnimatedLyricsBlurEnabled,
-                                    onStrengthChange = settingsViewModel::setAnimatedLyricsBlurStrength
-                                )
-                            }
-                        }
-                    }
-                    if (developerMode) {
-                        item(key = "lyrics_advanced", contentType = "settings_subsection") {
-                            Column {
-                                SettingsSubsection(
-                                    title = stringResource(R.string.settings_section_advanced),
-                                    addBottomSpace = false
-                                ) {
-                                    ThemeSelectorItem(
-                                        label = stringResource(R.string.settings_lyrics_source_priority_title),
-                                        description = stringResource(R.string.settings_lyrics_source_priority_subtitle),
-                                        options = mapOf(
-                                            LyricsSourcePreference.EMBEDDED_FIRST.name to stringResource(R.string.settings_lyrics_embedded_first),
-                                            LyricsSourcePreference.API_FIRST.name to stringResource(R.string.settings_lyrics_online_first),
-                                            LyricsSourcePreference.LOCAL_FIRST.name to stringResource(R.string.settings_lyrics_local_first)
-                                        ),
-                                        selectedKey = uiState.lyricsSourcePreference.name,
-                                        onSelectionChanged = { key ->
-                                            settingsViewModel.setLyricsSourcePreference(
-                                                LyricsSourcePreference.fromName(key)
-                                            )
-                                        },
-                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_lyrics_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    val lyricsTapOffsetMs by settingsViewModel.lyricsTapOffsetMs.collectAsStateWithLifecycle()
-                                    SettingsItem(
-                                        title = stringResource(R.string.settings_lyrics_tap_timing),
-                                        subtitle = stringResource(R.string.settings_lyrics_tap_timing_sub, lyricsTapOffsetMs),
-                                        leadingIcon = { Icon(Icons.Rounded.TouchApp, null, tint = MaterialTheme.colorScheme.secondary) },
-                                        onClick = { showTapTimingDialog = true }
-                                    )
-                                    SettingsItem(
-                                        title = stringResource(R.string.settings_reset_imported_lyrics_title),
-                                        subtitle = stringResource(R.string.settings_reset_imported_lyrics_subtitle),
-                                        leadingIcon = { Icon(Icons.Outlined.ClearAll, null, tint = MaterialTheme.colorScheme.secondary) },
-                                        onClick = { showClearLyricsDialog = true }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                SettingsCategory.SING -> {
-                    item(key = "sing_ready", contentType = "settings_subsection") {
-                        Column {
-                            com.theveloper.pixelplay.presentation.components.AutomaticStudioSettingsCard()
-                            Spacer(Modifier.height(20.dp))
-                        }
-                    }
-                    item(key = "sing_cloud", contentType = "settings_subsection") {
-                        SettingsSingCloudSection(navController = navController)
-                    }
-                }
-                SettingsCategory.ENDLESS -> {
-                    item(key = "endless_section", contentType = "settings_subsection") {
-                        EndlessSettingsSection(navController = navController, playerViewModel = playerViewModel)
-                    }
-                }
-                SettingsCategory.SONG_TAP -> {
-                    item(key = "song_tap_settings", contentType = "settings_subsection") {
-                        SettingsSongTap(navController = navController)
-                    }
-                }
-                SettingsCategory.LISTEN_PARTY -> {
-                    item(key = "listen_party_settings", contentType = "settings_subsection") {
-                        SettingsListenParty(navController = navController)
-                    }
-                }
-                SettingsCategory.BEHAVIOR -> {
-                    item(key = "behavior_gestures_haptics", contentType = "settings_subsection") {
-                        SettingsGesturesAndHaptics(
-                            tapBackgroundClosesPlayer = uiState.tapBackgroundClosesPlayer,
-                            onTapBackgroundClosesPlayer = { settingsViewModel.setTapBackgroundClosesPlayer(it) },
-                            hapticFeedbackEnabled = uiState.hapticsEnabled,
-                            onHapticFeedbackEnabled = { settingsViewModel.setHapticsEnabled(it) }
-                        )
-                    }
-                }
-                SettingsCategory.AI_INTEGRATION -> {
-                    // Where AI runs (one plain line) and Ask Taizo, for everyone.
-                    item(key = "ai_claude_status", contentType = "settings_subsection") {
-                        Column {
-                            ClaudeStatusAndAssistantRows(playerViewModel = playerViewModel)
-                            Spacer(Modifier.height(20.dp))
-                        }
-                    }
-                    item(key = "ai_prompt", contentType = "settings_subsection") {
-                        Column {
-                            // Prompt Behavior Section
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_prompt_behavior_section),
-                                addBottomSpace = developerMode
-                            ) {
-                                AiSystemPromptItem(
-                                    systemPrompt = currentAiSystemPrompt,
-                                    defaultPrompt = com.theveloper.pixelplay.data.preferences.AiPreferencesRepository.DEFAULT_SYSTEM_PROMPT,
-                                    onSystemPromptSave = { settingsViewModel.onAiSystemPromptChange(it) },
-                                    onReset = { settingsViewModel.resetAiSystemPrompt() },
-                                    title = stringResource(R.string.settings_system_prompt_title),
-                                    subtitle = stringResource(R.string.settings_system_prompt_subtitle)
-                                )
-                            }
-                        }
-                    }
-                    val provider = com.theveloper.pixelplay.data.ai.provider.AiProvider.fromString(aiProvider)
-                    val isCloudAssistantOn = provider != com.theveloper.pixelplay.data.ai.provider.AiProvider.ON_DEVICE
-                    // Everything below is Developer mode only (where the AI runs, keys, models, tuning),
-                    // so a normal listener's list ends with the personality card above.
-                    if (!developerMode) return@LazyColumn
-                    item(key = "ai_advanced_header", contentType = "settings_subsection") {
-                        SettingsAdvancedHeader()
-                    }
-                    // On-device AI first: it is the default for every AI feature. Each row collects
-                    // only the flows it shows.
-                    item(key = "ai_on_device", contentType = "settings_subsection") {
-                        Column {
-                            val nanoStatus by settingsViewModel.nanoStatus.collectAsStateWithLifecycle()
-                            val modelState by settingsViewModel.downloadedModelState.collectAsStateWithLifecycle()
-                            val useDownloadedModel by settingsViewModel.useDownloadedModel.collectAsStateWithLifecycle()
-                            val modelLoadError by settingsViewModel.downloadedModelLoadError.collectAsStateWithLifecycle()
-                            val legacyModelBytes by settingsViewModel.legacyImportedModelBytes.collectAsStateWithLifecycle()
-                            var showDownloadDialog by remember { mutableStateOf(false) }
-                            var showDeleteDialog by remember { mutableStateOf(false) }
-                            val spec = settingsViewModel.downloadedModelSpec
-                            val modelReady = modelState is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.Ready
-                            val answerer = when {
-                                isCloudAssistantOn -> LocalAiAnswerer.CLOUD
-                                useDownloadedModel && modelReady -> LocalAiAnswerer.DOWNLOADED_MODEL
-                                else -> LocalAiAnswerer.NANO
-                            }
-
-                            SettingsSubsection(title = stringResource(R.string.settings_local_ai_section)) {
-                                GeminiNanoStatusRow(
-                                    status = nanoStatus,
-                                    answerer = answerer,
-                                    onGetReady = { settingsViewModel.prepareNano() }
-                                )
-                                if (settingsViewModel.isDownloadedModelSupported) {
-                                    SwitchSettingItem(
-                                        title = stringResource(R.string.settings_local_ai_use_downloaded_title),
-                                        subtitle = stringResource(
-                                            R.string.settings_local_ai_use_downloaded_subtitle,
-                                            spec.displayName,
-                                            android.text.format.Formatter.formatShortFileSize(context, spec.sizeBytes)
-                                        ),
-                                        checked = useDownloadedModel,
-                                        onCheckedChange = { enabled ->
-                                            settingsViewModel.setUseDownloadedModel(enabled)
-                                            // Offer the download; never start one by itself.
-                                            if (enabled && modelState is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.NotDownloaded) {
-                                                showDownloadDialog = true
-                                            }
-                                        },
-                                        leadingIcon = {
-                                            Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary)
-                                        }
-                                    )
-                                    if (useDownloadedModel || modelState !is com.theveloper.pixelplay.data.ai.local.DownloadedModelState.NotDownloaded) {
-                                        DownloadedModelRow(
-                                            spec = spec,
-                                            state = modelState,
-                                            loadError = modelLoadError,
-                                            cloudIsOn = isCloudAssistantOn,
-                                            onDownload = { showDownloadDialog = true },
-                                            onCancel = { settingsViewModel.cancelModelDownload() },
-                                            onDelete = { showDeleteDialog = true }
-                                        )
-                                    }
-                                }
-                                legacyModelBytes?.let { bytes ->
-                                    ActionSettingsItem(
-                                        title = stringResource(R.string.settings_local_ai_legacy_title),
-                                        subtitle = stringResource(
-                                            R.string.settings_local_ai_legacy_subtitle,
-                                            android.text.format.Formatter.formatShortFileSize(context, bytes)
-                                        ),
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.rounded_upload_file_24),
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.secondary
-                                            )
-                                        },
-                                        primaryActionLabel = stringResource(R.string.settings_local_ai_legacy_action),
-                                        onPrimaryAction = { settingsViewModel.removeLegacyImportedModel() }
-                                    )
-                                }
-                            }
-
-                            if (showDownloadDialog) {
-                                // Free space is checked off the main thread; the button waits for it.
-                                val hasRoomForModel by androidx.compose.runtime.produceState(initialValue = true) {
-                                    value = settingsViewModel.checkRoomForModelDownload()
-                                }
-                                DownloadModelDialog(
-                                    spec = spec,
-                                    hasRoom = hasRoomForModel,
-                                    onConfirm = { allowMetered ->
-                                        showDownloadDialog = false
-                                        settingsViewModel.downloadModel(allowMetered)
-                                    },
-                                    onDismiss = { showDownloadDialog = false }
-                                )
-                            }
-                            if (showDeleteDialog) {
-                                DeleteModelDialog(
-                                    sizeBytes = (modelState as? com.theveloper.pixelplay.data.ai.local.DownloadedModelState.Ready)?.sizeBytes
-                                        ?: spec.sizeBytes,
-                                    onConfirm = {
-                                        showDeleteDialog = false
-                                        settingsViewModel.deleteDownloadedModel()
-                                    },
-                                    onDismiss = { showDeleteDialog = false }
-                                )
-                            }
-                        }
-                    }
-                    // The built-in Claude key's monthly budget (device-local).
-                    item(key = "ai_claude_budget", contentType = "settings_subsection") {
-                        Column {
-                            ClaudeBudgetRows()
-                        }
-                    }
-                    // Cloud assistants: optional, off by default, and never an automatic fallback.
-                    item(key = "ai_provider", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_cloud_ai_section)) {
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.settings_cloud_ai_switch_title),
-                                    subtitle = if (isCloudAssistantOn) {
-                                        stringResource(R.string.settings_cloud_ai_switch_on, provider.displayName)
-                                    } else {
-                                        stringResource(R.string.settings_cloud_ai_switch_off)
-                                    },
-                                    checked = isCloudAssistantOn,
-                                    onCheckedChange = { settingsViewModel.setCloudAssistantEnabled(it) },
-                                    leadingIcon = { Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                if (isCloudAssistantOn) {
-                                    ThemeSelectorItem(
-                                        label = stringResource(R.string.settings_cloud_ai_provider_title),
-                                        description = stringResource(R.string.settings_cloud_ai_provider_subtitle),
-                                        options = com.theveloper.pixelplay.data.ai.provider.AiProvider.cloudProviders.associate {
-                                            it.name to it.displayName
-                                        },
-                                        selectedKey = aiProvider,
-                                        onSelectionChanged = { settingsViewModel.onAiProviderChange(it) },
-                                        leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
-                                    )
-                                    SwitchSettingItem(
-                                        title = stringResource(R.string.settings_safe_token_title),
-                                        subtitle = if (uiState.isSafeTokenLimitEnabled) {
-                                            stringResource(R.string.settings_safe_token_on)
-                                        } else {
-                                            stringResource(R.string.settings_safe_token_off)
-                                        },
-                                        checked = uiState.isSafeTokenLimitEnabled,
-                                        onCheckedChange = { settingsViewModel.setSafeTokenLimitEnabled(it) },
-                                        leadingIcon = {
-                                            Icon(
-                                                painterResource(R.drawable.rounded_monitoring_24),
-                                                null,
-                                                tint = if (uiState.isSafeTokenLimitEnabled) MaterialTheme.colorScheme.primary
-                                                       else MaterialTheme.colorScheme.tertiary,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    // Consolidated API Key Section — only for a cloud assistant (on-device has no key).
-                    if (isCloudAssistantOn) {
-                        item(key = "ai_credentials", contentType = "settings_subsection") {
-                            Column {
-                                SettingsSubsection(title = stringResource(R.string.settings_credentials_section)) {
-                                    val sourceLabel = when(provider) {
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.GEMINI -> stringResource(R.string.settings_ai_source_gemini)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.DEEPSEEK -> stringResource(R.string.settings_ai_source_deepseek)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.GROQ -> stringResource(R.string.settings_ai_source_groq)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.MISTRAL -> stringResource(R.string.settings_ai_source_mistral)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.NVIDIA -> stringResource(R.string.settings_ai_source_nvidia)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.KIMI -> stringResource(R.string.settings_ai_source_kimi)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.GLM -> stringResource(R.string.settings_ai_source_glm)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.OPENAI -> stringResource(R.string.settings_ai_source_openai)
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.OPENROUTER -> "OpenRouter (openrouter.ai)"
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.OLLAMA -> "Ollama (local server)"
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.CUSTOM -> "Custom Provider"
-                                        com.theveloper.pixelplay.data.ai.provider.AiProvider.ON_DEVICE -> "On-device"
-                                    }
-
-                                    // Gemini is the one provider with a genuine no-cost, no-card-required
-                                    // free tier — surfacing the signup link right here turns "go find an
-                                    // API key somewhere" into a single tap, for the provider where that
-                                    // tap actually leads somewhere free.
-                                    if (provider == com.theveloper.pixelplay.data.ai.provider.AiProvider.GEMINI && currentAiApiKey.isBlank()) {
-                                        SettingsItem(
-                                            title = stringResource(R.string.settings_ai_get_free_key),
-                                            subtitle = stringResource(R.string.settings_ai_get_free_key_subtitle),
-                                            onClick = {
-                                                try {
-                                                    context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, "https://aistudio.google.com/apikey".toUri())
-                                                    )
-                                                } catch (e: Exception) {
-                                                    Toast.makeText(context, "Couldn't open the browser", Toast.LENGTH_SHORT).show()
-                                                }
-                                            },
-                                            leadingIcon = { Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.primary) }
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                    }
-
-                                    AiApiKeyItem(
-                                        apiKey = currentAiApiKey,
-                                        onApiKeySave = { settingsViewModel.onAiApiKeyChange(it) },
-                                        title = stringResource(R.string.settings_ai_api_key_title, provider.displayName),
-                                        subtitle = stringResource(R.string.settings_ai_api_key_subtitle, sourceLabel)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    // Model Selection Section
-                    if (isCloudAssistantOn && currentAiApiKey.isNotBlank()) {
-                        item(key = "ai_model", contentType = "settings_subsection") {
-                            Column {
-                                    SettingsSubsection(title = stringResource(R.string.settings_model_selection_section)) {
-                                        if (uiState.isLoadingModels) {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(16.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                                ) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(24.dp),
-                                                        strokeWidth = 2.dp
-                                                    )
-                                                    Text(
-                                                        text = stringResource(R.string.settings_loading_models),
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        } else if (uiState.modelsFetchError != null) {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.errorContainer,
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
+                                        Row(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.rounded_monitoring_24),
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
                                                 Text(
-                                                    text = uiState.modelsFetchError ?: stringResource(R.string.settings_models_fetch_failed),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                                    modifier = Modifier.padding(16.dp)
+                                                    text = stringResource(R.string.settings_ai_activity_log_title, recentAiUsage.size),
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansRounded),
+                                                    color = MaterialTheme.colorScheme.onSurface
                                                 )
                                             }
-                                        } else if (uiState.availableModels.isNotEmpty()) {
-                                            SearchableModelSelector(
-                                                label = stringResource(R.string.settings_ai_model_title),
-                                                description = stringResource(R.string.settings_ai_model_subtitle),
-                                                models = uiState.availableModels,
-                                                selectedModelName = currentAiModel.ifEmpty { uiState.availableModels.firstOrNull()?.name ?: "" },
-                                                onModelSelected = { settingsViewModel.onAiModelChange(it) },
-                                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                                            Icon(
+                                                imageVector = Icons.Rounded.ExpandMore,
+                                                contentDescription = if (expanded) stringResource(R.string.settings_ai_hide_logs) else stringResource(R.string.settings_ai_show_logs),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.rotate(rotation)
                                             )
                                         }
                                     }
-                            }
-                        }
-                    }
-                    // Base URL Section (only for configurable URL providers)
-                    if (isCloudAssistantOn && provider.hasConfigurableUrl) {
-                        item(key = "ai_base_url", contentType = "settings_subsection") {
-                            Column {
-                                val currentAiBaseUrl by settingsViewModel.currentAiBaseUrl.collectAsStateWithLifecycle()
-                                    SettingsSubsection(title = "API Base URL") {
-                                        AiApiKeyItem(
-                                            apiKey = currentAiBaseUrl,
-                                            onApiKeySave = { settingsViewModel.onAiBaseUrlChange(provider, it) },
-                                            title = "Base URL",
-                                            subtitle = if (provider == com.theveloper.pixelplay.data.ai.provider.AiProvider.OLLAMA)
-                                                "e.g. http://192.168.1.50:11434/v1 (your Ollama server's LAN address)"
-                                            else
-                                                "e.g. https://api.example.com/v1"
-                                        )
-                                    }
-                            }
-                        }
-                    }
-                    item(key = "ai_advanced_toggle", contentType = "settings_subsection") {
-                        Column {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val advancedRotation by animateFloatAsState(targetValue = if (showAdvancedAiSettings) 180f else 0f)
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable { showAdvancedAiSettings = !showAdvancedAiSettings },
-                                color = MaterialTheme.colorScheme.surfaceContainer
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "Generation and usage",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.ExpandMore,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.rotate(advancedRotation)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                    }
-                    if (showAdvancedAiSettings) {
-                        item(key = "ai_generation", contentType = "settings_subsection") {
-                            Column {
-                                // Generation Parameters Section
-                                SettingsSubsection(title = "Generation Parameters") {
-                                    Text(
-                                        text = stringResource(R.string.settings_claude_generation_note),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    SliderSettingsItem(
-                                        label = "Temperature",
-                                        value = settingsViewModel.aiTemperature.collectAsStateWithLifecycle().value,
-                                        valueRange = 0.0f..2.0f,
-                                        steps = 20,
-                                        onValueChange = { settingsViewModel.onAiTemperatureChange(it) },
-                                        valueText = { String.format(Locale.US, "%.2f", it) }
-                                    )
-                                    Text(
-                                        text = "Controls randomness. Lower = more deterministic, higher = more creative.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    if (isCloudAssistantOn) {
-                                    SliderSettingsItem(
-                                        label = "Top P",
-                                        value = settingsViewModel.aiTopP.collectAsStateWithLifecycle().value,
-                                        valueRange = 0.0f..1.0f,
-                                        steps = 20,
-                                        onValueChange = { settingsViewModel.onAiTopPChange(it) },
-                                        valueText = { String.format(Locale.US, "%.2f", it) }
-                                    )
-                                    Text(
-                                        text = "Nucleus sampling. Higher = more diverse tokens considered.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    SliderSettingsItem(
-                                        label = "Top K",
-                                        value = settingsViewModel.aiTopK.collectAsStateWithLifecycle().value.toFloat(),
-                                        valueRange = 1f..100f,
-                                        steps = 99,
-                                        onValueChange = { settingsViewModel.onAiTopKChange(it.toInt()) },
-                                        valueText = { it.toInt().toString() }
-                                    )
-                                    Text(
-                                        text = "Limits token selection to the K most likely candidates.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    SliderSettingsItem(
-                                        label = "Max Output Tokens",
-                                        value = settingsViewModel.aiMaxTokens.collectAsStateWithLifecycle().value.toFloat(),
-                                        valueRange = 128f..8192f,
-                                        steps = 63,
-                                        onValueChange = { settingsViewModel.onAiMaxTokensChange(it.toInt()) },
-                                        valueText = { it.toInt().toString() }
-                                    )
-                                    Text(
-                                        text = "Maximum length of the AI response. Higher = longer but more expensive.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    SliderSettingsItem(
-                                        label = "Presence Penalty",
-                                        value = settingsViewModel.aiPresencePenalty.collectAsStateWithLifecycle().value,
-                                        valueRange = -2.0f..2.0f,
-                                        steps = 40,
-                                        onValueChange = { settingsViewModel.onAiPresencePenaltyChange(it) },
-                                        valueText = { String.format(Locale.US, "%.1f", it) }
-                                    )
-                                    Text(
-                                        text = "Penalizes repeated topics. Positive = more diverse topics.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    SliderSettingsItem(
-                                        label = "Frequency Penalty",
-                                        value = settingsViewModel.aiFrequencyPenalty.collectAsStateWithLifecycle().value,
-                                        valueRange = -2.0f..2.0f,
-                                        steps = 40,
-                                        onValueChange = { settingsViewModel.onAiFrequencyPenaltyChange(it) },
-                                        valueText = { String.format(Locale.US, "%.1f", it) }
-                                    )
-                                    Text(
-                                        text = "Penalizes repeated phrases. Positive = more natural language.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    }
-                                }
-                            }
-                        }
-                        if (isCloudAssistantOn) {
-                        item(key = "ai_song_data", contentType = "settings_subsection") {
-                            Column {
-                                // Song Data Configuration Section
-                                SettingsSubsection(title = "Song Data Configuration") {
-                                    val aiSampleSize by settingsViewModel.aiSampleSize.collectAsStateWithLifecycle()
-                                    SliderSettingsItem(
-                                        label = "Sample Size",
-                                        value = aiSampleSize.toFloat(),
-                                        valueRange = 10f..120f,
-                                        steps = 11,
-                                        onValueChange = { settingsViewModel.onAiSampleSizeChange(it.toInt()) },
-                                        valueText = { "${it.toInt()} songs" }
-                                    )
-                                    Text(
-                                        text = "Number of songs sent to the AI for playlist generation. More = better context but higher cost.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                                    )
-                                    ThemeSelectorItem(
-                                        label = "Digest Detail",
-                                        description = "Controls how much listening history data is included",
-                                        options = mapOf("safe" to "Concise (faster)", "full" to "Full (better quality)"),
-                                        selectedKey = settingsViewModel.aiDigestMode.collectAsStateWithLifecycle().value,
-                                        onSelectionChanged = { settingsViewModel.onAiDigestModeChange(it) },
-                                        leadingIcon = {
-                                            Icon(
-                                                painterResource(R.drawable.rounded_monitoring_24),
-                                                null,
-                                                tint = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
-                                    )
-                                    SwitchSettingItem(
-                                        title = "Extended Song Fields",
-                                        subtitle = "Include album, year, and genre info in song data sent to AI",
-                                        checked = settingsViewModel.aiIncludeExtendedFields.collectAsStateWithLifecycle().value,
-                                        onCheckedChange = { settingsViewModel.onAiIncludeExtendedFieldsChange(it) },
-                                        leadingIcon = {
-                                            Icon(
-                                                painterResource(R.drawable.rounded_music_note_24),
-                                                null,
-                                                tint = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        item(key = "ai_usage", contentType = "settings_subsection") {
-                            Column {
-                                Spacer(modifier = Modifier.height(16.dp))
 
-                                SettingsSubsection(title = stringResource(R.string.settings_ai_usage_report_section)) {
-                                    val recentAiUsage by settingsViewModel.recentAiUsage.collectAsStateWithLifecycle()
-                                    val totalPromptTokens by settingsViewModel.totalPromptTokens.collectAsStateWithLifecycle()
-                                    val totalOutputTokens by settingsViewModel.totalOutputTokens.collectAsStateWithLifecycle()
-                                    val totalThoughtTokens by settingsViewModel.totalThoughtTokens.collectAsStateWithLifecycle()
-
-                                    val totalTokens = totalPromptTokens + totalOutputTokens + totalThoughtTokens
-                                    val totalTokStr = String.format(Locale.US, "%,d", totalTokens)
-                                    val promptTokStr = String.format(Locale.US, "%,d", totalPromptTokens)
-                                    val outputTokStr = String.format(Locale.US, "%,d", totalOutputTokens)
-                                    val thoughtTokStr = String.format(Locale.US, "%,d", totalThoughtTokens)
-
-                                    ActionSettingsItem(
-                                        title = stringResource(R.string.settings_total_consumption_title),
-                                        subtitle = stringResource(
-                                            R.string.settings_ai_usage_tokens_subtitle,
-                                            totalTokStr,
-                                            promptTokStr,
-                                            outputTokStr,
-                                            thoughtTokStr
-                                        ),
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.rounded_monitoring_24),
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.tertiary
-                                            )
-                                        },
-                                        primaryActionLabel = stringResource(R.string.settings_ai_clear_logs),
-                                        onPrimaryAction = { settingsViewModel.clearAiUsageData() }
-                                    )
-
-                                    if (recentAiUsage.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                                        val rotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f)
-                                        
-                                        Surface(
+                                    AnimatedVisibility(
+                                        visible = expanded,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clickable { expanded = !expanded },
-                                            color = Color.Transparent
+                                                .padding(top = 8.dp, bottom = 8.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.rounded_monitoring_24),
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(12.dp))
-                                                    Text(
-                                                        text = stringResource(R.string.settings_ai_activity_log_title, recentAiUsage.size),
-                                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansRounded),
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                }
-                                                Icon(
-                                                    imageVector = Icons.Rounded.ExpandMore,
-                                                    contentDescription = if (expanded) stringResource(R.string.settings_ai_hide_logs) else stringResource(R.string.settings_ai_show_logs),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.rotate(rotation)
-                                                )
+                                            val dateFormat = SimpleDateFormat("MMMM d, yyyy", Locale.getDefault())
+                                            val groupedUsage = recentAiUsage.groupBy { 
+                                                dateFormat.format(Date(it.timestamp)) 
                                             }
-                                        }
 
-                                        AnimatedVisibility(
-                                            visible = expanded,
-                                            enter = expandVertically() + fadeIn(),
-                                            exit = shrinkVertically() + fadeOut()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 8.dp, bottom = 8.dp)
-                                            ) {
-                                                val dateFormat = SimpleDateFormat("MMMM d, yyyy", Locale.getDefault())
-                                                val groupedUsage = recentAiUsage.groupBy { 
-                                                    dateFormat.format(Date(it.timestamp)) 
+                                            groupedUsage.forEach { (date, items) ->
+                                                AiUsageDateHeader(date = date)
+                                                items.forEach { usage ->
+                                                    AiUsageLogItem(usage = usage)
                                                 }
-
-                                                groupedUsage.forEach { (date, items) ->
-                                                    AiUsageDateHeader(date = date)
-                                                    items.forEach { usage ->
-                                                        AiUsageLogItem(usage = usage)
-                                                    }
-                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                }
+                                                Spacer(modifier = Modifier.height(8.dp))
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+                    }
+                }
+            }
+            SettingsCategory.BACKUP_RESTORE -> {
+                if (!uiState.backupInfoDismissed) {
+                    item(key = "backup_info", contentType = "settings_subsection") {
+                        Column {
+                                BackupInfoNoticeCard(
+                                    onDismiss = { settingsViewModel.setBackupInfoDismissed(true) }
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
-                SettingsCategory.BACKUP_RESTORE -> {
-                    if (!uiState.backupInfoDismissed) {
-                        item(key = "backup_info", contentType = "settings_subsection") {
-                            Column {
-                                    BackupInfoNoticeCard(
-                                        onDismiss = { settingsViewModel.setBackupInfoDismissed(true) }
+                item(key = "backup_create", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_create_backup_section)) {
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_export_backup_title),
+                                subtitle = stringResource(
+                                    R.string.settings_export_backup_subtitle,
+                                    buildBackupSelectionSummary(context, exportSections, developerMode)
+                                ),
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.outline_save_24),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                            }
-                        }
-                    }
-                    item(key = "backup_create", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_create_backup_section)) {
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_export_backup_title),
-                                    subtitle = stringResource(
-                                        R.string.settings_export_backup_subtitle,
-                                        buildBackupSelectionSummary(context, exportSections, developerMode)
-                                    ),
-                                    icon = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.outline_save_24),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
-                                    },
-                                    primaryActionLabel = stringResource(R.string.settings_action_select_export),
-                                    onPrimaryAction = { showExportDataDialog = true },
-                                    enabled = !uiState.isDataTransferInProgress
-                                )
-                            }
-                        }
-                    }
-                    item(key = "backup_restore", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_restore_backup_section),
-                                addBottomSpace = false
-                            ) {
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_import_backup_title),
-                                    subtitle = stringResource(R.string.settings_import_backup_subtitle),
-                                    icon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Restore,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
-                                    },
-                                    primaryActionLabel = stringResource(R.string.settings_action_select_restore),
-                                    onPrimaryAction = { showImportFlow = true },
-                                    enabled = !uiState.isDataTransferInProgress
-                                )
-                            }
+                                },
+                                primaryActionLabel = stringResource(R.string.settings_action_select_export),
+                                onPrimaryAction = { showExportDataDialog = true },
+                                enabled = !uiState.isDataTransferInProgress
+                            )
                         }
                     }
                 }
-                SettingsCategory.DEVELOPER -> {
-                    item(key = "developer_experiments", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_experiments_section)) {
-                                SettingsItem(
-                                    title = stringResource(R.string.settings_experimental_title),
-                                    subtitle = stringResource(R.string.settings_experimental_subtitle),
-                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    onClick = { navController.navigateSafely(Screen.Experimental.route) }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.settings_test_setup_title),
-                                    subtitle = stringResource(R.string.settings_test_setup_subtitle),
-                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.tertiary) },
-                                    onClick = {
-                                        settingsViewModel.resetSetupFlow()
-                                    }
-                                )
-                            }
+                item(key = "backup_restore", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_restore_backup_section),
+                            addBottomSpace = false
+                        ) {
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_import_backup_title),
+                                subtitle = stringResource(R.string.settings_import_backup_subtitle),
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Restore,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                },
+                                primaryActionLabel = stringResource(R.string.settings_action_select_restore),
+                                onPrimaryAction = { showImportFlow = true },
+                                enabled = !uiState.isDataTransferInProgress
+                            )
                         }
                     }
-                    item(key = "developer_maintenance", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(title = stringResource(R.string.settings_maintenance_section)) {
-                                val brainEngine by settingsViewModel.brainEngine.collectAsStateWithLifecycle()
-                                val brainRefreshEnabled by settingsViewModel.brainRefreshEnabled.collectAsStateWithLifecycle()
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.brain_engine_title),
-                                    subtitle = stringResource(R.string.brain_engine_subtitle),
-                                    checked = brainEngine == com.theveloper.pixelplay.data.brain.BrainEngineChoice.BRAIN,
-                                    onCheckedChange = { settingsViewModel.setBrainEngine(it) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.brain_refresh_title),
-                                    subtitle = stringResource(R.string.brain_refresh_subtitle),
-                                    checked = brainRefreshEnabled,
-                                    onCheckedChange = { settingsViewModel.setBrainRefreshEnabled(it) },
-                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.brain_data_row_title),
-                                    subtitle = stringResource(R.string.brain_data_row_subtitle),
-                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    onClick = { navController.navigateSafely(Screen.BrainData.route) }
-                                )
-                                // Stage 5: what the phone measured from the song that is playing.
-                                BrainMeasureRow(brainSession = playerViewModel.brainSession)
-                                // Animated cover of the song that is playing: source, found / none / error, cache hit.
-                                AnimatedCoverDiagnosticsRow(holder = playerViewModel.animatedCover)
-                                val brainSpotifyShapes by settingsViewModel.brainSpotifyShapesPicks.collectAsStateWithLifecycle()
-                                SwitchSettingItem(
-                                    title = stringResource(R.string.brain_spotify_shapes_title),
-                                    subtitle = stringResource(R.string.brain_spotify_shapes_subtitle),
-                                    checked = brainSpotifyShapes,
-                                    onCheckedChange = { settingsViewModel.setBrainSpotifyShapesPicks(it) },
-                                    leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
-                                )
-                                val exportContext = LocalContext.current
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.brain_export_title),
-                                    subtitle = stringResource(R.string.brain_export_subtitle),
-                                    icon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    primaryActionLabel = stringResource(R.string.brain_export_action),
-                                    onPrimaryAction = {
-                                        playerViewModel.brainSession.exportPlayEvents { path ->
-                                            val message = if (path != null) exportContext.getString(R.string.brain_export_done, path)
-                                            else exportContext.getString(R.string.brain_export_failed)
-                                            Toast.makeText(exportContext, message, Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                )
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_force_daily_mix_title),
-                                    subtitle = stringResource(R.string.settings_force_daily_mix_subtitle),
-                                    icon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) },
-                                    primaryActionLabel = stringResource(R.string.settings_action_regenerate_daily_mix),
-                                    onPrimaryAction = { showRegenerateDailyMixDialog = true }
-                                )
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_force_stats_title),
-                                    subtitle = stringResource(R.string.settings_force_stats_subtitle),
-                                    icon = { Icon(painterResource(R.drawable.rounded_monitoring_24), null, tint = MaterialTheme.colorScheme.secondary) },
-                                    primaryActionLabel = stringResource(R.string.settings_action_regenerate_stats),
-                                    onPrimaryAction = { showRegenerateStatsDialog = true }
-                                )
-                                ActionSettingsItem(
-                                    title = stringResource(R.string.settings_force_palette_title),
-                                    subtitle = if (paletteRegenerateTargets.isEmpty()) {
-                                        stringResource(R.string.settings_force_palette_empty)
-                                    } else {
-                                        stringResource(R.string.settings_force_palette_subtitle)
-                                    },
-                                    icon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    primaryActionLabel = if (isPaletteBulkRegenerateRunning) stringResource(R.string.settings_regenerating) else stringResource(R.string.settings_action_regenerate_all),
-                                    onPrimaryAction = { showRegenerateAllPalettesDialog = true },
-                                    secondaryActionLabel = stringResource(R.string.settings_action_choose_song),
-                                    onSecondaryAction = { showPaletteRegenerateSheet = true },
-                                    enabled = paletteRegenerateTargets.isNotEmpty() && !isAnyPaletteRegenerateRunning
-                                )
-                            }
-                        }
-                    }
-                    item(key = "developer_diagnostics", contentType = "settings_subsection") {
-                        Column {
-                            SettingsSubsection(
-                                title = stringResource(R.string.settings_diagnostics_section),
-                                addBottomSpace = false
-                            ) {
-                                SettingsItem(
-                                    title = stringResource(R.string.about_diagnostics_card_title),
-                                    subtitle = stringResource(R.string.about_diagnostics_card_subtitle),
-                                    leadingIcon = { Icon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.secondary) },
-                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    onClick = { navController.navigateSafely(Screen.Diagnostics.route) }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.settings_trigger_crash_title),
-                                    subtitle = stringResource(R.string.settings_trigger_crash_subtitle),
-                                    leadingIcon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { settingsViewModel.triggerTestCrash() }
-                                )
-                            }
-                        }
-                    }
-                }
-                SettingsCategory.ABOUT -> {
-                    // About has its own screen
-                }
-                SettingsCategory.EQUALIZER -> {
-                    // Equalizer has its own screen, so this block is unreachable via standard navigation
-                    // but required for exhaustiveness.
-                }
-                SettingsCategory.DEVICE_CAPABILITIES -> {
-                    // Device Capabilities has its own screen
                 }
             }
-
-            item {
-                // Spacer handled by contentPadding
-                Spacer(Modifier.height(1.dp))
+            SettingsCategory.DEVELOPER -> {
+                item(key = "developer_experiments", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_experiments_section)) {
+                            SettingsItem(
+                                title = stringResource(R.string.settings_experimental_title),
+                                subtitle = stringResource(R.string.settings_experimental_subtitle),
+                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
+                                trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = { navController.navigateSafely(Screen.Experimental.route) }
+                            )
+                            SettingsItem(
+                                title = stringResource(R.string.settings_test_setup_title),
+                                subtitle = stringResource(R.string.settings_test_setup_subtitle),
+                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.tertiary) },
+                                onClick = {
+                                    settingsViewModel.resetSetupFlow()
+                                }
+                            )
+                        }
+                    }
+                }
+                item(key = "developer_maintenance", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(title = stringResource(R.string.settings_maintenance_section)) {
+                            val brainEngine by settingsViewModel.brainEngine.collectAsStateWithLifecycle()
+                            val brainRefreshEnabled by settingsViewModel.brainRefreshEnabled.collectAsStateWithLifecycle()
+                            SwitchSettingItem(
+                                title = stringResource(R.string.brain_engine_title),
+                                subtitle = stringResource(R.string.brain_engine_subtitle),
+                                checked = brainEngine == com.theveloper.pixelplay.data.brain.BrainEngineChoice.BRAIN,
+                                onCheckedChange = { settingsViewModel.setBrainEngine(it) },
+                                leadingIcon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SwitchSettingItem(
+                                title = stringResource(R.string.brain_refresh_title),
+                                subtitle = stringResource(R.string.brain_refresh_subtitle),
+                                checked = brainRefreshEnabled,
+                                onCheckedChange = { settingsViewModel.setBrainRefreshEnabled(it) },
+                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            SettingsItem(
+                                title = stringResource(R.string.brain_data_row_title),
+                                subtitle = stringResource(R.string.brain_data_row_subtitle),
+                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
+                                trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = { navController.navigateSafely(Screen.BrainData.route) }
+                            )
+                            // Stage 5: what the phone measured from the song that is playing.
+                            BrainMeasureRow(brainSession = playerViewModel.brainSession)
+                            // Animated cover of the song that is playing: source, found / none / error, cache hit.
+                            AnimatedCoverDiagnosticsRow(holder = playerViewModel.animatedCover)
+                            val brainSpotifyShapes by settingsViewModel.brainSpotifyShapesPicks.collectAsStateWithLifecycle()
+                            SwitchSettingItem(
+                                title = stringResource(R.string.brain_spotify_shapes_title),
+                                subtitle = stringResource(R.string.brain_spotify_shapes_subtitle),
+                                checked = brainSpotifyShapes,
+                                onCheckedChange = { settingsViewModel.setBrainSpotifyShapesPicks(it) },
+                                leadingIcon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) }
+                            )
+                            val exportContext = LocalContext.current
+                            ActionSettingsItem(
+                                title = stringResource(R.string.brain_export_title),
+                                subtitle = stringResource(R.string.brain_export_subtitle),
+                                icon = { Icon(Icons.Rounded.Science, null, tint = MaterialTheme.colorScheme.secondary) },
+                                primaryActionLabel = stringResource(R.string.brain_export_action),
+                                onPrimaryAction = {
+                                    playerViewModel.brainSession.exportPlayEvents { path ->
+                                        val message = if (path != null) exportContext.getString(R.string.brain_export_done, path)
+                                        else exportContext.getString(R.string.brain_export_failed)
+                                        Toast.makeText(exportContext, message, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            )
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_force_daily_mix_title),
+                                subtitle = stringResource(R.string.settings_force_daily_mix_subtitle),
+                                icon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                primaryActionLabel = stringResource(R.string.settings_action_regenerate_daily_mix),
+                                onPrimaryAction = { showRegenerateDailyMixDialog = true }
+                            )
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_force_stats_title),
+                                subtitle = stringResource(R.string.settings_force_stats_subtitle),
+                                icon = { Icon(painterResource(R.drawable.rounded_monitoring_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                primaryActionLabel = stringResource(R.string.settings_action_regenerate_stats),
+                                onPrimaryAction = { showRegenerateStatsDialog = true }
+                            )
+                            ActionSettingsItem(
+                                title = stringResource(R.string.settings_force_palette_title),
+                                subtitle = if (paletteRegenerateTargets.isEmpty()) {
+                                    stringResource(R.string.settings_force_palette_empty)
+                                } else {
+                                    stringResource(R.string.settings_force_palette_subtitle)
+                                },
+                                icon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) },
+                                primaryActionLabel = if (isPaletteBulkRegenerateRunning) stringResource(R.string.settings_regenerating) else stringResource(R.string.settings_action_regenerate_all),
+                                onPrimaryAction = { showRegenerateAllPalettesDialog = true },
+                                secondaryActionLabel = stringResource(R.string.settings_action_choose_song),
+                                onSecondaryAction = { showPaletteRegenerateSheet = true },
+                                enabled = paletteRegenerateTargets.isNotEmpty() && !isAnyPaletteRegenerateRunning
+                            )
+                        }
+                    }
+                }
+                item(key = "developer_diagnostics", contentType = "settings_subsection") {
+                    Column {
+                        SettingsSubsection(
+                            title = stringResource(R.string.settings_diagnostics_section),
+                            addBottomSpace = false
+                        ) {
+                            SettingsItem(
+                                title = stringResource(R.string.about_diagnostics_card_title),
+                                subtitle = stringResource(R.string.about_diagnostics_card_subtitle),
+                                leadingIcon = { Icon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.secondary) },
+                                trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.settings_cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                onClick = { navController.navigateSafely(Screen.Diagnostics.route) }
+                            )
+                            SettingsItem(
+                                title = stringResource(R.string.settings_trigger_crash_title),
+                                subtitle = stringResource(R.string.settings_trigger_crash_subtitle),
+                                leadingIcon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { settingsViewModel.triggerTestCrash() }
+                            )
+                        }
+                    }
+                }
+            }
+            SettingsCategory.ABOUT -> {
+                // About has its own screen
+            }
+            SettingsCategory.EQUALIZER -> {
+                // Equalizer has its own screen, so this block is unreachable via standard navigation
+                // but required for exhaustiveness.
+            }
+            SettingsCategory.DEVICE_CAPABILITIES -> {
+                // Device Capabilities has its own screen
             }
         }
-
-        ScreenChrome {
-            CollapsibleCommonTopBar(
-                collapseFraction = collapseFraction,
-                headerHeight = with(density) { topBarHeight.value.toDp() },
-                onBackClick = onBackClick,
-                title = categoryTitle,
-                maxLines = titleMaxLines
-            )
-        }
-
     }
 
     SettingsBackupTransferProgressHost(settingsViewModel)

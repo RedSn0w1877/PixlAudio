@@ -9,6 +9,7 @@ import com.theveloper.pixelplay.data.cache.LosslessStreamCache
 import com.theveloper.pixelplay.data.database.SpotifyDao
 import com.theveloper.pixelplay.data.diagnostics.StreamStartTimings
 import com.theveloper.pixelplay.data.database.SpotifyMatchState
+import com.theveloper.pixelplay.data.database.SpotifySongEntity
 import com.theveloper.pixelplay.data.lossless.ConfigurableLosslessStreamResolver
 import com.theveloper.pixelplay.data.lossless.LosslessResolutionMode
 import com.theveloper.pixelplay.data.lossless.LosslessResolutionOutcome
@@ -21,6 +22,7 @@ import com.theveloper.pixelplay.data.network.lyrics.SongIsrcResolver
 import com.theveloper.pixelplay.data.preferences.AudioQuality
 import com.theveloper.pixelplay.data.preferences.UserPreferencesRepository
 import com.theveloper.pixelplay.data.spotiflac.AudioFileFacts
+import com.theveloper.pixelplay.data.youtube.TrackMatch
 import com.theveloper.pixelplay.data.youtube.TrackMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -82,6 +84,22 @@ internal suspend fun storedVideoIdFor(
     spotifyDao: SpotifyDao,
     ephemeralTracks: com.theveloper.pixelplay.data.brain.source.EphemeralTrackLookup,
 ): String? = spotifyDao.getMatchedVideoId(id)?.takeIf { it.isNotBlank() } ?: ephemeralTracks.videoIdFor(id)
+
+/** What [TrackMatcher] has to know about it. Never stored. */
+internal fun com.theveloper.pixelplay.data.brain.source.OutsideTrack.asSong(id: String) = SpotifySongEntity(
+    id = id,
+    spotifyId = id,
+    playlistId = "",
+    title = title,
+    artist = artist,
+    album = album.orEmpty(),
+    albumId = null,
+    durationMs = durationMs,
+    albumArtUrl = null,
+    isrc = null,
+    dateAdded = 0L,
+    matchState = SpotifyMatchState.PENDING,
+)
 
 /**
  * Proxy HTTP local que sirve el audio de una pista de Spotify.
@@ -1104,8 +1122,24 @@ class SpotifyStreamProxy @Inject constructor(
     /** The stored match of [id], or a match made on the spot. Called under the track's match lock. */
     private suspend fun matchOnDemandLocked(id: String, onMatchMs: (Long) -> Unit): String? {
         spotifyDao.getMatchedVideoId(id)?.let { return it }
-        val song = spotifyDao.getSongBySpotifyId(id) ?: return null
+        val song = spotifyDao.getSongBySpotifyId(id) ?: return matchOutsideLocked(id, onMatchMs)
         if (song.matchState == SpotifyMatchState.MANUAL) return null
+        val match = findMatchLocked(id, song, onMatchMs) ?: return null
+        spotifyDao.updateAutomaticMatch(id, match.videoId, match.score, SpotifyMatchState.MATCHED)
+        return spotifyDao.getMatchedVideoId(id)
+    }
+
+    /** A song of the online catalogue, played from outside the library: known by its names, without a video so far. */
+    private suspend fun matchOutsideLocked(id: String, onMatchMs: (Long) -> Unit): String? {
+        // Found while this call waited for its turn.
+        ephemeralTracks.videoIdFor(id)?.let { return it }
+        val track = ephemeralTracks.trackFor(id) ?: return null
+        val match = findMatchLocked(id, track.asSong(id), onMatchMs) ?: return null
+        ephemeralTracks.rememberVideo(id, match.videoId)
+        return match.videoId
+    }
+
+    private suspend fun findMatchLocked(id: String, song: SpotifySongEntity, onMatchMs: (Long) -> Unit): TrackMatch? {
         val nowMs = System.currentTimeMillis()
         if ((noMatchUntilMs[id] ?: 0L) > nowMs) return null
         val matchStartedAtMs = SystemClock.elapsedRealtime()
@@ -1124,8 +1158,7 @@ class SpotifyStreamProxy @Inject constructor(
             return null
         }
         noMatchUntilMs.remove(id)
-        spotifyDao.updateAutomaticMatch(id, match.videoId, match.score, SpotifyMatchState.MATCHED)
-        return spotifyDao.getMatchedVideoId(id)
+        return match
     }
 
     /**

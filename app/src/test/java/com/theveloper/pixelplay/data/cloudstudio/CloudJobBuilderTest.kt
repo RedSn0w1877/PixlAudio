@@ -15,7 +15,7 @@ class CloudJobBuilderTest {
     }
 
     private fun prepared(
-        tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS),
+        tasks: List<CloudTask> = listOf(CloudTask.INSTRUMENTAL),
         codec: CloudOutputCodec = CloudOutputCodec.AAC,
         quality: CloudSeparationQuality = CloudSeparationQuality.STANDARD,
         durationMs: Long = 241_000,
@@ -25,11 +25,8 @@ class CloudJobBuilderTest {
         durationMs = durationMs, createdAtMs = 0,
     )
 
-    private val lyrics = CloudLyricsRequest(mode = "align", language = "ko", synced = true,
-        lines = listOf(CloudLyricsInputLine(0, 1000, "line")))
-
     @Test fun `a full request signs every worker URL at submission`() {
-        val request = CloudJobBuilder.request(prepared(), "0.7.6 (11)", lyrics, presign = presign)!!
+        val request = CloudJobBuilder.request(prepared(), "0.7.6 (11)", presign = presign)!!
         val input = request.input
         assertEquals(CloudJobPolicy(259_200_000, 900_000), request.policy)
         assertEquals("process", input.op)
@@ -38,13 +35,11 @@ class CloudJobBuilderTest {
         assertEquals("ab".repeat(32), input.audio?.sha256) // lower-case on the wire
         assertTrue(input.audio!!.get!!.contains("/in/$JOB_KEY.flac?X-Amz-Signature=GET"))
         assertTrue(input.audio!!.delete!!.endsWith("DELETE"))
-        assertEquals(listOf("instrumental", "lyrics", "manifest"), input.output!!.put!!.keys.toList())
+        assertEquals(listOf("instrumental", "manifest"), input.output!!.put!!.keys.toList())
         assertTrue(input.output!!.put!!.getValue("instrumental").contains("out/$JOB_KEY/instrumental.m4a"))
-        assertTrue(input.output!!.put!!.getValue("lyrics").contains("out/$JOB_KEY/lyrics.json"))
         assertEquals(256, input.output?.kbps)
         assertTrue(input.guard!!.attemptPut.contains("out/$JOB_KEY/attempt.json?X-Amz-Signature=PUT"))
         assertTrue(input.guard!!.manifestGet.contains("out/$JOB_KEY/manifest.json?X-Amz-Signature=GET"))
-        assertEquals(lyrics, input.lyrics)
         assertTrue(signed.all { it.third == CloudTiming.WORKER_PRESIGN_SECONDS })
         // Built alone, a job is not marked: no `policy` key at all inside `input` (never false, never {}).
         assertNull(input.policy)
@@ -66,22 +61,20 @@ class CloudJobBuilderTest {
         )
     }
 
-    @Test fun `FLAC output has no bitrate, best falls back on long songs, lyrics are required for the lyrics task`() {
+    @Test fun `FLAC output has no bitrate, best falls back on long songs, and a job without its upload has no request`() {
         val flac = CloudJobBuilder.request(prepared(listOf(CloudTask.INSTRUMENTAL), CloudOutputCodec.FLAC,
-            CloudSeparationQuality.BEST, durationMs = 500_000), "b", null, presign = presign)!!
+            CloudSeparationQuality.BEST, durationMs = 500_000), "b", presign = presign)!!
         assertNull(flac.input.output!!.kbps)
         assertEquals("flac", flac.input.output!!.codec)
         assertTrue(flac.input.output!!.put!!.getValue("instrumental").contains("instrumental.flac"))
         assertEquals("standard", flac.input.separation!!.quality)
-        assertNull(flac.input.lyrics)
-        assertNull(CloudJobBuilder.request(prepared(), "b", null, presign = presign))
-        assertNull(CloudJobBuilder.request(prepared().copy(sha256 = null), "b", lyrics, presign = presign))
-        assertNull(CloudJobBuilder.request(prepared().copy(jobKey = "nope"), "b", lyrics, presign = presign))
-        assertNull(CloudJobBuilder.request(prepared(), "b", lyrics) { _, _, _ -> null })
+        assertNull(CloudJobBuilder.request(prepared().copy(sha256 = null), "b", presign = presign))
+        assertNull(CloudJobBuilder.request(prepared().copy(jobKey = "nope"), "b", presign = presign))
+        assertNull(CloudJobBuilder.request(prepared(), "b") { _, _, _ -> null })
     }
 
     @Test fun `last_in_batch is written exactly as the worker reads it`() {
-        val built = CloudJobBuilder.request(prepared(), "b", lyrics, lastInBatch = true, presign = presign)!!
+        val built = CloudJobBuilder.request(prepared(), "b", lastInBatch = true, presign = presign)!!
         assertEquals(CloudJobInputPolicy(lastInBatch = true), built.input.policy)
         val json = CloudJson.parseToJsonElement(CloudJson.encodeToString(CloudJobRequest.serializer(), built))
             as kotlinx.serialization.json.JsonObject
@@ -117,34 +110,6 @@ class CloudJobBuilderTest {
         assertEquals(listOf("b", "c", "d"), three.end())
     }
 
-    @Test fun `lyrics requests`() {
-        val lines = listOf(CloudLyricsInputLine(1000, 2000, "a"))
-        val aligned = CloudJobBuilder.lyricsRequest(CloudLyricsMode.ALIGN, lines, true, "KO", 200_000, 200_500)
-        assertEquals("align", aligned.mode)
-        assertEquals("ko", aligned.language)
-        assertTrue(aligned.synced)
-        assertEquals(lines, aligned.lines)
-        val drifted = CloudJobBuilder.lyricsRequest(CloudLyricsMode.ALIGN, lines, true, null, 200_000, 230_000)
-        assertFalse(drifted.synced)
-        val lost = CloudJobBuilder.lyricsRequest(CloudLyricsMode.ALIGN, emptyList(), false, null, null, 1)
-        assertEquals("auto", lost.mode)
-        assertNull(lost.lines)
-        val transcribe = CloudJobBuilder.lyricsRequest(CloudLyricsMode.TRANSCRIBE, lines, true, "vi", null, 1)
-        assertNull(transcribe.lines)
-        assertTrue(transcribe.synced) // there were known lines, but they aren't sent
-    }
-
-    @Test fun `language hints follow the worker's pattern`() {
-        assertEquals("ko", CloudJobBuilder.normalizedLanguage(" KO "))
-        assertEquals("zh-Hant", CloudJobBuilder.normalizedLanguage("zh_Hant"))
-        assertEquals("pt-BR", CloudJobBuilder.normalizedLanguage("PT-BR"))
-        assertEquals("en", CloudJobBuilder.normalizedLanguage("en-x"))
-        assertNull(CloudJobBuilder.normalizedLanguage("und"))
-        assertNull(CloudJobBuilder.normalizedLanguage("english"))
-        assertNull(CloudJobBuilder.normalizedLanguage(""))
-        assertNull(CloudJobBuilder.normalizedLanguage(null))
-    }
-
     @Test fun `object keys stay inside the job's own folder`() {
         val record = prepared().copy(
             outputs = mapOf(
@@ -152,10 +117,9 @@ class CloudJobBuilderTest {
                 "evil" to CloudOutputFile("out/other/../../in/x.m4a", 1, "a"),
                 "extra" to CloudOutputFile("out/$JOB_KEY/vocals.m4a", 1, "a"),
             ),
-            lyricsKey = "out/$JOB_KEY/lyrics.json",
         )
         assertEquals(
-            listOf("in/$JOB_KEY.flac", "out/$JOB_KEY/instrumental.m4a", "out/$JOB_KEY/lyrics.json",
+            listOf("in/$JOB_KEY.flac", "out/$JOB_KEY/instrumental.m4a",
                 "out/$JOB_KEY/manifest.json", "out/$JOB_KEY/vocals.m4a", "out/$JOB_KEY/attempt.json"),
             CloudJobBuilder.objectKeys(record)
         )

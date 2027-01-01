@@ -67,7 +67,11 @@ jobs:
         env:
           CLOUD_DEFAULTS_KEY: ${{ secrets.CLOUD_DEFAULTS_KEY }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-        run: ./gradlew :app:testDebugUnitTest
+        # Compiled first, and then the compiler goes: together with two test processes it needs more memory than there is.
+        run: |
+          ./gradlew :app:compileDebugUnitTestKotlin
+          ./gradlew --stop
+          ./gradlew :app:testDebugUnitTest -Ppixelplay.testForks=2 -Dorg.gradle.jvmargs=-Xmx2g
 
       # The lyrics render shots (LyricsRenderShotsTest: Robolectric + Roborazzi PNGs, looked at, not compared).
       - name: Upload lyrics render shots

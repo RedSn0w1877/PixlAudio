@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -20,7 +21,9 @@ import androidx.compose.ui.graphics.lerp
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.preferences.ThemePreference
 import com.theveloper.pixelplay.presentation.viewmodel.ColorSchemePair
+import com.theveloper.pixelplay.ui.theme.LocalHighContrastText
 import com.theveloper.pixelplay.ui.theme.hasSameColorsAs
+import com.theveloper.pixelplay.ui.theme.withPlainAccent
 
 /**
  * Theme state for the player sheet.
@@ -35,22 +38,48 @@ import com.theveloper.pixelplay.ui.theme.hasSameColorsAs
  * read inside a small restart scope (see `ProvidePlayerScheme`) or at draw time.
  * Subtrees that are not on screen read [targetSchemeState] instead, which only changes once
  * per song. [miniAppearProgress] is read in `graphicsLayer` only.
+ *
+ * All of them are the cover's colours turned up ([ColorSchemePair.vivid]). The lyrics keep the
+ * quieter scheme they always had: [lyricsSchemeState] and [lyricsTargetSchemeState].
  */
 @Stable
 internal class SheetThemeState(
     val albumSchemeState: State<ColorScheme>,
     val targetSchemeState: State<ColorScheme>,
+    val lyricsSchemeState: State<ColorScheme>,
+    val lyricsTargetSchemeState: State<ColorScheme>,
+    /** The player stands on the cover's own colours, not on a plain surface. */
+    val coverGround: Boolean,
     val isPreparingPlayback: Boolean,
     val miniAppearProgress: Animatable<Float, AnimationVector1D>
 )
 
-internal fun resolvePlayerSheetTargetScheme(
+/** What the player wears, and what the lyrics over it keep wearing. */
+@Immutable
+internal class SheetSchemes(val player: ColorScheme, val lyrics: ColorScheme) {
+    companion object {
+        /**
+         * With the system's high contrast text on, the player stays with the calm scheme: its plain
+         * surface is further away from the text than any colour of the cover.
+         */
+        fun of(pair: ColorSchemePair, isDarkTheme: Boolean, highContrastText: Boolean): SheetSchemes {
+            val calm = if (isDarkTheme) pair.dark else pair.light
+            val vivid = pair.vivid?.takeUnless { highContrastText } ?: return plain(calm)
+            return SheetSchemes(player = if (isDarkTheme) vivid.dark else vivid.light, lyrics = calm)
+        }
+
+        /** Not made from a cover: the player's fills have the colour of the accented words. */
+        fun plain(scheme: ColorScheme) = SheetSchemes(player = scheme.withPlainAccent(), lyrics = scheme)
+    }
+}
+
+internal fun <T : Any> resolvePlayerSheetTargetScheme(
     isAlbumArtTheme: Boolean,
     hasAlbumArt: Boolean,
-    currentSongActiveScheme: ColorScheme?,
-    lastAlbumScheme: ColorScheme?,
-    systemColorScheme: ColorScheme
-): ColorScheme {
+    currentSongActiveScheme: T?,
+    lastAlbumScheme: T?,
+    systemColorScheme: T
+): T {
     return when {
         !isAlbumArtTheme || !hasAlbumArt -> systemColorScheme
         currentSongActiveScheme != null -> currentSongActiveScheme
@@ -72,8 +101,9 @@ internal fun rememberSheetThemeState(
     val isAlbumArtTheme = playerThemePreference == ThemePreference.ALBUM_ART
     val hasAlbumArt = !currentSong?.albumArtUriString.isNullOrBlank()
 
-    val activePlayerScheme = remember(activePlayerSchemePair, isDarkTheme) {
-        activePlayerSchemePair?.let { if (isDarkTheme) it.dark else it.light }
+    val highContrastText = LocalHighContrastText.current
+    val activePlayerScheme = remember(activePlayerSchemePair, isDarkTheme, highContrastText) {
+        activePlayerSchemePair?.let { SheetSchemes.of(it, isDarkTheme, highContrastText) }
     }
     val currentSongActiveScheme = remember(
         activePlayerScheme,
@@ -91,7 +121,7 @@ internal fun rememberSheetThemeState(
         }
     }
 
-    var lastAlbumScheme by remember { mutableStateOf<ColorScheme?>(null) }
+    var lastAlbumScheme by remember { mutableStateOf<SheetSchemes?>(null) }
     var lastAlbumSchemeSongId by remember { mutableStateOf<String?>(null) }
     // When song changes, keep lastAlbumScheme as cross-song fallback
     // to prevent flicker to system color while new color loads.
@@ -116,6 +146,8 @@ internal fun rememberSheetThemeState(
     // Capture nullable var for smart-cast
     val lastAlbumSchemeSnapshot = lastAlbumScheme
 
+    val systemSchemes = remember(systemColorScheme) { SheetSchemes.plain(systemColorScheme) }
+
     // Cross-song fallback is only valid while a new track with usable album art is still loading.
     // Tracks without art must resolve directly to the system scheme, otherwise previous colors stick.
     val rawAlbumColorScheme = resolvePlayerSheetTargetScheme(
@@ -123,7 +155,7 @@ internal fun rememberSheetThemeState(
         hasAlbumArt = hasAlbumArt,
         currentSongActiveScheme = currentSongActiveScheme,
         lastAlbumScheme = lastAlbumSchemeSnapshot,
-        systemColorScheme = systemColorScheme
+        systemColorScheme = systemSchemes
     )
 
     // --- Batch Color Animation ---
@@ -153,10 +185,14 @@ internal fun rememberSheetThemeState(
     //   - elevation → inside derivedStateOf for visualCardShadowElevation
     //   - card background → drawn from albumSchemeState at draw time
 
-    return remember(batchScheme, miniAppearProgress, isPreparingPlayback) {
+    val coverGround = isAlbumArtTheme && !highContrastText
+    return remember(batchScheme, miniAppearProgress, isPreparingPlayback, coverGround) {
         SheetThemeState(
             albumSchemeState = batchScheme.animated,
             targetSchemeState = batchScheme.target,
+            lyricsSchemeState = batchScheme.lyricsAnimated,
+            lyricsTargetSchemeState = batchScheme.lyricsTarget,
+            coverGround = coverGround,
             isPreparingPlayback = isPreparingPlayback,
             miniAppearProgress = miniAppearProgress
         )
@@ -167,7 +203,10 @@ internal class BatchAnimatedColorScheme(
     /** The interpolated scheme; changes on every frame of a fade. */
     val animated: State<ColorScheme>,
     /** The scheme the fade is heading to; changes once per target change. */
-    val target: State<ColorScheme>
+    val target: State<ColorScheme>,
+    /** Both again for the lyrics: the same fade, worked out only while something reads it. */
+    val lyricsAnimated: State<ColorScheme>,
+    val lyricsTarget: State<ColorScheme>
 )
 
 /**
@@ -179,7 +218,7 @@ internal class BatchAnimatedColorScheme(
  * the 34 concurrent [State] reads that were triggering recomposition on every animation frame.
  */
 @Composable
-private fun rememberBatchAnimatedColorScheme(target: ColorScheme): BatchAnimatedColorScheme {
+private fun rememberBatchAnimatedColorScheme(target: SheetSchemes): BatchAnimatedColorScheme {
     val progress = remember { Animatable(1f) }
     val fromSchemeState = remember { mutableStateOf(target) }
     val toSchemeState = remember { mutableStateOf(target) }
@@ -187,9 +226,16 @@ private fun rememberBatchAnimatedColorScheme(target: ColorScheme): BatchAnimated
     LaunchedEffect(target) {
         // ColorScheme has no equals, so `==` is identity. A new instance with the very same colours
         // would otherwise run a full fade that changes no pixel (and recompose every reader of it).
-        if (toSchemeState.value.hasSameColorsAs(target)) return@LaunchedEffect
+        val to = toSchemeState.value
+        if (to.player.hasSameColorsAs(target.player) && to.lyrics.hasSameColorsAs(target.lyrics)) {
+            return@LaunchedEffect
+        }
         // Snapshot current interpolated state as the new "from"
-        fromSchemeState.value = lerpColorScheme(fromSchemeState.value, toSchemeState.value, progress.value)
+        val from = fromSchemeState.value
+        fromSchemeState.value = SheetSchemes(
+            player = lerpColorScheme(from.player, to.player, progress.value),
+            lyrics = lerpColorScheme(from.lyrics, to.lyrics, progress.value)
+        )
         toSchemeState.value = target
         progress.snapTo(0f)
         progress.animateTo(
@@ -202,13 +248,16 @@ private fun rememberBatchAnimatedColorScheme(target: ColorScheme): BatchAnimated
 
     // Returned as State: only the scopes that read `.value` follow the fade.
     return remember {
+        fun animated(which: (SheetSchemes) -> ColorScheme) = derivedStateOf {
+            val p = progress.value
+            val to = which(toSchemeState.value)
+            if (p >= 1f) to else lerpColorScheme(which(fromSchemeState.value), to, p)
+        }
         BatchAnimatedColorScheme(
-            animated = derivedStateOf {
-                val p = progress.value
-                val to = toSchemeState.value
-                if (p >= 1f) to else lerpColorScheme(fromSchemeState.value, to, p)
-            },
-            target = toSchemeState
+            animated = animated { it.player },
+            target = derivedStateOf { toSchemeState.value.player },
+            lyricsAnimated = animated { it.lyrics },
+            lyricsTarget = derivedStateOf { toSchemeState.value.lyrics }
         )
     }
 }

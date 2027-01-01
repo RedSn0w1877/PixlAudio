@@ -62,6 +62,8 @@ fun SmartImage(
     errorResId: Int = R.drawable.ic_music_placeholder,
     shape: Shape = RectangleShape,
     contentScale: ContentScale = ContentScale.Crop,
+    /** Which part of the picture stays when it is cropped. */
+    alignment: Alignment = Alignment.Center,
     crossfadeDurationMillis: Int = 300,
     useDiskCache: Boolean = true,
     useMemoryCache: Boolean = true,
@@ -87,6 +89,8 @@ fun SmartImage(
     alpha: Float = 1f,
     placeholderModel: Any? = null,
     placeHolderBackgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    /** false = nothing stands in while it loads or when it cannot be had: for big pictures on a colour of their own. */
+    showsNote: Boolean = true,
     onState: ((AsyncImagePainter.State) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -188,6 +192,7 @@ fun SmartImage(
                 loadState = state
                 onState(state)
             },
+            alignment = alignment,
             contentScale = contentScale,
             colorFilter = colorFilter,
             alpha = alpha
@@ -248,11 +253,12 @@ fun SmartImage(
             model = request,
             contentDescription = contentDescription,
             modifier = clippedModifier,
+            alignment = alignment,
             contentScale = contentScale,
             colorFilter = colorFilter,
             alpha = alpha,
-            placeholder = painterResource(placeholderResId),
-            error = painterResource(errorResId)
+            placeholder = if (showsNote) painterResource(placeholderResId) else null,
+            error = if (showsNote) painterResource(errorResId) else null
         )
     }
 }

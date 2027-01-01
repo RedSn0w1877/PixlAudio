@@ -224,7 +224,9 @@ fun ExpressiveScrollBar(
     trackGap: Dp = 8.dp,
     dragLabelProvider: ((Int) -> String?)? = null,
     dragLabelSize: Dp = 40.dp,
-    dragLabelGap: Dp = 10.dp
+    dragLabelGap: Dp = 10.dp,
+    /** Whether a finger is on the bar, for a place that takes it away when nothing moves. */
+    onHeldChange: ((Boolean) -> Unit)? = null
 ) {
     if (!LocalShowScrollbar.current) return
 
@@ -257,6 +259,7 @@ fun ExpressiveScrollBar(
         val indicatorRightCornerRadiusPx = with(LocalDensity.current) { indicatorRightCornerRadius.toPx() }
 
         val isInteracting = isPressed || isDragging
+        if (onHeldChange != null) LaunchedEffect(isInteracting) { onHeldChange(isInteracting) }
         
         val animatedWidth by animateDpAsState(
             targetValue = if (isInteracting) expandedIndicatorWidth else thickness,

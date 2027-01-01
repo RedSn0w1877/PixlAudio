@@ -15,4 +15,7 @@ interface EphemeralTrackLookup {
 
     /** The names registered for [synthId], or null. */
     suspend fun trackFor(synthId: String): OutsideTrack? = null
+
+    /** The video of a track that was registered by its names alone is found: it is not searched for again. */
+    suspend fun rememberVideo(synthId: String, videoId: String) = Unit
 }

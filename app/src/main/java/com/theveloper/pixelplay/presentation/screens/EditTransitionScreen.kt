@@ -81,6 +81,7 @@ import com.theveloper.pixelplay.data.model.Curve
 import com.theveloper.pixelplay.data.model.TransitionMode
 import com.theveloper.pixelplay.data.model.TransitionSettings
 import com.theveloper.pixelplay.presentation.components.ValueSlider
+import com.theveloper.pixelplay.presentation.components.roomUnderMiniPlayer
 import com.theveloper.pixelplay.presentation.viewmodel.TransitionViewModel
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import java.util.concurrent.TimeUnit
@@ -187,7 +188,7 @@ fun EditTransitionScreen(
                     .fillMaxSize()
                     .padding(top = paddingValues.calculateTopPadding())
                     .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(bottom = 100.dp),
+                contentPadding = PaddingValues(bottom = roomUnderMiniPlayer()),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 item {

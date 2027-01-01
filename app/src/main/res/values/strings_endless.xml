@@ -7,8 +7,6 @@
     <!-- The card on Home. -->
     <string name="endless_card_from">Starts from %1$s and keeps going.</string>
     <string name="endless_card_plain">Starts from what you play and keeps going.</string>
-    <string name="endless_card_tag">Keeps going</string>
-    <string name="endless_card_menu">More about Endless Listening</string>
     <string name="endless_how_it_works">How it works</string>
 
     <!-- The queue header while it is the queue's station. -->

@@ -9,18 +9,15 @@ package com.theveloper.pixelplay.data.image
  *    artwork URI (two songs of one album, or two albums sharing one image, give one cover).
  *  - A song without artwork (null / blank URI) is skipped. An unknown album id ([UNKNOWN_ALBUM_IDS])
  *    only counts by its URI.
- *  - [layoutFor]: 4 covers make a 2 x 2 collage, 1 to 3 covers show the first one full size, none
- *    falls back to the mix's shape art.
+ *  - A tile shows the first one, which is also the cover of the mix's own page.
  */
 object MixCoverPick {
 
-    /** Covers in a collage (2 x 2). */
+    /** So many covers a saved plan keeps of a mix. */
     const val COLLAGE_SIZE = 4
 
     /** Album ids that mean "not known" (MediaStore's 0, the app's -1 sentinel). */
     private val UNKNOWN_ALBUM_IDS = longArrayOf(0L, -1L)
-
-    enum class Layout { NONE, SINGLE, COLLAGE }
 
     /** Up to [max] artwork URIs from [items], distinct by album and by URI, in the mix's order. */
     inline fun <T> pick(
@@ -44,16 +41,6 @@ object MixCoverPick {
             if (out.size >= max) break
         }
         return out
-    }
-
-    /** The same rule over bare URIs (a saved plan keeps only the URIs). */
-    fun pickUris(uris: List<String>, max: Int = COLLAGE_SIZE): List<String> =
-        pick(uris, max, albumId = { 0L }, artUri = { it })
-
-    fun layoutFor(count: Int): Layout = when {
-        count >= COLLAGE_SIZE -> Layout.COLLAGE
-        count >= 1 -> Layout.SINGLE
-        else -> Layout.NONE
     }
 
     fun isKnownAlbum(albumId: Long): Boolean {

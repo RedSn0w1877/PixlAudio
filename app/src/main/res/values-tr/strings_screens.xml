@@ -68,26 +68,42 @@
     <string name="setup_all_set_body">Müziğinizin keyfini çıkarmaya hazırsınız.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Ara…</string>
-    <string name="search_cd_search_icon">Ara</string>
     <string name="search_cd_clear_search_query">Aramayı temizle</string>
-    <string name="search_recent_searches">Son aramalar</string>
     <string name="search_action_clear_all">Tümünü temizle</string>
-    <string name="search_cd_search_history_icon">Geçmiş</string>
-    <string name="search_cd_delete_search_history_item">Arama geçmişi öğesini sil</string>
-    <string name="search_cd_no_results">Sonuç yok</string>
     <string name="search_no_results_for_query">\"%1$s\" için sonuç bulunamadı</string>
-    <string name="search_nothing_found">Hiçbir şey bulunamadı</string>
     <string name="search_try_different_or_filters">Farklı bir arama terimi deneyin veya filtrelerinizi kontrol edin.</string>
+    <string name="search_recent_strip_title">Son aramalar</string>
+    <string name="search_history_fill_cd">%1$s metnini arama alanına koy</string>
+    <string name="search_history_remove_item_cd">%1$s öğesini son aramalardan kaldır</string>
+    <string name="search_history_remove_action">Son aramalardan kaldır</string>
+    <string name="search_history_removed">Son aramalardan kaldırıldı</string>
+    <string name="search_history_cleared">Son aramalar silindi</string>
+    <string name="search_history_private_hint">Gizli oturum açık, aramalar kaydedilmiyor.</string>
+    <string name="search_history_kind_song">Şarkı</string>
+    <string name="search_history_kind_album">Albüm</string>
+    <string name="search_history_kind_artist">Sanatçı</string>
+    <string name="search_history_kind_playlist">Çalma listesi</string>
+    <string name="search_history_kind_query">Arandı</string>
+    <string name="search_browse_categories">Göz at</string>
+    <string name="nav_search_placeholder">Şarkılar, sanatçılar, albümler</string>
+    <string name="nav_search_cd_voice">Sesle ara</string>
+    <string name="search_show_all">Tümünü gör</string>
+    <string name="search_show_less">Daha az</string>
+    <string name="search_more_on_spotify">Spotify\'da daha fazlası</string>
+    <string name="search_from_youtube_music">YouTube Music\'ten</string>
+    <string name="search_online_like">%1$s şarkısını çalmadan beğen</string>
+    <string name="search_online_unreachable">İnternetteki şarkılar aranamadı. Bağlantınızı kontrol edin.</string>
+    <string name="search_online_liked">\"%1$s\" beğenildi. Sesi aranıyor.</string>
+    <string name="search_online_not_added">\"%1$s\" eklenemedi.</string>
+    <string name="search_online_no_audio">\"%1$s\" için ses bulunamadı.</string>
+    <string name="search_online_cannot_play">\"%1$s\" çalınamadı.</string>
+    <string name="search_playlist_empty">Bu çalma listesi boş.</string>
     <string name="search_no_results_found">Sonuç bulunamadı.</string>
     <string name="browse_by_genre">Türe göre göz at</string>
     <string name="no_genres_available">Mevcut tür yok.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">%1$s Oynat</string>
-    <string name="artist_cd_collapse_title">%1$s Daralt</string>
-    <string name="artist_cd_expand_title">%1$s Genişlet</string>
-    <string name="artist_cd_edit_image">Sanatçı resmini düzenle</string>
     <string name="artist_action_change_photo">Fotoğrafı değiştir</string>
     <string name="artist_action_reset_to_default">Varsayılana sıfırla</string>
     <string name="artist_cd_shuffle_play">Sanatçıyı karışık çal</string>
@@ -95,16 +111,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disk %d</string>
     <string name="album_cover_for">%1$s kapağı</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Çalma listesi bulunamadı.</string>
     <string name="playlist_empty_title">Bu çalma listesi boş.</string>
-    <string name="playlist_empty_add_hint">Başlamak için \'Şarkı Ekle\' seçeneğine dokunun.</string>
     <string name="playlist_empty_folder_label">Bu klasör şarkı içermiyor.</string>
     <string name="playlist_sort_songs_title">Şarkıları Sırala</string>
     <string name="playlist_more_options_title">Daha Fazla Seçenek</string>
-    <string name="playlist_options_title">Çalma listesi seçenekleri</string>
     <string name="playlist_action_edit_playlist">Çalma listesini düzenle</string>
     <string name="playlist_action_delete_playlist">Çalma listesini sil</string>
     <string name="playlist_dialog_delete_title">Çalma listesi silinsin mi?</string>
@@ -113,11 +126,8 @@
     <string name="playlist_action_export_playlist">Çalma Listesini Dışa Aktar</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Çal</string>
-    <string name="playlist_action_add_songs">Ekle</string>
     <string name="playlist_cd_add_songs">Şarkı ekle</string>
-    <string name="playlist_action_remove_songs">Kaldır</string>
     <string name="playlist_cd_remove_songs">Şarkıları kaldır</string>
-    <string name="playlist_action_reorder_songs">Yeniden sırala</string>
     <string name="playlist_cd_reorder_songs">Şarkıları yeniden sırala</string>
 
     <!-- EditTransitionScreen -->

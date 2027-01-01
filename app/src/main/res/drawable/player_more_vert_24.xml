@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "more_vert", weight 500, as in the approved picture of the player. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M480.2 811Q445.7 811 421 786.4Q396.4 761.9 396.4 727.4Q396.4 692.8 421 668.2Q445.5 643.6 480 643.6Q514.7 643.6 539.1 668.2Q563.6 692.8 563.6 727.3Q563.6 761.8 539.1 786.4Q514.6 811 480.2 811ZM480.2 563.6Q445.7 563.6 421 539Q396.4 514.5 396.4 480Q396.4 445.3 421 420.9Q445.5 396.4 480 396.4Q514.7 396.4 539.1 420.9Q563.6 445.4 563.6 479.8Q563.6 514.3 539.1 539Q514.6 563.6 480.2 563.6ZM480.2 316.4Q445.7 316.4 421 291.8Q396.4 267.1 396.4 232.5Q396.4 197.9 421 173.5Q445.5 149 480 149Q514.7 149 539.1 173.5Q563.6 197.9 563.6 232.5Q563.6 267.1 539.1 291.8Q514.6 316.4 480.2 316.4Z" />
+</vector>

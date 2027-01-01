@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -55,12 +57,20 @@ import androidx.compose.ui.unit.Dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.SortDirection
 import com.theveloper.pixelplay.data.model.SortOption
+import com.theveloper.pixelplay.presentation.components.newlook.SheetTitle
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonCard
+import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
+/**
+ * The orders of a list, and what else it can be set to.
+ *
+ * @param window the button it was opened with becomes it. Null = a sheet that comes up from below.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibrarySortBottomSheet(
+internal fun LibrarySortBottomSheet(
     title: String,
     options: List<SortOption>,
     selectedOption: SortOption?,
@@ -74,10 +84,55 @@ fun LibrarySortBottomSheet(
     onViewToggleChange: (Boolean) -> Unit = {},
     viewToggleContent: (@Composable () -> Unit)? = null,
     sourceToggleContent: (@Composable () -> Unit)? = null,
-    extraContent: (@Composable () -> Unit)? = null
+    extraContent: (@Composable () -> Unit)? = null,
+    window: ButtonWindow? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = @Composable {
+        SortContent(
+            title, options, selectedOption, onOptionSelected, onDirectionToggle, showViewToggle, viewSectionTitle, viewToggleLabel,
+            viewToggleChecked, onViewToggleChange, viewToggleContent, sourceToggleContent, extraContent,
+        )
+    }
+    if (window != null) {
+        ButtonCard(window, title, onDismiss, width = 358.dp, side = 16.dp, container = container, rows = content)
+        return
+    }
+    AdaptiveModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = container,
+        // The colour alone lifts it: with an elevation the rows inside would be tinted too, but only some of them.
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // On a phone on its side, and with the library's extra rows, it is higher than the window.
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) { content() }
+    }
+}
 
+@Composable
+private fun SortContent(
+    title: String,
+    options: List<SortOption>,
+    selectedOption: SortOption?,
+    onOptionSelected: (SortOption) -> Unit,
+    onDirectionToggle: (SortOption) -> Unit,
+    showViewToggle: Boolean,
+    viewSectionTitle: String,
+    viewToggleLabel: String,
+    viewToggleChecked: Boolean,
+    onViewToggleChange: (Boolean) -> Unit,
+    viewToggleContent: (@Composable () -> Unit)?,
+    sourceToggleContent: (@Composable () -> Unit)?,
+    extraContent: (@Composable () -> Unit)?,
+) {
     val selectedColor = MaterialTheme.colorScheme.secondaryContainer
     val unselectedColor = MaterialTheme.colorScheme.surfaceContainerLow
 
@@ -93,181 +148,156 @@ fun LibrarySortBottomSheet(
         label = "boxCornerRadiusAnimation"
     )
 
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 8.dp
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 0.dp)
-                .selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = GoogleSansRounded,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 2.dp, top = 0.dp, bottom = 16.dp)
-            )
+    SheetTitle(title, Modifier.padding(start = 2.dp, bottom = 16.dp))
 
-            // Cast to nullable list to handle potential runtime nulls, then filter
-            @Suppress("UNCHECKED_CAST")
-            val safeOptions = remember(options) {
-                (options as List<SortOption?>).filterNotNull()
-            }
-            val resolvedSelectedOption = remember(safeOptions, selectedOption) {
-                safeOptions.firstOrNull { option ->
-                    option.storageKey == selectedOption?.storageKey
-                } ?: selectedOption ?: safeOptions.firstOrNull()
-            }
-            val methodOptions = remember(safeOptions) {
-                safeOptions
-                    .map { it.methodOption() }
-                    .distinctBy { it.methodKey }
-            }
-            val selectedDirection = resolvedSelectedOption?.direction
-            val shouldShowDirectionToggle = remember(methodOptions) {
-                methodOptions.any { it.canFlipDirection }
-            }
+    // Cast to nullable list to handle potential runtime nulls, then filter
+    @Suppress("UNCHECKED_CAST")
+    val safeOptions = remember(options) {
+        (options as List<SortOption?>).filterNotNull()
+    }
+    val resolvedSelectedOption = remember(safeOptions, selectedOption) {
+        safeOptions.firstOrNull { option ->
+            option.storageKey == selectedOption?.storageKey
+        } ?: selectedOption ?: safeOptions.firstOrNull()
+    }
+    val methodOptions = remember(safeOptions) {
+        safeOptions
+            .map { it.methodOption() }
+            .distinctBy { it.methodKey }
+    }
+    val selectedDirection = resolvedSelectedOption?.direction
+    val shouldShowDirectionToggle = remember(methodOptions) {
+        methodOptions.any { it.canFlipDirection }
+    }
 
-            if (shouldShowDirectionToggle && resolvedSelectedOption != null) {
-                val directionLabel = when (selectedDirection) {
-                    SortDirection.Descending -> stringResource(R.string.library_sort_descending)
-                    SortDirection.Ascending -> stringResource(R.string.library_sort_ascending)
-                    null -> stringResource(R.string.library_sort_original_order)
-                }
-                val directionHint = when {
-                    resolvedSelectedOption.canFlipDirection && selectedDirection == SortDirection.Descending ->
-                        stringResource(R.string.library_sort_tap_ascending)
-                    resolvedSelectedOption.canFlipDirection && selectedDirection == SortDirection.Ascending ->
-                        stringResource(R.string.library_sort_tap_descending)
-                    else -> stringResource(R.string.library_sort_keeps_order)
-                }
-                val isDescending = selectedDirection == SortDirection.Descending
+    if (shouldShowDirectionToggle && resolvedSelectedOption != null) {
+        val directionLabel = when (selectedDirection) {
+            SortDirection.Descending -> stringResource(R.string.library_sort_descending)
+            SortDirection.Ascending -> stringResource(R.string.library_sort_ascending)
+            null -> stringResource(R.string.library_sort_original_order)
+        }
+        val directionHint = when {
+            resolvedSelectedOption.canFlipDirection && selectedDirection == SortDirection.Descending ->
+                stringResource(R.string.library_sort_tap_ascending)
+            resolvedSelectedOption.canFlipDirection && selectedDirection == SortDirection.Ascending ->
+                stringResource(R.string.library_sort_tap_descending)
+            else -> stringResource(R.string.library_sort_keeps_order)
+        }
+        val isDescending = selectedDirection == SortDirection.Descending
 
-                LibrarySheetSortDirectionCard(
-                    modifier = Modifier.padding(bottom = 12.dp),
-                    label = directionLabel,
-                    supportingText = directionHint,
-                    isDescending = isDescending,
-                    enabled = resolvedSelectedOption.canFlipDirection,
-                    onClick = {
-                        onDirectionToggle(resolvedSelectedOption.flipDirection())
-                    }
+        LibrarySheetSortDirectionCard(
+            modifier = Modifier.padding(bottom = 12.dp),
+            label = directionLabel,
+            supportingText = directionHint,
+            isDescending = isDescending,
+            enabled = resolvedSelectedOption.canFlipDirection,
+            onClick = {
+                onDirectionToggle(resolvedSelectedOption.flipDirection())
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .selectableGroup()
+            .clip(
+                shape = RoundedCornerShape(
+                    topStart = 20.dp,
+                    topEnd = 20.dp,
+                    bottomStart = 20.dp,
+                    bottomEnd = 20.dp
                 )
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        methodOptions.forEach { option ->
+            val isSelected = resolvedSelectedOption?.methodKey == option.methodKey
+            val containerColor = remember(isSelected) {
+                if (isSelected) selectedColor else unselectedColor
             }
 
-            Column(
+            Surface(
+                //shape = MaterialTheme.shapes.extraLarge,
+                color = containerColor,
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 0.dp)
                     .clip(
                         shape = RoundedCornerShape(
-                            topStart = 20.dp,
-                            topEnd = 20.dp,
-                            bottomStart = 20.dp,
-                            bottomEnd = 20.dp
+                            topStart = 8.dp,
+                            topEnd = 8.dp,
+                            bottomStart = 8.dp,
+                            bottomEnd = 8.dp
                         )
-                    ),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    )
+                    .selectable(
+                        selected = isSelected,
+                        onClick = {
+                            onOptionSelected(option.resolveForDirection(selectedDirection))
+                        },
+                        role = Role.RadioButton
+                    )
+                    .semantics { this.selected = isSelected }
             ) {
-                methodOptions.forEach { option ->
-                    val isSelected = resolvedSelectedOption?.methodKey == option.methodKey
-                    val containerColor = remember(isSelected) {
-                        if (isSelected) selectedColor else unselectedColor
-                    }
-
-                    Surface(
-                        //shape = MaterialTheme.shapes.extraLarge,
-                        color = containerColor,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 0.dp)
-                            .clip(
-                                shape = RoundedCornerShape(
-                                    topStart = 8.dp,
-                                    topEnd = 8.dp,
-                                    bottomStart = 8.dp,
-                                    bottomEnd = 8.dp
-                                )
-                            )
-                            .selectable(
-                                selected = isSelected,
-                                onClick = {
-                                    onOptionSelected(option.resolveForDirection(selectedDirection))
-                                },
-                                role = Role.RadioButton
-                            )
-                            .semantics { this.selected = isSelected }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(option.methodLabelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
-                            )
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (showViewToggle || viewToggleContent != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = viewSectionTitle,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = GoogleSansRounded,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                )
-
-                if (viewToggleContent != null) {
-                    viewToggleContent()
-                } else {
-                    LibrarySheetToggleCard(
-                        label = viewToggleLabel,
-                        checked = viewToggleChecked,
-                        boxBackgroundColor = boxBackgroundColor,
-                        boxCornerRadius = boxCornerRadius,
-                        onCheckedChange = onViewToggleChange
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(option.methodLabelRes),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+                    )
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = null
                     )
                 }
             }
-
-            if (sourceToggleContent != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.library_sort_source),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = GoogleSansRounded,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
-                )
-                sourceToggleContent()
-            }
-
-            if (extraContent != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                extraContent()
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showViewToggle || viewToggleContent != null) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = viewSectionTitle,
+            style = MaterialTheme.typography.headlineSmall,
+            fontFamily = GoogleSansRounded,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
+        )
+
+        if (viewToggleContent != null) {
+            viewToggleContent()
+        } else {
+            LibrarySheetToggleCard(
+                label = viewToggleLabel,
+                checked = viewToggleChecked,
+                boxBackgroundColor = boxBackgroundColor,
+                boxCornerRadius = boxCornerRadius,
+                onCheckedChange = onViewToggleChange
+            )
         }
+    }
+
+    if (sourceToggleContent != null) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.library_sort_source),
+            style = MaterialTheme.typography.headlineSmall,
+            fontFamily = GoogleSansRounded,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 8.dp)
+        )
+        sourceToggleContent()
+    }
+
+    if (extraContent != null) {
+        Spacer(modifier = Modifier.height(12.dp))
+        extraContent()
     }
 }
 

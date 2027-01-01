@@ -1,9 +1,9 @@
 package com.theveloper.pixelplay.data.songtap
 
+import com.theveloper.pixelplay.data.brain.LibraryTrackCatalog
 import com.theveloper.pixelplay.data.brain.PlayableStore
 import com.theveloper.pixelplay.data.database.SpotifyDao
 import com.theveloper.pixelplay.data.model.Song
-import com.theveloper.pixelplay.data.spotify.SpotifyRepository
 import com.theveloper.pixelplay.songtap.SongTapPayload
 import com.theveloper.pixelplay.songtap.SongTapPayloads
 import javax.inject.Inject
@@ -29,8 +29,8 @@ class LibrarySongTapSongIds @Inject constructor(
 
 /**
  * Builds the payload for the song that is playing. The video id is the one the song plays from; the Spotify
- * id goes along only when it is a real one (a song saved from YouTube has a made-up id that means nothing
- * to anyone else). No account, no device and no listener name is ever read here.
+ * id goes along only when it is a real one (a song saved from YouTube and one of the online catalogue have
+ * made-up ids that mean nothing to anyone else). No account, no device and no listener name is ever read here.
  */
 @Singleton
 class SongTapSender @Inject constructor(
@@ -39,7 +39,7 @@ class SongTapSender @Inject constructor(
     suspend fun payloadFor(song: Song, nowMs: Long): SongTapPayload? {
         val own = song.spotifyId ?: return null
         val video = ids.videoIdFor(own)
-        val real = own.takeIf { video == null || SpotifyRepository.syntheticIdForVideo(video) != it }
+        val real = own.takeUnless(LibraryTrackCatalog::isSyntheticId)
         return SongTapPayloads.make(
             nowMs = nowMs,
             ytVideoId = video,

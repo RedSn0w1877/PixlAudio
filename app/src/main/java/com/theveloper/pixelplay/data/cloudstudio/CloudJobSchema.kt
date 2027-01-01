@@ -9,7 +9,7 @@ import kotlinx.serialization.json.booleanOrNull
 
 // Cloud Studio job schema v1 (design: handoff/2026-10-07-plans/cloud-studio-design.md §2.3). These are the
 // phone's copies of the worker's `cloud/runpod-worker/schema/v1/*.schema.json` (PixlAudio-iOS repo): the `/run` body
-// the phone sends, the result manifest the worker returns (and writes to R2 as `manifest.json`), `lyrics.json`, the
+// the phone sends, the result manifest the worker returns (and writes to R2 as `manifest.json`), the
 // selftest answer and the guard's `attempt.json`. iOS and Android talk to the same endpoint with the same schema.
 //
 // Versioning (§2.3): `v` is an integer major version; new optional fields don't bump it and both sides ignore unknown
@@ -24,7 +24,6 @@ object CloudSchema {
     val SUPPORTED_VERSIONS: List<Int> = listOf(1)
     const val JOB = "pixl.cloudstudio.job"
     const val RESULT = "pixl.cloudstudio.result"
-    const val LYRICS = "pixl.cloudstudio.lyrics"
     const val SELFTEST = "pixl.cloudstudio.selftest"
     const val ATTEMPT = "pixl.cloudstudio.attempt"
     /** `client.app` (free text on the worker side, ≤ 64 chars). */
@@ -44,7 +43,6 @@ enum class CloudTask(val wire: String) {
     @SerialName("instrumental") INSTRUMENTAL("instrumental"),
     @SerialName("vocals") VOCALS("vocals"),
     @SerialName("stems4") STEMS4("stems4"),
-    @SerialName("lyrics") LYRICS("lyrics"),
     /**
      * Spatial audio renders written into the shared library (worker 1.1.0, cloud-audio-spec §4). Its URLs travel in
      * `input.library`, never in `output.put`.
@@ -57,7 +55,6 @@ enum class CloudTask(val wire: String) {
             INSTRUMENTAL -> listOf("instrumental")
             VOCALS -> listOf("vocals")
             STEMS4 -> listOf("drums", "bass", "other")
-            LYRICS -> listOf("lyrics")
             SPATIAL -> emptyList()
         }
 
@@ -81,17 +78,6 @@ enum class CloudSeparationQuality(val wire: String) {
     companion object {
         fun fromWire(value: String?): CloudSeparationQuality? = entries.firstOrNull { it.wire == value }
     }
-}
-
-/** `input.lyrics.mode`. */
-@Serializable
-enum class CloudLyricsMode(val wire: String) {
-    /** Needs `lines`. */
-    @SerialName("align") ALIGN("align"),
-    /** Ignores `lines`. */
-    @SerialName("transcribe") TRANSCRIBE("transcribe"),
-    /** Aligns when there are lines, transcribes otherwise. */
-    @SerialName("auto") AUTO("auto"),
 }
 
 /** `input.output.codec`. */
@@ -132,7 +118,6 @@ data class CloudJobInput(
     val audio: CloudAudioInput? = null,
     val tasks: List<String>? = null,
     val separation: CloudSeparation? = null,
-    val lyrics: CloudLyricsRequest? = null,
     /** The shared-library block: required with the `spatial` task, absent on every other job. */
     val library: CloudLibraryRequest? = null,
     val output: CloudOutputRequest? = null,
@@ -196,28 +181,9 @@ data class CloudAudioInput(
 @Serializable
 data class CloudSeparation(val quality: String)
 
-/** `input.lyrics`. */
-@Serializable
-data class CloudLyricsRequest(
-    val mode: String,
-    /** Optional ISO 639-1 hint. */
-    val language: String? = null,
-    /** `false` = plain lyrics without line times (the worker takes windows from voice activity). */
-    val synced: Boolean = true,
-    val lines: List<CloudLyricsInputLine>? = null,
-)
-
-/** One known lyric line sent for alignment. */
-@Serializable
-data class CloudLyricsInputLine(
-    val startMs: Long? = null,
-    val endMs: Long? = null,
-    val text: String,
-)
-
 /**
  * `input.output`: codec and one presigned PUT per output slot (`instrumental`, `vocals`, `drums`, `bass`, `other`,
- * `lyrics`, `manifest`). The volume fallback has no URLs, so `put` is absent there. A job whose only task is `spatial`
+ * `manifest`). The volume fallback has no URLs, so `put` is absent there. A job whose only task is `spatial`
  * has no audio slot and sends no codec (it doesn't apply to library files, cloud-audio-spec §4).
  */
 @Serializable
@@ -299,7 +265,7 @@ data class CloudOpRequest(val input: CloudJobInput) {
 /** `status`. */
 enum class CloudResultStatus(val wire: String) {
     OK("ok"),
-    /** The instrumental arrived but lyrics failed (reason in `warnings`). */
+    /** Part of what was asked for arrived (reason in `warnings`). */
     PARTIAL("partial"),
     ERROR("error");
 
@@ -381,7 +347,6 @@ data class CloudJobResult(
     val models: CloudModelsInfo? = null,
     val input: CloudInputInfo? = null,
     val outputs: Map<String, CloudOutputFile>? = null,
-    val lyrics: CloudLyricsSummary? = null,
     /** What became of a job's shared-library renders (worker 1.1.0); null for any other job and on error. */
     val library: CloudLibraryResult? = null,
     val timings: CloudTimings? = null,
@@ -418,8 +383,6 @@ data class CloudWorkerInfo(
 data class CloudModelsInfo(
     val separator: String? = null,
     val stems4: String? = null,
-    val aligner: String? = null,
-    val asr: String? = null,
     /** The six-stem separator a Spatial audio render was made from (`open-cascade-6`). */
     val stems6: String? = null,
 )
@@ -477,23 +440,6 @@ data class CloudOutputFile(
     val samples: Long? = null,
 )
 
-/** `lyrics` of the manifest: where `lyrics.json` is and what it holds. */
-@Serializable
-data class CloudLyricsSummary(
-    val key: String,
-    /** Size and SHA-256 of `lyrics.json` (the import checks them like any other output). */
-    val bytes: Long? = null,
-    val sha256: String? = null,
-    /** `aligned` or `transcribed` (machine-written text). */
-    val mode: String? = null,
-    val language: String? = null,
-    val lines: Int? = null,
-    val wordTimedLines: Int? = null,
-    val words: Int? = null,
-    /** The global shift the worker's offset check applied to the sent line times (§2.4 stage 6); 0 when none. */
-    val offsetMs: Long? = null,
-)
-
 /** `timings` (milliseconds). `coldStartMs` is non-zero only on the first job of a worker process. */
 @Serializable
 data class CloudTimings(
@@ -502,55 +448,12 @@ data class CloudTimings(
     val decodeMs: Long? = null,
     val separateMs: Long? = null,
     val stemsMs: Long? = null,
-    val lyricsMs: Long? = null,
     /** The six-stem separation and the Spatial audio renders (0 when unused). */
     val stems6Ms: Long? = null,
     val renderMs: Long? = null,
     val encodeMs: Long? = null,
     val uploadMs: Long? = null,
     val totalMs: Long? = null,
-)
-
-// ─── lyrics.json ────────────────────────────────────────────────────────────────────────────────
-
-/** `pixl.cloudstudio.lyrics` v1. */
-@Serializable
-data class CloudLyricsDocument(
-    val schema: String = CloudSchema.LYRICS,
-    val v: Int = CloudSchema.VERSION,
-    /** `aligned` or `transcribed`. */
-    val mode: String,
-    val language: String? = null,
-    /** The global shift applied to the sent line times (0 when none). */
-    val offsetMs: Long? = null,
-    val lines: List<CloudLyricsLine> = emptyList(),
-) {
-    /** Machine-written text (shown as "AI-written lyrics"). */
-    val isTranscribed: Boolean get() = mode == "transcribed"
-}
-
-/** One line: the original text unchanged, with word timing (`timing: "word"`) or only line timing (`"line"`). */
-@Serializable
-data class CloudLyricsLine(
-    val i: Int? = null,
-    val startMs: Long,
-    val endMs: Long,
-    val text: String,
-    val timing: String? = null,
-    val words: List<CloudLyricsWord>? = null,
-) {
-    val isWordTimed: Boolean get() = timing != "line" && !words.isNullOrEmpty()
-}
-
-/** One aligned word: its time and its UTF-16 range `[c0, c1)` in the original line text. */
-@Serializable
-data class CloudLyricsWord(
-    val startMs: Long,
-    val endMs: Long,
-    val text: String,
-    val conf: Double? = null,
-    val c0: Int,
-    val c1: Int,
 )
 
 // ─── selftest and attempt ───────────────────────────────────────────────────────────────────────
@@ -594,8 +497,6 @@ data class CloudSelftestResult(
     val models: Map<String, JsonElement>? = null,
     /** Library versions (`null` when one isn't installed). */
     val versions: Map<String, JsonElement>? = null,
-    /** Languages that get word timing; the rest get line timing. */
-    val wordTimingLanguages: List<String>? = null,
     val coldStartMs: Long? = null,
     /** The worker's server-side limits. Older workers omit them. */
     val caps: CloudWorkerCaps? = null,
@@ -620,8 +521,6 @@ data class CloudWorkerCaps(
     val maxAudioS: Int? = null,
     /** Longest song "Best" quality is used for; longer songs are separated at Standard. */
     val bestMaxAudioS: Int? = null,
-    val maxLyricsLines: Int? = null,
-    val maxLyricsChars: Int? = null,
     val maxBodyKB: Int? = null,
     /** Storage hosts in the worker's allowlist; 0 means every presigned job fails `BAD_URL`. */
     val hostsConfigured: Int? = null,

@@ -73,7 +73,8 @@ data class ListenPartyUiState(
  */
 @Singleton
 class ListenPartyPresence @Inject constructor() {
-    data class Now(val mode: PartyMode = PartyMode.IDLE, val phones: Int = 0)
+    /** @param asking who waits at the door the longest. */
+    data class Now(val mode: PartyMode = PartyMode.IDLE, val phones: Int = 0, val asking: JoinRequest? = null)
 
     val now = MutableStateFlow(Now())
 }

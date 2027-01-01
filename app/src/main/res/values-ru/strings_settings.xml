@@ -635,4 +635,17 @@
     <string name="settings_volume_section">Громкость</string>
     <string name="settings_pause_on_volume_zero">Пауза при нулевой громкости</string>
     <string name="settings_pause_on_volume_zero_desc">Автоматически приостанавливать воспроизведение, когда громкость равна 0</string>
+    <string name="settings_home_sound">Звук</string>
+    <string name="settings_home_listening">Во время прослушивания</string>
+    <string name="settings_home_together">Вместе</string>
+    <string name="settings_home_connected">Spotify подключён</string>
+    <string name="settings_home_on_phone">%1$s на этом телефоне</string>
+    <string name="settings_home_version">Версия %1$s</string>
+    <string name="settings_home_playback">Качество: %1$s</string>
+    <string name="settings_home_playback_crossfade">Кроссфейд %1$d с, %2$s</string>
+    <string name="settings_home_vibration_on">Вибрация включена</string>
+    <string name="settings_home_vibration_off">Вибрация выключена</string>
+    <string name="settings_home_plus">Поддержать приложение</string>
+    <string name="settings_search">Поиск в настройках</string>
+    <string name="settings_search_nothing">По запросу «%1$s» ничего не найдено</string>
 </resources>

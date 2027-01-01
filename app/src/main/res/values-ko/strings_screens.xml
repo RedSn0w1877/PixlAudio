@@ -68,26 +68,42 @@
     <string name="setup_all_set_body">이제 음악을 즐길 준비가 되었습니다.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">검색…</string>
-    <string name="search_cd_search_icon">검색</string>
     <string name="search_cd_clear_search_query">검색어 지우기</string>
-    <string name="search_recent_searches">최근 검색어</string>
     <string name="search_action_clear_all">모두 지우기</string>
-    <string name="search_cd_search_history_icon">기록</string>
-    <string name="search_cd_delete_search_history_item">검색 기록 항목 삭제</string>
-    <string name="search_cd_no_results">결과 없음</string>
     <string name="search_no_results_for_query">\"%1$s\"에 대한 결과가 없습니다</string>
-    <string name="search_nothing_found">검색 결과가 없습니다</string>
     <string name="search_try_different_or_filters">다른 검색어를 입력하거나 필터를 확인해 보세요.</string>
+    <string name="search_recent_strip_title">최근</string>
+    <string name="search_history_fill_cd">검색창에 %1$s 넣기</string>
+    <string name="search_history_remove_item_cd">최근 검색에서 %1$s 삭제</string>
+    <string name="search_history_remove_action">최근 검색에서 삭제</string>
+    <string name="search_history_removed">최근 검색에서 삭제함</string>
+    <string name="search_history_cleared">최근 검색을 모두 지웠습니다</string>
+    <string name="search_history_private_hint">비공개 세션 중이라 검색 기록이 저장되지 않습니다.</string>
+    <string name="search_history_kind_song">노래</string>
+    <string name="search_history_kind_album">앨범</string>
+    <string name="search_history_kind_artist">아티스트</string>
+    <string name="search_history_kind_playlist">플레이리스트</string>
+    <string name="search_history_kind_query">검색함</string>
+    <string name="search_browse_categories">둘러보기</string>
+    <string name="nav_search_placeholder">노래, 아티스트, 앨범</string>
+    <string name="nav_search_cd_voice">음성으로 검색</string>
+    <string name="search_show_all">모두 보기</string>
+    <string name="search_show_less">간단히 보기</string>
+    <string name="search_more_on_spotify">Spotify에서 더 보기</string>
+    <string name="search_from_youtube_music">YouTube Music에서 찾음</string>
+    <string name="search_online_like">재생하지 않고 %1$s 좋아요</string>
+    <string name="search_online_unreachable">온라인 노래를 검색할 수 없습니다. 연결 상태를 확인하세요.</string>
+    <string name="search_online_liked">\"%1$s\"에 좋아요를 표시했습니다. 오디오를 찾는 중입니다.</string>
+    <string name="search_online_not_added">\"%1$s\"을(를) 추가할 수 없습니다.</string>
+    <string name="search_online_no_audio">\"%1$s\"의 오디오를 찾을 수 없습니다.</string>
+    <string name="search_online_cannot_play">\"%1$s\"을(를) 재생할 수 없습니다.</string>
+    <string name="search_playlist_empty">비어 있는 플레이리스트입니다.</string>
     <string name="search_no_results_found">검색 결과가 없습니다.</string>
     <string name="browse_by_genre">장르별 찾아보기</string>
     <string name="no_genres_available">사용 가능한 장르가 없습니다.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">%1$s 재생</string>
-    <string name="artist_cd_collapse_title">%1$s 접기</string>
-    <string name="artist_cd_expand_title">%1$s 펼치기</string>
-    <string name="artist_cd_edit_image">아티스트 이미지 수정</string>
     <string name="artist_action_change_photo">사진 변경</string>
     <string name="artist_action_reset_to_default">기본값으로 초기화</string>
     <string name="artist_cd_shuffle_play">아티스트 셔플 재생</string>
@@ -95,16 +111,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">디스크 %d</string>
     <string name="album_cover_for">%1$s 커버</string>
-    <string name="album_detail_meta_line">%1$s • %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">플레이리스트를 찾을 수 없습니다.</string>
     <string name="playlist_empty_title">이 플레이리스트는 비어 있습니다.</string>
-    <string name="playlist_empty_add_hint">시작하려면 \'곡 추가\'를 누르세요.</string>
     <string name="playlist_empty_folder_label">이 폴더에는 곡이 포함되어 있지 않습니다.</string>
     <string name="playlist_sort_songs_title">곡 정렬</string>
     <string name="playlist_more_options_title">더 많은 옵션</string>
-    <string name="playlist_options_title">플레이리스트 옵션</string>
     <string name="playlist_action_edit_playlist">플레이리스트 편집</string>
     <string name="playlist_action_delete_playlist">플레이리스트 삭제</string>
     <string name="playlist_dialog_delete_title">플레이리스트를 삭제하시겠습니까?</string>
@@ -113,11 +126,8 @@
     <string name="playlist_action_export_playlist">플레이리스트 내보내기</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">재생</string>
-    <string name="playlist_action_add_songs">추가</string>
     <string name="playlist_cd_add_songs">곡 추가</string>
-    <string name="playlist_action_remove_songs">제거</string>
     <string name="playlist_cd_remove_songs">곡 제거</string>
-    <string name="playlist_action_reorder_songs">순서 변경</string>
     <string name="playlist_cd_reorder_songs">곡 순서 변경</string>
 
     <!-- EditTransitionScreen -->

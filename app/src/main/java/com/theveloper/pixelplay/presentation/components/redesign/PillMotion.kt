@@ -27,10 +27,6 @@ object PillMotion {
     const val FOLLOW_STIFFNESS = 900f
     const val FOLLOW_DAMPING = 0.72f
 
-    /** The pager travelling to a tapped tab or to the tab a drag was released on (page content). */
-    const val TRAVEL_STIFFNESS = 420f
-    const val TRAVEL_DAMPING = 0.78f
-
     /** The landing squash: soft and wobbly, settles in ~0.35 s. */
     const val SQUASH_STIFFNESS = 700f
     const val SQUASH_DAMPING = 0.42f

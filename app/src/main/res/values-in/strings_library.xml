@@ -6,6 +6,34 @@
     <string name="library_tabs_sheet_subtitle">Lompat langsung ke tab mana pun atau urutkan ulang.</string>
     <string name="library_reorder_tabs_label">Urutkan ulang tab</string>
 
+    <!-- Library: the line under the tabs, the menu behind "+", choosing. %1$s is the number, with separators. -->
+    <plurals name="library_count_songs">
+        <item quantity="other">%1$s lagu</item>
+    </plurals>
+    <plurals name="library_count_albums">
+        <item quantity="other">%1$s album</item>
+    </plurals>
+    <plurals name="library_count_artists">
+        <item quantity="other">%1$s artis</item>
+    </plurals>
+    <plurals name="library_count_playlists">
+        <item quantity="other">%1$s playlist</item>
+    </plurals>
+    <plurals name="library_count_folders">
+        <item quantity="other">%1$s folder</item>
+    </plurals>
+    <string name="library_sort_recently_added">Baru ditambahkan</string>
+    <string name="library_liked_songs">Lagu yang Disukai</string>
+    <string name="library_action_new_playlist">Playlist baru</string>
+    <string name="library_action_import_playlist">Impor playlist</string>
+    <string name="library_action_random_album">Putar album acak</string>
+    <string name="library_action_random_artist">Putar artis acak</string>
+    <string name="library_action_select">Pilih</string>
+    <string name="library_filter_instrumental">Instrumental</string>
+    <string name="library_n_selected">%1$d dipilih</string>
+    <string name="library_instrumentalized_filter_off">Hanya tampilkan lagu dengan versi instrumental</string>
+    <string name="library_connect_spotify">Hubungkan Spotify</string>
+
     <!-- Library Tab Names -->
     <string name="library_tab_songs">Lagu</string>
     <string name="library_tab_albums">Album</string>
@@ -25,13 +53,10 @@
     <string name="library_cd_watch_transfer">Transfer jam tangan</string>
     <string name="library_cd_open_settings">Pengaturan</string>
     <string name="library_tab_edit">Edit</string>
-    <string name="library_cd_reorder_tabs">Urutkan ulang tab</string>
-    <string name="library_cd_expand_tab_menu">Perluas menu</string>
 
     <!-- Library Multi-Selection & Folders -->
     <string name="library_toast_max_albums_selection">Anda dapat memilih hingga %1$d album</string>
     <string name="library_folder_name_fallback">Folder</string>
-    <string name="library_cd_folder">Folder</string>
 
     <!-- Library Sort & View Bottom Sheet -->
     <string name="library_sort_by_title">Urutkan berdasarkan</string>
@@ -59,8 +84,6 @@
     <string name="library_action_retry">Coba lagi</string>
 
     <!-- Library empty (paginated) -->
-    <string name="library_no_songs_in_library_message">Tidak ada lagu ditemukan di pustaka Anda.</string>
-    <string name="library_cd_no_songs_in_library">Tidak ada lagu ditemukan</string>
 
     <!-- Library action row -->
     <string name="library_action_new">Baru</string>
@@ -558,4 +581,41 @@
     <string name="ai_state_daily_mix_updated">Daily Mix diperbarui dengan AI</string>
     <string name="ai_state_could_not_update">Tidak dapat memperbarui: %s</string>
     <string name="ai_state_no_songs_for_mix">AI tidak dapat menemukan lagu untuk mix ini</string>
+    <!-- Artist page -->
+    <string name="artist_section_albums">Album</string>
+    <string name="artist_cd_more_options">Opsi lainnya</string>
+    <string name="artist_picture_of">Foto %1$s</string>
+    <string name="artist_love">Suka artis ini</string>
+    <string name="artist_new_album">Album baru</string>
+    <string name="artist_latest_album">Album terbaru</string>
+    <string name="artist_new_ep">EP baru</string>
+    <string name="artist_latest_ep">EP terbaru</string>
+    <string name="artist_new_single">Single baru</string>
+    <string name="artist_latest_single">Single terbaru</string>
+    <string name="artist_kind_ep">EP</string>
+    <string name="artist_kind_single">Single</string>
+    <string name="artist_about">Tentang</string>
+    <string name="artist_read_more">Baca selengkapnya</string>
+    <string name="artist_read_less">Tampilkan lebih sedikit</string>
+    <string name="artist_similar">Penggemar juga suka</string>
+    <string name="artist_top_songs">Lagu teratas</string>
+    <string name="artist_every_song_by">Semua lagu %1$s</string>
+    <string name="artist_every_song">Semua lagu</string>
+    <string name="artist_singles">Single dan EP</string>
+    <string name="artist_order">Urutan dan filter</string>
+    <string name="artist_order_popular">Terpopuler</string>
+    <string name="artist_order_played">Paling sering kamu putar</string>
+    <string name="artist_order_newest">Terbaru dulu</string>
+    <string name="artist_order_oldest">Terlama dulu</string>
+    <string name="artist_order_title">Menurut judul</string>
+    <string name="artist_order_album">Menurut album</string>
+    <string name="artist_only_mine">Hanya lagu di koleksimu</string>
+    <string name="artist_find_song">Cari lagu</string>
+    <string name="artist_songs_none">Belum ada lagu</string>
+    <string name="artist_songs_no_match">Tidak ada lagu yang cocok dengan “%1$s”</string>
+    <string name="artist_songs_more_coming">Mencari lagu lainnya</string>
+    <string name="artist_songs_unreachable">Tidak dapat memuat lagu</string>
+    <string name="artist_songs_rest_unreachable">Tidak dapat memuat lagu lainnya</string>
+    <string name="artist_album_unavailable">Tidak dapat membuka album ini</string>
+    <string name="artist_check_connection">Periksa koneksimu lalu coba lagi.</string>
 </resources>

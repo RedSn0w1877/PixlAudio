@@ -4,11 +4,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 
 /*
  * The player's album colours fade over ~40 frames after every skip. Reading the animated
@@ -44,17 +39,4 @@ internal fun PlayerSchemeMaterialTheme(
         shapes = MaterialTheme.shapes,
         content = content
     )
-}
-
-/**
- * Same pixels as `Modifier.background(color, shape)`, but [color] is read at draw time, so a
- * colour animation only redraws. The outline is rebuilt only when the size, the layout
- * direction or a state read inside [shape] changes.
- */
-internal fun Modifier.drawBackgroundOutline(
-    shape: Shape,
-    color: () -> Color
-): Modifier = drawWithCache {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    onDrawBehind { drawOutline(outline, color = color()) }
 }

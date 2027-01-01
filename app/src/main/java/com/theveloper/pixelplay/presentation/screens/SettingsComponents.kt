@@ -1,28 +1,30 @@
 package com.theveloper.pixelplay.presentation.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SliderDefaults
+import com.theveloper.pixelplay.presentation.components.newlook.settings.ChoicePills
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsTile
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsWords
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsLabel
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsRow
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsSwitch
+import com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsText
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.ui.semantics.Role
 import com.theveloper.pixelplay.presentation.components.AdaptivePressSurface
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.PaddingValues
 import com.theveloper.pixelplay.presentation.components.AdaptiveModalBottomSheet
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,16 +51,13 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -67,7 +66,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,9 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,11 +89,10 @@ import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.ai.GeminiModel
 import com.theveloper.pixelplay.data.worker.SyncProgress
-import com.theveloper.pixelplay.presentation.viewmodel.LyricsRefreshProgress
-import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.sp
 import androidx.core.view.HapticFeedbackConstantsCompat
+import com.theveloper.pixelplay.presentation.components.newlook.icons.MovedBy
+import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.subcomps.TightWrapText
 import com.theveloper.pixelplay.presentation.utils.LocalAppHapticsConfig
 import com.theveloper.pixelplay.presentation.utils.performAppCompatHapticFeedback
@@ -129,43 +124,17 @@ fun SettingsItem(
         trailingIcon: @Composable () -> Unit = {},
         onClick: () -> Unit
 ) {
-    Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier =
-                    Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable(onClick = onClick)
-    ) {
-        Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(16.dp).fillMaxWidth()
-        ) {
-            Box(
-                    modifier = Modifier.padding(end = 16.dp).size(24.dp),
-                    contentAlignment = Alignment.Center
-            ) { leadingIcon() }
-
-            Column(
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                trailingIcon()
-            }
+    val icon = rememberIconMotion()
+    SettingsRow(
+        title = title,
+        line = subtitle,
+        leading = { MovedBy(icon, leadingIcon) },
+        trailing = { trailingIcon() },
+        onClick = {
+            icon.play()
+            onClick()
         }
-    }
+    )
 }
 
 @Composable
@@ -179,60 +148,23 @@ fun SwitchSettingItem(
 ) {
     val view = LocalView.current
     val appHapticsConfig = LocalAppHapticsConfig.current
-
-
-    Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-    ) {
-        Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (leadingIcon != null) {
-                Box(
-                        modifier = Modifier.padding(end = 4.dp).size(24.dp),
-                        contentAlignment = Alignment.Center
-                ) { leadingIcon() }
-            }
-
-            Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color =
-                                if (enabled) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color =
-                                if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
-
-            Switch(
-                checked = checked,
-                onCheckedChange = { newValue ->
-                    if (enabled) {
-                        performAppCompatHapticFeedback(
-                            view,
-                            appHapticsConfig,
-                            HapticFeedbackConstantsCompat.GESTURE_START
-                        )
-                        onCheckedChange(newValue)
-                    }
-                },
-                enabled = enabled
-            )
-        }
+    val icon = rememberIconMotion()
+    val change = { newValue: Boolean ->
+        performAppCompatHapticFeedback(view, appHapticsConfig, HapticFeedbackConstantsCompat.GESTURE_START)
+        icon.play()
+        onCheckedChange(newValue)
     }
+    // The whole row is the switch: one thing to touch and one thing to read out.
+    SettingsRow(
+        title = title,
+        line = subtitle,
+        modifier = Modifier
+            .clip(SettingsBlock.RowShape)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change),
+        leading = leadingIcon?.let { { MovedBy(icon, it) } },
+        trailing = { SettingsSwitch(checked, onCheckedChange = null, enabled = enabled) },
+        enabled = enabled,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -247,70 +179,39 @@ fun ThemeSelectorItem(
         /** Greys the row out and stops it opening, with this note under the value ("Broken, fix soon"). */
         lockedNote: String? = null
 ) {
+    if (lockedNote == null && options.size == 2 && options.keys.containsAll(OnOrOff)) {
+        // On or off is a switch. The first of the two is the one that turns it on.
+        val on = options.keys.first()
+        SwitchSettingItem(
+            title = label,
+            subtitle = description,
+            checked = selectedKey == on,
+            onCheckedChange = { checked -> onSelectionChanged(if (checked) on else options.keys.last()) },
+            leadingIcon = leadingIcon
+        )
+        return
+    }
+    if (lockedNote == null && options.size in 2..MOST_PILLS && options.values.sumOf { it.length } <= PILL_LETTERS) {
+        ChoiceSettingsItem(label, description, options, selectedKey, onSelectionChanged, leadingIcon)
+        return
+    }
     var showSheet by remember { mutableStateOf(false) }
     val selectedOption = options[selectedKey] ?: selectedKey
+    val icon = rememberIconMotion()
 
-    Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier =
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-                        .then(
-                            if (lockedNote == null) Modifier.clickable { showSheet = true }
-                            else Modifier.alpha(0.55f)
-                        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier.padding(end = 16.dp).size(24.dp),
-                        contentAlignment = Alignment.Center
-                ) { leadingIcon() }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    Spacer(modifier = Modifier.height(10.dp))
-                    
-                    // Selected Value Badge
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        modifier = Modifier.align(Alignment.Start)
-                    ) {
-                        Text(
-                             text = selectedOption,
-                             style = MaterialTheme.typography.labelMedium,
-                             color = MaterialTheme.colorScheme.primary,
-                             fontWeight = FontWeight.Bold,
-                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                    if (lockedNote != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = lockedNote,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
+    SettingsRow(
+        title = label,
+        line = if (lockedNote == null) selectedOption else "$selectedOption · $lockedNote",
+        leading = { MovedBy(icon, leadingIcon) },
+        trailing = {
+            Icon(Icons.Rounded.UnfoldMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        },
+        enabled = lockedNote == null,
+        onClick = {
+            icon.play()
+            showSheet = true
         }
-    }
+    )
 
     if (showSheet && lockedNote == null) {
         AdaptiveModalBottomSheet(
@@ -323,8 +224,14 @@ fun ThemeSelectorItem(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.headlineSmall, // Larger header
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 4.dp),
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = description,
+                    style = SettingsText.Line.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
                 )
                 
                 LazyColumn(
@@ -378,6 +285,48 @@ fun ThemeSelectorItem(
     }
 }
 
+private val OnOrOff = setOf("true", "false")
+
+/** So many answers, with so many letters together, stand side by side on a phone. Others get a sheet. */
+private const val MOST_PILLS = 5
+private const val PILL_LETTERS = 30
+
+/** A few short answers, all to be seen and one touch away. */
+@Composable
+private fun ChoiceSettingsItem(
+        label: String,
+        description: String,
+        options: Map<String, String>,
+        selectedKey: String,
+        onSelectionChanged: (String) -> Unit,
+        leadingIcon: @Composable () -> Unit
+) {
+    val view = LocalView.current
+    val appHapticsConfig = LocalAppHapticsConfig.current
+    val icon = rememberIconMotion()
+    SettingsTile {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { MovedBy(icon, leadingIcon) }
+            Spacer(Modifier.width(18.dp))
+            SettingsWords(label, description, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        ChoicePills(
+            names = options.values.toList(),
+            chosen = options.keys.indexOf(selectedKey),
+            onChoose = { index ->
+                val key = options.keys.elementAt(index)
+                if (key != selectedKey) {
+                    performAppCompatHapticFeedback(view, appHapticsConfig, HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                    icon.play()
+                    onSelectionChanged(key)
+                }
+            },
+            modifier = Modifier.padding(end = 4.dp)
+        )
+    }
+}
+
 @Composable
 fun ExpressiveSettingsGroup(
     modifier: Modifier = Modifier,
@@ -385,8 +334,7 @@ fun ExpressiveSettingsGroup(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.Transparent),
+            .clip(SettingsBlock.Shape),
     ) {
         content()
     }
@@ -410,7 +358,7 @@ fun SearchableModelSelector(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+            .clip(SettingsBlock.RowShape)
             .clickable { showSheet = true }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -428,13 +376,13 @@ fun SearchableModelSelector(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = SettingsText.Title,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = description,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = SettingsText.Line,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -568,6 +516,14 @@ fun SearchableModelSelector(
     }
 }
 
+/** One calm line: it still stops at its steps, but does not show them. */
+@Composable
+private fun settingsSliderColors() = SliderDefaults.colors(
+        inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+        activeTickColor = Color.Transparent,
+        inactiveTickColor = Color.Transparent
+)
+
 @Composable
 fun SliderSettingsItem(
         label: String,
@@ -580,7 +536,7 @@ fun SliderSettingsItem(
 ) {
     Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+            modifier = Modifier.fillMaxWidth().clip(SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -590,15 +546,14 @@ fun SliderSettingsItem(
                 Text(
                         text = label,
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = SettingsText.Title,
                         color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                         text = valueText(value),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        style = SettingsText.Title,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false
                 )
@@ -608,7 +563,8 @@ fun SliderSettingsItem(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
-                steps = steps
+                steps = steps,
+                colors = settingsSliderColors()
             )
         }
     }
@@ -624,7 +580,7 @@ fun RefreshLibraryItem(
 ) {
     Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+            modifier = Modifier.fillMaxWidth().clip(SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -648,12 +604,12 @@ fun RefreshLibraryItem(
                 ) {
                     Text(
                             text = stringResource(R.string.settings_refresh_library_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = SettingsText.Title,
                             color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                             text = stringResource(R.string.settings_refresh_library_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = SettingsText.Line,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -789,7 +745,7 @@ fun ActionSettingsItem(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -809,12 +765,12 @@ fun ActionSettingsItem(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = SettingsText.Title,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = SettingsText.Line,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -868,17 +824,17 @@ fun AiApiKeyItem(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = SettingsText.Title,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = SettingsText.Line,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -955,17 +911,17 @@ fun AiSystemPromptItem(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = SettingsText.Title,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = SettingsText.Line,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -1035,20 +991,7 @@ fun AiSystemPromptItem(
 }
 
 @Composable
-internal fun SettingsSubsectionHeader(title: String) {
-    // Redesign 2: the Settings mockup's group label, 14/20 sp medium in primary, 16 dp in, 6 dp under.
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            letterSpacing = 0.1.sp
-        ),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)
-    )
-}
+internal fun SettingsSubsectionHeader(title: String) = SettingsLabel(title)
 
 /** A captioned group of rows. Every category screen is a stack of these. */
 @Composable
@@ -1058,13 +1001,12 @@ internal fun SettingsSubsection(
     content: @Composable () -> Unit
 ) {
     SettingsSubsectionHeader(title)
-    // Rows are 4 dp-cornered tiles 2 dp apart; the group's 20 dp outer corners round the ends.
+    // The rows round themselves a little; the block rounds its ends.
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.Transparent),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .clip(SettingsBlock.Shape),
+        verticalArrangement = Arrangement.spacedBy(SettingsBlock.Gap)
     ) {
         content()
     }
@@ -1156,7 +1098,7 @@ internal fun LyricBlurSettingItems(
     onStrengthChange: (Float) -> Unit
 ) {
     val live = rememberSettingsLiveSliderValue(strength)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SettingsBlock.Gap)) {
         SwitchSettingItem(
             title = stringResource(R.string.settings_exp_lyrics_blur_title),
             subtitle = stringResource(R.string.settings_exp_lyrics_blur_subtitle),
@@ -1180,7 +1122,7 @@ internal fun LyricBlurSettingItems(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(SettingsBlock.RowShape)
             ) {
                 Column(
                     modifier = Modifier
@@ -1224,7 +1166,7 @@ internal fun LyricBlurSettingItems(
                             }
                             Text(
                                 text = stringResource(R.string.settings_exp_lyrics_blur_strength_subtitle),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = SettingsText.Line,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1238,7 +1180,8 @@ internal fun LyricBlurSettingItems(
                         },
                         onValueChangeFinished = { live.onFinished() },
                         valueRange = 0.1f..2.0f,
-                        steps = 10
+                        steps = 10,
+                        colors = settingsSliderColors()
                     )
                 }
             }

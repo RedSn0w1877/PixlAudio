@@ -1,6 +1,8 @@
 package com.theveloper.pixelplay
 
+import com.theveloper.pixelplay.presentation.components.newlook.window.WindowLayerHost
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
+import com.theveloper.pixelplay.presentation.navigation.navigateToTopLevelSafely
 
 // import androidx.compose.ui.platform.LocalView // No longer needed for this
 // import androidx.core.view.WindowInsetsCompat // No longer needed for this
@@ -47,9 +49,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -90,12 +89,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
 
 import androidx.compose.ui.unit.Dp
@@ -125,7 +124,6 @@ import com.theveloper.pixelplay.presentation.components.DismissUndoBar
 import com.theveloper.pixelplay.presentation.components.DrawerDestination
 import com.theveloper.pixelplay.presentation.components.MiniPlayerBottomSpacer
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
-import com.theveloper.pixelplay.presentation.components.SplitPillNavigationBar
 import com.theveloper.pixelplay.presentation.components.NavPillSideMargin
 import androidx.compose.runtime.mutableIntStateOf
 import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementDefaults
@@ -133,6 +131,14 @@ import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementDia
 import com.theveloper.pixelplay.presentation.components.PlayStoreAnnouncementUiModel
 import com.theveloper.pixelplay.presentation.components.UnifiedPlayerSheetV2
 import com.theveloper.pixelplay.presentation.components.calculatePlayerSheetCollapsedTargetY
+import com.theveloper.pixelplay.presentation.components.newlook.BarPages
+import com.theveloper.pixelplay.presentation.components.newlook.LocalBarPages
+import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
+import com.theveloper.pixelplay.presentation.components.newlook.MenuBandOverhang
+import com.theveloper.pixelplay.presentation.components.newlook.MenuBar
+import com.theveloper.pixelplay.presentation.components.newlook.MenuItems
+import com.theveloper.pixelplay.presentation.components.newlook.PageTheme
+import com.theveloper.pixelplay.presentation.components.newlook.rememberBarColors
 import com.theveloper.pixelplay.presentation.components.resolveNavBarOccupiedHeight
 import com.theveloper.pixelplay.presentation.components.sanitizeNavigationBarBottomInset
 import com.theveloper.pixelplay.presentation.navigation.AppNavigation
@@ -152,7 +158,6 @@ import com.theveloper.pixelplay.utils.CrashHandler
 import com.theveloper.pixelplay.utils.AppLocaleManager
 import com.theveloper.pixelplay.utils.LogUtils
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -171,6 +176,20 @@ import com.theveloper.pixelplay.presentation.utils.LocalAppHapticsConfig
 import com.theveloper.pixelplay.presentation.utils.NoOpHapticFeedback
 import com.theveloper.pixelplay.utils.CrashLogData
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
+import com.theveloper.pixelplay.presentation.components.newlook.LocalBarFold
+import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.rememberBarFold
+import com.theveloper.pixelplay.presentation.components.newlook.soft.SmartPill
+import com.theveloper.pixelplay.presentation.components.newlook.soft.SmartPillHeight
+import com.theveloper.pixelplay.presentation.components.newlook.window.isReadOut
+import com.theveloper.pixelplay.presentation.components.resolveNavPillHeight
+import com.theveloper.pixelplay.presentation.screens.playYourMix
+import com.theveloper.pixelplay.presentation.viewmodel.PillNews
+import com.theveloper.pixelplay.presentation.viewmodel.SmartPillStateHolder
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -211,6 +230,8 @@ class MainActivity : ComponentActivity() {
     lateinit var appUpdateManager: com.theveloper.pixelplay.data.update.AppUpdateManager
     @Inject
     lateinit var listenPartyPresence: com.theveloper.pixelplay.data.listenparty.ListenPartyPresence
+    @Inject
+    lateinit var smartPill: SmartPillStateHolder
     // For handling shortcut navigation - using StateFlow so composables can observe changes
     private val _pendingPlaylistNavigation = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -787,20 +808,19 @@ class MainActivity : ComponentActivity() {
     private fun MainUI(playerViewModel: PlayerViewModel, navController: NavHostController) {
         Trace.beginSection("MainActivity.MainUI")
 
-        val commonNavItems = remember {
-            persistentListOf(
-                BottomNavItem("Home", R.string.nav_bar_home, R.drawable.rounded_home_24, R.drawable.home_24_rounded_filled, Screen.Home),
-                BottomNavItem("Search", R.string.nav_bar_search, R.drawable.rounded_search_24, R.drawable.rounded_search_24, Screen.Search),
-                BottomNavItem("Library", R.string.nav_bar_library, R.drawable.rounded_library_music_24, R.drawable.round_library_music_24, Screen.Library)
-            )
-        }
         // The route is read only where it is needed (derived states, the bar, the drawer), never
         // in MainUI's own body: reading it here recomposed this whole shell on every navigation.
         val currentBackStackEntryState = navController.currentBackStackEntryAsState()
         val currentRouteProvider: () -> String? = remember(currentBackStackEntryState) {
             { currentBackStackEntryState.value?.destination?.route }
         }
-        var isSearchBarActive by remember { mutableStateOf(false) }
+        // The menu bar and the mini player wear the colours of the page in front of them.
+        val barPages = remember { BarPages() }
+        val barColors = rememberBarColors(
+            pages = barPages,
+            page = remember(currentBackStackEntryState) { { currentBackStackEntryState.value?.id } },
+            seen = remember(playerViewModel) { { playerViewModel.playerContentExpansionFraction.value < 1f } }
+        )
         // Read once: the start tab only matters for the NavHost's first composition.
         val startupPrefs = remember { mainViewModel.startupPrefs.value }
 
@@ -809,13 +829,12 @@ class MainActivity : ComponentActivity() {
                 Screen.Settings.route,
                 Screen.Plus.route,
                 Screen.Accounts.route,
-                // PlaylistDetail and ArtistDetail keep the split-pill nav (parent tab selected)
+                // AlbumDetail, PlaylistDetail and ArtistDetail keep the split-pill nav (parent tab selected)
                 // with the mini player above it, as in the new UI's mockups. So do the mix pages (batch 3).
                 // Endless Listening's intro is a full screen of its own (no nav, no mini player); the station plays in the normal player.
                 Screen.EndlessIntro.route,
                 Screen.RecentlyPlayed.route,
                 Screen.GenreDetail.route,
-                Screen.AlbumDetail.route,
                 Screen.NavBarCrRad.route,
                 Screen.About.route,
                 Screen.OpenSourceLicenses.route,
@@ -848,20 +867,15 @@ class MainActivity : ComponentActivity() {
         }
         val shouldHideNavigationBar by remember(currentRouteProvider) {
             derivedStateOf {
-                val currentRoute = currentRouteProvider()
-                if (currentRoute == Screen.Search.route && isSearchBarActive) {
-                    true
-                } else {
-                    currentRoute?.let { route ->
-                        routesWithHiddenNavigationBar.any { hiddenRoute ->
-                            if (hiddenRoute.contains("{")) {
-                                route.startsWith(hiddenRoute.substringBefore("{"))
-                            } else {
-                                route == hiddenRoute
-                            }
+                currentRouteProvider()?.let { route ->
+                    routesWithHiddenNavigationBar.any { hiddenRoute ->
+                        if (hiddenRoute.contains("{")) {
+                            route.startsWith(hiddenRoute.substringBefore("{"))
+                        } else {
+                            route == hiddenRoute
                         }
-                    } ?: false
-                }
+                    }
+                } ?: false
             }
         }
 
@@ -902,8 +916,8 @@ class MainActivity : ComponentActivity() {
             rootView.rootView?.isHapticFeedbackEnabled = hapticsEnabled
         }
 
-        // The mini player and the undo bar line up with the split-pill nav's side margin, in
-        // both nav styles (the pills keep their margin on the full-width band too).
+        // The mini player and the undo bar line up with the menu bar's side margin, in
+        // both nav styles (track and button keep their margin on the full-width band too).
         val horizontalPadding = NavPillSideMargin
         val navBarOccupiedHeight by remember(systemNavBarInset, navBarCompactMode) {
             derivedStateOf { resolveNavBarOccupiedHeight(systemNavBarInset, navBarCompactMode) }
@@ -982,9 +996,10 @@ class MainActivity : ComponentActivity() {
             LocalAppHapticsConfig provides appHapticsConfig,
             LocalDeveloperMode provides developerMode,
             LocalHapticFeedback provides scopedHapticFeedback,
-            LocalHighContrastText provides highContrastText
+            LocalHighContrastText provides highContrastText,
+            LocalBarPages provides barPages
         ) {
-          run {
+          WindowLayerHost {
             RouteAwareSidebarDrawer(
                 drawerState = drawerState,
                 currentRouteProvider = currentRouteProvider,
@@ -1006,69 +1021,9 @@ class MainActivity : ComponentActivity() {
                 // The root Surface below already paints the background; a second opaque
                 // full-screen fill here was pure overdraw.
                 containerColor = Color.Transparent,
-                bottomBar = {
-                    if (shouldRenderNavigationBar) {
-                        val currentSongId by remember {
-                            playerViewModel.stablePlayerState
-                                .map { it.currentSong?.id }
-                                .distinctUntilChanged()
-                        }.collectAsStateWithLifecycle(initialValue = null)
-                        val showPlayerContentArea = currentSongId != null
-
-                        var componentHeightPx by remember { mutableIntStateOf(0) }
-                        val density = LocalDensity.current
-                        // Room below the bar for the pills' shadow, so the slide-down hide
-                        // carries it fully off screen.
-                        val shadowOverflowPx = remember(density) { with(density) { 24.dp.toPx() } }
-                        val searchQueryProvider = remember(playerViewModel) { { playerViewModel.searchQuery } }
-                        val onSearchQueryChange = remember(playerViewModel) {
-                            { query: String -> playerViewModel.updateSearchQuery(query) }
-                        }
-                        val onSearchSubmit = remember(playerViewModel) {
-                            { query: String -> playerViewModel.onSearchQuerySubmitted(query) }
-                        }
-                        val onSearchFocusChange = remember(playerViewModel) {
-                            { focused: Boolean -> playerViewModel.updateSearchFieldFocused(focused) }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(navBarOccupiedHeight)
-                        ) {
-                            SplitPillNavigationBar(
-                                navController = navController,
-                                navItems = commonNavItems,
-                                currentRoute = currentRouteProvider(),
-                                navBarStyle = navBarStyle,
-                                compactMode = navBarCompactMode,
-                                cornerRadius = navBarCornerRadius.dp,
-                                useSmoothCorners = useSmoothCorners,
-                                systemNavBarInset = systemNavBarInset,
-                                searchQuery = searchQueryProvider,
-                                onSearchQueryChange = onSearchQueryChange,
-                                onSearchSubmit = onSearchSubmit,
-                                onSearchFocusChange = onSearchFocusChange,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .onSizeChanged { componentHeightPx = it.height }
-                                    .graphicsLayer {
-                                        // Slide-down hide: covers both the player-expansion
-                                        // hide and the route-based hide as a pure translation,
-                                        // so the pills never resize or get clipped/squished.
-                                        val expansionHide = if (showPlayerContentArea) {
-                                            playerViewModel.playerContentExpansionFraction.value.coerceIn(0f, 1f)
-                                        } else {
-                                            0f
-                                        }
-                                        val routeHide = (1f - navBarVisibilityProgressState.value).coerceIn(0f, 1f)
-                                        val hideFraction = maxOf(expansionHide, routeHide)
-                                        translationY = (componentHeightPx + shadowOverflowPx) * hideFraction
-                                    }
-                            )
-                        }
-                    }
-                }
+                // Only its room. The menu bar itself stands under the mini player, which drops into it while a list
+                // is scrolled, and a bar of the Scaffold would lie over everything.
+                bottomBar = { if (shouldRenderNavigationBar) Spacer(Modifier.fillMaxWidth().height(navBarOccupiedHeight)) }
                 ) { innerPadding ->
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val density = LocalDensity.current
@@ -1087,6 +1042,13 @@ class MainActivity : ComponentActivity() {
                             derivedStateOf { currentRouteProvider() in routesWithHiddenMiniPlayer }
                         }
 
+                        val barFold = rememberBarFold(
+                            // With a screen reader everything keeps its place.
+                            mayFold = showPlayerContentInitially && !shouldHideMiniPlayer && !shouldHideNavigationBar && !LocalContext.current.isReadOut(),
+                            rowHeight = resolveNavPillHeight(navBarCompactMode),
+                            page = remember(currentBackStackEntryState) { { currentBackStackEntryState.value?.id } },
+                        )
+
                         val miniPlayerH = with(density) { MiniPlayerHeight.toPx() }
                         val totalSheetHeightWhenContentCollapsedPx = if (showPlayerContentInitially && !shouldHideMiniPlayer) miniPlayerH else 0f
 
@@ -1097,10 +1059,12 @@ class MainActivity : ComponentActivity() {
                             screenHeightPx,
                             totalSheetHeightWhenContentCollapsedPx,
                             spacerPx,
-                            density
+                            density,
+                            barFold,
+                            navBarOccupiedHeight
                         ) {
                             derivedStateOf {
-                                calculatePlayerSheetCollapsedTargetY(
+                                val above = calculatePlayerSheetCollapsedTargetY(
                                     containerHeightPx = screenHeightPx,
                                     collapsedContentHeightPx = totalSheetHeightWhenContentCollapsedPx,
                                     bottomMarginPx = with(density) {
@@ -1108,6 +1072,9 @@ class MainActivity : ComponentActivity() {
                                     },
                                     bottomSpacerPx = spacerPx
                                 )
+                                // Into the menu bar's own row, when that has made room.
+                                if (barFold.player == 0f) above
+                                else BarFold.mix(above, screenHeightPx - with(density) { navBarOccupiedHeight.toPx() }, barFold.player)
                             }
                         }
                         val sheetCollapsedTargetYProvider = remember(sheetCollapsedTargetYState) {
@@ -1118,33 +1085,15 @@ class MainActivity : ComponentActivity() {
                             { playerViewModel.playerContentExpansionFraction.value }
                         }
                         val blurEffectCache = remember { BlurEffectCache() }
-
-                        // Main-root screens (the only ones that read this padding) always show
-                        // the nav bar, so their bottom padding is the bar's height whether or
-                        // not the bar is rendered right now. Using the Scaffold's live padding
-                        // made the exiting Home re-lay out its whole list ~220 ms into every
-                        // push to a screen that hides the bar.
-                        val layoutDirection = LocalLayoutDirection.current
-                        val innerPaddingStart = innerPadding.calculateStartPadding(layoutDirection)
-                        val innerPaddingTop = innerPadding.calculateTopPadding()
-                        val innerPaddingEnd = innerPadding.calculateEndPadding(layoutDirection)
-                        val rootScreenPadding = remember(
-                            innerPaddingStart,
-                            innerPaddingTop,
-                            innerPaddingEnd,
-                            navBarOccupiedHeight
-                        ) {
-                            PaddingValues(
-                                start = innerPaddingStart,
-                                top = innerPaddingTop,
-                                end = innerPaddingEnd,
-                                bottom = navBarOccupiedHeight
-                            )
+                        // As below: the page is drawn unless the open player covers all of it.
+                        val isPageSeen = remember(expansionFractionProvider) {
+                            derivedStateOf { expansionFractionProvider() * (1f - predictiveBackCollapseFraction) < 1f }
                         }
 
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .nestedScroll(barFold.connection)
                                 .graphicsLayer {
                                     val expansion = expansionFractionProvider()
                                     val fraction = (expansion * (1f - predictiveBackCollapseFraction)).coerceIn(0f, 1f)
@@ -1165,15 +1114,14 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                         ) {
-                            AppNavigation(
-                                playerViewModel = playerViewModel,
-                                navController = navController,
-                                paddingValues = rootScreenPadding,
-                                initialLaunchTab = startupPrefs?.launchTab,
-                                userPreferencesRepository = userPreferencesRepository,
-                                onSearchBarActiveChange = { isSearchBarActive = it },
-                                onOpenSidebar = { scope.launch { drawerState.open() } }
-                            )
+                            CompositionLocalProvider(LocalPageSeen provides isPageSeen, LocalBarFold provides barFold) {
+                                AppNavigation(
+                                    playerViewModel = playerViewModel,
+                                    navController = navController,
+                                    initialLaunchTab = startupPrefs?.launchTab,
+                                    userPreferencesRepository = userPreferencesRepository,
+                                )
+                            }
                         }
 
                         val isExpandedOrExpanding by remember {
@@ -1210,14 +1158,51 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        if (shouldRenderNavigationBar) {
+                            var componentHeightPx by remember { mutableIntStateOf(0) }
+                            // The full-width band looks out over the bar, and has to go with it.
+                            val overhangPx = remember(density) { with(density) { MenuBandOverhang.toPx() } }
+                            MenuBar(
+                                navItems = MenuItems,
+                                currentRoute = currentRouteProvider(),
+                                navBarStyle = navBarStyle,
+                                compactMode = navBarCompactMode,
+                                cornerRadius = navBarCornerRadius.dp,
+                                useSmoothCorners = useSmoothCorners,
+                                systemNavBarInset = systemNavBarInset,
+                                colors = barColors,
+                                onOpen = remember(navController) { { route -> navController.navigateToTopLevelSafely(route) } },
+                                onSearchAgain = playerViewModel::askForSearchField,
+                                fold = barFold,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .onSizeChanged { componentHeightPx = it.height }
+                                    .graphicsLayer {
+                                        // Slide-down hide: covers both the player-expansion
+                                        // hide and the route-based hide as a pure translation,
+                                        // so the pills never resize or get clipped/squished.
+                                        val expansionHide = if (showPlayerContentInitially) {
+                                            playerViewModel.playerContentExpansionFraction.value.coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                        val routeHide = (1f - navBarVisibilityProgressState.value).coerceIn(0f, 1f)
+                                        val hideFraction = maxOf(expansionHide, routeHide)
+                                        translationY = (componentHeightPx + overhangPx) * hideFraction
+                                    }
+                            )
+                        }
+
                         UnifiedPlayerSheetV2(
                             playerViewModel = playerViewModel,
                             sheetCollapsedTargetYProvider = sheetCollapsedTargetYProvider,
                             collapsedStateHorizontalPadding = horizontalPadding,
                             hideMiniPlayer = shouldHideMiniPlayer,
                             containerHeight = containerHeight,
+                            barColors = barColors,
                             navController = navController,
-                            isNavBarHidden = isNavBarEffectivelyHidden
+                            isNavBarHidden = isNavBarEffectivelyHidden,
+                            fold = barFold
                         )
 
                         val dismissUndoBarSlice by remember {
@@ -1247,10 +1232,7 @@ class MainActivity : ComponentActivity() {
                                 .padding(horizontal = horizontalPadding)
                         ) {
                             DismissUndoBar(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(MiniPlayerHeight)
-                                    .padding(horizontal = 14.dp),
+                                colors = barColors,
                                 onUndo = onUndoDismissPlaylist,
                                 onClose = onCloseDismissUndoBar,
                                 durationMillis = dismissUndoBarSlice.durationMillis
@@ -1262,16 +1244,18 @@ class MainActivity : ComponentActivity() {
                         // nothing here recomposes the screen behind them.
                         val brainActions = playerViewModel.brainSession.actions
                         val brainNotice by brainActions.notice.collectAsStateWithLifecycle()
-                        com.theveloper.pixelplay.presentation.components.BrainNoticeBar(
-                            notice = brainNotice,
-                            onUndo = remember(brainActions) { { brainActions.undo() } },
-                            onLessFromArtist = remember(brainActions) { { brainActions.lessFromArtist() } },
-                            onMuteArtist = remember(brainActions) { { brainActions.muteArtist() } },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding() + MiniPlayerBottomSpacer + MiniPlayerHeight + 12.dp)
-                                .padding(horizontal = horizontalPadding + 14.dp)
-                        )
+                        PageTheme(barColors) {
+                            com.theveloper.pixelplay.presentation.components.BrainNoticeBar(
+                                notice = brainNotice,
+                                onUndo = remember(brainActions) { { brainActions.undo() } },
+                                onLessFromArtist = remember(brainActions) { { brainActions.lessFromArtist() } },
+                                onMuteArtist = remember(brainActions) { { brainActions.muteArtist() } },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = innerPadding.calculateBottomPadding() + MiniPlayerBottomSpacer + MiniPlayerHeight + 12.dp)
+                                    .padding(horizontal = horizontalPadding + 14.dp)
+                            )
+                        }
                         // Private session (8.5): visible while it is on, and one tap ends it.
                         val privateOn by playerViewModel.brainSession.privateSessionActive.collectAsStateWithLifecycle()
                         if (privateOn) {
@@ -1293,6 +1277,16 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = if (privateOn) 40.dp else 0.dp)
                             )
                         }
+                        // What the app does on the side. It keeps out of the way of the bars that ask something.
+                        SmartPillOverBars(
+                            isWelcome = !isExpandedOrExpanding && !shouldHideMiniPlayer && brainNotice == null &&
+                                !dismissUndoBarSlice.isVisible && currentRouteProvider() != Screen.ListenParty.route,
+                            colors = barColors,
+                            barsTop = sheetCollapsedTargetYProvider,
+                            playerViewModel = playerViewModel,
+                            onParty = { navController.navigateSafely(Screen.ListenParty.route) },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
                         BrainSheets(playerViewModel = playerViewModel, navController = navController)
 
                         if (showPlayStoreAnnouncement) {
@@ -1312,6 +1306,33 @@ class MainActivity : ComponentActivity() {
         }
 
         Trace.endSection()
+    }
+
+    /** In a scope of its own: news composes only the pill. [barsTop] is read while it is placed. */
+    @Composable
+    private fun SmartPillOverBars(
+        isWelcome: Boolean,
+        colors: PageColors,
+        barsTop: () -> Float,
+        playerViewModel: PlayerViewModel,
+        onParty: () -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        val news by smartPill.news.collectAsStateWithLifecycle()
+        val mixName = stringResource(R.string.home_your_mix_queue_name)
+        SmartPill(
+            news = news.takeIf { isWelcome },
+            colors = colors,
+            onAct = { said ->
+                when (said) {
+                    is PillNews.Mixed -> playYourMix(playerViewModel, mixName)
+                    is PillNews.Asks -> smartPill.letIn(said)
+                    else -> Unit
+                }
+            },
+            onOpen = { if (it is PillNews.Asks) onParty() },
+            modifier = modifier.offset { IntOffset(0, (barsTop() - (SmartPillHeight + 8.dp).toPx()).roundToInt()) },
+        )
     }
 
     /** "Why this song" and "How picks work" (docs/brain-spec.md, 8.8, 8.9), opened from anywhere. */

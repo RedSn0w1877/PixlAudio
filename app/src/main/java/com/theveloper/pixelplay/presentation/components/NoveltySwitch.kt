@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
@@ -28,8 +29,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.brain.Novelty
+import com.theveloper.pixelplay.ui.theme.LocalPixelPlayDarkTheme
+import com.theveloper.pixelplay.ui.theme.accentFill
+import com.theveloper.pixelplay.ui.theme.offFill
 
 /**
  * Familiar / Blend / Discover (docs/brain-spec.md, 8.3): how much of what the engine picks is new
@@ -69,7 +74,7 @@ private const val STOP_LAST = 2
 
 private val StopHeight = 40.dp
 private val OuterCorner = 20.dp
-private val InnerCorner = 6.dp
+private val InnerCorner = 8.dp
 private val PillShape = RoundedCornerShape(OuterCorner)
 private val FirstShape = RoundedCornerShape(topStart = OuterCorner, bottomStart = OuterCorner, topEnd = InnerCorner, bottomEnd = InnerCorner)
 private val MiddleShape = RoundedCornerShape(InnerCorner)
@@ -87,12 +92,13 @@ private fun NoveltyStop(
     val motion = remember { MotionScheme.expressive() }
     val colorSpec = remember(motion) { motion.fastEffectsSpec<androidx.compose.ui.graphics.Color>() }
     val container = animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.surfaceContainerHighest,
+        // As the switches at the top of the queue.
+        targetValue = if (selected) colors.accentFill else colors.offFill(LocalPixelPlayDarkTheme.current),
         animationSpec = colorSpec,
         label = "noveltyContainer",
     )
     val content by animateColorAsState(
-        targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        targetValue = if (selected) colors.onPrimary else colors.onSecondaryContainer,
         animationSpec = colorSpec,
         label = "noveltyContent",
     )
@@ -121,6 +127,8 @@ private fun NoveltyStop(
             color = content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            // Large text: three words side by side get smaller before they are cut.
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
         )
     }
 }

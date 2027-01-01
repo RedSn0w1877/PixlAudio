@@ -3,6 +3,7 @@ package com.theveloper.pixelplay.data.cloudstudio
 import com.theveloper.pixelplay.data.cloudstudio.CloudFixtures.JOB_KEY
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -19,7 +20,7 @@ class CloudSchemaTest {
     private inline fun <reified T> encode(value: T): String = CloudJson.encodeToString(value)
 
     @ParameterizedTest
-    @ValueSource(strings = ["job.input.process.json", "job.input.transcribe.json", "job.input.volume.json",
+    @ValueSource(strings = ["job.input.process.json", "job.input.flac.json", "job.input.volume.json",
         "job.input.bench.json", "job.input.selftest.json"])
     fun `worker job inputs round-trip`(name: String) {
         val text = CloudFixtures.worker(name)
@@ -37,22 +38,13 @@ class CloudSchemaTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["job.result.ok.json", "job.result.partial.json", "job.result.error.json", "job.result.poisoned.json"])
+    @ValueSource(strings = ["job.result.ok.json", "job.result.error.json", "job.result.poisoned.json"])
     fun `worker results round-trip`(name: String) {
         val text = CloudFixtures.worker(name)
         val result = decode<CloudJobResult>(text)
         assertEquals(CloudSchema.RESULT, result.schema)
         assertTrue(CloudKeys.isValidJobKey(result.jobKey))
         assertEquals(CloudFixtures.canonical(text), CloudFixtures.canonical(encode(result)))
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["lyrics.aligned.json", "lyrics.transcribed.json"])
-    fun `worker lyrics round-trip`(name: String) {
-        val text = CloudFixtures.worker(name)
-        val lyrics = decode<CloudLyricsDocument>(text)
-        assertEquals(CloudSchema.LYRICS, lyrics.schema)
-        assertEquals(CloudFixtures.canonical(text), CloudFixtures.canonical(encode(lyrics)))
     }
 
     @Test fun `selftest and attempt round-trip, and the caps match the app's own limits`() {
@@ -62,18 +54,17 @@ class CloudSchemaTest {
         assertEquals(1, selftest.agreedVersion)
         val models = selftest.modelAvailability
         assertEquals(CloudModelAvailability.Loaded, models["anvuew-bs-roformer-ft1"])
-        assertEquals(CloudModelAvailability.Lazy, models["qwen3-asr-1.7b"])
+        assertEquals(CloudModelAvailability.Lazy, models["htdemucs_6s"])
         assertTrue(models.values.all { it.isAvailable })
-        assertTrue(selftest.wordTimingLanguages!!.contains("ko"))
         assertEquals(JsonPrimitive("1.12.0"), selftest.versions!!["runpod"])
         val caps = selftest.caps!!
         assertEquals(CloudLimits.MAX_INPUT_BYTES, caps.maxInputMB!!.toLong() * 1_048_576)
         assertEquals(CloudLimits.MAX_DURATION_MS, caps.maxAudioS!!.toLong() * 1000)
         assertEquals(CloudLimits.BEST_QUALITY_MAX_DURATION_MS, caps.bestMaxAudioS!!.toLong() * 1000)
-        assertEquals(CloudLimits.MAX_LYRICS_LINES, caps.maxLyricsLines)
-        assertEquals(CloudLimits.MAX_LYRICS_CHARS, caps.maxLyricsChars)
         assertEquals(1, caps.hostsConfigured)
-        assertEquals(CloudFixtures.canonical(text), CloudFixtures.canonical(encode(selftest)))
+        // What the worker says about its library and its machine is nothing the app reads.
+        val read = JsonObject((CloudFixtures.canonical(text) as JsonObject) - "library" - "host")
+        assertEquals(read, CloudFixtures.canonical(encode(selftest)))
 
         val attemptText = CloudFixtures.worker("attempt.json")
         val attempt = decode<CloudAttempt>(attemptText)
@@ -92,16 +83,11 @@ class CloudSchemaTest {
         assertEquals(7_712_345L, input.audio?.bytes)
         assertEquals(241_000L, input.audio?.durationMs)
         assertTrue(input.audio!!.get!!.contains("/in/$JOB_KEY.m4a?"))
-        assertEquals(listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS), input.typedTasks)
+        assertEquals(listOf(CloudTask.INSTRUMENTAL), input.typedTasks)
         assertEquals("standard", input.separation?.quality)
-        assertEquals("auto", input.lyrics?.mode)
-        assertEquals("ko", input.lyrics?.language)
-        assertEquals(true, input.lyrics?.synced)
-        assertEquals(CloudLyricsInputLine(12_340, 15_800, "별빛 아래 우리 둘이"), input.lyrics?.lines?.first())
-        assertEquals(CloudLyricsInputLine(23_050, null, ""), input.lyrics?.lines?.last())
         assertEquals("aac", input.output?.codec)
         assertEquals(256, input.output?.kbps)
-        assertEquals(setOf("instrumental", "lyrics", "manifest"), input.output?.put?.keys)
+        assertEquals(setOf("instrumental", "manifest"), input.output?.put?.keys)
         assertTrue(input.guard!!.attemptPut.contains("attempt.json"))
         // input.policy (the worker's own switch), not RunPod's request policy.
         assertEquals(CloudJobInputPolicy(lastInBatch = true), input.policy)
@@ -110,7 +96,7 @@ class CloudSchemaTest {
         assertFalse(decode<CloudJobInput>(CloudFixtures.worker("job.input.selftest.json")).isLastInBatch)
     }
 
-    @Test fun `volume, bench and transcribe inputs`() {
+    @Test fun `volume, bench and FLAC inputs`() {
         val volume = decode<CloudJobInput>(CloudFixtures.worker("job.input.volume.json"))
         assertEquals("volume", volume.storage)
         assertEquals("in/$JOB_KEY.m4a", volume.audio?.key)
@@ -120,12 +106,10 @@ class CloudSchemaTest {
         assertEquals("bench", bench.op)
         assertEquals(240, bench.bench?.seconds)
         assertTrue(bench.bench!!.stages!!.contains("separate"))
-        val transcribe = decode<CloudJobInput>(CloudFixtures.worker("job.input.transcribe.json"))
-        assertEquals("flac", transcribe.output?.codec)
-        assertNull(transcribe.output?.kbps)
-        assertEquals(false, transcribe.lyrics?.synced)
-        assertEquals(emptyList<CloudLyricsInputLine>(), transcribe.lyrics?.lines)
-        assertEquals("flac", transcribe.audio?.ext)
+        val flac = decode<CloudJobInput>(CloudFixtures.worker("job.input.flac.json"))
+        assertEquals("flac", flac.output?.codec)
+        assertNull(flac.output?.kbps)
+        assertEquals("flac", flac.audio?.ext)
     }
 
     @Test fun `the ok manifest decodes field for field`() {
@@ -138,26 +122,20 @@ class CloudSchemaTest {
         assertEquals("NVIDIA L4", result.worker?.gpu)
         assertEquals(22.5, result.worker?.vramGB)
         assertNull(result.models?.stems4)
-        assertEquals("qwen3-forced-aligner-0.6b", result.models?.aligner)
+        assertEquals("anvuew-bs-roformer-ft1", result.models?.separator)
         assertEquals(10_628_100L, result.input?.decodedSamples)
         assertTrue(CloudImportCheck.manifestDescribesUpload(result, process.audio?.sha256))
         val instrumental = result.outputs!!.getValue("instrumental")
         assertEquals("out/$JOB_KEY/instrumental.m4a", instrumental.key)
         assertEquals(44_100, instrumental.sampleRate)
         assertEquals(10_628_100L, instrumental.samples)
-        val lyrics = result.lyrics!!
-        assertEquals("out/$JOB_KEY/lyrics.json", lyrics.key)
-        assertEquals(2_210L, lyrics.bytes)
-        assertEquals(64, lyrics.sha256?.length)
-        assertEquals(0L, lyrics.offsetMs)
         assertEquals(18_400L, result.timings?.coldStartMs)
     }
 
-    @Test fun `partial, error and poisoned manifests`() {
-        val partial = decode<CloudJobResult>(CloudFixtures.worker("job.result.partial.json"))
+    @Test fun `error and poisoned manifests, and a partial one`() {
+        val partial = decode<CloudJobResult>(CloudFixtures.worker("job.result.spatial.partial.json"))
         assertEquals(CloudResultStatus.PARTIAL, partial.typedStatus)
         assertTrue(partial.hasResults)
-        assertNull(partial.lyrics)
         val error = decode<CloudJobResult>(CloudFixtures.worker("job.result.error.json"))
         assertFalse(error.hasResults)
         assertEquals(CloudErrorCode.INPUT_MISMATCH, error.errorCode)

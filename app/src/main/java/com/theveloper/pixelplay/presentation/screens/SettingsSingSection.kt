@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +37,7 @@ import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.cloudstudio.CloudCost
 import com.theveloper.pixelplay.data.cloudstudio.auto.CloudAutoPrepare
+import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.model.LocalDeveloperMode
 import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.navigation.navigateSafely
@@ -85,7 +85,7 @@ fun SettingsSingCloudSection(
             SettingsItem(
                 title = stringResource(R.string.settings_sing_cloud_queue_title),
                 subtitle = queueSummary ?: stringResource(R.string.settings_sing_cloud_queue_default),
-                leadingIcon = { Icon(painterResource(R.drawable.rounded_queue_music_24), null, tint = tint) },
+                leadingIcon = { Icon(movingIcon(R.drawable.player_queue_music_24), null, tint = tint) },
                 trailingIcon = chevron,
                 onClick = { navController.navigateSafely(Screen.CloudQueue.route) }
             )
@@ -234,7 +234,7 @@ private fun AutoPrepareSliderItem(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -283,7 +283,7 @@ private fun AutoPrepareWhyItem(viewModel: CloudStudioViewModel) {
     val lines by viewModel.autoPrepareWhy.collectAsStateWithLifecycle()
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -319,7 +319,7 @@ private fun AutoPrepareStatusItem(status: String) {
     if (status.isBlank()) return
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+        modifier = Modifier.fillMaxWidth().clip(com.theveloper.pixelplay.presentation.components.newlook.settings.SettingsBlock.RowShape)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

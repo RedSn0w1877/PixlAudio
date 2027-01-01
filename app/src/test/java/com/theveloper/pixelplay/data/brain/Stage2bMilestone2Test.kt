@@ -162,7 +162,7 @@ class Stage2bMilestone2Test {
         val rock = atlas.idForName("rock")
         val shoegaze = atlas.idForName("shoegaze")
         assertTrue(rock != GenreAtlas.NONE && shoegaze != GenreAtlas.NONE)
-        val songs = (0 until 12).map { mixSong("s$it", "Song $it", "Artist $it") }
+        val songs = (0 until 12).map { mixSong("s$it", "Song $it", "Artist $it").copy(albumArtUriString = if (it in 2..4 || it == 11) "cover $it" else null) }
         val tracks = songs.mapIndexed { i, s -> LibraryTrack(s, 100L + i, 500L + i, liked = false) }
         val dna = tracks.mapIndexed { i, t ->
             // Ten songs are rock, two have no genre at all.
@@ -186,6 +186,8 @@ class Stage2bMilestone2Test {
         // A name the atlas lacks gives no tile and no id.
         assertEquals(GenreAtlas.NONE, stations.idForName("Zxqvy nonsense"))
         assertEquals(setOf("Rock"), stations.knownNames(listOf("Rock", "Zxqvy nonsense")))
+        // The tiles of the Search page: covers of the songs under each genre, as many as there are tiles.
+        assertEquals(mapOf("Rock" to listOf("cover 2", "cover 3"), "Zxqvy nonsense" to emptyList()), stations.coversFor(listOf("Rock", "Zxqvy nonsense"), 1L))
     }
 
     @Test

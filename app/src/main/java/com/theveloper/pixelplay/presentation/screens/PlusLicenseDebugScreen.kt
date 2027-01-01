@@ -38,7 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.data.premium.PlusLicenseManager
-import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 
 /** Local fixture controls; never use this screen as a payment verifier. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,7 +89,7 @@ fun PlusLicenseDebugScreen(onBackClick: () -> Unit) {
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp, padding.calculateTopPadding() + 8.dp, 16.dp, padding.calculateBottomPadding() + MiniPlayerHeight),
+                contentPadding = PaddingValues(16.dp, padding.calculateTopPadding() + 8.dp, 16.dp, roomUnderBothBars()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {

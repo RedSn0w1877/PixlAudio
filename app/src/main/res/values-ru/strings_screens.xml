@@ -68,26 +68,42 @@
     <string name="setup_all_set_body">Теперь можно наслаждаться музыкой.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Поиск…</string>
-    <string name="search_cd_search_icon">Поиск</string>
     <string name="search_cd_clear_search_query">Очистить поиск</string>
-    <string name="search_recent_searches">Недавние запросы</string>
     <string name="search_action_clear_all">Очистить всё</string>
-    <string name="search_cd_search_history_icon">История</string>
-    <string name="search_cd_delete_search_history_item">Удалить элемент истории поиска</string>
-    <string name="search_cd_no_results">Нет результатов</string>
     <string name="search_no_results_for_query">Нет результатов для «%1$s»</string>
-    <string name="search_nothing_found">Ничего не найдено</string>
     <string name="search_try_different_or_filters">Попробуйте другой запрос или проверьте фильтры.</string>
+    <string name="search_recent_strip_title">Недавние</string>
+    <string name="search_history_fill_cd">Вставить %1$s в поле поиска</string>
+    <string name="search_history_remove_item_cd">Убрать %1$s из недавних запросов</string>
+    <string name="search_history_remove_action">Убрать из недавних</string>
+    <string name="search_history_removed">Убрано из недавних запросов</string>
+    <string name="search_history_cleared">Недавние запросы удалены</string>
+    <string name="search_history_private_hint">Включён приватный сеанс, запросы не сохраняются.</string>
+    <string name="search_history_kind_song">Трек</string>
+    <string name="search_history_kind_album">Альбом</string>
+    <string name="search_history_kind_artist">Исполнитель</string>
+    <string name="search_history_kind_playlist">Плейлист</string>
+    <string name="search_history_kind_query">Запрос</string>
+    <string name="search_browse_categories">Обзор</string>
+    <string name="nav_search_placeholder">Треки, исполнители, альбомы</string>
+    <string name="nav_search_cd_voice">Голосовой поиск</string>
+    <string name="search_show_all">Показать все</string>
+    <string name="search_show_less">Свернуть</string>
+    <string name="search_more_on_spotify">Ещё в Spotify</string>
+    <string name="search_from_youtube_music">Из YouTube Music</string>
+    <string name="search_online_like">Отметить %1$s как любимое, не включая</string>
+    <string name="search_online_unreachable">Не удалось выполнить поиск в интернете. Проверьте подключение.</string>
+    <string name="search_online_liked">«%1$s» в любимых. Ищем звук.</string>
+    <string name="search_online_not_added">Не удалось добавить «%1$s».</string>
+    <string name="search_online_no_audio">Не удалось найти звук для «%1$s».</string>
+    <string name="search_online_cannot_play">Не удалось воспроизвести «%1$s».</string>
+    <string name="search_playlist_empty">Этот плейлист пуст.</string>
     <string name="search_no_results_found">Результаты не найдены.</string>
     <string name="browse_by_genre">Обзор по жанрам</string>
     <string name="no_genres_available">Жанры недоступны.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Воспроизвести %1$s</string>
-    <string name="artist_cd_collapse_title">Свернуть %1$s</string>
-    <string name="artist_cd_expand_title">Развернуть %1$s</string>
-    <string name="artist_cd_edit_image">Изменить изображение исполнителя</string>
     <string name="artist_action_change_photo">Изменить фото</string>
     <string name="artist_action_reset_to_default">Сбросить по умолчанию</string>
     <string name="artist_cd_shuffle_play">Перемешать треки исполнителя</string>
@@ -95,16 +111,13 @@
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Диск %d</string>
     <string name="album_cover_for">Обложка %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Плейлист не найден.</string>
     <string name="playlist_empty_title">Этот плейлист пуст.</string>
-    <string name="playlist_empty_add_hint">Нажмите «Добавить треки», чтобы начать.</string>
     <string name="playlist_empty_folder_label">В этой папке нет треков.</string>
     <string name="playlist_sort_songs_title">Сортировать треки</string>
     <string name="playlist_more_options_title">Дополнительные параметры</string>
-    <string name="playlist_options_title">Параметры плейлиста</string>
     <string name="playlist_action_edit_playlist">Изменить плейлист</string>
     <string name="playlist_action_delete_playlist">Удалить плейлист</string>
     <string name="playlist_dialog_delete_title">Удалить плейлист?</string>
@@ -113,11 +126,8 @@
     <string name="playlist_action_export_playlist">Экспортировать плейлист</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Воспроизвести</string>
-    <string name="playlist_action_add_songs">Добавить</string>
     <string name="playlist_cd_add_songs">Добавить треки</string>
-    <string name="playlist_action_remove_songs">Удалить</string>
     <string name="playlist_cd_remove_songs">Удалить треки</string>
-    <string name="playlist_action_reorder_songs">Изменить порядок</string>
     <string name="playlist_cd_reorder_songs">Изменить порядок треков</string>
 
     <!-- EditTransitionScreen -->

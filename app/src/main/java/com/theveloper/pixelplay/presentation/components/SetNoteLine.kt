@@ -209,18 +209,3 @@ fun SetNoteLine(playerViewModel: PlayerViewModel, color: Color, modifier: Modifi
         )
     }
 }
-
-/** The note above one queue row. */
-@Composable
-fun SetNoteRowLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    )
-}

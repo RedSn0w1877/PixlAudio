@@ -8,6 +8,8 @@
     <string name="player_cd_bluetooth">블루투스</string>
     <string name="player_cd_local_playback">로컬 재생</string>
     <string name="player_connecting">연결 중…</string>
+    <string name="mini_player_preparing">재생 준비 중…</string>
+    <string name="mini_player_loading">오디오 불러오는 중…</string>
     <string name="player_cd_open_queue">대기열 열기</string>    
 
     <!-- CastBottomSheet -->
@@ -95,21 +97,28 @@
         <item quantity="other">트랙 %d개가 대기 중입니다.</item>
     </plurals>
     <string name="queue_source_fallback_label">대기열</string>
-    <string name="queue_empty_label">대기열이 비어 있습니다.</string>
-    <string name="queue_cd_reorder_song">곡 순서 변경</string>
-    <string name="queue_cd_toggle_shuffle_action">셔플 토글</string>
-    <string name="queue_cd_toggle_repeat_action">반복 토글</string>
+    <string name="queue_up_next">다음 곡</string>
+    <plurals name="queue_song_count">
+        <item quantity="other">%d곡</item>
+    </plurals>
+    <string name="queue_cd_move_up">위로 이동</string>
+    <string name="queue_cd_move_down">아래로 이동</string>
     <string name="queue_cd_sleep_timer_action">취침 타이머</string>
     <string name="queue_cd_more_action">추가 작업</string>
     <string name="queue_action_locate_current_song">현재 곡 위치 찾기</string>
+    <string name="queue_action_select_songs">곡 선택</string>
+    <string name="queue_action_remove_selected">대기열에서 제거</string>
+    <string name="queue_choose_hint">곡을 탭하여 선택하세요</string>
     <string name="queue_action_clear_queue">대기열 비우기</string>
     <string name="queue_dialog_clear_queue_title">대기열 비우기</string>
     <string name="queue_dialog_clear_queue_message">현재 곡을 제외한 대기열의 모든 곡을 지우시겠습니까?</string>
     <string name="queue_action_save_as_playlist">플레이리스트로 저장</string>
     <string name="queue_save_playlist_named">%1$s 대기열</string>
     <string name="queue_save_playlist_current">현재 대기열</string>
-    <string name="queue_cd_dismiss_song">곡 닫기</string>
     <string name="queue_song_removed">제거됨</string>
+    <plurals name="queue_songs_removed">
+        <item quantity="other">%d곡 제거됨</item>
+    </plurals>
     <string name="queue_save_as_playlist_sheet_title">플레이리스트로 저장</string>
     <string name="queue_save_as_playlist_deselect_all">모두 선택 해제</string>
     <string name="queue_save_as_playlist_name_label">플레이리스트 이름</string>
@@ -146,7 +155,7 @@
     <string name="lyrics_embedded_already_available">내장된 가사가 이미 있습니다. 온라인 가져오기를 건너뜁니다.</string>
     <string name="lyrics_local_lrc_already_available">로컬(.lrc) 가사가 이미 있습니다. 온라인 가져오기를 건너뜁니다.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">가사 저장</string>
     <string name="lyrics_translate_via_ai">AI로 번역</string>
     <string name="lyrics_translate_already_translated">이 가사에는 이미 번역이 있습니다</string>
@@ -157,12 +166,10 @@
     <string name="lyrics_reset_imported">가져온 가사 초기화</string>
     <string name="lyrics_reset_dialog_title">가사를 초기화하시겠습니까?</string>
     <string name="lyrics_reset_dialog_message">이 곡의 가사를 정말로 초기화하시겠습니까?</string>
-    <string name="lyrics_appearance_section">디자인</string>
     <string name="lyrics_appearance_alignment">정렬</string>
     <string name="lyrics_appearance_align_left">가사 왼쪽 정렬</string>
     <string name="lyrics_appearance_align_center">가사 가운데 정렬</string>
     <string name="lyrics_appearance_align_right">가사 오른쪽 정렬</string>
-    <string name="lyrics_controls_section">컨트롤</string>
     <string name="lyrics_controls_adjust_sync">동기화 조정</string>
     <string name="lyrics_controls_hide_sync">동기화 컨트롤 숨기기</string>
     <string name="lyrics_controls_show_romanization">로마자 표기 표시</string>
@@ -189,4 +196,19 @@
     <string name="lyrics_artist_album_line">%1$s • %2$s</string>
     <string name="lyrics_provided_by">가사 제공:</string>
     <string name="lyrics_lrclib_uri">https://lrclib.net/</string>
+
+    <!-- The new player (30 December 2026). -->
+    <string name="player_cd_sound">사운드</string>
+    <string name="player_cd_position">재생 위치</string>
+    <string name="player_cd_loading">로드 중</string>
+    <string name="player_repeat_this_song">이 곡</string>
+    <string name="player_repeat_all_songs">모든 곡</string>
+    <string name="player_menu_go_to_album">앨범으로 이동</string>
+    <string name="player_menu_go_to_artist">아티스트로 이동</string>
+    <string name="player_menu_taizo_line">내 음악에 대해 이야기하기</string>
+    <string name="player_cd_more_options">옵션 더보기</string>
+    <string name="player_cd_ask_taizo">Taizo에게 물어보기</string>
+    <string name="player_cd_output_this_phone">이 휴대전화에서 재생 중</string>
+    <string name="player_cd_output_connecting_to">%1$s에 연결 중</string>
+    <string name="player_cd_output_playing_on">%1$s에서 재생 중</string>
 </resources>

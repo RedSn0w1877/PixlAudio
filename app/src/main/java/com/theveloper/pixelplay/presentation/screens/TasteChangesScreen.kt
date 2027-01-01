@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +49,7 @@ import com.theveloper.pixelplay.data.recommendation.TasteAdjustmentMath
 import com.theveloper.pixelplay.data.recommendation.TasteKind
 import com.theveloper.pixelplay.data.recommendation.TasteSetBy
 import com.theveloper.pixelplay.data.recommendation.TasteTarget
+import com.theveloper.pixelplay.presentation.components.roomUnderBothBars
 import com.theveloper.pixelplay.presentation.viewmodel.TasteChangesViewModel
 
 /**
@@ -132,7 +132,7 @@ fun TasteChangesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .navigationBarsPadding()
+                        .padding(bottom = roomUnderBothBars() - padding.calculateBottomPadding())
                 ) {
                     Text(stringResource(R.string.taste_changes_clear_all))
                 }

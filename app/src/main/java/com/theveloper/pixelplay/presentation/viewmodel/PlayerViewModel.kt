@@ -299,6 +299,7 @@ class PlayerViewModel @Inject constructor(
      */
     fun currentPositionForLyrics(): Long = playbackStateHolder.framePositionMs()
     val playbackHistory = listeningStatsTracker.playbackHistory
+    val isPlaybackHistoryRead = listeningStatsTracker.isHistoryRead
 
     // Removed: _masterAllSongs was a duplicate of libraryStateHolder.allSongs
     // All reads now delegate to libraryStateHolder.allSongs
@@ -325,6 +326,9 @@ class PlayerViewModel @Inject constructor(
 
     private val _playlistPickerStorageFilter = MutableStateFlow(com.theveloper.pixelplay.data.model.StorageFilter.ALL)
     val playlistPickerStorageFilter: StateFlow<com.theveloper.pixelplay.data.model.StorageFilter> = _playlistPickerStorageFilter.asStateFlow()
+
+    /** What a page wears while nothing plays. */
+    val newestAlbumCover get() = libraryStateHolder.newestAlbumCover
 
     /**
      * Paginated songs for efficient display in LibraryScreen.
@@ -699,7 +703,7 @@ class PlayerViewModel @Inject constructor(
 
     private val _albumNavigationRequests = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val albumNavigationRequests = _albumNavigationRequests.asSharedFlow()
-    private val _artistNavigationRequests = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val _artistNavigationRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val artistNavigationRequests = _artistNavigationRequests.asSharedFlow()
     private val _searchNavDoubleTapEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val searchNavDoubleTapEvents = _searchNavDoubleTapEvents.asSharedFlow()
@@ -874,7 +878,7 @@ class PlayerViewModel @Inject constructor(
 
         // Preload neighbor album-art palettes so a skip lands on an already-cached color scheme
         // (instant memory-cache hit) and the color animation starts in step with the carousel
-        // instead of trailing it. ensureAlbumColorScheme runs off-thread (IO -> Default) and
+        // instead of trailing it. preparePlayerColors runs off-thread (IO -> Default) and
         // dedups in-flight work, so this adds no main-thread cost. Bounded to ±radius neighbors.
         combine(
             stablePlayerState.map { it.currentMediaItemIndex }.distinctUntilChanged(),
@@ -896,7 +900,7 @@ class PlayerViewModel @Inject constructor(
                     queue.getOrNull(index + offset)
                         ?.albumArtUriString
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { themeStateHolder.ensureAlbumColorScheme(it) }
+                        ?.let { themeStateHolder.preparePlayerColors(it) }
                 }
             }
             .launchIn(viewModelScope)
@@ -1344,16 +1348,10 @@ class PlayerViewModel @Inject constructor(
         searchQuery = query
     }
 
-    /**
-     * Whether the nav bar's search field has focus. Written by the field's focus callback, read in the Search screen
-     * through a derived state so only the swap between the genre grid and the recent searches recomposes, never a keystroke.
-     */
-    var searchFieldFocused by mutableStateOf(false)
-        private set
-
-    fun updateSearchFieldFocused(focused: Boolean) {
-        if (searchFieldFocused != focused) searchFieldFocused = focused
-    }
+    /** The search button of the menu bar was tapped on the Search page: its field takes the keyboard. */
+    val searchFieldWanted = searchStateHolder.fieldWanted
+    fun askForSearchField() = searchStateHolder.askForField()
+    fun searchFieldGiven() = searchStateHolder.fieldGiven()
 
     /** The remembered searches, newest use first (50 at most); changes only on a write or a remove, never while typing. */
     val searchHistory = searchStateHolder.searchHistory
@@ -1962,25 +1960,6 @@ class PlayerViewModel @Inject constructor(
             }
         }
 
-        // Collect SearchStateHolder flows
-        viewModelScope.launch {
-            combine(
-                searchStateHolder.searchResults,
-                searchStateHolder.selectedSearchFilter,
-                searchStateHolder.searchHistory,
-            ) { results, filter, history ->
-                Triple(results, filter, history)
-            }.collect { (results, filter, history) ->
-                _playerUiState.update {
-                    it.copy(
-                        searchResults = results,
-                        selectedSearchFilter = filter,
-                        searchHistory = history,
-                    )
-                }
-            }
-        }
-
         // Initialize AiStateHolder
         aiStateHolder.initialize(
             scope = viewModelScope,
@@ -2019,6 +1998,8 @@ class PlayerViewModel @Inject constructor(
 
         // Initialize LibraryStateHolder
         libraryStateHolder.initialize(viewModelScope)
+        // The library page wears its newest album: made ahead, it has its colours from the first frame on.
+        viewModelScope.launch { libraryStateHolder.newestAlbumCover.collect { cover -> if (cover != null) themeStateHolder.pageSchemes(cover) } }
 
         // Sync library folders and loading states
         viewModelScope.launch {
@@ -2349,12 +2330,6 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    /** The Search tiles the atlas knows (8.10): a genre the atlas lacks gets no tile. Null while it is not known yet. */
-    suspend fun knownGenreTiles(names: List<String>): Set<String>? =
-        withContext(kotlinx.coroutines.Dispatchers.Default) {
-            if (!brainSession.brainEngineOn()) null else brainSession.genreStations.knownNames(names)
-        }
-
     /** "More like this": the song's artist is boosted for two weeks. */
     fun moreLikeThis(song: Song) = brainSession.actions.moreLikeThis(song)
 
@@ -2376,11 +2351,13 @@ class PlayerViewModel @Inject constructor(
         brainSession.actions.notForMe(song, isPlaying = isCurrent) { nextSong() }
     }
 
-    fun removeSongFromQueue(songId: String) {
-        queueUndoStateHolder.removeSongFromQueue(
+    fun removeSongFromQueue(songId: String) = removeFromQueue(listOf(QueueSpot(index = -1, songId = songId)))
+
+    fun removeFromQueue(spots: List<QueueSpot>) {
+        queueUndoStateHolder.removeFromQueue(
             scope = viewModelScope,
             mediaController = mediaController,
-            songId = songId,
+            spots = spots,
             getUiState = { _playerUiState.value },
             updateUiState = { mutation -> _playerUiState.update(mutation) }
         )
@@ -2476,6 +2453,8 @@ class PlayerViewModel @Inject constructor(
 
         albumNavigationJob?.cancel()
         albumNavigationJob = viewModelScope.launch {
+            // A song from outside the library has an album id as well, made from the names, but no page.
+            if (musicRepository.getAlbumById(albumId).first() == null) return@launch
             val currentSong = playbackStateHolder.stablePlayerState.value.currentSong
             Log.d(
                 "AlbumDebug",
@@ -2516,7 +2495,8 @@ class PlayerViewModel @Inject constructor(
                 }
             }
 
-            if (resolvedId == 0L || resolvedId == -1L) {
+            // An artist the library has nothing of has a page as well, by name.
+            if ((resolvedId == 0L || resolvedId == -1L) && currentSong?.artist.isNullOrBlank()) {
                 Log.d("ArtistDebug", "triggerArtistNavigationFromPlayer: could not resolve artistId for name=${currentSong?.artist}")
                 return@launch
             }
@@ -2532,7 +2512,9 @@ class PlayerViewModel @Inject constructor(
                 awaitPlayerCollapse()
             }
 
-            _artistNavigationRequests.emit(artistId)
+            _artistNavigationRequests.emit(
+                with(com.theveloper.pixelplay.presentation.navigation.Screen.ArtistDetail) { if (currentSong != null) createRoute(of = currentSong, artistId = resolvedId) else createRoute(resolvedId) }
+            )
         }
     }
 
@@ -2964,12 +2946,13 @@ class PlayerViewModel @Inject constructor(
         searchStateHolder.performSearch(query)
     }
 
-    /** Resultados del catálogo de Spotify que aún no están en la biblioteca. */
-    val catalogSearchResults = searchStateHolder.catalogResults
+    /** The newest answer of the search: what the library has, and the songs that are not in it. */
+    val searchFound = searchStateHolder.found
+    val searchFilter = searchStateHolder.selectedSearchFilter
 
-    /** Resultados de buscar directamente en YouTube Music. */
-    val youtubeMusicSearchResults = searchStateHolder.youtubeMusicResults
-    val isYoutubeMusicSearching = searchStateHolder.isYoutubeMusicSearching
+    /** Online songs that were tapped and are on their way. */
+    val searchFetching = searchStateHolder.fetching
+    fun searchOnlineAgain() = searchStateHolder.searchOnlineAgain()
 
     /** Trabajos en segundo plano en marcha ahora mismo (renders, sincronizaciones, etc.). */
     val activeJobs = jobsStateHolder.activeJobs
@@ -2985,14 +2968,11 @@ class PlayerViewModel @Inject constructor(
         homeGreetingStateHolder.collapseInsight()
     }
 
-    val isCatalogSearching = searchStateHolder.isCatalogSearching
-
     /** Marca como favorita una pista del catálogo, la trae a la biblioteca y le busca audio. */
     fun likeCatalogTrack(spotifyId: String, title: String) {
         searchStateHolder.likeCatalogTrack(spotifyId) { ok ->
             sendToast(
-                if (ok) "Liked \"$title\" — finding audio for it now."
-                else "Couldn't add \"$title\"."
+                context.getString(if (ok) R.string.search_online_liked else R.string.search_online_not_added, title)
             )
         }
     }
@@ -3004,7 +2984,7 @@ class PlayerViewModel @Inject constructor(
             if (song != null) {
                 playSong(song)
             } else {
-                sendToast("Couldn't find audio for \"$title\".")
+                sendToast(context.getString(R.string.search_online_no_audio, title))
             }
         }
     }
@@ -3016,7 +2996,7 @@ class PlayerViewModel @Inject constructor(
             if (song != null) {
                 playSong(song)
             } else {
-                sendToast("Couldn't play \"$title\".")
+                sendToast(context.getString(R.string.search_online_cannot_play, title))
             }
         }
     }
@@ -3077,15 +3057,11 @@ class PlayerViewModel @Inject constructor(
 
     fun clearQueueExceptCurrent() {
         mediaController?.let { controller ->
-            val currentSongIndex = controller.currentMediaItemIndex
-            if (currentSongIndex == C.INDEX_UNSET) return@let
-            val indicesToRemove = (0 until controller.mediaItemCount)
-                .filter { it != currentSongIndex }
-                .sortedDescending()
-
-            for (index in indicesToRemove) {
-                controller.removeMediaItem(index)
-            }
+            val current = controller.currentMediaItemIndex
+            if (current == C.INDEX_UNSET) return@let
+            // Two messages to the player, not one per song: a queue can have thousands.
+            if (current + 1 < controller.mediaItemCount) controller.removeMediaItems(current + 1, controller.mediaItemCount)
+            if (current > 0) controller.removeMediaItems(0, current)
         }
     }
 
@@ -3394,6 +3370,9 @@ class PlayerViewModel @Inject constructor(
 
     /** The lyrics toolbar's Sing: vocals off / on, rendering the instrumental first if needed. */
     fun toggleSing() = lyricsSing.onSingTapped()
+
+    /** The lyrics page shows how Sing gets the song ready, and ends with a button. */
+    fun holdSing(on: Boolean) = lyricsSing.hold(on)
 
     fun saveBatchMetadata(
         songs: List<Song>,

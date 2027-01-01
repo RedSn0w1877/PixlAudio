@@ -1,7 +1,6 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
 import android.content.ComponentCallbacks2
-import android.os.Trace
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -10,7 +9,6 @@ import androidx.compose.ui.graphics.toArgb
 import android.util.Log
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Artist
-import com.theveloper.pixelplay.data.model.LibraryTabId
 import com.theveloper.pixelplay.data.model.MusicFolder
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.model.SortOption
@@ -28,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,6 +192,45 @@ class LibraryStateHolder @Inject constructor(
         .flatMapLatest { filter -> musicRepository.getFavoriteSongCountFlow(filter) }
         .flowOn(Dispatchers.IO)
 
+    private val _newestAlbumCover = MutableStateFlow<String?>(null)
+
+    /**
+     * The cover of the album that came into the library last: the library page wears its colours. It is the
+     * first cover of the albums in the order "date added", and stays when the lists are let go to save memory.
+     */
+    val newestAlbumCover = _newestAlbumCover.asStateFlow()
+
+    /** The cover of the song that was liked last. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val likedCover: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.combine(
+        effectiveStorageFilter,
+        favoriteSongCountFlow
+    ) { filter, _ -> filter }
+        .mapLatest { filter ->
+            musicRepository.getFavoriteSongsPage(LIKED_COVER_CANDIDATES, 0, SortOption.LikedSongDateLiked, filter)
+                .firstNotNullOfOrNull { song -> song.albumArtUriString?.takeIf { it.isNotBlank() } }
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    private val _artistsAsList = MutableStateFlow(false)
+    private val _playlistsAsList = MutableStateFlow(false)
+
+    /**
+     * Artists and playlists as lists instead of tiles. Read from the start on, or the library would open
+     * with the wrong one for a moment. The albums' choice is older and lives in PlayerUiState.
+     */
+    val artistsAsList = _artistsAsList.asStateFlow()
+    val playlistsAsList = _playlistsAsList.asStateFlow()
+
+    fun setArtistsAsList(asList: Boolean) {
+        scope?.launch { userPreferencesRepository.setArtistsListView(asList) }
+    }
+
+    fun setPlaylistsAsList(asList: Boolean) {
+        scope?.launch { userPreferencesRepository.setPlaylistsListView(asList) }
+    }
+
     val genres: kotlinx.coroutines.flow.Flow<ImmutableList<com.theveloper.pixelplay.data.model.Genre>> =
         musicRepository.getGenres()
         .map { genres ->
@@ -241,6 +279,8 @@ class LibraryStateHolder @Inject constructor(
         // already-processed songs look unprocessed until that toggle was touched. Refresh at
         // startup so the index reflects disk state immediately.
         refreshInstrumentalIndex()
+        scope.launch { userPreferencesRepository.isArtistsListViewFlow.collect { _artistsAsList.value = it } }
+        scope.launch { userPreferencesRepository.isPlaylistsListViewFlow.collect { _playlistsAsList.value = it } }
         // Initial load of sort preferences
         scope.launch {
             val songSortKey = userPreferencesRepository.songsSortOptionFlow.first()
@@ -323,10 +363,11 @@ class LibraryStateHolder @Inject constructor(
             }.flatMapLatest { (filter, minTracks) ->
                 musicRepository.getAlbums(filter, minTracks)
             }.conflate().collect { albums ->
-                val sortedAlbums = withContext(Dispatchers.Default) {
-                    sortAlbumsList(albums, _currentAlbumSortOption.value).toImmutableList()
+                val (sortedAlbums, newestCover) = withContext(Dispatchers.Default) {
+                    sortAlbumsList(albums, _currentAlbumSortOption.value).toImmutableList() to newestCoverOf(albums)
                 }
                 _albums.value = sortedAlbums
+                _newestAlbumCover.value = newestCover
                 _isLoadingCategories.value = false
             }
         }
@@ -648,6 +689,14 @@ class LibraryStateHolder @Inject constructor(
         startObservingLibraryData()
     }
 }
+
+/** The same first album as in the list sorted by "date added", without sorting all of them. */
+internal fun newestCoverOf(albums: List<Album>): String? = albums
+    .filter { !it.albumArtUriString.isNullOrBlank() }
+    .minWithOrNull(compareByDescending<Album> { it.dateAdded }.thenBy { it.title.lowercase() }.thenBy { it.id })
+    ?.albumArtUriString
+
+private const val LIKED_COVER_CANDIDATES = 5
 
 private fun androidx.compose.ui.graphics.Color.toHexString(): String {
     return String.format("#%08X", this.toArgb())

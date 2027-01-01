@@ -635,4 +635,17 @@
     <string name="settings_volume_section">音量</string>
     <string name="settings_pause_on_volume_zero">音量为零时暂停</string>
     <string name="settings_pause_on_volume_zero_desc">当音量设置为 0 时自动暂停播放</string>
+    <string name="settings_home_sound">声音</string>
+    <string name="settings_home_listening">聆听时</string>
+    <string name="settings_home_together">一起听</string>
+    <string name="settings_home_connected">Spotify 已连接</string>
+    <string name="settings_home_on_phone">此手机上 %1$s</string>
+    <string name="settings_home_version">版本 %1$s</string>
+    <string name="settings_home_playback">音质：%1$s</string>
+    <string name="settings_home_playback_crossfade">交叉淡化 %1$d 秒，%2$s</string>
+    <string name="settings_home_vibration_on">振动已开启</string>
+    <string name="settings_home_vibration_off">振动已关闭</string>
+    <string name="settings_home_plus">支持本应用</string>
+    <string name="settings_search">搜索设置</string>
+    <string name="settings_search_nothing">未找到“%1$s”</string>
 </resources>

@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "tv", weight 500, as in the approved picture of the player. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M162.9 768.1Q125.1 768.1 98.5 741.5Q71.9 714.9 71.9 677.1V202.9Q71.9 165.1 98.5 138.5Q125.1 111.9 162.9 111.9H797.1Q834.9 111.9 861.5 138.5Q888.1 165.1 888.1 202.9V677.1Q888.1 714.9 861.5 741.5Q834.9 768.1 797.1 768.1H644.3V802.6Q644.3 821.8 631.1 835Q618 848.1 598.8 848.1H361.2Q342 848.1 328.9 835Q315.7 821.8 315.7 802.6V768.1ZM162.9 677.1H797.1Q797.1 677.1 797.1 677.1Q797.1 677.1 797.1 677.1V202.9Q797.1 202.9 797.1 202.9Q797.1 202.9 797.1 202.9H162.9Q162.9 202.9 162.9 202.9Q162.9 202.9 162.9 202.9V677.1Q162.9 677.1 162.9 677.1Q162.9 677.1 162.9 677.1Z" />
+</vector>

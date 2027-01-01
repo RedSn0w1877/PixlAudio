@@ -10,14 +10,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.ui.theme.readReduceMotion
-import kotlinx.coroutines.flow.first
 
 /*
  * Library rows entering (owner item 3): the first rows of a tab rise 20 dp and fade in, 32 ms
@@ -26,8 +24,8 @@ import kotlinx.coroutines.flow.first
  * no per-row animation objects, nothing recomposes. Remove animations = no entrance.
  */
 
-/** Whether the page holding a tab is on screen; the Library pager provides it per page. */
-val LocalStaggerVisible = staticCompositionLocalOf<() -> Boolean> { { true } }
+/** Whether the rows of a page enter at all. A page that is pulled in by a finger has to be there already. */
+val LocalStaggers = staticCompositionLocalOf { true }
 
 object StaggerMotion {
     const val MAX_ITEMS = 12
@@ -59,14 +57,15 @@ fun rememberFirstAppearanceStagger(hasContent: Boolean): FirstAppearanceStagger 
     val context = LocalContext.current
     val played = rememberSaveable { mutableStateOf(false) }
     val reduceMotion = remember(context) { readReduceMotion(context) }
+    val enters = LocalStaggers.current
     val stagger = remember {
-        val skip = played.value || reduceMotion
+        val skip = played.value || reduceMotion || !enters
         FirstAppearanceStagger(Animatable(if (skip) StaggerMotion.TOTAL_MS else 0f), active = !skip)
     }
-    val visible = LocalStaggerVisible.current
     LaunchedEffect(stagger, hasContent) {
+        // Seen without an entrance is seen: it does not make up for it later.
+        if (hasContent && !stagger.active) played.value = true
         if (!hasContent || !stagger.active || stagger.clock.value >= StaggerMotion.TOTAL_MS) return@LaunchedEffect
-        snapshotFlow { visible() }.first { it }
         stagger.clock.animateTo(
             StaggerMotion.TOTAL_MS,
             tween(durationMillis = StaggerMotion.TOTAL_MS.toInt(), easing = LinearEasing),
@@ -75,6 +74,11 @@ fun rememberFirstAppearanceStagger(hasContent: Boolean): FirstAppearanceStagger 
     }
     return stagger
 }
+
+/** The same object every time, or the row would be composed again whenever its list is. */
+@Composable
+fun rememberStaggerIn(stagger: FirstAppearanceStagger, index: Int): Modifier =
+    remember(stagger, index) { Modifier.staggerIn(stagger, index) }
 
 /** Row [index]'s entrance; a no-op past the first [StaggerMotion.MAX_ITEMS] rows or once played. */
 fun Modifier.staggerIn(stagger: FirstAppearanceStagger, index: Int): Modifier =

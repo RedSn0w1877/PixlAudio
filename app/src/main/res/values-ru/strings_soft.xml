@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">Составляю новый микс</string>
+    <plurals name="pill_mixed">
+        <item quantity="one">%d новый трек</item>
+        <item quantity="few">%d новых трека</item>
+        <item quantity="many">%d новых треков</item>
+        <item quantity="other">%d новых треков</item>
+    </plurals>
+    <string name="pill_saving_one">Сохраняю трек</string>
+    <string name="pill_saving">Сохраняю %1$d из %2$d треков</string>
+    <string name="pill_saved_one">Трек сохранён</string>
+    <string name="pill_saved_all">Сохранены все %1$d</string>
+    <string name="pill_saved_some">Сохранено %1$d из %2$d</string>
+    <string name="pill_asks">%1$s хочет присоединиться</string>
+    <string name="sing_taking_voice">Убираю голос</string>
+    <string name="pill_taking_voice">Убираю голос %1$d%%</string>
+    <string name="sing_ready">Можно петь</string>
+    <string name="sing_percent">%1$d%%</string>
+</resources>

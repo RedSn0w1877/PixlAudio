@@ -280,15 +280,18 @@ object SpotifyConnectReducer {
         return Skip.None
     }
 
+    /** How far into a song "previous" starts it again on a Connect device, as Spotify itself does. */
+    const val RESTART_THRESHOLD_MS = 3_000L
+
     /**
-     * PixlAudio's "previous": restart when more than 3 s in (as the engine does), else the previous
+     * PixlAudio's "previous": restart when more than [RESTART_THRESHOLD_MS] in, else the previous
      * queue entry that is on Spotify (or not looked up yet).
      */
     fun previous(
         state: SpotifyConnectSessionState,
         slots: List<SpotifyConnectSlot>,
         nowMs: Long,
-        restartThresholdMs: Long = 3_000L
+        restartThresholdMs: Long = RESTART_THRESHOLD_MS
     ): Skip {
         val current = state.queueIndex ?: return Skip.None
         if (state.positionAt(nowMs) > restartThresholdMs) return Skip.Restart

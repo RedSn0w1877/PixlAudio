@@ -73,6 +73,8 @@ data class SingUi(
     val progress: Float? = null,
     /** Which words go with [rendering]. */
     val phase: SingPhase = SingPhase.IDLE,
+    /** It is there and waits for the tap that starts it, see [LyricsSingStateHolder.hold]. */
+    val ready: Boolean = false,
 )
 
 /** What the person is waiting for after a Sing tap. */
@@ -201,6 +203,11 @@ class LyricsSingStateHolder @Inject constructor(
     private val remoteActive = MutableStateFlow(false)
     private val wait = MutableStateFlow(SingWait.NONE)
 
+    /** Something to sing to has landed, and waits for [hold] to end. */
+    private val ready = MutableStateFlow(false)
+    private var holds = false
+    private var heldJobs: List<InstrumentalRenderJob> = emptyList()
+
     private val _ui = MutableStateFlow(SingUi())
     val ui: StateFlow<SingUi> = _ui.asStateFlow()
 
@@ -220,7 +227,12 @@ class LyricsSingStateHolder @Inject constructor(
     private val jobs = ArrayList<Job>(3)
 
     /** The song whose Sing tap waits for its render. */
-    private var pendingSongId: String? = null
+    private val _waitsFor = MutableStateFlow<String?>(null)
+    private var pendingSongId: String? by _waitsFor::value
+
+    /** That song, for the parts of the app that say so elsewhere. */
+    val waitsFor: StateFlow<String?> = _waitsFor.asStateFlow()
+
     /** Render jobs already answered (switched to, or reported failed), so each answers once. */
     private val answeredJobIds = HashSet<String>()
     /** Jobs the person stopped waiting for (a second tap): they keep running, but the button no longer shows them. */
@@ -254,6 +266,7 @@ class LyricsSingStateHolder @Inject constructor(
             combine(_available, _active, currentJob, remoteActive, wait) { available, active, job, remote, waiting ->
                 singUi(available, active, job, remote, waiting)
             }
+                .combine(ready) { ui, isReady -> if (isReady && !ui.active) ui.copy(rendering = true, progress = 1f, phase = SingPhase.CLOUD, ready = true) else ui }
                 .distinctUntilChanged()
                 .collect { _ui.value = it }
         }
@@ -283,6 +296,8 @@ class LyricsSingStateHolder @Inject constructor(
         wait.value = SingWait.NONE
         onClip = null
         clipInFlight = null
+        ready.value = false
+        heldJobs = emptyList()
         if (pendingSongId != songId) pendingSongId = null
         val previous = followedSongId
         followedSongId = songId
@@ -304,7 +319,22 @@ class LyricsSingStateHolder @Inject constructor(
         }
     }
 
+    /**
+     * The lyrics page shows that the song is being made ready, and ends with a button. As long as that is there,
+     * nothing changes by itself: what lands only makes it [SingUi.ready]. When it is gone, by the button or
+     * because the listener went back to the words, the song changes over as it always did.
+     */
+    fun hold(on: Boolean) {
+        if (holds == on) return
+        holds = on
+        if (on) return
+        ready.value = false
+        val songId = followedSongId ?: return
+        if (pendingSongId == songId) onJobs(songId, heldJobs)
+    }
+
     internal fun onJobs(songId: String, list: List<InstrumentalRenderJob>) {
+        heldJobs = list
         // A preview clip is never the song's instrumental: the full jobs drive the button and the switch as before,
         // and a clip only bridges the wait for them.
         val (clips, full) = list.partition { it.isClip }
@@ -323,7 +353,9 @@ class LyricsSingStateHolder @Inject constructor(
                 // gone from disk): nothing new.
                 if (job.id in answeredJobIds) return
                 _available.value = true
-                if (pendingSongId == songId) {
+                if (pendingSongId == songId && holds && !remoteActive.value) {
+                    ready.value = true
+                } else if (pendingSongId == songId) {
                     answeredJobIds += job.id
                     pendingSongId = null
                     // A render landing while a Cast or Connect speaker plays doesn't touch this phone's player.
@@ -368,6 +400,11 @@ class LyricsSingStateHolder @Inject constructor(
         val path = landed.instrumentalPath ?: return
         val waitedOn = pendingSongId == songId && wait.value == SingWait.CLOUD
         if (!waitedOn || fullReady || _active.value || remoteActive.value) return
+        if (holds) {
+            // Only if it still holds what comes next: else it is the whole song that is waited for.
+            if (SingClipTimeline.canSwitchAt(window, playbackStateHolder.exactPositionMs() + CROSSFADE_PREPARE_LEAD_MS)) ready.value = true
+            return
+        }
         answeredJobIds += landed.id
         switchToClip(songId, path, window)
     }

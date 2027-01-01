@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.theveloper.pixelplay.data.cache.ListDownloader
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.data.repository.MusicRepository // Importar MusicRepository
@@ -30,6 +31,7 @@ data class AlbumDetailUiState(
 class AlbumDetailViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val musicRepository: MusicRepository,
+    private val listDownloader: ListDownloader,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -97,6 +99,9 @@ class AlbumDetailViewModel @Inject constructor(
             }
         }
     }
+
+    /** Every song of the album that is not on the phone yet. */
+    fun download() = listDownloader.download(_uiState.value.songs)
 
     fun update(songs: List<Song>) {
         _uiState.update {

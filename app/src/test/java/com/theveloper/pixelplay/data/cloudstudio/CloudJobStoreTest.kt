@@ -17,8 +17,8 @@ class CloudJobStoreTest {
         val store = CloudJobStore(directory.resolve("cloud_studio").toFile())
         assertEquals(emptyList<CloudJobRecord>(), store.load())
         val record = CloudJobRecord(
-            jobKey = CloudFixtures.JOB_KEY, songId = "42", title = "Song", tasks = listOf(CloudTask.INSTRUMENTAL, CloudTask.LYRICS),
-            lyricsMode = CloudLyricsMode.ALIGN, state = CloudJobState.RESULTS_READY, runpodJobId = "rp-1",
+            jobKey = CloudFixtures.JOB_KEY, songId = "42", title = "Song", tasks = listOf(CloudTask.INSTRUMENTAL, CloudTask.SPATIAL),
+            state = CloudJobState.RESULTS_READY, runpodJobId = "rp-1",
             outputs = mapOf("instrumental" to CloudOutputFile("out/x/instrumental.m4a", 10, "ab", samples = 5)),
             warnings = listOf("w"), createdAtMs = 1,
         )
@@ -29,7 +29,24 @@ class CloudJobStoreTest {
         assertEquals(record, loaded[0])
         val text = File(directory.resolve("cloud_studio").toFile(), CloudJobStore.FILE_NAME).readText()
         assertTrue("\"state\":\"resultsReady\"" in text, text)
-        assertTrue("\"tasks\":[\"instrumental\",\"lyrics\"]" in text, text)
+        assertTrue("\"tasks\":[\"instrumental\",\"spatial\"]" in text, text)
+    }
+
+    @Test fun `a list from when the cloud still timed lyrics loads, without what is gone`() = runBlocking {
+        val dir = directory.resolve("cloud_studio").toFile().apply { mkdirs() }
+        File(dir, CloudJobStore.FILE_NAME).writeText(
+            """[{"jobKey":"${CloudFixtures.JOB_KEY}","songId":"1","state":"imported","tasks":["instrumental","lyrics"],
+                "lyricsMode":"align","language":"ko","replaceUserSynced":true,"lyricsKey":"out/x/lyrics.json",
+                "lyricsFile":{"key":"out/x/lyrics.json","words":3},"lyricsTranscribed":true,"importedInstrumental":true,
+                "importedLyrics":true},
+               {"jobKey":"00000000-0000-4000-8000-000000000000","songId":"2","state":"queued","tasks":["lyrics"],
+                "lyricsMode":"transcribe"}]"""
+        )
+        val (both, lyricsOnly) = CloudJobStore(dir).load()
+        assertEquals(listOf(CloudTask.INSTRUMENTAL), both.tasks)
+        assertTrue(both.isFullyImported)
+        assertTrue(lyricsOnly.tasks.isEmpty())
+        assertTrue(dir.listFiles()!!.none { "unreadable" in it.name })
     }
 
     @Test fun `an older or newer file still loads, and an unreadable one is kept aside`() = runBlocking {

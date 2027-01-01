@@ -68,56 +68,58 @@
     <string name="setup_all_set_body">Ya puedes disfrutar de tu música.</string>
 
     <!-- SearchScreen -->
-    <string name="search_placeholder">Buscar…</string>
-    <string name="search_cd_search_icon">Buscar</string>
     <string name="search_cd_clear_search_query">Borrar búsqueda</string>
     <string name="nav_search_placeholder">Canciones, artistas, álbumes</string>
     <string name="nav_search_cd_voice">Buscar por voz</string>
-    <string name="search_recent_searches">Búsquedas recientes</string>
     <string name="search_history_kind_query">Buscado</string>
     <string name="search_action_clear_all">Borrar todo</string>
-    <string name="search_cd_search_history_icon">Historial</string>
-    <string name="search_cd_delete_search_history_item">Eliminar elemento del historial de búsqueda</string>
-    <string name="search_cd_no_results">Sin resultados</string>
     <string name="search_no_results_for_query">Sin resultados para \"%1$s\"</string>
-    <string name="search_nothing_found">No se encontró nada</string>
     <string name="search_try_different_or_filters">Prueba otro término o revisa los filtros.</string>
+    <string name="search_recent_strip_title">Recientes</string>
+    <string name="search_history_fill_cd">Poner %1$s en el campo de búsqueda</string>
+    <string name="search_history_remove_item_cd">Quitar %1$s de las búsquedas recientes</string>
+    <string name="search_history_remove_action">Quitar de recientes</string>
+    <string name="search_history_removed">Quitado de las búsquedas recientes</string>
+    <string name="search_history_cleared">Búsquedas recientes borradas</string>
+    <string name="search_history_private_hint">La sesión privada está activa: las búsquedas no se guardan.</string>
+    <string name="search_history_kind_song">Canción</string>
+    <string name="search_history_kind_album">Álbum</string>
+    <string name="search_history_kind_artist">Artista</string>
+    <string name="search_history_kind_playlist">Playlist</string>
+    <string name="search_browse_categories">Explorar</string>
+    <string name="search_show_all">Ver todo</string>
+    <string name="search_show_less">Ver menos</string>
+    <string name="search_more_on_spotify">Más en Spotify</string>
+    <string name="search_from_youtube_music">De YouTube Music</string>
+    <string name="search_online_like">Me gusta %1$s, sin reproducirla</string>
+    <string name="search_online_unreachable">No se pudieron buscar canciones en línea. Comprueba tu conexión.</string>
+    <string name="search_online_liked">Te gusta «%1$s». Buscando su audio.</string>
+    <string name="search_online_not_added">No se pudo añadir «%1$s».</string>
+    <string name="search_online_no_audio">No se encontró audio para «%1$s».</string>
+    <string name="search_online_cannot_play">No se pudo reproducir «%1$s».</string>
+    <string name="search_playlist_empty">Esta playlist está vacía.</string>
     <string name="search_no_results_found">No se encontraron resultados.</string>
     <string name="browse_by_genre">Explorar por género</string>
     <string name="no_genres_available">No hay géneros disponibles.</string>
 
     <!-- ArtistDetailScreen -->
     <string name="artist_cd_play_title">Reproducir %1$s</string>
-    <string name="artist_cd_collapse_title">Contraer %1$s</string>
-    <string name="artist_cd_expand_title">Expandir %1$s</string>
-    <string name="artist_cd_edit_image">Editar imagen del artista</string>
     <string name="artist_action_change_photo">Cambiar foto</string>
     <string name="artist_action_reset_to_default">Restablecer predeterminado</string>
     <string name="artist_cd_shuffle_play">Aleatorio del artista</string>
     <string name="artist_section_albums">Álbumes</string>
-    <string name="artist_section_songs_by_album">Canciones por álbum</string>
     <string name="artist_cd_more_options">Más opciones</string>
-    <string name="artist_cd_open_album">Abrir %1$s</string>
-    <string name="artist_header_counts">%1$s · %2$s</string>
-    <plurals name="artist_album_count">
-        <item quantity="one">%d álbum</item>
-        <item quantity="many">%d álbumes</item>
-        <item quantity="other">%d álbumes</item>
-    </plurals>
 
     <!-- AlbumDetailScreen -->
     <string name="album_disc_number_header">Disco %d</string>
     <string name="album_cover_for">Portada de %1$s</string>
-    <string name="album_detail_meta_line">%1$s · %2$s</string>
 
     <!-- PlaylistDetailScreen -->
     <string name="playlist_not_found">Lista de reproducción no encontrada.</string>
     <string name="playlist_empty_title">Esta lista de reproducción está vacía.</string>
-    <string name="playlist_empty_add_hint">Toca en \'Añadir canciones\' para comenzar.</string>
     <string name="playlist_empty_folder_label">Esta carpeta no contiene canciones.</string>
     <string name="playlist_sort_songs_title">Ordenar canciones</string>
     <string name="playlist_more_options_title">Más opciones</string>
-    <string name="playlist_options_title">Opciones de la lista</string>
     <string name="playlist_action_edit_playlist">Editar lista de reproducción</string>
     <string name="playlist_action_delete_playlist">Eliminar lista de reproducción</string>
     <string name="playlist_dialog_delete_title">¿Eliminar lista de reproducción?</string>
@@ -126,17 +128,12 @@
     <string name="playlist_action_export_playlist">Exportar lista</string>
     <string name="playlist_song_duration_line">%1$s • %2$s</string>
     <string name="playlist_action_play_it">Reproducir</string>
-    <string name="playlist_action_add_songs">Añadir</string>
     <string name="playlist_cd_add_songs">Añadir canciones</string>
-    <string name="playlist_action_remove_songs">Quitar</string>
     <string name="playlist_cd_remove_songs">Quitar canciones</string>
-    <string name="playlist_action_reorder_songs">Reordenar</string>
     <string name="playlist_cd_reorder_songs">Reordenar canciones</string>
-    <string name="playlist_header_meta">%1$s · %2$s</string>
     <string name="playlist_owner_ai">Hecha con IA</string>
     <string name="playlist_owner_spotify">De Spotify</string>
     <string name="playlist_cd_shuffle_play">Reproducir la lista en aleatorio</string>
-    <string name="playlist_cd_cover">Portada de %1$s</string>
 
     <!-- EditTransitionScreen -->
     <string name="transition_title_global">Transiciones globales</string>

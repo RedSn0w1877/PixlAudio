@@ -1075,8 +1075,39 @@ class SpotifyRepository @Inject constructor(
     suspend fun importYouTubeMusicTracks(
         results: List<com.theveloper.pixelplay.data.youtube.YouTubeSearchResult>
     ): Int = withContext(Dispatchers.IO) {
-        val entities = results.map { toYouTubeMusicSongEntity(it) }
-        if (entities.isEmpty()) return@withContext 0
+        importOutside(results.map { toYouTubeMusicSongEntity(it) })
+    }
+
+    /**
+     * The same for songs of the online catalogue that were played or liked before they had a video. They keep the id
+     * they play under. One without a video is matched like a song that came from a playlist.
+     */
+    suspend fun importOutsideTracks(rows: List<com.theveloper.pixelplay.data.brain.store.PlayableEntity>): Int = withContext(Dispatchers.IO) {
+        importOutside(
+            rows.map { row ->
+                val videoId = row.videoId.takeIf { it.isNotBlank() }
+                SpotifySongEntity(
+                    id = "${SpotifyPlaylistEntity.BROWSE_ID}_${row.synthId}",
+                    spotifyId = row.synthId,
+                    playlistId = SpotifyPlaylistEntity.BROWSE_ID,
+                    title = row.title,
+                    artist = row.artistDisplay,
+                    album = row.album?.ifBlank { null } ?: "Unknown Album",
+                    albumId = null,
+                    durationMs = row.durationMs,
+                    albumArtUrl = row.artUrl,
+                    isrc = null,
+                    dateAdded = System.currentTimeMillis(),
+                    matchedVideoId = videoId,
+                    matchScore = if (videoId != null) 1f else null,
+                    matchState = if (videoId != null) SpotifyMatchState.MATCHED else SpotifyMatchState.PENDING,
+                )
+            }
+        )
+    }
+
+    private suspend fun importOutside(entities: List<SpotifySongEntity>): Int {
+        if (entities.isEmpty()) return 0
 
         val alreadyKnown = spotifyDao.getAllSpotifySongsList().map { it.spotifyId }.toSet()
         spotifyDao.insertSongs(entities)
@@ -1101,7 +1132,7 @@ class SpotifyRepository @Inject constructor(
         syncUnifiedLibrarySongsFromSpotify(onlySpotifyIds = entities.mapTo(HashSet()) { it.spotifyId })
         mirrorPlaylistsIntoApp(onlyPlaylistId = SpotifyPlaylistEntity.BROWSE_ID)
 
-        entities.count { it.spotifyId !in alreadyKnown }
+        return entities.count { it.spotifyId !in alreadyKnown }
     }
 
     /**
