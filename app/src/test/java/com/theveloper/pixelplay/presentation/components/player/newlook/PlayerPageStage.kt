@@ -61,7 +61,7 @@ import java.io.File
 import kotlinx.collections.immutable.toImmutableList
 
 /** What FullPlayerContent does around the page, with plain values in place of the ViewModel. */
-internal class PlayerPageStage(index: Int) {
+internal class PlayerPageStage(index: Int, private val songs: List<Song> = Songs) {
     var index by mutableIntStateOf(index)
     var playing by mutableStateOf(true)
     var loading = false
@@ -80,8 +80,8 @@ internal class PlayerPageStage(index: Int) {
 
     @Composable
     fun Page(dark: Boolean, schemesOf: (Song) -> ColorSchemePair) {
-        PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = schemesOf(Songs[index])) {
-            val song = Songs[index]
+        PixelPlayTheme(darkTheme = dark, colorSchemePairOverride = schemesOf(songs[index])) {
+            val song = songs[index]
             val songChange = { PlayerGroundMath.Change.ROLL }
             val pageScheme = rememberPageScheme(
                 key = song.id to dark,
@@ -91,7 +91,7 @@ internal class PlayerPageStage(index: Int) {
             val scheme = pageScheme.now
             val look = remember(scheme, dark) { GroundLook(colorful = !highContrastText, darkTheme = dark, surface = { scheme().surface }) }
             val turn = remember { PlayerTurn<Song> { it.id } }
-            turn.moveTo(Songs, index, song.id)
+            turn.moveTo(songs, index, song.id)
             val sizes = PlayerPageSizes.of(LocalConfiguration.current.screenHeightDp.toFloat(), landscape)
             val roll = rememberRollState(
                 RollSong(turn.key, song.title, song.artist, RollDefaults.clock((song.duration / 1000L).toInt())),
@@ -101,7 +101,7 @@ internal class PlayerPageStage(index: Int) {
             )
             val progress = rememberPlayerProgressState(
                 songId = song.id,
-                positionSource = remember { LongSource { (Songs[this.index].duration * 0.39).toLong() } },
+                positionSource = remember { LongSource { (songs[this.index].duration * 0.39).toLong() } },
                 reportedDurationMs = song.duration,
                 songDurationMs = song.duration,
                 isPlaying = { playing && !loading },
@@ -112,7 +112,7 @@ internal class PlayerPageStage(index: Int) {
             val page = PlayerPageSong(
                 roll = roll,
                 progress = progress,
-                neighbours = listOfNotNull(Songs.getOrNull(index + 1)?.title, Songs.getOrNull(index - 1)?.title),
+                neighbours = listOfNotNull(songs.getOrNull(index + 1)?.title, songs.getOrNull(index - 1)?.title),
                 badge = badge,
                 isFavorite = { liked },
                 isPlaying = { playing },
@@ -139,7 +139,7 @@ internal class PlayerPageStage(index: Int) {
                             if (!carousel) OptimizedAlbumArt(song.albumArtUriString, song.title, Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
                             else AlbumCarouselSection(
                                 currentSong = song,
-                                queue = remember { Songs.toImmutableList() },
+                                queue = remember { songs.toImmutableList() },
                                 expansionFraction = 1f,
                                 currentMediaItemIndex = index,
                                 onSongSelected = { _, _ -> },

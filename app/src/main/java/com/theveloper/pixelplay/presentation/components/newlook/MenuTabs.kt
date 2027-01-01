@@ -4,15 +4,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -28,7 +33,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -43,6 +51,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
 import com.theveloper.pixelplay.presentation.components.player.newlook.everyFrame
@@ -58,6 +67,9 @@ private val IconSize = 24.dp
 private val IconGap = 8.dp
 private val LeastSide = 10.dp
 private val SmallestName = 11.dp
+
+/** From here on a menu that curls up shows nothing but the sign of the open page. */
+private const val GoneAt = 0.35f
 
 /**
  * Where the tabs of the menu bar stand: all equally wide, with icon and name. In px from the start of
@@ -84,6 +96,7 @@ internal class MenuPlaces(track: Float, private val inset: Float, overlap: Float
  *
  * @param shown how much of the pill is there, 0 to 1, read while drawing. None of it while a page is open
  *   that has no tab; [isShown] says where that is going.
+ * @param fold curls all of it up: only the sign of the open page is left, in the middle of a ball.
  * @param names false in the compact bar: only the icons are shown. TalkBack says the names all the same.
  */
 @Composable
@@ -97,6 +110,7 @@ internal fun MenuTabs(
     enabled: Boolean,
     onTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    fold: BarFold? = null,
 ) {
     val pill = remember { SliderPill(selected.toFloat()) }
     // The two ends, for drawing. Written by the frame loop only.
@@ -122,6 +136,7 @@ internal fun MenuTabs(
     val motions = tabs.map { rememberIconMotion() }
     val icons = tabs.mapIndexed { i, tab -> movingIcon(tab.icon, motions[i]) }
     val iconsOn = tabs.mapIndexed { i, tab -> movingIcon(tab.iconOn, motions[i]) }
+    val shownTab by rememberUpdatedState(selected)
     Box(modifier.selectableGroup()) {
         Spacer(
             Modifier.matchParentSize().drawWithCache {
@@ -136,25 +151,53 @@ internal fun MenuTabs(
                 val off = TintCache()
                 val on = TintCache()
                 onDrawBehind {
-                    drawTabs(places, words, icons, colors.onBox(), off, mirrored)
+                    val curl = fold?.menu ?: 0f
+                    val stays = shownTab
+                    drawTabs(places, words, icons, colors.onBox(), off, mirrored, curl, stays)
                     val there = shown().coerceIn(0f, 1f)
                     if (there <= 0f) return@onDrawBehind
-                    val start = places.start(pillStart.floatValue)
-                    val end = max(places.end(pillEnd.floatValue), start + 2f * round.x)
+                    val start = BarFold.mix(places.start(pillStart.floatValue), inset, curl)
+                    val end = max(BarFold.mix(places.end(pillEnd.floatValue), size.height - inset, curl), start + 2f * round.x)
                     val left = if (mirrored) size.width - end else start
                     val body = Rect(left, inset, left + end - start, size.height - inset)
                     drawRoundRect(colors.accent(), body.topLeft, body.size, round, alpha = there)
                     shape.rewind()
                     shape.addRoundRect(RoundRect(body, round))
-                    clipPath(shape) { drawTabs(places, words, iconsOn, colors.onAccent().let { it.copy(alpha = it.alpha * there) }, on, mirrored) }
+                    clipPath(shape) { drawTabs(places, words, iconsOn, colors.onAccent().let { it.copy(alpha = it.alpha * there) }, on, mirrored, curl, stays) }
                 }
             }
         )
-        MenuTouches(tabs, if (isShown) selected else -1, colors, enabled, onTap = { i ->
-            motions[i].play()
-            onTap(i)
-        })
+        if (fold != null && fold.isFolded) {
+            Ball(fold, colors)
+        } else {
+            MenuTouches(tabs, if (isShown) selected else -1, colors, enabled, onTap = { i ->
+                motions[i].play()
+                onTap(i)
+            })
+        }
     }
+}
+
+/** Curled up, the whole menu is one thing to tap: it opens again. */
+@Composable
+private fun BoxScope.Ball(fold: BarFold, colors: PageColors) {
+    val name = stringResource(R.string.nav_bar_open_menu)
+    val haptics = LocalHapticFeedback.current
+    Box(
+        Modifier
+            .align(Alignment.CenterStart)
+            .fillMaxHeight()
+            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+            .clickable(
+                interactionSource = null,
+                indication = remember(colors) { ripple(color = colors.onBox) },
+                role = Role.Button,
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                fold.open()
+            }
+            .semantics { contentDescription = name }
+    )
 }
 
 /**
@@ -177,7 +220,12 @@ private fun fitting(
     names.map { measurer.measure(it, smaller, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = max(0, room))) }
 }
 
-/** All icons and names in one colour. It runs twice: for the track, and once more inside the pill. */
+/**
+ * All icons and names in one colour. It runs twice: for the track, and once more inside the pill.
+ *
+ * With [curl] the sign of the tab that [stays] glides into the middle of the ball, and the rest is gone
+ * before the edge gets there.
+ */
 private fun DrawScope.drawTabs(
     places: MenuPlaces,
     names: List<TextLayoutResult>?,
@@ -185,20 +233,25 @@ private fun DrawScope.drawTabs(
     color: Color,
     tint: TintCache,
     mirrored: Boolean,
+    curl: Float,
+    stays: Int,
 ) {
     val icon = Size(IconSize.toPx(), IconSize.toPx())
     val gap = IconGap.toPx()
     val filter = tint.of(color)
+    val rest = (1f - curl / GoneAt).coerceIn(0f, 1f)
     for (i in icons.indices) {
+        if (rest <= 0f && i != stays) continue
         val name = names?.get(i)
         val content = icon.width + if (name == null) 0f else gap + name.size.width
-        val start = places.start(i.toFloat()) + (places.width - content) / 2f
+        val open = places.start(i.toFloat()) + (places.width - content) / 2f
+        val start = if (curl == 0f) open else BarFold.mix(open, (size.height - icon.width) / 2f, curl)
         translate(if (mirrored) size.width - start - icon.width else start, (size.height - icon.height) / 2f) {
-            with(icons[i]) { draw(icon, colorFilter = filter) }
+            with(icons[i]) { draw(icon, alpha = if (i == stays) 1f else rest, colorFilter = filter) }
         }
-        if (name == null) continue
+        if (name == null || rest <= 0f) continue
         val nameStart = start + icon.width + gap
-        drawText(name, color, Offset(if (mirrored) size.width - nameStart - name.size.width else nameStart, (size.height - name.size.height) / 2f))
+        drawText(name, if (rest < 1f) color.copy(alpha = color.alpha * rest) else color, Offset(if (mirrored) size.width - nameStart - name.size.width else nameStart, (size.height - name.size.height) / 2f))
     }
 }
 

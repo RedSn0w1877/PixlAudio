@@ -10,6 +10,7 @@
     <string name="nav_bar_home">Ana Sayfa</string>
     <string name="nav_bar_search">Ara</string>
     <string name="nav_bar_library">Kitaplık</string>
+    <string name="nav_bar_open_menu">Menüyü aç</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">Özel İzin Gerekiyor</string>

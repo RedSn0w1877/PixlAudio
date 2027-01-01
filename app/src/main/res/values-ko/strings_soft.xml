@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">다시 믹스하는 중</string>
+    <plurals name="pill_mixed">
+        <item quantity="other">새로운 노래 %d곡</item>
+    </plurals>
+    <string name="pill_saving_one">노래 저장 중</string>
+    <string name="pill_saving">%2$d곡 중 %1$d번째 저장 중</string>
+    <string name="pill_saved_one">노래를 저장했어요</string>
+    <string name="pill_saved_all">%1$d곡 모두 저장했어요</string>
+    <string name="pill_saved_some">%2$d곡 중 %1$d곡 저장했어요</string>
+    <string name="pill_asks">%1$s 님이 참여하고 싶어 해요</string>
+    <string name="sing_taking_voice">보컬을 빼는 중</string>
+    <string name="pill_taking_voice">보컬을 빼는 중 %1$d%%</string>
+    <string name="sing_ready">노래할 준비 완료</string>
+    <string name="sing_percent">%1$d%%</string>
+</resources>

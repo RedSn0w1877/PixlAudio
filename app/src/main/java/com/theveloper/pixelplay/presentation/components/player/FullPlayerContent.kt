@@ -937,6 +937,7 @@ internal fun FullPlayerContent(
                 translationStateFlow = playerViewModel.lyricsTranslationState,
                 singUiFlow = playerViewModel.singUi,
                 onSing = playerViewModel::toggleSing,
+                onHoldSing = playerViewModel::holdSing,
                 // The full player stays composed after it collapses: lyrics left open must not keep
                 // the screen on over the library.
                 screenAwake = currentSheetState == PlayerSheetState.EXPANDED,

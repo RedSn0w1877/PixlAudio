@@ -64,7 +64,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.theveloper.pixelplay.data.diagnostics.AdvancedPerformanceDiagnostics
 import com.theveloper.pixelplay.data.preferences.sanitizeNavBarCornerRadius
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
+import com.theveloper.pixelplay.presentation.components.newlook.soft.softTopGround
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberEdgePaint
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerAlbumNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerArtistNavigationEffect
 import com.theveloper.pixelplay.presentation.components.scoped.PlayerSheetPredictiveBackHandler
@@ -133,7 +136,8 @@ internal fun UnifiedPlayerSheetV2(
     collapsedStateHorizontalPadding: Dp = NavPillSideMargin,
     navController: NavHostController,
     hideMiniPlayer: Boolean = false,
-    isNavBarHidden: Boolean = false
+    isNavBarHidden: Boolean = false,
+    fold: BarFold? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -254,7 +258,7 @@ internal fun UnifiedPlayerSheetV2(
     val screenHeightPx = remember(configuration, density) {
         with(density) { configuration.screenHeightDp.dp.toPx() }
     }
-    val miniPlayerContentHeightPx = remember { with(density) { MiniPlayerHeight.toPx() } }
+    val miniPlayerContentHeightPx: () -> Float = remember(density, fold) { { fold?.playerHeight(density) ?: with(density) { MiniPlayerHeight.toPx() } } }
 
     val isCastConnecting by playerViewModel.isCastConnecting.collectAsStateWithLifecycle()
     if (isRemotePlaybackActive || isCastConnecting) {
@@ -427,6 +431,7 @@ internal fun UnifiedPlayerSheetV2(
         containerHeight = containerHeight,
         currentSheetTranslationY = currentSheetTranslationY,
         sheetCollapsedTargetYProvider = sheetCollapsedTargetYProvider,
+        fold = fold,
     )
     val currentBottomPadding = sheetVisualState.currentBottomPadding
     val playerContentAreaHeightPxProvider = sheetVisualState.playerContentAreaHeightPxProvider
@@ -616,6 +621,8 @@ internal fun UnifiedPlayerSheetV2(
 
     val isDragging = sheetBackAndDragState.isDragging
 
+    val miniEdge = rememberEdgePaint()
+
     // Mini player press source.
     val miniPressSource = remember { MutableInteractionSource() }
 
@@ -688,7 +695,8 @@ internal fun UnifiedPlayerSheetV2(
         maxBucket = com.theveloper.pixelplay.presentation.components.motion.MotionBlurMath.SHEET_MAX_BUCKET,
     )
 
-    Surface(
+    // A plain box on purpose: a Surface takes every touch, and the menu bar lies under this one.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .layout { measurable, constraints ->
@@ -708,9 +716,7 @@ internal fun UnifiedPlayerSheetV2(
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     placeable.placeRelative(0, translationY)
                 }
-            },
-        shadowElevation = 0.dp,
-        color = Color.Transparent
+            }
     ) {
         Box(
             modifier = Modifier
@@ -832,16 +838,23 @@ internal fun UnifiedPlayerSheetV2(
                             onShowCastClicked = castSheetState.openCastSheet,
                             onOpenEqualizer = sheetActionHandlers.onOpenEqualizer,
                             windows = windows,
+                            fold = fold,
                         )
                         }
                     }
                         Box(
                             modifier = cardOuterModifier
-                                // Same pixels as .background(color, shape); the colour is read at
-                                // draw time so the album colour fade only redraws the card.
-                                .drawBackgroundOutline(
+                                // The colour is read at draw time, so the album colour fade only redraws the card.
+                                // Over the page its upper edge is a little soft; in the menu's row, and as soon as
+                                // it grows into the player, it is plain.
+                                .softTopGround(
                                     shape = sheetInteractionState.playerShadowShape,
-                                    color = playerAreaBackgroundProvider
+                                    color = playerAreaBackgroundProvider,
+                                    corner = overallSheetTopCornerRadiusProvider,
+                                    soft = { (1f - playerContentExpansionFraction.value * 14f - (fold?.player ?: 0f)).coerceIn(0f, 1f) },
+                                    accent = { barColors.accent() },
+                                    dark = barColors.dark,
+                                    edge = miniEdge
                                 )
                                 .then(cardInnerModifier)
                         ) {

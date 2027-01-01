@@ -23,8 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -35,7 +39,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.BottomNavItem
 import com.theveloper.pixelplay.R
@@ -111,6 +117,7 @@ private fun navBandShape(radius: Dp, smooth: Boolean): Shape =
  *
  * @param onOpen goes to a page by its route. False when the app cannot do that right now.
  * @param onSearchAgain the search button was tapped while its page is open: straight into typing.
+ * @param fold curls the track up into a ball at its start, which a tap opens again.
  */
 @Composable
 internal fun MenuBar(
@@ -125,6 +132,7 @@ internal fun MenuBar(
     onOpen: (String) -> Boolean,
     onSearchAgain: () -> Unit,
     modifier: Modifier = Modifier,
+    fold: BarFold? = null,
 ) {
     val navigationEnabled = currentRoute != null
 
@@ -205,7 +213,16 @@ internal fun MenuBar(
                     // The page that is open already is not opened again.
                     tabItems.getOrNull(index)?.screen?.route?.takeIf { it != currentRoute }?.let(::go)
                 },
-                modifier = Modifier.weight(1f).fillMaxHeight().menuPill(pillShape) { colors.box() },
+                fold = fold,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val curl = fold?.menu ?: 0f
+                        shape = if (curl == 0f) pillShape else CutShape(pillShape, curl)
+                        clip = true
+                    }
+                    .drawBehind { drawRect(colors.box()) },
             )
             val ink = remember(colors, onSearch) { ColorProducer { lerp(colors.onBox(), colors.onAccent(), onSearch()) } }
             PillIconButton(
@@ -218,6 +235,24 @@ internal fun MenuBar(
                 onClick = { go(Screen.Search.route) },
                 modifier = Modifier.size(pillHeight).menuPill(pillShape) { lerp(colors.box(), colors.accent(), onSearch()) },
             )
+        }
+    }
+}
+
+/**
+ * [whole] on its way to a ball at its start: cut shorter by [share], and as high as before. The track itself
+ * keeps its size, so nothing in it is measured or laid out again while it curls up.
+ */
+internal data class CutShape(private val whole: Shape, private val share: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val width = BarFold.mix(size.width, size.height, share).coerceIn(0f, size.width)
+        val cut = whole.createOutline(Size(width, size.height), layoutDirection, density)
+        if (layoutDirection == LayoutDirection.Ltr) return cut
+        val shift = Offset(size.width - width, 0f)
+        return when (cut) {
+            is Outline.Rectangle -> Outline.Rectangle(cut.rect.translate(shift))
+            is Outline.Rounded -> Outline.Rounded(cut.roundRect.run { copy(left = left + shift.x, right = right + shift.x) })
+            is Outline.Generic -> Outline.Generic(Path().apply { addPath(cut.path, shift) })
         }
     }
 }

@@ -35,9 +35,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.R
@@ -47,6 +51,7 @@ import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
 import com.theveloper.pixelplay.presentation.components.miniArtLean
 import com.theveloper.pixelplay.presentation.components.motion.rememberMotionBlur
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberJolt
 import com.theveloper.pixelplay.presentation.components.player.newlook.MinButtonSize
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayGlyph
 import com.theveloper.pixelplay.presentation.components.player.newlook.PressButton
@@ -55,14 +60,22 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.PushRowMa
 import com.theveloper.pixelplay.presentation.components.player.newlook.playIcon
 import com.theveloper.pixelplay.presentation.components.player.newlook.rememberButtonPress
 import com.theveloper.pixelplay.ui.theme.QuantizedCornerShapeCache
+import kotlin.math.roundToInt
 
 private val Side = 10.dp
 private val CoverSize = 48.dp
 
-/** Rounder would be a circle, and a circle means a person. */
-private val CoverShape = RoundedCornerShape(16.dp)
+/** Rounder would be a circle, and a circle means a person. Only in the small bar there is nothing but circles. */
+private const val COVER_CORNER = 16f
 private val PlaySize = DpSize(56.dp, MinButtonSize)
 private val IconSize = 26.dp
+
+/** In the small bar: play is a circle, this far from its edge, as is the cover. */
+private val SmallPlay = MinButtonSize
+private val SmallSide = 8.dp
+
+/** From here on a bar that gets smaller has no button for the next song. */
+private const val NEXT_GONE_AT = 0.45f
 
 /** The corners of play in dp: a pill while paused, less round while it plays, least under the finger. */
 private const val PAUSED_CORNER = 24f
@@ -70,6 +83,9 @@ private const val PLAYING_CORNER = 16f
 private const val PRESSED_CORNER = 8f
 
 internal val ProgressLineHeight = 3.dp
+
+/** The cover is cut by the layer around it. */
+private val Square = RoundedCornerShape(0.dp)
 
 /** Furthest the cover leans during a swipe. */
 private val LeanMax = 28.dp
@@ -89,6 +105,8 @@ private const val LARGEST_TEXT = 1.5f
  * @param isPlaying what the button shows: a song that still loads counts as playing.
  * @param canScroll whether a title that is too long may pass by.
  * @param remoteDeviceName the device that plays in place of this phone.
+ * @param fold beside the menu that curled up there is less room: the cover and play become round, and the button for
+ *   the next song waits until there is room again. Swiping the mini player still does the same, and so does TalkBack.
  * @param lineAlpha how much of the line is seen: it belongs to the edge, which leaves as the player opens.
  */
 @Composable
@@ -105,15 +123,16 @@ internal fun MiniPlayer(
     canScroll: Boolean = true,
     remoteDeviceName: String? = null,
     lineAlpha: () -> Float = { 1f },
+    fold: BarFold? = null,
 ) {
     val scope = rememberCoroutineScope()
     val glyph = remember(scope) { PlayGlyph(isPlaying, scope) }
     LaunchedEffect(glyph, isPlaying) { glyph.follow(isPlaying) }
     // Only the hand-over to a cast device locks the buttons. A song that still loads can be paused.
     val enabled = !isCastConnecting
-    Box(modifier.fillMaxWidth().height(MiniPlayerHeight)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = Side), verticalAlignment = Alignment.CenterVertically) {
-            MiniCover(song, isCastConnecting, isPreparingPlayback, colors)
+    Box(modifier.fillMaxWidth().miniHeight(fold)) {
+        MiniParts(fold, Modifier.fillMaxSize()) {
+            MiniCover(song, isCastConnecting, isPreparingPlayback, colors, fold)
             MiniWords(
                 title = when {
                     isCastConnecting -> stringResource(R.string.player_connecting)
@@ -128,9 +147,9 @@ internal fun MiniPlayer(
                 elsewhere = remoteDeviceName != null && !isPreparingPlayback,
                 runs = canScroll,
                 colors = colors,
-                modifier = Modifier.weight(1f).padding(start = 12.dp, end = 8.dp),
+                modifier = Modifier,
             )
-            MiniPlayButton(glyph, enabled, onPlayPause, colors)
+            MiniPlayButton(glyph, enabled, onPlayPause, colors, fold)
             PressButton(
                 press = rememberButtonPress(),
                 onClick = {
@@ -142,12 +161,52 @@ internal fun MiniPlayer(
                 shape = { CircleShape },
                 name = stringResource(R.string.common_next_track),
                 enabled = enabled,
-                modifier = Modifier.padding(start = 4.dp).size(MinButtonSize),
+                modifier = Modifier.graphicsLayer {
+                    val share = fold.share()
+                    alpha = (1f - share / NEXT_GONE_AT).coerceIn(0f, 1f)
+                    scaleX = 1f - 0.4f * share.coerceIn(0f, 1f)
+                    scaleY = scaleX
+                },
             ) {
                 Icon(movingIcon(R.drawable.player_skip_next_24), tint = colors.title, contentDescription = null, modifier = Modifier.size(IconSize))
             }
         }
         ProgressLine(progress, colors, Modifier.align(Alignment.BottomStart), lineAlpha)
+    }
+}
+
+private fun BarFold?.share(): Float = this?.player ?: 0f
+
+private fun Modifier.miniHeight(fold: BarFold?): Modifier = if (fold == null) height(MiniPlayerHeight) else layout { measurable, constraints ->
+    val high = fold.playerHeight(this).roundToInt()
+    val placeable = measurable.measure(constraints.copy(minHeight = high, maxHeight = high))
+    layout(placeable.width, high) { placeable.placeRelative(0, 0) }
+}
+
+/** Cover, words, play, next: in the open bar, in the small place beside the curled menu, and on the way. */
+@Composable
+private fun MiniParts(fold: BarFold?, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (coverPart, wordsPart, playPart, nextPart), constraints ->
+        val share = fold.share()
+        fun of(open: Dp, small: Dp) = if (share == 0f) open.roundToPx() else BarFold.mix(open.toPx(), small.toPx(), share).roundToInt()
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val coverSide = minOf(CoverSize.roundToPx(), height - of(Side * 2, SmallSide * 2)).coerceAtLeast(0)
+        val side = (height - coverSide) / 2
+        val cover = coverPart.measure(Constraints.fixed(coverSide, coverSide))
+        val play = playPart.measure(Constraints.fixed(of(PlaySize.width, SmallPlay).coerceAtLeast(0), SmallPlay.roundToPx()))
+        val next = nextPart.measure(Constraints.fixed(MinButtonSize.roundToPx(), MinButtonSize.roundToPx()))
+        val nextAt = width - Side.roundToPx() - next.width
+        val playAt = width - play.width - of(Side + MinButtonSize + 4.dp, SmallSide)
+        val wordsAt = side + coverSide + of(12.dp, 8.dp)
+        val words = wordsPart.measure(Constraints.fixed((playAt - of(8.dp, 6.dp) - wordsAt).coerceAtLeast(0), height))
+        layout(width, height) {
+            cover.placeRelative(side, side)
+            words.placeRelative(wordsAt, 0)
+            play.placeRelative(playAt, (height - play.height) / 2)
+            // Not there, it cannot be touched or read out either.
+            if (share < NEXT_GONE_AT) next.placeRelative(nextAt, (height - next.height) / 2)
+        }
     }
 }
 
@@ -169,7 +228,8 @@ internal fun ProgressLine(share: () -> Float, colors: PageColors, modifier: Modi
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MiniCover(song: Song, connects: Boolean, prepares: Boolean, colors: PageColors) {
+private fun MiniCover(song: Song, connects: Boolean, prepares: Boolean, colors: PageColors, fold: BarFold?) {
+    val corners = remember { QuantizedCornerShapeCache() }
     // It leans with the finger that swipes to another song, blurred when fast, and springs back.
     val drag = LocalMiniArtDrag.current
     val blur = rememberMotionBlur(horizontal = true, positionPx = { drag?.floatValue ?: 0f }, enabled = drag != null)
@@ -178,12 +238,16 @@ private fun MiniCover(song: Song, connects: Boolean, prepares: Boolean, colors: 
         modifier = Modifier.graphicsLayer {
             translationX = miniArtLean(drag?.floatValue ?: 0f, LeanMax.toPx())
             renderEffect = blur.effect()
+        }.graphicsLayer {
+            // In a layer of its own, or it would cut the blur off too.
+            shape = corners.get(BarFold.mix(COVER_CORNER, size.height / density / 2f, fold.share().coerceIn(0f, 1f)).dp)
+            clip = true
         },
     ) {
-        key(song.id) { SongCover(song.albumArtUriString?.takeIf { it.isNotBlank() }, CoverSize, CoverShape, chosen = null, colors) }
+        key(song.id) { SongCover(song.albumArtUriString?.takeIf { it.isNotBlank() }, CoverSize, Square, chosen = null, colors) }
         if (connects || prepares) {
             // On a shade, or it could not be seen on a white cover.
-            Spacer(Modifier.size(CoverSize).background(Color.Black.copy(alpha = 0.45f), CoverShape))
+            Spacer(Modifier.size(CoverSize).background(Color.Black.copy(alpha = 0.45f)))
             if (connects) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
             else CircularWavyProgressIndicator(Modifier.size(24.dp), color = Color.White, trackColor = Color.Transparent)
         }
@@ -210,7 +274,7 @@ private fun MiniWords(title: String, second: String, elsewhere: Boolean, runs: B
 }
 
 @Composable
-private fun MiniPlayButton(glyph: PlayGlyph, enabled: Boolean, onPlayPause: () -> Unit, colors: PageColors) {
+private fun MiniPlayButton(glyph: PlayGlyph, enabled: Boolean, onPlayPause: () -> Unit, colors: PageColors, fold: BarFold?) {
     val press = rememberButtonPress()
     val corners = remember { QuantizedCornerShapeCache() }
     val open = animateFloatAsState(if (glyph.isPlaying) 1f else 0f, PressSpring, label = "mini play corner")
@@ -223,13 +287,13 @@ private fun MiniPlayButton(glyph: PlayGlyph, enabled: Boolean, onPlayPause: () -
         container = { colors.accent() },
         contentColor = colors.onAccent,
         shape = {
-            val rest = PushRowMath.mix(PAUSED_CORNER, PLAYING_CORNER, open.value)
+            val rest = PushRowMath.mix(PAUSED_CORNER, BarFold.mix(PLAYING_CORNER, PAUSED_CORNER, fold.share().coerceIn(0f, 1f)), open.value)
             corners.get(PushRowMath.mix(rest, PRESSED_CORNER, press.amount).coerceAtLeast(0f).dp)
         },
+        jolt = rememberJolt(),
         // The name is what a tap does, so it carries the state too.
         name = stringResource(if (glyph.isPlaying) R.string.common_pause else R.string.common_play),
         enabled = enabled,
-        modifier = Modifier.size(PlaySize),
     ) {
         Icon(movingIcon(playIcon(glyph.isPlaying)), tint = colors.onAccent, contentDescription = null, modifier = Modifier.size(IconSize))
     }

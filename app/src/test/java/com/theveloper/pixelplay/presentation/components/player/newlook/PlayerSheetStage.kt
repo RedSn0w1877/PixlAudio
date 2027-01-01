@@ -133,7 +133,13 @@ class SheetStageActivity : ComponentActivity(), GeneratedComponentManager<Any> {
  * The whole player sheet of the app, open, over pretended ViewModels: the page with its buttons, the lyrics,
  * the queue, the menu and the sheets, all wired as they are in the app.
  */
-internal class PlayerSheetStage(private val covers: PlayerPageCovers, song: Int = FIVE_O_FIVE, lyrics: Lyrics? = LyricsDemoContent.words) {
+internal class PlayerSheetStage(
+    private val covers: PlayerPageCovers,
+    song: Int = FIVE_O_FIVE,
+    lyrics: Lyrics? = LyricsDemoContent.words,
+    val song: Song = Songs[song],
+    next: List<Song> = ApprovedQueue.drop(1),
+) {
     val player = mockk<PlayerViewModel>(relaxed = true)
     val playlists = mockk<PlaylistViewModel>(relaxed = true)
     val info = mockk<SongInfoBottomSheetViewModel>(relaxed = true)
@@ -145,9 +151,8 @@ internal class PlayerSheetStage(private val covers: PlayerPageCovers, song: Int 
 
     /** What was asked for, in words. */
     val done = mutableListOf<String>()
-    val song: Song = Songs[song]
     var positionMs = LyricsDemoContent.MID_LINE_MS
-    val queue = MutableStateFlow((listOf(this.song) + ApprovedQueue.drop(1)).toImmutableList())
+    val queue = MutableStateFlow((listOf(this.song) + next).toImmutableList())
     val stable = MutableStateFlow(
         StablePlayerState(
             currentSong = this.song, currentMediaItemIndex = 0, isPlaying = true, playWhenReady = true, totalDuration = this.song.duration,

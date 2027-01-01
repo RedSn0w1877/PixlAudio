@@ -13,12 +13,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.theveloper.pixelplay.presentation.components.MiniPlayerHeight
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerSheetState
 
 private const val PREDICTIVE_BACK_SWIPE_EDGE_LEFT = 0
 
-/** Half the mini player height: a full pill. */
-private val MiniPlayerPillRadius = MiniPlayerHeight / 2
 private const val PREDICTIVE_BACK_SWIPE_EDGE_RIGHT = 1
 
 internal data class SheetVisualState(
@@ -45,22 +44,32 @@ internal fun rememberSheetVisualState(
     playerContentExpansionFraction: Animatable<Float, AnimationVector1D>,
     containerHeight: Dp,
     currentSheetTranslationY: Animatable<Float, AnimationVector1D>,
-    sheetCollapsedTargetYProvider: () -> Float
+    sheetCollapsedTargetYProvider: () -> Float,
+    /** The mini player gets smaller beside a menu that curled up. Read only inside the providers. */
+    fold: BarFold? = null,
 ): SheetVisualState {
     // Compute in px to be read inside graphicsLayer (draw phase) — zero relayout per drag frame.
     val density = LocalDensity.current
     val currentBottomPadding = 0.dp
 
-    val miniHeightPx = remember(density) { with(density) { com.theveloper.pixelplay.presentation.components.MiniPlayerHeight.toPx() } }
+    val miniHeightPx: () -> Float = remember(density, fold) {
+        { fold?.playerHeight(density) ?: with(density) { MiniPlayerHeight.toPx() } }
+    }
     val containerHeightPx = remember(containerHeight, density) { with(density) { containerHeight.toPx() } }
     val visualSheetTranslationYProvider: () -> Float = remember(
         currentSheetTranslationY,
-        sheetCollapsedTargetYProvider
+        sheetCollapsedTargetYProvider,
+        fold
     ) {
         {
             val progress = predictiveBackCollapseProgressState.value
-            currentSheetTranslationY.value * (1f - progress) +
-                (sheetCollapsedTargetYProvider() * progress)
+            if (fold != null && fold.isMoving && playerContentExpansionFraction.value == 0f) {
+                // The sheet follows its target a frame late, and for that frame the card would be stretched.
+                sheetCollapsedTargetYProvider()
+            } else {
+                currentSheetTranslationY.value * (1f - progress) +
+                    (sheetCollapsedTargetYProvider() * progress)
+            }
         }
     }
 
@@ -83,13 +92,13 @@ internal fun rememberSheetVisualState(
                 
                 if (translationY <= sheetCollapsedTargetY) {
                     val targetBottom = androidx.compose.ui.util.lerp(
-                        sheetCollapsedTargetY + miniHeightPx,
+                        sheetCollapsedTargetY + miniHeightPx(),
                         containerHeightPx,
                         safeFraction
                     )
                     (targetBottom - translationY).coerceAtLeast(0f)
                 } else {
-                    androidx.compose.ui.util.lerp(miniHeightPx, containerHeightPx, safeFraction)
+                    androidx.compose.ui.util.lerp(miniHeightPx(), containerHeightPx, safeFraction)
                 }
             } else {
                 0f
@@ -103,15 +112,18 @@ internal fun rememberSheetVisualState(
     val overallSheetTopCornerRadiusProvider: () -> Dp = remember(
         showPlayerContentArea,
         playerContentExpansionFraction,
-        predictiveBackCollapseProgressState
+        predictiveBackCollapseProgressState,
+        miniHeightPx
     ) {
         {
+            // Half its height: a full pill.
+            val pill = with(density) { (miniHeightPx() / 2f).toDp() }
             if (showPlayerContentArea) {
                 val effectiveFraction =
                     playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgressState.value)
-                lerp(MiniPlayerPillRadius, 0.dp, effectiveFraction.coerceIn(0f, 1f))
+                lerp(pill, 0.dp, effectiveFraction.coerceIn(0f, 1f))
             } else {
-                MiniPlayerPillRadius
+                pill
             }
         }
     }
@@ -119,8 +131,8 @@ internal fun rememberSheetVisualState(
     val playerContentActualBottomRadiusProvider: () -> Dp = overallSheetTopCornerRadiusProvider
 
     val actualCollapsedStateHorizontalPadding = collapsedStateHorizontalPadding
-    val collapsedStateHorizontalPaddingPx = remember(actualCollapsedStateHorizontalPadding, density) {
-        with(density) { actualCollapsedStateHorizontalPadding.toPx() }
+    val collapsedStateHorizontalPaddingPx: () -> Float = remember(actualCollapsedStateHorizontalPadding, density, fold) {
+        { fold?.playerSide(density) ?: with(density) { actualCollapsedStateHorizontalPadding.toPx() } }
     }
 
     // Draw-phase lambda providers for horizontal padding — read inside graphicsLayer to avoid
@@ -136,9 +148,9 @@ internal fun rememberSheetVisualState(
                 val effectiveFraction =
                     playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgressState.value)
                 val safeFraction = effectiveFraction.coerceIn(0f, 1f)
-                androidx.compose.ui.util.lerp(collapsedStateHorizontalPaddingPx, 0f, safeFraction)
+                androidx.compose.ui.util.lerp(collapsedStateHorizontalPaddingPx(), 0f, safeFraction)
             } else {
-                collapsedStateHorizontalPaddingPx
+                collapsedStateHorizontalPaddingPx()
             }
         }
     }
@@ -154,9 +166,9 @@ internal fun rememberSheetVisualState(
                 val effectiveFraction =
                     playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgressState.value)
                 val safeFraction = effectiveFraction.coerceIn(0f, 1f)
-                androidx.compose.ui.util.lerp(collapsedStateHorizontalPaddingPx, 0f, safeFraction)
+                androidx.compose.ui.util.lerp(collapsedStateHorizontalPaddingPx(), 0f, safeFraction)
             } else {
-                collapsedStateHorizontalPaddingPx
+                collapsedStateHorizontalPaddingPx()
             }
         }
     }

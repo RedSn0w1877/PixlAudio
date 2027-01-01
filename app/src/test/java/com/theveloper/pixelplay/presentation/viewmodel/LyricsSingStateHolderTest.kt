@@ -267,6 +267,47 @@ class LyricsSingStateHolderTest {
     // ---- the cloud is off: this phone does it ---------------------------------------------------------
 
     @Test
+    fun `while the stage is open what lands waits for the button`() = runTest {
+        val jobs = FakeJobs()
+        val h = harness(jobs)
+        h.holder.onSingTapped()
+        runCurrent()
+        h.holder.hold(true)
+        jobs.flowFor("1").value = listOf(job("a", RenderJobState.RUNNING))
+        runCurrent()
+        assertFalse(h.holder.ui.value.ready)
+
+        jobs.flowFor("1").value = listOf(job("a", RenderJobState.SUCCEEDED, path = "/stems/1.wav"))
+        runCurrent()
+        assertTrue(h.holder.ui.value.ready)
+        assertTrue(h.requests.isEmpty())
+
+        h.holder.hold(false)
+        runCurrent()
+        assertFalse(h.holder.ui.value.ready)
+        assertEquals(listOf<SingRequest>(SingRequest.Instrumental("/stems/1.wav")), h.requests)
+    }
+
+    @Test
+    fun `a stage that is left before the end lets the song change over by itself`() = runTest {
+        val jobs = FakeJobs()
+        val h = harness(jobs)
+        h.holder.onSingTapped()
+        runCurrent()
+        h.holder.hold(true)
+        jobs.flowFor("1").value = listOf(job("a", RenderJobState.RUNNING))
+        runCurrent()
+        h.holder.hold(false)
+        runCurrent()
+        assertTrue(h.requests.isEmpty())
+        assertEquals("1", h.holder.waitsFor.value)
+
+        jobs.flowFor("1").value = listOf(job("a", RenderJobState.SUCCEEDED, path = "/stems/1.wav"))
+        runCurrent()
+        assertEquals(listOf<SingRequest>(SingRequest.Instrumental("/stems/1.wav")), h.requests)
+    }
+
+    @Test
     fun `without a render a tap starts one on this phone, says why, and switches exactly once when it lands`() = runTest {
         val jobs = FakeJobs()
         val h = harness(jobs)

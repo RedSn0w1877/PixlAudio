@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">Yeniden karıştırılıyor</string>
+    <plurals name="pill_mixed">
+        <item quantity="one">%d yeni şarkı</item>
+        <item quantity="other">%d yeni şarkı</item>
+    </plurals>
+    <string name="pill_saving_one">Şarkı kaydediliyor</string>
+    <string name="pill_saving">%2$d şarkıdan %1$d. kaydediliyor</string>
+    <string name="pill_saved_one">Şarkı kaydedildi</string>
+    <string name="pill_saved_all">%1$d şarkının hepsi kaydedildi</string>
+    <string name="pill_saved_some">%2$d şarkıdan %1$d kaydedildi</string>
+    <string name="pill_asks">%1$s katılmak istiyor</string>
+    <string name="sing_taking_voice">Vokal çıkarılıyor</string>
+    <string name="pill_taking_voice">Vokal çıkarılıyor %%%1$d</string>
+    <string name="sing_ready">Söylemeye hazır</string>
+    <string name="sing_percent">%%%1$d</string>
+</resources>

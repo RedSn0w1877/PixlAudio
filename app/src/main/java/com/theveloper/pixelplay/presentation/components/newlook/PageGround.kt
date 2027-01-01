@@ -49,18 +49,28 @@ internal fun PageGroundFill(ground: PageGround, modifier: Modifier = Modifier) =
  * @param bottom how far it fades out above the lower edge of the page, the system bar included.
  * @param gone the lowest part of that, where nothing of the list is left: behind buttons that float over
  *   the page. Without it the list runs out exactly at the edge of the page, the last bit quickly.
+ * @param fold bars that make room while the list is scrolled: then it is seen further down.
  */
 @Composable
-internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom: Dp, modifier: Modifier = Modifier, gone: Dp? = null) {
+internal fun PageEdges(
+    ground: PageGround,
+    listTopPx: () -> Int,
+    top: Dp,
+    bottom: Dp,
+    modifier: Modifier = Modifier,
+    gone: Dp? = null,
+    fold: BarFold? = null,
+) {
     Spacer(
         modifier.groundThrough(ground.grounds, ground.look) {
             val from = listTopPx().toFloat().coerceIn(0f, size.height)
             val topEnd = (from + top.toPx()).coerceAtMost(size.height)
-            val bottomStart = (size.height - bottom.toPx()).coerceAtLeast(topEnd)
+            val lower = fold?.roomMade()?.toPx() ?: 0f
+            val bottomStart = (size.height - bottom.toPx() + lower).coerceIn(topEnd, size.height)
             val length = (size.height - from).coerceAtLeast(1f)
             fun at(y: Float) = ((y - from) / length).coerceIn(0f, 1f)
             val clearEnd = from + (topEnd - from).coerceAtMost(ClearOfHead.toPx())
-            val goneFrom = if (gone == null) null else (size.height - gone.toPx()).coerceIn(bottomStart, size.height)
+            val goneFrom = if (gone == null) null else (size.height - gone.toPx() + lower * GONE_FOLLOWS).coerceIn(bottomStart, size.height)
             GroundStrips(
                 mask = LinearGradient(
                     0f, from, 0f, from + length,
@@ -79,6 +89,9 @@ internal fun PageEdges(ground: PageGround, listTopPx: () -> Int, top: Dp, bottom
 
 private val ClearOfHead = 7.dp
 
+/** Beside bars that made room there are gaps, and no piece of a row is to be seen in them. */
+private const val GONE_FOLLOWS = 0.45f
+
 /** The list ends this far above the mini player on, and is gone this far below its top. */
 private val FadeAboveBars = 26.dp
 private val GoneBelowBars = 59.dp
@@ -92,7 +105,7 @@ internal fun listBottom(bars: Dp): Dp = bars + FadeAboveBars + 8.dp
  */
 @Composable
 internal fun PageEdgesOverBars(ground: PageGround, listTopPx: () -> Int, top: Dp, bars: Dp, modifier: Modifier = Modifier) =
-    PageEdges(ground, listTopPx, top, bars + FadeAboveBars, modifier, gone = (bars - GoneBelowBars).coerceAtLeast(0.dp))
+    PageEdges(ground, listTopPx, top, bars + FadeAboveBars, modifier, gone = (bars - GoneBelowBars).coerceAtLeast(0.dp), fold = LocalBarFold.current)
 
 /**
  * The upper edge of a page that scrolls as a whole: nothing is left of it down to [solid], and it is all

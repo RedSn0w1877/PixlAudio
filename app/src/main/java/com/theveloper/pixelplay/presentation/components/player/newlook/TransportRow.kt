@@ -34,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
@@ -57,6 +58,11 @@ import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.presentation.components.newlook.icons.LocalIconMotion
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
 import com.theveloper.pixelplay.presentation.components.newlook.icons.rememberIconMotion
+import com.theveloper.pixelplay.presentation.components.newlook.soft.Jolt
+import com.theveloper.pixelplay.presentation.components.newlook.soft.jolting
+import com.theveloper.pixelplay.presentation.components.newlook.soft.looseEdge
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberEdgePaint
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberJolt
 import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.components.newlook.window.emptyWhileAway
 import com.theveloper.pixelplay.presentation.components.newlook.window.opensWindow
@@ -165,6 +171,7 @@ internal fun TransportRow(
                 container = { currentScheme().accentFill },
                 contentColor = playContent,
                 shape = { corners.get(PushRowMath.playCorner(height.value, open.value, play.amount).dp) },
+                jolt = rememberJolt(),
                 // The name is what a tap does, so it carries the state too.
                 name = stringResource(if (glyph.isPlaying) R.string.common_pause else R.string.common_play),
                 state = if (showLoading) stringResource(R.string.player_cd_loading) else null,
@@ -339,6 +346,7 @@ internal fun rememberButtonPress(): ButtonPress {
  * A [movingIcon] in it moves with every tap.
  *
  * @param opens the window this button becomes. [onClick] still has to open it, or [onLongClick] if there is one.
+ * @param jolt a tap goes through the whole button as one short jolt. Only for play.
  * @param onLongClick what holding it does, and [onLongClickLabel] how TalkBack calls that.
  */
 @Composable
@@ -355,10 +363,12 @@ internal fun PressButton(
     opens: ButtonWindow? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    jolt: Jolt? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     val icon = rememberIconMotion()
+    val edge = if (jolt == null) null else rememberEdgePaint()
     val indication = remember(contentColor) {
         ripple(color = contentColor, bounded = true, radius = Dp.Unspecified)
     }
@@ -368,12 +378,14 @@ internal fun PressButton(
                 if (name != null) contentDescription = name
                 if (state != null) stateDescription = state
             }
+            .jolting(jolt)
+            .looseEdge(jolt, edge, shape, container)
             .graphicsLayer {
                 this.shape = shape()
                 clip = true
             }
             .emptyWhileAway(opens)
-            .drawBehind { drawRect(container()) }
+            .drawBehind { if (edge == null || jolt?.isOn != true) drawRect(container()) }
             .then(
                 if (onLongClick == null) Modifier.clickable(
                     interactionSource = null,
@@ -383,6 +395,7 @@ internal fun PressButton(
                     onClick = {
                         // One that becomes a page moves when the page has fallen back into it.
                         if (opens == null) icon.play()
+                        jolt?.go()
                         onClick()
                     },
                 ) else Modifier.combinedClickable(
@@ -406,7 +419,8 @@ internal fun PressButton(
             // lifted finger before clickable uses it up. It consumes nothing.
             .pointerInput(press, haptics, enabled, opens) {
                 if (enabled) awaitEachGesture {
-                    awaitFirstDown()
+                    val down = awaitFirstDown()
+                    jolt?.finger = down.position - Offset(size.width / 2f, size.height / 2f)
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     press.down()
                     opens?.prepare()

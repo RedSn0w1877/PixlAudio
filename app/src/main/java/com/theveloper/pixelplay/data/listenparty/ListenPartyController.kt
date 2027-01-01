@@ -120,7 +120,7 @@ class ListenPartyController(
     }
 
     init {
-        scope.launch { _ui.collect { presence.now.value = ListenPartyPresence.Now(it.mode, it.members.size) } }
+        scope.launch { _ui.collect { presence.now.value = ListenPartyPresence.Now(it.mode, it.members.size, it.requests.firstOrNull()) } }
         scope.launch { prefs.nudgeMs().let { saved -> _ui.update { it.copy(nudgeMs = saved) } } }
     }
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">Nuovo mix in arrivo</string>
+    <plurals name="pill_mixed">
+        <item quantity="one">%d brano nuovo</item>
+        <item quantity="many">%d brani nuovi</item>
+        <item quantity="other">%d brani nuovi</item>
+    </plurals>
+    <string name="pill_saving_one">Salvataggio di un brano</string>
+    <string name="pill_saving">Salvataggio %1$d di %2$d brani</string>
+    <string name="pill_saved_one">Brano salvato</string>
+    <string name="pill_saved_all">Tutti i %1$d salvati</string>
+    <string name="pill_saved_some">%1$d di %2$d salvati</string>
+    <string name="pill_asks">%1$s vuole unirsi</string>
+    <string name="sing_taking_voice">Tolgo la voce</string>
+    <string name="pill_taking_voice">Tolgo la voce %1$d%%</string>
+    <string name="sing_ready">Pronto per cantare</string>
+    <string name="sing_percent">%1$d%%</string>
+</resources>

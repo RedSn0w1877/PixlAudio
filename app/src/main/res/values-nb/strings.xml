@@ -10,6 +10,7 @@
     <string name="nav_bar_home">Hjem</string>
     <string name="nav_bar_search">Søk</string>
     <string name="nav_bar_library">Bibliotek</string>
+    <string name="nav_bar_open_menu">Åpne menyen</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">Spesiell tillatelse kreves</string>

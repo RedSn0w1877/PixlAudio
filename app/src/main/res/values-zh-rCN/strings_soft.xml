@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Smart Pill over the bars, and Sing while it gets a song ready. -->
+    <string name="pill_mixing">正在重新混音</string>
+    <plurals name="pill_mixed">
+        <item quantity="other">%d 首新歌</item>
+    </plurals>
+    <string name="pill_saving_one">正在保存歌曲</string>
+    <string name="pill_saving">正在保存第 %1$d 首,共 %2$d 首</string>
+    <string name="pill_saved_one">歌曲已保存</string>
+    <string name="pill_saved_all">%1$d 首全部已保存</string>
+    <string name="pill_saved_some">已保存 %1$d/%2$d 首</string>
+    <string name="pill_asks">%1$s 想加入</string>
+    <string name="sing_taking_voice">正在去除人声</string>
+    <string name="pill_taking_voice">正在去除人声 %1$d%%</string>
+    <string name="sing_ready">可以开唱了</string>
+    <string name="sing_percent">%1$d%%</string>
+</resources>

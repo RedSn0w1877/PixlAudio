@@ -63,6 +63,10 @@ internal fun rememberYourMix(player: PlayerViewModel): YourMix {
     }
 }
 
+/** Plays the mix as it is at this moment, from somewhere that does not show it. */
+internal fun playYourMix(player: PlayerViewModel, queueName: String) =
+    YourMix(player.yourMixSongs.value, isOnlyPreview = false, queueName, player).playAll()
+
 /** What Home and the lists of mixes call this one. */
 internal const val YOUR_MIX_ID = "your"
 

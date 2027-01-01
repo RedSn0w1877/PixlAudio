@@ -58,6 +58,8 @@ internal object PageText {
     private val SmallTile = style(18, 22, FontWeight.Bold)
     private val Section = style(24, 30, FontWeight.Bold)
     private val Part = style(20, 28, FontWeight.Bold)
+    private val Stage = style(28, 36, FontWeight.Bold)
+    private val Cloud = style(34, 44, FontWeight.Bold)
     private val LowTile = style(19, 24, FontWeight.Bold).copy(lineHeight = 1.26.em)
 
     /** The name of a page: 32, bold, normal width. Stretched letters are for songs, albums and artists. */
@@ -83,6 +85,14 @@ internal object PageText {
     /** What a tile with a picture is called: the big one, and the small ones. */
     @Composable
     fun tile(big: Boolean): TextStyle = flexStyle(if (big) BigTile else SmallTile, FlexSpec(weight = 700f, width = 100f))
+
+    /** One line alone on the screen: what is being done. */
+    @Composable
+    fun stage(): TextStyle = flexStyle(Stage, FlexSpec(weight = 700f, width = 112f))
+
+    /** The words that come out of a cloud of light. */
+    @Composable
+    fun cloud(): TextStyle = flexStyle(Cloud, FlexSpec(weight = 700f, width = 116f))
 
     private fun style(size: Int, line: Int, weight: FontWeight) = TextStyle(
         fontFamily = GoogleSansRounded,

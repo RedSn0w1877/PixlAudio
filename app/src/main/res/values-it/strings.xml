@@ -10,6 +10,7 @@
     <string name="nav_bar_home">Home</string>
     <string name="nav_bar_search">Cerca</string>
     <string name="nav_bar_library">Libreria</string>
+    <string name="nav_bar_open_menu">Apri il menu</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">Autorizzazione speciale richiesta</string>

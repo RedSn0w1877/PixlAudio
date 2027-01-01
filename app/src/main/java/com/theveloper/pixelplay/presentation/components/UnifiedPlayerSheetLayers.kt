@@ -38,6 +38,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.theveloper.pixelplay.data.preferences.FullPlayerLoadingTweaks
 import com.theveloper.pixelplay.data.model.Song
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
 import com.theveloper.pixelplay.presentation.components.newlook.MiniPlayer
 import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.player.FullPlayerContent
@@ -94,6 +95,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     onShowCastClicked: () -> Unit,
     onOpenEqualizer: () -> Unit,
     windows: PlayerWindows,
+    fold: BarFold? = null,
     /** True while something opaque covers the whole player; the player is then hidden. */
     isFullPlayerCoveredProvider: () -> Boolean = { false }
 ) {
@@ -109,6 +111,7 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
         startPx = currentHorizontalPaddingStartPxProvider,
         endPx = currentHorizontalPaddingEndPxProvider,
         playerViewModel = playerViewModel,
+        fold = fold,
     )
 
     // A hidden player gets the target scheme instead of the animated one: it isn't on
@@ -246,6 +249,7 @@ private fun BoxScope.MiniPlayerLayer(
     startPx: () -> Float,
     endPx: () -> Float,
     playerViewModel: PlayerViewModel,
+    fold: BarFold?,
 ) {
     val isInFront by remember { derivedStateOf { expansion.value < 0.5f } }
     val isAlone by remember { derivedStateOf { expansion.value < 0.01f } }
@@ -264,6 +268,7 @@ private fun BoxScope.MiniPlayerLayer(
         canScroll = isAlone && isPlaying,
         remoteDeviceName = connectDeviceName,
         lineAlpha = { 1f - expansion.value * 16f },
+        fold = fold,
         modifier = Modifier
             .align(Alignment.TopCenter)
             .zIndex(if (isInFront) 1f else 0f)

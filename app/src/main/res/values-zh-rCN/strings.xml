@@ -10,6 +10,7 @@
     <string name="nav_bar_home">首页</string>
     <string name="nav_bar_search">搜索</string>
     <string name="nav_bar_library">音乐库</string>
+    <string name="nav_bar_open_menu">打开菜单</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">需要特殊权限</string>

@@ -10,6 +10,7 @@
     <string name="nav_bar_home">홈</string>
     <string name="nav_bar_search">검색</string>
     <string name="nav_bar_library">라이브러리</string>
+    <string name="nav_bar_open_menu">메뉴 열기</string>
 
     <!-- All files access dialog-->
     <string name="all_files_access_title">특별 권한 필요</string>

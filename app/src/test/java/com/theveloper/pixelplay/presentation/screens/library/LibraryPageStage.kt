@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,13 +36,17 @@ import com.theveloper.pixelplay.data.model.SortOption
 import com.theveloper.pixelplay.data.model.StorageFilter
 import com.theveloper.pixelplay.data.preferences.AlbumArtPaletteStyle
 import com.theveloper.pixelplay.data.worker.SyncProgress
+import com.theveloper.pixelplay.presentation.components.NavPillHeight
 import com.theveloper.pixelplay.presentation.components.PlaybackRowState
+import com.theveloper.pixelplay.presentation.components.newlook.BarFold
 import com.theveloper.pixelplay.presentation.components.newlook.BarsStage
 import com.theveloper.pixelplay.presentation.components.newlook.Choice
+import com.theveloper.pixelplay.presentation.components.newlook.LocalBarFold
 import com.theveloper.pixelplay.presentation.components.newlook.LocalPageSeen
 import com.theveloper.pixelplay.presentation.components.newlook.PagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.countText
 import com.theveloper.pixelplay.presentation.components.newlook.SystemBars
+import com.theveloper.pixelplay.presentation.components.newlook.rememberBarFold
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberPagerSlide
 import com.theveloper.pixelplay.presentation.components.newlook.rememberSongListTools
@@ -161,13 +166,18 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
                 LocalConnectSpotify provides if (connects) ({ done += "connect" }) else null,
                 LocalPageSeen provides remember { object : State<Boolean> { override val value get() = seen } },
             ) {
-                WindowLayerHost(Modifier.testTag("library")) { Box(Modifier.fillMaxSize()) { Inside(covers) } }
+                WindowLayerHost(Modifier.testTag("library")) {
+                    val fold = rememberBarFold(mayFold = barsStage.song != null, rowHeight = NavPillHeight, page = { barsStage.route })
+                    CompositionLocalProvider(LocalBarFold provides fold) {
+                        Box(Modifier.fillMaxSize().nestedScroll(fold.connection)) { Inside(covers, fold) }
+                    }
+                }
             }
         }
     }
 
     @Composable
-    private fun BoxScope.Inside(covers: PlayerPageCovers) {
+    private fun BoxScope.Inside(covers: PlayerPageCovers, fold: BarFold) {
         val schemes = { uri: String -> covers.schemes(queueSong(uri.substringAfterLast('/'))).vivid }
         val cover = rememberCoverPage(newestCover, peek = schemes, make = { schemes(it) })
         val colors = cover.colors
@@ -259,7 +269,7 @@ internal class LibraryPageStage(tabs: List<LibraryTabId> = AllTabs, private val 
             }
         }
         if (bars == 168.dp) {
-            with(barsStage) { Bars(colors) }
+            with(barsStage) { Bars(colors, fold) }
             SystemBars(colors.target.onSurface)
         }
         if (tabsSheet) LibraryTabsSheet(tabs, at(pager.currentPage), {}, {}, {}, colors)

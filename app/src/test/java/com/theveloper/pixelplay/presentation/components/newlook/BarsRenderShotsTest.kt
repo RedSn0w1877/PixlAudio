@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.theveloper.pixelplay.data.preferences.NavBarStyle
@@ -20,6 +22,7 @@ import com.theveloper.pixelplay.presentation.components.DismissUndoBar
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.navigation.Screen
+import com.theveloper.pixelplay.presentation.viewmodel.PillNews
 import com.theveloper.pixelplay.ui.theme.PixelPlayTheme
 import org.junit.Before
 import org.junit.Rule
@@ -108,6 +111,40 @@ class BarsRenderShotsTest {
         show(true, LIBRARY)
         compose.onNodeWithContentDescription("Search").performClick()
         moments("to-search-dark", 48, 96, 160, 240, 400)
+    }
+
+    /** The list goes up: the menu curls up, the mini player drops beside it. */
+    @Test fun `curls up, dark`() = curl("curl-dark", true, LIBRARY)
+    @Test fun `curls up, light`() = curl("curl-light", false, HOME) { route = Screen.Home.route }
+    @Test fun `curls up on Search, dark`() = curl("curl-search-dark", true, LIBRARY) { route = Screen.Search.route }
+    @Test fun `curls up in the compact bar`() = curl("curl-compact-dark", true, LIBRARY) { compact = true }
+    @Test fun `curls up on the band`() = curl("curl-full-width-light", false, LIBRARY) { style = NavBarStyle.FULL_WIDTH; corner = 24 }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w390dp-h844dp-xxhdpi")
+    fun `curls up from right to left`() = curl("curl-rtl-dark", true, LIBRARY)
+
+    private fun curl(name: String, dark: Boolean, cover: String, set: BarsStage.() -> Unit = {}) {
+        stage.set()
+        show(dark, cover)
+        compose.onNodeWithTag("songs").performTouchInput { swipe(Offset(centerX, 600f.dp.toPx()), Offset(centerX, 420f.dp.toPx()), 120) }
+        moments(name, 32, 80, 130, 200, 900)
+        compose.runOnIdle { stage.news = PillNews.Saving(4, 12) }
+        repeat(8) { compose.mainClock.advanceTimeBy(100) }
+        capture("$name-6")
+    }
+
+    @Test fun `the pill says things, dark`() = says("pill-dark", true, HOME)
+    @Test fun `the pill says things, light`() = says("pill-light", false, LIBRARY)
+
+    private fun says(name: String, dark: Boolean, cover: String) {
+        stage.route = Screen.Home.route
+        show(dark, cover)
+        val all = listOf(PillNews.Mixing, PillNews.Mixed(50), PillNews.Saving(4, 12), PillNews.Saved(12, 12), PillNews.Asks("Mia", 1), PillNews.TakingVoice(43))
+        for ((i, news) in all.withIndex()) {
+            compose.runOnIdle { stage.news = news }
+            repeat(10) { compose.mainClock.advanceTimeBy(100) }
+            capture("$name-${i + 1}")
+        }
     }
 
     /** It was swiped away: Undo stands where it was. */

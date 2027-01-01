@@ -3371,6 +3371,9 @@ class PlayerViewModel @Inject constructor(
     /** The lyrics toolbar's Sing: vocals off / on, rendering the instrumental first if needed. */
     fun toggleSing() = lyricsSing.onSingTapped()
 
+    /** The lyrics page shows how Sing gets the song ready, and ends with a button. */
+    fun holdSing(on: Boolean) = lyricsSing.hold(on)
+
     fun saveBatchMetadata(
         songs: List<Song>,
         title: String?,

@@ -94,6 +94,9 @@ import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsPag
 import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsPageHead
 import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsResetDialog
 import com.theveloper.pixelplay.presentation.components.newlook.lyrics.LyricsTranslate
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.SingStageHost
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.SingStageState
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.behindStage
 import com.theveloper.pixelplay.presentation.components.newlook.lyrics.isTimedByListener
 import com.theveloper.pixelplay.presentation.components.newlook.window.WindowKind
 import com.theveloper.pixelplay.presentation.components.newlook.window.rememberButtonWindow
@@ -153,6 +156,8 @@ internal fun LyricsSheet(
     singUiFlow: StateFlow<SingUi>? = null,
     /** Sing: vocals off / on, rendering the instrumental first when there is none. */
     onSing: () -> Unit = {},
+    /** While the stage of Sing is open the song does not change over by itself. */
+    onHoldSing: (Boolean) -> Unit = {},
     /**
      * Keeps the screen on while the lyrics are open (owner decision: always, paused too). The full
      * player stays composed when it collapses, so the caller passes false while it is collapsed:
@@ -483,8 +488,10 @@ internal fun LyricsSheet(
         resetImmersiveTimer()
         onTranslateViaAi()
     }
+    val singStage = remember(coroutineScope) { SingStageState(coroutineScope) }
     val onSingTap: () -> Unit = {
         resetImmersiveTimer()
+        singStage.isAskedFor = true
         onSing()
     }
     val idleTranslation = remember { MutableStateFlow(LyricsTranslateUiState()) }
@@ -670,6 +677,7 @@ internal fun LyricsSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(remember(singStage) { Modifier.behindStage(singStage) })
                 // Any touch anywhere keeps the controls up (observed, never consumed).
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -932,6 +940,14 @@ internal fun LyricsSheet(
                 }
             }
         }
+        SingStageHost(
+            stage = singStage,
+            singFlow = singUiFlow ?: idleSing,
+            songId = currentSong?.id,
+            isFront = screenAwake,
+            colors = colors,
+            onHold = onHoldSing,
+        )
         }
 
     LyricsMenuCard(

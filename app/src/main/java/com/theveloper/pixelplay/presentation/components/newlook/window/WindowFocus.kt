@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.newlook.window
 
+import android.content.Context
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -40,8 +41,11 @@ internal fun WindowTalkBack(window: ButtonWindow) {
 private fun SemanticsNode.isWords(): Boolean =
     !config.getOrNull(SemanticsProperties.ContentDescription).isNullOrEmpty() || !config.getOrNull(SemanticsProperties.Text).isNullOrEmpty()
 
-private fun View.isReadOut(): Boolean =
-    context.getSystemService(AccessibilityManager::class.java)?.run { isEnabled && isTouchExplorationEnabled } == true
+private fun View.isReadOut(): Boolean = context.isReadOut()
+
+/** A screen reader is on that follows the finger. */
+internal fun Context.isReadOut(): Boolean =
+    getSystemService(AccessibilityManager::class.java)?.run { isEnabled && isTouchExplorationEnabled } == true
 
 /** The first of the nodes [wanted], from the top of the screen down. */
 private fun View.talkBackTo(wanted: (SemanticsNode) -> Boolean) {

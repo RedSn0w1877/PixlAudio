@@ -49,6 +49,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageColors
 import com.theveloper.pixelplay.presentation.components.newlook.PageMenu
 import com.theveloper.pixelplay.presentation.components.newlook.PageText
 import com.theveloper.pixelplay.presentation.components.newlook.icons.movingIcon
+import com.theveloper.pixelplay.presentation.components.newlook.soft.rememberJolt
 import com.theveloper.pixelplay.presentation.components.newlook.window.ButtonWindow
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerProgressBar
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerProgressState
@@ -157,6 +158,7 @@ private fun PlayPause(isPlaying: Boolean, onClick: () -> Unit, colors: PageColor
         contentColor = colors.onAccent,
         shape = { corners.get(PushRowMath.mix(PushRowMath.mix(PAUSED_CORNER, PLAYING_CORNER, playing.value), PRESSED_CORNER, press.amount).coerceAtLeast(0f).dp) },
         name = stringResource(if (isPlaying) R.string.common_pause else R.string.common_play),
+        jolt = rememberJolt(),
         modifier = Modifier.size(PlayWidth, PlayHeight),
     ) {
         Icon(movingIcon(playIcon(isPlaying)), tint = colors.onAccent, contentDescription = null, modifier = Modifier.size(32.dp))

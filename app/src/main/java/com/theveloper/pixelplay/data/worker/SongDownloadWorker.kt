@@ -83,6 +83,9 @@ class SongDownloadWorker @AssistedInject constructor(
 
         /** Tag prefix [pixelPlayJobKind] matches on — this worker has one fixed queue name, not a per-song one. */
         const val WORK_NAME_PREFIX = WORK_QUEUE_NAME
+        /** Only what the listener asked for, not what the app keeps by itself. */
+        const val ASKED_FOR_TAG = "song_download_asked_for"
+
         fun songTag(songId: String): String = "song_download_$songId"
 
         fun enqueue(
@@ -106,6 +109,7 @@ class SongDownloadWorker @AssistedInject constructor(
                 .addTag(PIXELPLAY_JOB_TAG)
                 .addTag(WORK_QUEUE_NAME)
                 .addTag(songTag(songId))
+                .apply { if (isPermanent) addTag(ASKED_FOR_TAG) }
                 .build()
 
             workManager.enqueueUniqueWork(WORK_QUEUE_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)

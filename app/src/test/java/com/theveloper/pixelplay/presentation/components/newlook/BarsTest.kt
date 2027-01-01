@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -21,18 +22,26 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theveloper.pixelplay.presentation.components.player.newlook.PageScheme
+import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.navigation.Screen
+import com.theveloper.pixelplay.presentation.viewmodel.PillNews
 import com.theveloper.pixelplay.ui.theme.DarkColorScheme
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -295,5 +304,67 @@ class BarsTest {
         assertTrue("$title", title.top >= 676.dp)
         assertTrue("$artist", artist.bottom <= 744.dp - ProgressLineHeight)
         assertTrue(artist.top >= title.bottom - 1.dp)
+    }
+
+    @Test
+    fun `scrolling makes room, and the ball or scrolling back opens the menu again`() {
+        val covers = PlayerPageCovers().apply { install() }
+        compose.setContent { BarsPage(stage, dark = true, cover = null, covers = covers, rows = 40) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home").assertExists()
+
+        compose.onNodeWithTag("songs").performTouchInput { swipe(Offset(centerX, 600f), Offset(centerX, 480f), 200) }
+        compose.waitForIdle()
+        // One thing to tap is left of the menu, and the button for the next song has gone.
+        compose.onNodeWithContentDescription("Home").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Next track").assertIsNotDisplayed()
+        val ball = compose.onNodeWithContentDescription("Open the menu").getBoundsInRoot()
+        assertEquals(16f, ball.left.value, 0.6f)
+        assertEquals(64f, ball.right.value - ball.left.value, 0.6f)
+        // Play is still there, in the row of the menu.
+        val play = compose.onNodeWithContentDescription("Pause").getBoundsInRoot()
+        assertEquals((ball.top.value + ball.bottom.value) / 2f, (play.top.value + play.bottom.value) / 2f, 0.6f)
+        assertTrue(play.right.value < 300f)
+        compose.onNodeWithContentDescription("Pause").performClick()
+        assertEquals(listOf("play or pause"), stage.done)
+
+        compose.onNodeWithContentDescription("Open the menu").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home").assertExists()
+        compose.onNodeWithContentDescription("Next track").assertExists()
+
+        compose.onNodeWithTag("songs").performTouchInput { swipe(Offset(centerX, 600f), Offset(centerX, 480f), 200) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home").assertDoesNotExist()
+        compose.onNodeWithTag("songs").performTouchInput { swipe(Offset(centerX, 480f), Offset(centerX, 560f), 200) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home").assertExists()
+    }
+
+    @Test
+    fun `without a mini player the menu keeps its place`() {
+        val covers = PlayerPageCovers().apply { install() }
+        stage.song = null
+        compose.setContent { BarsPage(stage, dark = true, cover = null, covers = covers) }
+        compose.onNodeWithTag("songs").performTouchInput { swipe(Offset(centerX, 600f), Offset(centerX, 400f), 200) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home").assertExists()
+    }
+
+    @Test
+    fun `the pill plays the new mix and lets a guest in`() {
+        val covers = PlayerPageCovers().apply { install() }
+        stage.news = PillNews.Mixed(50)
+        compose.setContent { BarsPage(stage, dark = true, cover = null, covers = covers) }
+        compose.onNodeWithText("50 fresh songs").assertExists()
+        compose.onNodeWithContentDescription("Play").performClick()
+        stage.news = PillNews.Asks("Mia", 7)
+        compose.waitForIdle()
+        compose.onNodeWithText("Mia wants to join").assertExists()
+        compose.onNodeWithContentDescription("Let in").performClick()
+        assertEquals(listOf("act on ${PillNews.Mixed(50)}", "act on ${PillNews.Asks("Mia", 7)}"), stage.done)
+        stage.news = null
+        compose.waitForIdle()
+        compose.onNodeWithText("Mia wants to join").assertDoesNotExist()
     }
 }
