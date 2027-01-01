@@ -160,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Gömülü şarkı sözleri zaten bulundu. Çevrimiçi arama atlandı.</string>
     <string name="lyrics_local_lrc_already_available">Yerel (.lrc) şarkı sözleri zaten bulundu. Çevrimiçi arama atlandı.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Şarkı Sözlerini Kaydet</string>
     <string name="lyrics_translate_via_ai">Yapay Zeka ile Çevir</string>
     <string name="lyrics_translate_already_translated">Bu şarkı sözlerinin zaten bir çevirisi var</string>
@@ -171,12 +171,10 @@
     <string name="lyrics_reset_imported">İçe aktarılan sözleri sıfırla</string>
     <string name="lyrics_reset_dialog_title">Şarkı sözleri sıfırlansın mı?</string>
     <string name="lyrics_reset_dialog_message">Bu şarkının sözlerini sıfırlamak istediğinizden emin misiniz?</string>
-    <string name="lyrics_appearance_section">Görünüm</string>
     <string name="lyrics_appearance_alignment">Hizalama</string>
     <string name="lyrics_appearance_align_left">Sözleri sola hizala</string>
     <string name="lyrics_appearance_align_center">Sözleri ortala</string>
     <string name="lyrics_appearance_align_right">Sözleri sağa hizala</string>
-    <string name="lyrics_controls_section">Kontroller</string>
     <string name="lyrics_controls_adjust_sync">Senkronizasyonu ayarla</string>
     <string name="lyrics_controls_hide_sync">Senkronizasyon kontrollerini gizle</string>
     <string name="lyrics_controls_show_romanization">Romanizasyonu göster</string>

@@ -160,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Eingebettete Lyrics gefunden – Online-Abruf übersprungen.</string>
     <string name="lyrics_local_lrc_already_available">Lokale .lrc-Datei gefunden – Online-Abruf übersprungen.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Lyrics speichern</string>
     <string name="lyrics_translate_via_ai">Mit KI übersetzen</string>
     <string name="lyrics_translate_already_translated">Diese Lyrics haben bereits eine Übersetzung</string>
@@ -171,12 +171,10 @@
     <string name="lyrics_reset_imported">Lyrics zurücksetzen</string>
     <string name="lyrics_reset_dialog_title">Lyrics zurücksetzen?</string>
     <string name="lyrics_reset_dialog_message">Die Lyrics dieses Songs wirklich zurücksetzen?</string>
-    <string name="lyrics_appearance_section">Darstellung</string>
     <string name="lyrics_appearance_alignment">Ausrichtung</string>
     <string name="lyrics_appearance_align_left">Lyrics linksbündig</string>
     <string name="lyrics_appearance_align_center">Lyrics zentriert</string>
     <string name="lyrics_appearance_align_right">Lyrics rechtsbündig</string>
-    <string name="lyrics_controls_section">Steuerung</string>
     <string name="lyrics_controls_adjust_sync">Sync anpassen</string>
     <string name="lyrics_controls_hide_sync">Sync-Steuerung verbergen</string>
     <string name="lyrics_controls_show_romanization">Romanisierung anzeigen</string>

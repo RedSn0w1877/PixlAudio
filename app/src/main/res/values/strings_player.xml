@@ -201,7 +201,7 @@
     <string name="lyrics_embedded_already_available">Embedded lyrics already found. Online fetch skipped.</string>
     <string name="lyrics_local_lrc_already_available">Local (.lrc) lyrics already found. Online fetch skipped.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Save Lyrics</string>
     <string name="lyrics_translate_via_ai">Translate via AI</string>
     <string name="lyrics_translate_already_translated">These lyrics already have a translation</string>
@@ -214,16 +214,11 @@
     <string name="lyrics_reset_dialog_message">Are you sure you want to reset the lyrics for this song?</string>
     <string name="lyrics_debug_info">Lyrics debug info</string>
     <string name="lyrics_debug_dialog_title">Where these lyrics came from</string>
-    <string name="lyrics_appearance_section">Appearance</string>
     <string name="lyrics_appearance_alignment">Alignment</string>
     <string name="lyrics_appearance_align_left">Align lyrics left</string>
     <string name="lyrics_appearance_align_center">Align lyrics center</string>
     <string name="lyrics_appearance_align_right">Align lyrics right</string>
     <!-- Alignment picker: it prints its labels under the icons, one line each -->
-    <string name="lyrics_appearance_align_left_short">Left</string>
-    <string name="lyrics_appearance_align_center_short">Center</string>
-    <string name="lyrics_appearance_align_right_short">Right</string>
-    <string name="lyrics_controls_section">Controls</string>
     <string name="common_broken_fix_soon">Broken, fix soon</string>
     <string name="lyrics_controls_adjust_sync">Adjust sync</string>
     <string name="lyrics_controls_hide_sync">Hide sync controls</string>

@@ -158,7 +158,7 @@
     <string name="lyrics_embedded_already_available">已找到内嵌歌词，跳过在线获取。</string>
     <string name="lyrics_local_lrc_already_available">已找到本地 (.lrc) 歌词，跳过在线获取。</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">保存歌词</string>
     <string name="lyrics_translate_via_ai">使用 AI 翻译</string>
     <string name="lyrics_translate_already_translated">此歌词已有翻译</string>
@@ -169,12 +169,10 @@
     <string name="lyrics_reset_imported">重置已导入的歌词</string>
     <string name="lyrics_reset_dialog_title">重置歌词？</string>
     <string name="lyrics_reset_dialog_message">您确定要重置此歌曲的歌词吗？</string>
-    <string name="lyrics_appearance_section">外观</string>
     <string name="lyrics_appearance_alignment">对齐方式</string>
     <string name="lyrics_appearance_align_left">歌词左对齐</string>
     <string name="lyrics_appearance_align_center">歌词居中</string>
     <string name="lyrics_appearance_align_right">歌词右对齐</string>
-    <string name="lyrics_controls_section">控制</string>
     <string name="lyrics_controls_adjust_sync">调整同步</string>
     <string name="lyrics_controls_hide_sync">隐藏同步控制</string>
     <string name="lyrics_controls_show_romanization">显示罗马音</string>

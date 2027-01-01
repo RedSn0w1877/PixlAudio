@@ -155,7 +155,7 @@
     <string name="lyrics_embedded_already_available">내장된 가사가 이미 있습니다. 온라인 가져오기를 건너뜁니다.</string>
     <string name="lyrics_local_lrc_already_available">로컬(.lrc) 가사가 이미 있습니다. 온라인 가져오기를 건너뜁니다.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">가사 저장</string>
     <string name="lyrics_translate_via_ai">AI로 번역</string>
     <string name="lyrics_translate_already_translated">이 가사에는 이미 번역이 있습니다</string>
@@ -166,12 +166,10 @@
     <string name="lyrics_reset_imported">가져온 가사 초기화</string>
     <string name="lyrics_reset_dialog_title">가사를 초기화하시겠습니까?</string>
     <string name="lyrics_reset_dialog_message">이 곡의 가사를 정말로 초기화하시겠습니까?</string>
-    <string name="lyrics_appearance_section">디자인</string>
     <string name="lyrics_appearance_alignment">정렬</string>
     <string name="lyrics_appearance_align_left">가사 왼쪽 정렬</string>
     <string name="lyrics_appearance_align_center">가사 가운데 정렬</string>
     <string name="lyrics_appearance_align_right">가사 오른쪽 정렬</string>
-    <string name="lyrics_controls_section">컨트롤</string>
     <string name="lyrics_controls_adjust_sync">동기화 조정</string>
     <string name="lyrics_controls_hide_sync">동기화 컨트롤 숨기기</string>
     <string name="lyrics_controls_show_romanization">로마자 표기 표시</string>

@@ -160,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Innebygde sangtekster allerede funnet. Hoppet over netthenting.</string>
     <string name="lyrics_local_lrc_already_available">Lokale (.lrc) sangtekster allerede funnet. Hoppet over netthenting.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Lagre sangtekster</string>
     <string name="lyrics_translate_via_ai">Oversett via AI</string>
     <string name="lyrics_translate_already_translated">Disse sangtekstene har allerede en oversettelse</string>
@@ -171,12 +171,10 @@
     <string name="lyrics_reset_imported">Nullstill importerte sangtekster</string>
     <string name="lyrics_reset_dialog_title">Nullstill sangtekst?</string>
     <string name="lyrics_reset_dialog_message">Er du sikker på at du vil nullstille sangteksten for denne sangen?</string>
-    <string name="lyrics_appearance_section">Utseende</string>
     <string name="lyrics_appearance_alignment">Justering</string>
     <string name="lyrics_appearance_align_left">Venstrejuster tekst</string>
     <string name="lyrics_appearance_align_center">Midtstill tekst</string>
     <string name="lyrics_appearance_align_right">Høyrejuster tekst</string>
-    <string name="lyrics_controls_section">Kontroller</string>
     <string name="lyrics_controls_adjust_sync">Juster synkronisering</string>
     <string name="lyrics_controls_hide_sync">Skjul synkroniseringskontroller</string>
     <string name="lyrics_controls_show_romanization">Vis romanisering</string>

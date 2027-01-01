@@ -160,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Testi incorporati già trovati. Recupero online saltato.</string>
     <string name="lyrics_local_lrc_already_available">Testi locali (.lrc) già trovati. Recupero online saltato.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Salva testi</string>
     <string name="lyrics_translate_via_ai">Traduci con IA</string>
     <string name="lyrics_translate_already_translated">Questi testi hanno già una traduzione</string>
@@ -171,12 +171,10 @@
     <string name="lyrics_reset_imported">Reimposta testi importati</string>
     <string name="lyrics_reset_dialog_title">Reimpostare testo?</string>
     <string name="lyrics_reset_dialog_message">Sei sicuro di voler reimpostare il testo per questo brano?</string>
-    <string name="lyrics_appearance_section">Aspetto</string>
     <string name="lyrics_appearance_alignment">Allineamento</string>
     <string name="lyrics_appearance_align_left">Allinea testo a sinistra</string>
     <string name="lyrics_appearance_align_center">Allinea testo al centro</string>
     <string name="lyrics_appearance_align_right">Allinea testo a destra</string>
-    <string name="lyrics_controls_section">Controlli</string>
     <string name="lyrics_controls_adjust_sync">Regola sincronizzazione</string>
     <string name="lyrics_controls_hide_sync">Nascondi controlli sincronizzazione</string>
     <string name="lyrics_controls_show_romanization">Mostra romanizzazione</string>

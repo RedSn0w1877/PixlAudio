@@ -160,7 +160,7 @@
     <string name="lyrics_embedded_already_available">Paroles intégrées déjà trouvées. Recherche en ligne ignorée.</string>
     <string name="lyrics_local_lrc_already_available">Paroles locales (.lrc) déjà trouvées. Recherche en ligne ignorée.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Enregistrer les paroles</string>
     <string name="lyrics_translate_via_ai">Traduire avec l\'IA</string>
     <string name="lyrics_translate_already_translated">Ces paroles ont déjà une traduction</string>
@@ -171,12 +171,10 @@
     <string name="lyrics_reset_imported">Réinitialiser les paroles importées</string>
     <string name="lyrics_reset_dialog_title">Réinitialiser les paroles ?</string>
     <string name="lyrics_reset_dialog_message">Voulez-vous vraiment réinitialiser les paroles de cette chanson ?</string>
-    <string name="lyrics_appearance_section">Apparence</string>
     <string name="lyrics_appearance_alignment">Alignement</string>
     <string name="lyrics_appearance_align_left">Aligner les paroles à gauche</string>
     <string name="lyrics_appearance_align_center">Aligner les paroles au centre</string>
     <string name="lyrics_appearance_align_right">Aligner les paroles à droite</string>
-    <string name="lyrics_controls_section">Commandes</string>
     <string name="lyrics_controls_adjust_sync">Ajuster la synchronisation</string>
     <string name="lyrics_controls_hide_sync">Masquer les commandes de synchronisation</string>
     <string name="lyrics_controls_show_romanization">Afficher la romanisation</string>

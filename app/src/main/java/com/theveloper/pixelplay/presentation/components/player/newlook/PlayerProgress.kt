@@ -196,6 +196,9 @@ internal class PlayerProgressState internal constructor(private val clock: Lyric
         publish(0L)
     }
 
+    /** Where the finger is, in ms, while it seeks; else null. For lyrics that follow it. */
+    fun fingerMs(): Long? = if (finger == NONE) null else (finger.toDouble() * durationMs).roundToLong()
+
     /** The finger is gone, with or without a seek. */
     internal fun release() {
         isScrubbing = false
@@ -334,6 +337,11 @@ internal fun PlayerProgress(
         times = times,
     )
 }
+
+/** The bar of [PlayerProgress] alone, without the times. 48 dp high, its line in the middle. */
+@Composable
+internal fun PlayerProgressBar(state: PlayerProgressState, scheme: () -> ColorScheme, label: String, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) =
+    SeekBar(state, scheme, label, onSeek, modifier.height(SeekBarHeight))
 
 /** As high as [PlayerProgress], for the moment before the player's content is built. */
 @Composable

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -337,7 +338,8 @@ internal fun rememberButtonPress(): ButtonPress {
  *
  * A [movingIcon] in it moves with every tap.
  *
- * @param opens the window this button becomes. [onClick] still has to open it.
+ * @param opens the window this button becomes. [onClick] still has to open it, or [onLongClick] if there is one.
+ * @param onLongClick what holding it does, and [onLongClickLabel] how TalkBack calls that.
  */
 @Composable
 internal fun PressButton(
@@ -351,6 +353,8 @@ internal fun PressButton(
     state: String? = null,
     enabled: Boolean = true,
     opens: ButtonWindow? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -370,16 +374,32 @@ internal fun PressButton(
             }
             .emptyWhileAway(opens)
             .drawBehind { drawRect(container()) }
-            .clickable(
-                interactionSource = null,
-                indication = indication,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = {
-                    // One that becomes a page moves when the page has fallen back into it.
-                    if (opens == null) icon.play()
-                    onClick()
-                },
+            .then(
+                if (onLongClick == null) Modifier.clickable(
+                    interactionSource = null,
+                    indication = indication,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = {
+                        // One that becomes a page moves when the page has fallen back into it.
+                        if (opens == null) icon.play()
+                        onClick()
+                    },
+                ) else Modifier.combinedClickable(
+                    interactionSource = null,
+                    indication = indication,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onLongClickLabel = onLongClickLabel,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    },
+                    onClick = {
+                        icon.play()
+                        onClick()
+                    },
+                )
             )
             // An own look at the finger: clickable may report a press later, to tell it from a
             // scroll, but the push has to start in the next frame. Inside clickable, so it sees the

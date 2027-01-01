@@ -53,7 +53,7 @@ internal object IconMoves {
         SkipMove(R.drawable.player_skip_next_24, forward = true),
         SkipMove(R.drawable.player_skip_previous_24, forward = false),
         LyricsMove, QueueMove, TuneMove, SpeakerMove, DownloadMove, PlaylistAddMove, PlusMove,
-        HomeMove, LibraryMove, SearchMove, GearMove, DotsMove, DownMove,
+        HomeMove, LibraryMove, SearchMove, GearMove, DotsMove, DownMove, MicMove, TranslateMove,
     )
     private val byIcon = all.flatMap { move -> move.icons.map { it to move } }.toMap()
 
@@ -627,6 +627,37 @@ private object GearMove : IconMove(R.drawable.symbol_settings_24) {
 
     /** By two of its six teeth, so that it ends as it began. */
     override fun IconPen.draw() = moved(degrees = 120f * everyTap { spring(it, 0.62f, 95f) }) { whole() }
+}
+
+// ---- Lyrics
+
+/** The microphone sways on its foot, and the line through it comes and goes. */
+private object MicMove : IconMove(R.drawable.symbol_mic_24, R.drawable.symbol_mic_off_24) {
+    override val seconds = 1.35f
+
+    override fun IconPen.draw() {
+        val off = share(R.drawable.symbol_mic_off_24, { u, _ -> ease(u / 0.2f) }, { ease(it / 0.2f) })
+        moved(degrees = everyTap { wobble(it, 11f, 4.2f, 11f) }, pivotY = 854f) {
+            if (off < 1f) whole(R.drawable.symbol_mic_24, 1f - off)
+            if (off > 0f) whole(R.drawable.symbol_mic_off_24, off)
+        }
+    }
+}
+
+/** The two letters hop one after the other. */
+private object TranslateMove : IconMove(R.drawable.symbol_translate_24) {
+    override val seconds = 0.95f
+
+    override fun IconPen.draw() {
+        // The second letter comes first in the drawing, and last is the hole in it.
+        val (second, first, hole) = glyph(icon).parts
+        val hop = -DP * everyTap { wobble(it - 0.09f, 2.4f, 6f, 15f) }
+        path.rewind()
+        first.addTo(path, dy = -DP * everyTap { wobble(it, 2.4f, 6f, 15f) })
+        second.addTo(path, dy = hop)
+        hole.addTo(path, dy = hop)
+        fill(path)
+    }
 }
 
 // ---- What opens and closes a page. These two move in the film `buttons-become-pages.mp4`.

@@ -138,6 +138,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
 import androidx.compose.animation.core.animate
+import com.theveloper.pixelplay.presentation.components.newlook.lyrics.lyricsPageScheme
 import com.theveloper.pixelplay.presentation.utils.LocalPlayerGestureHost
 import com.theveloper.pixelplay.presentation.utils.PlayerMenuRequest
 import com.theveloper.pixelplay.presentation.utils.horizontalIntentSwipe
@@ -912,8 +913,19 @@ internal fun FullPlayerContent(
         val lyricsPositionSource = remember(playerViewModel) {
             com.theveloper.pixelplay.presentation.lyrics.LongSource { playerViewModel.currentPositionForLyrics() }
         }
+        // The buttons around the lyrics wear the song's own dark colours, in both themes.
+        val lyricsPage = rememberPageScheme(
+            key = Pair(song.albumArtUriString, coverGround),
+            target = {
+                // Read in any case, so whatever changes there is noticed.
+                val following = targetSchemeProvider()
+                (if (coverGround) themes.peekPlayerSchemes(song.albumArtUriString)?.dark else null) ?: lyricsPageScheme(following)
+            },
+            change = { PlayerGroundMath.changeOf(live = lyrics.isSeen, reduceMotion = reduceMotion) }
+        )
         ProvidePlayerScheme(lyricsSchemeProvider) {
             LyricsSheet(
+                page = lyricsPage,
                 stablePlayerStateFlow = playerViewModel.stablePlayerState,
                 playbackPositionFlow = playerViewModel.currentPlaybackPosition,
                 positionProvider = lyricsPositionSource,
@@ -946,7 +958,6 @@ internal fun FullPlayerContent(
                 lyricsTextStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = null),
                 colorScheme = LocalMaterialTheme.current,
                 onBackClick = { lyrics.close() },
-                backProgressProvider = { lyrics.motion.back },
                 onSaveLyricsToFile = playerViewModel::saveLyricsToFile,
                 onTranslateViaAi = { playerViewModel.translateLyricsViaAi() },
                 onSeekTo = { playerViewModel.seekTo(it) },

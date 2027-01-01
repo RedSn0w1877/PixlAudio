@@ -35,7 +35,7 @@ class BaselineProfileCoverageTest {
             "$base/queue/QueuePageKt;",
             "$base/newlook/PageSongRowKt;",
             "$base/LyricsSheetKt;",
-            "$base/LyricsFloatingToolbarKt;",
+            "$base/newlook/lyrics/LyricsPageControlsKt;",
             "$base/CastBottomSheetKt;",
             "$base/SmartImageKt;",
             "$base/ExpressiveScrollBarKt;",

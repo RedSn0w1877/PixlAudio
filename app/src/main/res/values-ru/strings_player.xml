@@ -164,7 +164,7 @@
     <string name="lyrics_embedded_already_available">Встроенный текст песни уже найден. Онлайн-поиск пропущен.</string>
     <string name="lyrics_local_lrc_already_available">Локальный файл текста (.lrc) уже найден. Онлайн-поиск пропущен.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Сохранить текст песни</string>
     <string name="lyrics_translate_via_ai">Перевести через ИИ</string>
     <string name="lyrics_translate_already_translated">Для этого текста уже существует перевод</string>
@@ -175,12 +175,10 @@
     <string name="lyrics_reset_imported">Сбросить импортированный текст</string>
     <string name="lyrics_reset_dialog_title">Сбросить текст песни?</string>
     <string name="lyrics_reset_dialog_message">Вы уверены, что хотите сбросить текст песни для этого трека?</string>
-    <string name="lyrics_appearance_section">Внешний вид</string>
     <string name="lyrics_appearance_alignment">Выравнивание</string>
     <string name="lyrics_appearance_align_left">Выровнять текст по левому краю</string>
     <string name="lyrics_appearance_align_center">Выровнять текст по центру</string>
     <string name="lyrics_appearance_align_right">Выровнять текст по правому краю</string>
-    <string name="lyrics_controls_section">Управление</string>
     <string name="lyrics_controls_adjust_sync">Настроить синхронизацию</string>
     <string name="lyrics_controls_hide_sync">Скрыть элементы синхронизации</string>
     <string name="lyrics_controls_show_romanization">Показать романизацию</string>

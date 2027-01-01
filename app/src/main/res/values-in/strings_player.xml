@@ -158,7 +158,7 @@
     <string name="lyrics_embedded_already_available">Lirik yang tertanam sudah ditemukan. Pengambilan online dilewati.</string>
     <string name="lyrics_local_lrc_already_available">Lirik lokal (.lrc) sudah ditemukan. Pengambilan online dilewati.</string>
 
-    <!-- LyricsMoreBottomSheet -->
+    <!-- The menu of the lyrics page -->
     <string name="lyrics_save_title">Simpan Lirik</string>
     <string name="lyrics_translate_via_ai">Terjemahkan via AI</string>
     <string name="lyrics_translate_already_translated">Lirik ini sudah memiliki terjemahan</string>
@@ -169,12 +169,10 @@
     <string name="lyrics_reset_imported">Reset lirik yang diimpor</string>
     <string name="lyrics_reset_dialog_title">Reset lirik?</string>
     <string name="lyrics_reset_dialog_message">Apakah Anda yakin ingin mengatur ulang lirik untuk lagu ini?</string>
-    <string name="lyrics_appearance_section">Tampilan</string>
     <string name="lyrics_appearance_alignment">Perataan</string>
     <string name="lyrics_appearance_align_left">Rata kiri lirik</string>
     <string name="lyrics_appearance_align_center">Rata tengah lirik</string>
     <string name="lyrics_appearance_align_right">Rata kanan lirik</string>
-    <string name="lyrics_controls_section">Kontrol</string>
     <string name="lyrics_controls_adjust_sync">Sesuaikan sinkronisasi</string>
     <string name="lyrics_controls_hide_sync">Sembunyikan kontrol sinkronisasi</string>
     <string name="lyrics_controls_show_romanization">Tampilkan romanisasi</string>
