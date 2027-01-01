@@ -121,7 +121,8 @@ internal fun LazyListScope.settingsHome(
         item(key = group.name, contentType = "label") { SettingsLabel(stringResource(group.nameRes), Modifier.padding(top = 10.dp)) }
         rows(group.rows, content.lines, onOpen)
     }
-    item(key = "developer", contentType = "switch") {
+    // Not "developer": that is the row it brings along.
+    item(key = "developer_mode", contentType = "switch") {
         val count = if (content.developerMode) DeveloperRows.size + 1 else 1
         val shape = SettingsBlock.shape(0, count)
         SettingsRow(

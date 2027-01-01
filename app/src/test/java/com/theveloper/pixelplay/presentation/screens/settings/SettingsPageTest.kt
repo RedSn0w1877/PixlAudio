@@ -20,6 +20,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.theveloper.pixelplay.presentation.components.newlook.rememberCoverPage
@@ -83,6 +85,18 @@ class SettingsPageTest {
         capture("top-$name")
         to("Developer mode")
         capture("end-$name")
+    }
+
+    /** Every row that there can be, down to the last one. */
+    @Test
+    fun `developer mode brings its rows to the end of the page`() {
+        show("Settings", true) { settingsHome(home.copy(developerMode = true, offersPlus = true), true, {}, {}, {}, {}) }
+        to("Developer mode")
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("end-developer-dark")
+        val ids = SettingsCategory.entries.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
     }
 
     @Test fun `the first page, dark`() = pictures("dark", true)
