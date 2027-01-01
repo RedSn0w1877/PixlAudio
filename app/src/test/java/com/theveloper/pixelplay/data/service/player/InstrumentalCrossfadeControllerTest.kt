@@ -172,6 +172,15 @@ class InstrumentalCrossfadeControllerTest {
         }
         assertTrue(on.await())
         assertEquals(listOf(0.8f), rig.heard())
+        // And back again.
+        val off = async { rig.controller.crossfadeToOriginal(rig.main.player) }
+        while (!off.isCompleted) {
+            advanceTimeBy(8)
+            runCurrent()
+            assertTrue(rig.heard().size <= 1, "${rig.heard()}")
+        }
+        assertTrue(off.await())
+        assertEquals(0.8f, rig.main.vol)
     }
 
     @Test

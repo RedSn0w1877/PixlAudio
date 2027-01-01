@@ -84,6 +84,10 @@ internal class StepKeeper(private val clock: () -> Long) {
         Timber.tag(TAG).d("Was %d ms off while heard", off)
     }
 
+    /** Whether the two would be heard as two if both were heard now. */
+    fun areApart(main: Player, second: Player, at: (Long) -> Long): Boolean =
+        main.isPlaying && second.isPlaying && abs(second.currentPosition - at(main.currentPosition)) > APART_MS
+
     private fun jump(main: Player, second: Player, at: (Long) -> Long) {
         second.seekTo(at(main.currentPosition + ahead(main)))
         hasJumped(second)

@@ -455,21 +455,14 @@ class InstrumentalCrossfadeController(
             isRamping = true
             fadeDrivesMain = true
             try {
-                if (abs(off ?: 0L) <= StepKeeper.APART_MS) {
-                    completed = CrossfadeRamp.ramp(
-                        durationMs = CrossfadeRamp.clampFadeMs(request.fadeMs),
-                        outFrom = base, outTo = 0f,
-                        inFrom = 0f, inTo = base,
-                        setOut = { main().volume = it },
-                        setIn = { shadow.volume = it },
-                        stillValid = valid,
-                        clock = clock,
-                    )
-                } else {
-                    // The phone could not bring them together: one after the other, so nobody hears two songs.
-                    completed = CrossfadeRamp.ramp(APART_FADE_MS, base, 0f, 0f, 0f, { main().volume = it }, {}, valid, clock) &&
-                        CrossfadeRamp.ramp(APART_FADE_MS, 0f, 0f, 0f, base, {}, { shadow.volume = it }, valid, clock)
-                }
+                completed = CrossfadeRamp.cross(
+                    apart = abs(off ?: 0L) > StepKeeper.APART_MS,
+                    durationMs = CrossfadeRamp.clampFadeMs(request.fadeMs),
+                    outFrom = base, setOut = { main().volume = it },
+                    inFrom = 0f, inTo = base, setIn = { shadow.volume = it },
+                    stillValid = valid,
+                    clock = clock,
+                )
                 if (completed) isCrossfadedToInstrumental = true
             } catch (e: CancellationException) {
                 if (generation == gen) abortFade(main(), shadow, base)
@@ -508,12 +501,11 @@ class InstrumentalCrossfadeController(
         isRamping = true
         fadeDrivesMain = true
         try {
-            completed = CrossfadeRamp.ramp(
+            completed = CrossfadeRamp.cross(
+                apart = steps.areApart(main(), shadow, ::shadowTargetMs),
                 durationMs = CrossfadeRamp.clampFadeMs(durationMs),
-                outFrom = shadow.volume, outTo = 0f,
-                inFrom = main().volume, inTo = base,
-                setOut = { shadow.volume = it },
-                setIn = { main().volume = it },
+                outFrom = shadow.volume, setOut = { shadow.volume = it },
+                inFrom = main().volume, inTo = base, setIn = { main().volume = it },
                 stillValid = valid,
                 clock = clock,
             )
@@ -920,9 +912,6 @@ class InstrumentalCrossfadeController(
 
         /** The longest a switch takes to line the two up. Nobody hears it: the song plays on. */
         private const val ALIGN_BUDGET_MS = 6_000L
-
-        /** Out and in again, when the two may not overlap. */
-        private const val APART_FADE_MS = 140L
         private const val SEEK_TIMEOUT_MS = 1_000L
         private const val VOLUME_EPSILON = 0.001f
     }

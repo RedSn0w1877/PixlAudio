@@ -166,12 +166,11 @@ class SpatialRenditionSwap(
             var completed = false
             isRamping = true
             try {
-                completed = CrossfadeRamp.ramp(
+                completed = CrossfadeRamp.cross(
+                    apart = steps.areApart(main(), player) { it },
                     durationMs = RenditionSwapTiming.FADE_MS,
-                    outFrom = base, outTo = 0f,
-                    inFrom = 0f, inTo = base,
-                    setOut = { main().volume = it },
-                    setIn = { player.volume = it },
+                    outFrom = base, setOut = { main().volume = it },
+                    inFrom = 0f, inTo = base, setIn = { player.volume = it },
                     stillValid = valid,
                     clock = clock,
                 )
@@ -209,12 +208,11 @@ class SpatialRenditionSwap(
                 if (awaitReady(next, valid) && align(main, next, render, valid)) {
                     isRamping = true
                     try {
-                        completed = CrossfadeRamp.ramp(
+                        completed = CrossfadeRamp.cross(
+                            apart = steps.areApart(old, next) { it },
                             durationMs = RenditionSwapTiming.FADE_MS,
-                            outFrom = old.volume, outTo = 0f,
-                            inFrom = 0f, inTo = baseVolume,
-                            setOut = { old.volume = it },
-                            setIn = { next.volume = it },
+                            outFrom = old.volume, setOut = { old.volume = it },
+                            inFrom = 0f, inTo = baseVolume, setIn = { next.volume = it },
                             stillValid = valid,
                             clock = clock,
                         )
@@ -252,12 +250,11 @@ class SpatialRenditionSwap(
         var completed = false
         isRamping = true
         try {
-            completed = CrossfadeRamp.ramp(
+            completed = CrossfadeRamp.cross(
+                apart = steps.areApart(main(), player) { it },
                 durationMs = RenditionSwapTiming.FADE_MS,
-                outFrom = player.volume, outTo = 0f,
-                inFrom = main().volume, inTo = base,
-                setOut = { player.volume = it },
-                setIn = { main().volume = it },
+                outFrom = player.volume, setOut = { player.volume = it },
+                inFrom = main().volume, inTo = base, setIn = { main().volume = it },
                 stillValid = valid,
                 clock = clock,
             )

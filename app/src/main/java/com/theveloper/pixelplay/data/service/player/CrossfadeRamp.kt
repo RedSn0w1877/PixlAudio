@@ -27,6 +27,9 @@ internal object CrossfadeRamp {
     const val MIN_FADE_MS = 300L
     const val MAX_FADE_MS = 700L
 
+    /** Out, and in again, when the two may not overlap ([cross]). */
+    const val APART_FADE_MS = 140L
+
     /** A ramp changes the volumes this often. */
     const val STEP_MS = 16L
 
@@ -73,6 +76,26 @@ internal object CrossfadeRamp {
             setIn(inFrom + (inTo - inFrom) * t)
             delay(STEP_MS)
         }
+    }
+
+    /**
+     * From one version of the song to the other. Two that are [apart] (not in step, see [StepKeeper.APART_MS]) are never
+     * heard at once: the one goes before the other comes, which is a short breath instead of an echo.
+     */
+    suspend fun cross(
+        apart: Boolean,
+        durationMs: Long,
+        outFrom: Float,
+        setOut: (Float) -> Unit,
+        inFrom: Float,
+        inTo: Float,
+        setIn: (Float) -> Unit,
+        stillValid: () -> Boolean,
+        clock: () -> Long,
+    ): Boolean {
+        if (!apart) return ramp(durationMs, outFrom, 0f, inFrom, inTo, setOut, setIn, stillValid, clock)
+        return ramp(APART_FADE_MS, outFrom, 0f, inFrom, inFrom, setOut, {}, stillValid, clock) &&
+            ramp(APART_FADE_MS, 0f, 0f, inFrom, inTo, {}, setIn, stillValid, clock)
     }
 
     /**
