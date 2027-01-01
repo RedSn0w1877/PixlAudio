@@ -137,9 +137,11 @@ internal class PlayerSheetStage(
     private val covers: PlayerPageCovers,
     song: Int = FIVE_O_FIVE,
     lyrics: Lyrics? = LyricsDemoContent.words,
-    val song: Song = Songs[song],
+    own: Song? = null,
     next: List<Song> = ApprovedQueue.drop(1),
 ) {
+    /** One of [Songs], or a song of its own. */
+    val song: Song = own ?: Songs[song]
     val player = mockk<PlayerViewModel>(relaxed = true)
     val playlists = mockk<PlaylistViewModel>(relaxed = true)
     val info = mockk<SongInfoBottomSheetViewModel>(relaxed = true)
