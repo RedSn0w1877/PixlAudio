@@ -7,13 +7,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,12 +23,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.DropdownMenu
@@ -63,9 +58,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.theveloper.pixelplay.data.social.FriendRow
 import com.theveloper.pixelplay.data.social.LeaderboardEntry
-import com.theveloper.pixelplay.data.social.web.FriendFeedState
 import com.theveloper.pixelplay.presentation.components.SmartImage
-import com.theveloper.pixelplay.presentation.components.redesign.HomeSectionHeader
 import com.theveloper.pixelplay.presentation.components.redesign.Redesign
 import com.theveloper.pixelplay.presentation.components.redesign.RedesignType
 import com.theveloper.pixelplay.presentation.components.subcomps.PlayingEqIcon
@@ -75,15 +68,12 @@ import com.theveloper.pixelplay.ui.theme.flexStyle
 import kotlinx.coroutines.delay
 
 /*
- * Friends, drawn in Home's language (components/redesign/HomeRedesign.kt): two-tone section titles, 28 dp cards, the album art as
+ * The pieces of the Friends screen: 28 dp cards, the album art as
  * the picture, MaterialShapes as decoration, container colours of the theme (so it follows the album-art palette like the rest).
  *
  *   now card    136 dp wide. Art 136 dp square, 28 dp corners (the mix squares' radius). Live: a 24 dp primary pill at 8/8 with the
  *               playing-bars icon and "Live". The friend's 40 dp avatar overlaps the art's bottom-left by 14 dp, inside a 3 dp ring of
  *               the surface. Under it, 10 dp: name 14/20 medium, song 13/18 onSurfaceVariant, the time for a song that is not live.
- *   tiles       Same footprint: "See friends' Spotify" (tertiaryContainer, Clover4 decoration) when the feed is not connected, and
- *               "Invite a friend" (secondaryContainer, Cookie9) at the end of the row. An outlined note tile says why nobody from
- *               Spotify is there: still looking, nobody sharing, or no connection; each opens Friends, which says what to do.
  *   race card   28 dp corners, surfaceContainer, 16 dp padding. Alone: the week's total as a 40 sp wide-cut number in primary and the
  *               invite pill. With friends: up to [maxRows] rows; rank in the narrow cut (1st in primary), 36 dp avatar, name, minutes,
  *               then an 8 dp bar; bars grow from 0 with a soft spring, 60 ms apart.
@@ -97,60 +87,12 @@ private val BarShape = RoundedCornerShape(4.dp)
 private val NameText = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp)
 private val SongText = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
 private val PillText = TextStyle(fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp)
-private val TileTitleBase = TextStyle(fontSize = 19.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp)
-private val TileTitleSpec = FlexSpec(weight = 750f, width = 110f)
 private val BigNumberBase = TextStyle(fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-1).sp)
 private val BigNumberSpec = FlexSpec(weight = 800f, width = 125f)
 private val RankBase = TextStyle(fontSize = 24.sp, lineHeight = 28.sp)
 private val RankSpec = FlexSpec(weight = 800f, width = 75f)
 
 val FriendCardWidth: Dp = 136.dp
-
-/**
- * Home's Friends block: the row of what friends play, then the week's race. [onSeeAll] opens the full Friends screen (settings,
- * everyone). Nothing is drawn for a listener without any Spotify sign-in; with only the friend feed's, friends show and
- * what needs the library's sign-in (the race, inviting) is replaced by one line.
- */
-@Composable
-fun FriendsHomeSection(
-    state: FriendsUiState,
-    nowMs: Long,
-    onOpenRow: (FriendRow) -> Unit,
-    onOpenInSpotify: (FriendRow) -> Unit,
-    onSeeAll: () -> Unit,
-    onConnectFeed: () -> Unit,
-    onInvite: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (!state.loaded || !state.hasFriends) return
-    val anyLive = state.friends.any { it.isLive }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HomeSectionHeader(
-            wide = "Friends ",
-            accent = if (anyLive) "on air" else "this week",
-            actionLabel = "See all",
-            onAction = onSeeAll,
-        )
-        FriendsNowRow(
-            friends = state.friends,
-            feed = state.feed,
-            nowMs = nowMs,
-            onOpenRow = onOpenRow,
-            onOpenInSpotify = onOpenInSpotify,
-            onConnectFeed = onConnectFeed,
-            onInvite = onInvite.takeIf { state.signedIn },
-            onSeeAll = onSeeAll,
-        )
-        if (!state.signedIn) SignInForRaceLine() else WeekRaceCard(
-            entries = state.leaderboard,
-            hasFriends = state.hasPixlFriends,
-            maxRows = 3,
-            onInvite = onInvite,
-            onSeeAll = onSeeAll,
-            modifier = Modifier.padding(horizontal = Redesign.Gutter),
-        )
-    }
-}
 
 /** In the race's place while only the friend feed is signed in. */
 @Composable
@@ -161,69 +103,6 @@ fun SignInForRaceLine(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = Redesign.Gutter),
     )
-}
-
-/** Friends sideways, live ones first (the merge already orders them), then the connect and invite tiles. */
-@Composable
-fun FriendsNowRow(
-    friends: List<FriendRow>,
-    feed: FriendFeedState,
-    nowMs: Long,
-    onOpenRow: (FriendRow) -> Unit,
-    onOpenInSpotify: (FriendRow) -> Unit,
-    onConnectFeed: () -> Unit,
-    /** Null: inviting isn't possible right now. */
-    onInvite: (() -> Unit)?,
-    onSeeAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = Redesign.Gutter),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(friends, key = { "f-" + it.key }, contentType = { "friend_now" }) { row ->
-            FriendNowCard(
-                row = row,
-                nowMs = nowMs,
-                onOpen = { onOpenRow(row) },
-                onOpenInSpotify = { onOpenInSpotify(row) },
-                modifier = Modifier.animateItem(),
-            )
-        }
-        when (feed) {
-            FriendFeedState.NOT_CONNECTED, FriendFeedState.EXPIRED -> item(key = "connect", contentType = "friend_tile") {
-                FriendsActionTile(
-                    title = if (feed == FriendFeedState.EXPIRED) "Sign in again" else "See friends' Spotify",
-                    line = if (feed == FriendFeedState.EXPIRED) "to see new songs" else "what they play, live",
-                    icon = Icons.Rounded.GroupAdd,
-                    tertiary = true,
-                    onClick = onConnectFeed,
-                )
-            }
-            FriendFeedState.LOADING -> item(key = "note", contentType = "friend_tile") {
-                NoteTile("One moment", "Finding your friends.", onSeeAll)
-            }
-            FriendFeedState.NOBODY -> item(key = "note", contentType = "friend_tile") {
-                NoteTile("No Spotify friends yet", "Tap to see why.", onSeeAll)
-            }
-            FriendFeedState.UNREACHABLE -> item(key = "note", contentType = "friend_tile") {
-                NoteTile("Can't reach Spotify", "Trying again.", onSeeAll)
-            }
-            FriendFeedState.CONNECTED -> if (friends.isEmpty()) item(key = "note", contentType = "friend_tile") {
-                NoteTile("All quiet", "Friends show up here as they listen.", onSeeAll)
-            }
-        }
-        if (onInvite != null) item(key = "invite", contentType = "friend_tile") {
-            FriendsActionTile(
-                title = "Invite a friend",
-                line = "race your minutes",
-                icon = Icons.Rounded.Share,
-                tertiary = false,
-                onClick = onInvite,
-            )
-        }
-    }
 }
 
 /** One friend: what they play, as album art with their face on it. Long press: open in Spotify. */
@@ -339,67 +218,6 @@ fun FriendAvatar(name: String, imageUrl: String?, size: Dp, modifier: Modifier =
         )
         if (imageUrl != null) {
             AsyncImage(model = imageUrl, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-    }
-}
-
-/** A tile of the row that does something instead of showing a friend; same footprint as a card. */
-@Composable
-private fun FriendsActionTile(
-    title: String,
-    line: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tertiary: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val container = if (tertiary) scheme.tertiaryContainer else scheme.secondaryContainer
-    val content = if (tertiary) scheme.onTertiaryContainer else scheme.onSecondaryContainer
-    val deco = if (tertiary) scheme.tertiary else scheme.secondary
-    val shape = (if (tertiary) MaterialShapes.Clover4Leaf else MaterialShapes.Cookie9Sided).toShape()
-    val titleStyle = flexStyle(TileTitleBase, TileTitleSpec)
-    Box(
-        Modifier
-            .width(FriendCardWidth)
-            .aspectRatio(1f)
-            .clip(CardShape)
-            .background(container)
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        // Ends above the title (two lines of it start 58 dp down), which has the same dark colour.
-        Box(Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = (-36).dp).size(92.dp).clip(shape).background(deco))
-        Box(
-            Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).clip(CircleShape).background(content),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = container, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 12.dp, bottom = 12.dp)) {
-            Text(title, style = titleStyle, color = content, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(line, style = SongText, color = content.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** Says in a few words why nobody from Spotify is in the row; a tap opens Friends, where there is room for the rest. */
-@Composable
-private fun NoteTile(title: String, line: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val sunny = MaterialShapes.Sunny.toShape()
-    Column(
-        Modifier
-            .width(FriendCardWidth)
-            .aspectRatio(1f)
-            .clip(CardShape)
-            .border(1.dp, scheme.outlineVariant, CardShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(Modifier.size(28.dp).clip(sunny).background(scheme.surfaceContainerHighest))
-        Column {
-            Text(title, style = NameText, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(line, style = SongText, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }

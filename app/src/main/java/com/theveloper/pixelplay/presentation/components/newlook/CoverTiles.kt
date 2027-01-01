@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +50,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -72,7 +76,13 @@ private val PictureTileShape = RoundedCornerShape(28.dp)
 /** A face is above the middle of its picture. */
 private val FaceUp = BiasAlignment(0f, -0.6f)
 
-/** Something with a square cover and two lines below it: an album in a grid. */
+/**
+ * Something with a square cover and two lines below it: an album in a grid, a song in a row.
+ *
+ * @param textSide how much further in than the cover the lines begin, and [textTop] how far below it.
+ * @param titleInk another colour for the title: the song that plays.
+ * @param under a third line.
+ */
 @Composable
 internal fun CoverTile(
     title: String,
@@ -85,15 +95,22 @@ internal fun CoverTile(
     onLongClickLabel: String? = null,
     chosen: Boolean? = null,
     chosenNumber: Int? = null,
+    shape: Shape = CoverTileShape,
+    @DrawableRes missing: Int = R.drawable.symbol_album_24,
+    textSide: Dp = 4.dp,
+    textTop: Dp = 8.dp,
+    titleInk: ColorProducer = colors.title,
+    under: (@Composable () -> Unit)? = null,
 ) {
     val touch = remember { MutableInteractionSource() }
     Column(modifier.fillMaxWidth().tileTouch(touch, onClick, onLongClick, onLongClickLabel, chosen)) {
-        TilePicture(coverUri, R.drawable.symbol_album_24, CoverTileShape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f)) {
-            if (chosen != null) TileNumber(chosen, chosenNumber, CoverTileShape, colors)
+        TilePicture(coverUri, missing, shape, colors, touch, Modifier.fillMaxWidth().aspectRatio(1f)) {
+            if (chosen != null) TileNumber(chosen, chosenNumber, shape, colors)
         }
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)) {
-            BasicText(title, style = PageText.CoverTitle, color = colors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(start = textSide, end = textSide, top = textTop)) {
+            BasicText(title, style = PageText.CoverTitle, color = titleInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(second, style = PageText.CoverSecond, color = colors.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            under?.invoke()
         }
     }
 }
@@ -129,7 +146,10 @@ internal fun RoundTile(
  * @param big across the whole page, with larger letters.
  * @param bias which part of the cover is seen, -1 its top and 1 its bottom.
  * @param glyph stands in the middle of a tile that has a sign in place of a picture.
+ * @param stretched how wide the name has to be in the player's stretched letters; null for plain ones.
+ * @param busy what it was tapped for takes a while.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PictureTile(
     name: String,
@@ -144,16 +164,17 @@ internal fun PictureTile(
     onLongClickLabel: String? = null,
     chosen: Boolean? = null,
     chosenNumber: Int? = null,
+    stretched: Dp? = null,
+    busy: Boolean = false,
     glyph: (@Composable (ColorProducer) -> Unit)? = null,
 ) {
-    val target = colors.target
     // While the colours of another picture are being made it keeps the ones it has.
     val last = remember { mutableStateOf<CoverBox?>(null) }
     val worn = box ?: if (pictureUri == null) null else Snapshot.withoutReadObservation { last.value }
     SideEffect { last.value = worn }
     // The first colours it gets are there at once: fading in from the page's, every tile would flash.
-    val fill = key(worn == null) { animateColorAsState(worn?.fill ?: target.secondaryContainer, spring(stiffness = 300f), label = "tile") }
-    val inkColor = worn?.ink ?: target.onSecondaryContainer
+    val fill = key(worn == null) { animateColorAsState(worn?.fill ?: colors.target.secondaryContainer, spring(stiffness = 300f), label = "tile") }
+    val inkColor = worn?.ink ?: colors.target.onSecondaryContainer
     val ink = remember(inkColor) { ColorProducer { inkColor } }
     val alignment = remember(bias) { BiasAlignment(0f, bias) }
     Box(
@@ -204,7 +225,18 @@ internal fun PictureTile(
             }
         }
         if (chosen != null) TileNumber(chosen, chosenNumber, PictureTileShape, colors)
-        BasicText(
+        if (busy) {
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(40.dp).drawBehind { drawCircle(fill.value) }, contentAlignment = Alignment.Center) {
+                LoadingIndicator(color = inkColor, modifier = Modifier.size(32.dp))
+            }
+        }
+        if (stretched != null) {
+            val density = LocalDensity.current
+            // They are large already: with large system text they grow only a little, or they would hide the picture.
+            val size = StretchedSize * (MOST_STRETCHED_SCALE / density.fontScale).coerceAtMost(1f)
+            val set = with(density) { rememberWideName(name, stretched.roundToPx(), StretchedRoom.roundToPx(), size, oneLine = true) }
+            WideName(name, set, ink, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(stretched), size)
+        } else BasicText(
             text = name,
             style = PageText.tile(big),
             color = ink,
@@ -219,16 +251,25 @@ internal fun PictureTile(
     }
 }
 
+/** A name in stretched letters on a small tile: as approved, and never over the whole picture. */
+private const val StretchedSize = 24f
+private val StretchedRoom = 72.dp
+private const val MOST_STRETCHED_SCALE = 1.25f
+
 internal val BigTileHeight = 164.dp
 internal val SmallTileHeight = 142.dp
 
-/** The colours of a [PictureTile], from its picture. Null while they are not made, or cannot be. */
+/**
+ * The colours of a [PictureTile], from its picture. Null while they are not made, or cannot be.
+ *
+ * @param strong the picture's main colour in place of its second fill.
+ */
 @Composable
-internal fun rememberCoverBox(uri: String?, style: AlbumArtPaletteStyle, dark: Boolean): CoverBox? {
+internal fun rememberCoverBox(uri: String?, style: AlbumArtPaletteStyle, dark: Boolean, strong: Boolean = false): CoverBox? {
     val context = LocalContext.current.applicationContext
     var main by remember(uri) { mutableStateOf(CoverColorsCache.peekMain(uri)) }
     if (main == null && uri != null) LaunchedEffect(uri) { main = CoverColorsCache.main(context, uri) }
-    return remember(main, style, dark) { main?.let { coverBox(it, style, dark) } }
+    return remember(main, style, dark, strong) { main?.let { coverBox(it, style, dark, strong) } }
 }
 
 @Composable

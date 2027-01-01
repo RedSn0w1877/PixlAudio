@@ -124,5 +124,4 @@
     <string name="common_share_all">모두 공유</string>
     <string name="common_play_album">앨범 재생</string>
     <string name="common_shuffle_play_album">앨범 셔플 재생</string>
-    <string name="common_album_art_for_title">%1$s의 앨범 아트</string>
 </resources>

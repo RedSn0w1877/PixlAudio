@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.theveloper.pixelplay.ui.theme.FlexSpec
 import com.theveloper.pixelplay.ui.theme.GoogleSansRounded
@@ -37,14 +38,26 @@ internal object PageText {
     val CoverSecond = style(13, 18, FontWeight.Normal)
     val ArtistName = style(14, 18, FontWeight.SemiBold)
 
+    /** On a small tile that is a button, and under a friend: the name, and what they listen to. */
+    val SmallTitle = ArtistName
+    val SmallSecond = style(12, 16, FontWeight.Normal)
+
+    /** The greeting on the cover of Home. */
+    val Greeting = style(20, 24, FontWeight.Bold).copy(lineHeight = 1.2.em, letterSpacing = (-0.01).em)
+
     private val Name = style(32, 36, FontWeight.Bold)
     private val TabName = style(15, 20, FontWeight.SemiBold)
     private val BigTile = style(26, 31, FontWeight.Bold)
     private val SmallTile = style(18, 22, FontWeight.Bold)
+    private val Section = style(24, 30, FontWeight.Bold)
 
     /** The name of a page: 32, bold, normal width. Stretched letters are for songs, albums and artists. */
     @Composable
     fun name(): TextStyle = flexStyle(Name, FlexSpec(weight = 700f, width = 100f))
+
+    /** What the next part of a page is called. A little wider than the rest, as approved. */
+    @Composable
+    fun section(): TextStyle = flexStyle(Section, FlexSpec(weight = 720f, width = 128f))
 
     /** The name of a tab in a slider. */
     @Composable

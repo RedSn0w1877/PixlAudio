@@ -47,6 +47,8 @@ HSPLcom/theveloper/pixelplay/presentation/components/MarqueeText**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/WavySliderExpressive**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/components/Home**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/screens/HomeScreen**->**(**)**
+HSPLcom/theveloper/pixelplay/presentation/screens/home/**->**(**)**
+Lcom/theveloper/pixelplay/presentation/screens/home/**;
 HSPLcom/theveloper/pixelplay/presentation/screens/Library**->**(**)**
 HSPLcom/theveloper/pixelplay/presentation/screens/library/**->**(**)**
 Lcom/theveloper/pixelplay/presentation/screens/library/**;
@@ -98,10 +100,6 @@ HSPLcom/theveloper/pixelplay/presentation/components/YourMixShelfSection**->**(*
 Lcom/theveloper/pixelplay/presentation/components/YourMixShelfSection**;
 HSPLcom/theveloper/pixelplay/presentation/components/RecentlyPlayed**->**(**)**
 Lcom/theveloper/pixelplay/presentation/components/RecentlyPlayed**;
-HSPLcom/theveloper/pixelplay/presentation/components/RecentlyAdded**->**(**)**
-Lcom/theveloper/pixelplay/presentation/components/RecentlyAdded**;
-HSPLcom/theveloper/pixelplay/presentation/components/StatsOverviewCard**->**(**)**
-Lcom/theveloper/pixelplay/presentation/components/StatsOverviewCard**;
 HSPLcom/theveloper/pixelplay/presentation/components/AmbientMotion**->**(**)**
 Lcom/theveloper/pixelplay/presentation/components/AmbientMotion**;
 HSPLcom/theveloper/pixelplay/presentation/components/PlaybackRowState**->**(**)**

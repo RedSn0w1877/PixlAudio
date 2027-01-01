@@ -75,6 +75,8 @@ internal object CoverColorMath {
         val lightGround: IntArray,
         /** How bright the cover is as a grey of 0..1: its top edge, its darkest and brightest part. */
         val topLight: Float,
+        /** The brightest spot of the upper third. */
+        val headLight: Float,
         val darkest: Float,
         val brightest: Float,
     )
@@ -90,6 +92,7 @@ internal object CoverColorMath {
             darkGround = ground(small, main, dark = true),
             lightGround = ground(small, main, dark = false),
             topLight = (0 until LIGHT_CELLS).maxOf { cells[it] },
+            headLight = (0 until LIGHT_CELLS * LIGHT_CELLS / 3).maxOf { cells[it] },
             darkest = cells.min(),
             brightest = cells.max(),
         )

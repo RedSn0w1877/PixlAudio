@@ -41,18 +41,8 @@ class MixCoverPickTest {
     }
 
     @Test
-    fun `layout follows the count`() {
-        assertEquals(MixCoverPick.Layout.NONE, MixCoverPick.layoutFor(0))
-        assertEquals(MixCoverPick.Layout.SINGLE, MixCoverPick.layoutFor(1))
-        assertEquals(MixCoverPick.Layout.SINGLE, MixCoverPick.layoutFor(3))
-        assertEquals(MixCoverPick.Layout.COLLAGE, MixCoverPick.layoutFor(4))
-        assertEquals(MixCoverPick.Layout.COLLAGE, MixCoverPick.layoutFor(9))
-    }
-
-    @Test
-    fun `uris only and edge cases`() {
-        assertEquals(listOf("a", "b", "c", "d"), MixCoverPick.pickUris(listOf("a", "a", "b", "c", "d", "e")))
-        assertTrue(MixCoverPick.pickUris(emptyList()).isEmpty())
+    fun `edge cases`() {
+        assertTrue(pick().isEmpty())
         assertTrue(pick(Row(1, "a"), max = 0).isEmpty())
         assertEquals(listOf("a"), pick(Row(1, "a"), Row(2, "b"), max = 1))
     }

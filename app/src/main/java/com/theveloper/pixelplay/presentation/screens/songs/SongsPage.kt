@@ -49,8 +49,8 @@ import kotlinx.coroutines.delay
 private val TopLine = 48.dp
 
 /** The rows come up out of the status bar over this length. */
-private val UnderClock = 6.dp
-private val FadeUnderClock = 46.dp
+internal val UnderClock = 6.dp
+internal val FadeUnderClock = 46.dp
 
 /** Most lists are read sooner than this. Empty places would only flash. */
 private const val READING_WAIT_MS = 200L
@@ -168,7 +168,7 @@ internal fun SongsPage(
 
 /** White over the cover. Alone in here, or the page would be composed when that changes. */
 @Composable
-private fun StatusBarIcons(gone: () -> Float) {
+internal fun StatusBarIcons(gone: () -> Float) {
     val overCover by remember(gone) { derivedStateOf { gone() < 0.5f } }
     PlayerStatusBarIcons(open = overCover)
 }

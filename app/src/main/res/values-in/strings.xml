@@ -124,5 +124,4 @@
     <string name="common_share_all">Bagikan semua</string>
     <string name="common_play_album">Putar album</string>
     <string name="common_shuffle_play_album">Putar acak album</string>
-    <string name="common_album_art_for_title">Sampul album untuk %1$s</string>
 </resources>

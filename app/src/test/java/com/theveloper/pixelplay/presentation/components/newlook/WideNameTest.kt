@@ -32,10 +32,10 @@ class WideNameTest {
     private var asked by mutableStateOf(Asked("", 0, 0, 1f))
     private var made: Pair<Asked, SetTitle?>? = null
 
-    private data class Asked(val name: String, val width: Int, val room: Int, val text: Float, val direction: LayoutDirection = LayoutDirection.Ltr)
+    private data class Asked(val name: String, val width: Int, val room: Int, val text: Float, val direction: LayoutDirection = LayoutDirection.Ltr, val size: Float = 48f, val oneLine: Boolean = false)
 
-    private fun set(name: String, width: Int, room: Int, text: Float = 1f, direction: LayoutDirection = LayoutDirection.Ltr): SetTitle {
-        val now = Asked(name, width, room, text, direction)
+    private fun set(name: String, width: Int, room: Int, text: Float = 1f, direction: LayoutDirection = LayoutDirection.Ltr, size: Float = 48f, oneLine: Boolean = false): SetTitle {
+        val now = Asked(name, width, room, text, direction, size, oneLine)
         asked = now
         // It is set on another thread: that takes real time, not the clock's.
         for (i in 1..200) {
@@ -48,7 +48,7 @@ class WideNameTest {
 
     private fun show() = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(2f, asked.text), LocalLayoutDirection provides asked.direction) {
-            made = asked to rememberWideName(asked.name, asked.width, asked.room)
+            made = asked to rememberWideName(asked.name, asked.width, asked.room, asked.size, asked.oneLine)
         }
     }
 
@@ -68,6 +68,22 @@ class WideNameTest {
         val full = set("Kill Bill", 684, 700).lines.single()
         assertEquals(684f, full.whole.getLineRight(0) - full.whole.getLineLeft(0), 2f)
         assertEquals(0f, full.left)
+    }
+
+    /** On the tiles of Home, 24 high. */
+    @Test
+    fun `on a small tile a long name gets smaller before it is broken`() {
+        show()
+        assertEquals(48, set("Night Drive", 278, 144, size = 24f, oneLine = true).height)
+        for (name in listOf("Slow Mornings", "Your Friday nights")) {
+            val line = set(name, 248, 144, size = 24f, oneLine = true)
+            assertEquals(name, 1, line.lines.size)
+            assertTrue("$name is ${line.height} high", line.height in 36..48)
+        }
+        // One that is too long even so is broken, in the full height.
+        val two = set("Because you listened to SZA", 248, 144, size = 24f, oneLine = true)
+        assertEquals(2, two.lines.size)
+        assertTrue("${two.height}", two.height in 88..96)
     }
 
     @Test

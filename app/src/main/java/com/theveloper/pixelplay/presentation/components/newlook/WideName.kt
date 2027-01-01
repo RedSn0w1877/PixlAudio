@@ -35,13 +35,16 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.fadingEnd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** What a name on a small tile may give up of its height to stay on one line. */
+private val Smaller = floatArrayOf(0.875f, 0.75f)
+
 /** Keeps the last names that were set, so a page that comes back has its name in its first frame. */
 private object WideNames {
     /** The size of the letters: the user's, or smaller ones for a name that would get too high. */
     private data class Kind(val density: Density, val direction: LayoutDirection)
 
-    private val setters = object : LinkedHashMap<Kind, TitleSetter>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Kind, TitleSetter>) = size > 4
+    private val setters = object : LinkedHashMap<Kind, TitleSetter>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Kind, TitleSetter>) = size > 8
     }
 
     @Synchronized
@@ -49,15 +52,19 @@ private object WideNames {
         setters.getOrPut(kind) { TitleSetter(context, kind.density, createFontFamilyResolver(context), kind.direction) }
 
     /** The name if it is set already. */
-    fun peek(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int): SetTitle? =
-        fitted(context, Kind(density, direction), room) { it.peek(name, width) }
+    fun peek(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int, oneLine: Boolean): SetTitle? =
+        fitted(context, Kind(density, direction), room, oneLine) { it.peek(name, width) }
 
     /** Takes a few milliseconds. */
-    fun make(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int): SetTitle =
-        fitted(context, Kind(density, direction), room) { it.title(name, width) }!!
+    fun make(context: Context, density: Density, direction: LayoutDirection, name: String, width: Int, room: Int, oneLine: Boolean): SetTitle =
+        fitted(context, Kind(density, direction), room, oneLine) { it.title(name, width) }!!
 
-    private fun fitted(context: Context, kind: Kind, room: Int, set: (TitleSetter) -> SetTitle?): SetTitle? {
+    private fun fitted(context: Context, kind: Kind, room: Int, oneLine: Boolean, set: (TitleSetter) -> SetTitle?): SetTitle? {
         val whole = set(setter(context, kind)) ?: return null
+        if (oneLine && whole.lines.size > 1) for (share in Smaller) {
+            val line = set(setter(context, kind.copy(density = Density(kind.density.density, kind.density.fontScale * share)))) ?: return null
+            if (line.lines.size == 1) return line
+        }
         if (whole.height <= room || room <= 0) return whole
         // The same height for every line: with smaller letters one that had to be narrow gets its full height back.
         val density = kind.density.density
@@ -72,18 +79,22 @@ private object WideNames {
  * it is done off the main thread: null until then.
  *
  * @param roomPx how high it may get. With large system text on a low window it gets smaller letters.
+ * @param sizeSp the height of the letters, for a name that is not the page's own.
+ * @param oneLine a long name gets somewhat smaller letters before it is broken into two lines.
  */
 @Composable
-internal fun rememberWideName(name: String, widthPx: Int, roomPx: Int): SetTitle? {
+internal fun rememberWideName(name: String, widthPx: Int, roomPx: Int, sizeSp: Float = WideTitleMath.SIZE_SP, oneLine: Boolean = false): SetTitle? {
     val context = LocalContext.current.applicationContext
-    val density = LocalDensity.current
+    val own = LocalDensity.current
+    // The maths only know one size: another one is the same letters under another text size.
+    val density = remember(own, sizeSp) { if (sizeSp == WideTitleMath.SIZE_SP) own else Density(own.density, own.fontScale * sizeSp / WideTitleMath.SIZE_SP) }
     val direction = LocalLayoutDirection.current
-    var made by remember(context, density, direction, name, widthPx, roomPx) {
-        mutableStateOf(WideNames.peek(context, density, direction, name, widthPx, roomPx))
+    var made by remember(context, density, direction, name, widthPx, roomPx, oneLine) {
+        mutableStateOf(WideNames.peek(context, density, direction, name, widthPx, roomPx, oneLine))
     }
     if (made == null && name.isNotBlank() && widthPx > 0) {
-        LaunchedEffect(context, density, direction, name, widthPx, roomPx) {
-            made = withContext(Dispatchers.Default) { WideNames.make(context, density, direction, name, widthPx, roomPx) }
+        LaunchedEffect(context, density, direction, name, widthPx, roomPx, oneLine) {
+            made = withContext(Dispatchers.Default) { WideNames.make(context, density, direction, name, widthPx, roomPx, oneLine) }
         }
     }
     return made
@@ -91,8 +102,8 @@ internal fun rememberWideName(name: String, widthPx: Int, roomPx: Int): SetTitle
 
 /** Draws what [rememberWideName] made. It keeps the height of one line until that is there. */
 @Composable
-internal fun WideName(name: String, set: SetTitle?, color: ColorProducer, modifier: Modifier = Modifier) {
-    val height = with(LocalDensity.current) { set?.height?.toDp() ?: WideTitleMath.SIZE_SP.sp.toDp() }
+internal fun WideName(name: String, set: SetTitle?, color: ColorProducer, modifier: Modifier = Modifier, sizeSp: Float = WideTitleMath.SIZE_SP) {
+    val height = with(LocalDensity.current) { set?.height?.toDp() ?: sizeSp.sp.toDp() }
     Spacer(
         modifier
             .fillMaxWidth()

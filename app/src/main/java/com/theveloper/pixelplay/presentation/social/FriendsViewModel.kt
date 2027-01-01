@@ -30,6 +30,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -158,6 +161,12 @@ class FriendsViewModel @Inject constructor(
             }
         }
     }
+
+    /** The first letter of the listener's own name; empty without an account, null until it is read. */
+    val initial: StateFlow<String?> = auth.isLoggedIn
+        .map { signedIn -> if (signedIn) auth.accountName()?.takeIf { it.isNotBlank() }?.let(FriendsFormat::initial).orEmpty() else "" }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Without it the listener would be listed among their own friends. One lookup at a time, ever less often while it fails. */
     private fun lookUpMyself() {

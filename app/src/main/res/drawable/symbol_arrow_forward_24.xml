@@ -1,0 +1,11 @@
+<!-- Material Symbols Rounded "arrow_forward", weight 500, as the other icons of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:autoMirrored="true"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M633.8 525.5L197.4 525.5Q178.2 525.5 165 512.3Q151.9 499.2 151.9 480Q151.9 460.8 165 447.7Q178.2 434.5 197.4 434.5L633.8 434.5L447.2 247.8Q433.5 234.2 433.9 215.8Q434.3 197.4 447.9 183.7Q461.6 171 480 170.6Q498.4 170.3 512.1 183.9L776.1 447.9Q782.8 454.7 785.9 462.8Q789 471 789 480Q789 489 785.9 497.2Q782.8 505.3 776.1 512.1L511.8 776.3Q498.9 789.2 480.3 789.2Q461.6 789.2 447.9 776.3Q434.3 762.6 434.3 743.9Q434.3 725.1 447.9 711.4Z" />
+</vector>

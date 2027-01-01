@@ -3,6 +3,7 @@ package com.theveloper.pixelplay.presentation.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -10,8 +11,12 @@ import androidx.navigation.NavController
 import com.theveloper.pixelplay.R
 import com.theveloper.pixelplay.data.model.Song
 import com.theveloper.pixelplay.presentation.components.AiPlaylistSheet
+import com.theveloper.pixelplay.presentation.components.newlook.PageHints
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
+
+/** What Home and the lists of mixes call this one. */
+internal const val DAILY_MIX_ID = "daily"
 
 /** The Daily Mix, with a sheet in which the listener can say what they would like to hear instead. */
 @Composable
@@ -32,7 +37,7 @@ fun DailyMixScreen(
         playerViewModel.showAndPlaySong(song, songs, name, isVoluntaryPlay = false)
     }
     MixPage(
-        mix = Mix(name, songs, reasons, newIds, isReading = songs.isEmpty()),
+        mix = Mix(name, songs, reasons, newIds, isReading = songs.isEmpty(), coverHint = remember { PageHints.ofMix(DAILY_MIX_ID)?.coverUri }),
         onPlay = {
             playerViewModel.expectMixPlay(name, isYourMix = false)
             playerViewModel.playSongs(songs, songs.first(), name)

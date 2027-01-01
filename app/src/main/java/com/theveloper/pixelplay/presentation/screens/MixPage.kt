@@ -53,6 +53,8 @@ internal class Mix(
     val isReading: Boolean,
     /** What the list has to say about itself, else it is said how many of its songs are new. */
     val note: String? = null,
+    /** The cover of the tile it was opened from, until the songs are there. */
+    val coverHint: String? = null,
 )
 
 /**
@@ -78,7 +80,7 @@ internal fun MixPage(
     frame: SongsPageFrame = rememberSongsPageFrame(player),
 ) {
     val songs = mix.songs
-    val coverUri = remember(songs) { songs.firstNotNullOfOrNull { song -> song.albumArtUriString?.takeIf { it.isNotBlank() } } }
+    val coverUri = remember(songs, mix.coverHint) { songs.coverOfFirst() ?: mix.coverHint.takeIf { songs.isEmpty() } }
     val themes = player.themeStateHolder
     val cover = rememberCoverPage(coverUri, peek = themes::peekPlayerSchemes, make = themes::pageSchemes)
     val colors = cover.colors
@@ -158,6 +160,9 @@ internal fun MixPage(
         SongSheetsHost(sheets, player, playlists, nav, frame.menuBar, onPlay = onPlaySong, onRemoved = onRemoved)
     }
 }
+
+/** A mix wears the cover of its first song that has one. */
+internal fun List<Song>.coverOfFirst(): String? = firstNotNullOfOrNull { song -> song.albumArtUriString?.takeIf { it.isNotBlank() } }
 
 /** What is behind "Why these?": the list's own note when it has one, else what is true of its songs (how many are new to the listener). */
 @Composable

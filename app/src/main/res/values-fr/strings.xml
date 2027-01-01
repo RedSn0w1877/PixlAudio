@@ -124,5 +124,4 @@
     <string name="common_share_all">Tout partager</string>
     <string name="common_play_album">Lire l\'album</string>
     <string name="common_shuffle_play_album">Lire l\'album en aléatoire</string>
-    <string name="common_album_art_for_title">Pochette d\'album pour %1$s</string>
 </resources>

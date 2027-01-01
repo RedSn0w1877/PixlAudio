@@ -1,0 +1,10 @@
+<!-- Material Symbols Rounded "person", filled, weight 500, as the other icons of the new look. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M480 475.9Q410.4 475.9 361.1 426.7Q311.9 377.4 311.9 307.8Q311.9 238.2 361.1 189.1Q410.4 139.9 480 139.9Q549.6 139.9 598.9 189.1Q648.1 238.2 648.1 307.8Q648.1 377.4 598.9 426.7Q549.6 475.9 480 475.9ZM151.9 721.2L151.9 691.6Q151.9 655.4 170.6 625Q189.3 594.6 220.4 578.7Q283.1 547.4 348.1 531.7Q413 515.9 480 515.9Q547.4 515.9 612.4 531.6Q677.3 547.2 739.6 578.4Q770.7 594.4 789.4 624.7Q808.1 655 808.1 691.6L808.1 721.2Q808.1 759 781.5 785.6Q754.9 812.2 717.1 812.2L242.9 812.2Q205.1 812.2 178.5 785.6Q151.9 759 151.9 721.2Z" />
+</vector>

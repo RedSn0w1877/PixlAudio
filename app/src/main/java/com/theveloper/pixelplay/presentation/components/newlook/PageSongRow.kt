@@ -70,6 +70,7 @@ internal val NotLifted: () -> Float = { 0f }
  * @param dimmed for a song that would not play just like that (a blocked artist).
  * @param under a third line below the second.
  * @param second may be empty: then the title stands alone.
+ * @param titleLines and [secondLines] how many lines they may take. In a list of songs it is one.
  * @param leadGap from the picture to the words.
  * @param bars whether the row draws the moving bars itself, before its [end]. Else [lead] does.
  */
@@ -93,6 +94,8 @@ internal fun PageRow(
     minHeight: Dp = SongRowHeight,
     leadGap: Dp = 16.dp,
     bars: Boolean = true,
+    titleLines: Int = 1,
+    secondLines: Int = 1,
     lead: @Composable (ink: ColorProducer) -> Unit,
 ) {
     val boxed = animateFloatAsState(if (chosen == true) 1f else 0f, spring(stiffness = 700f), label = "chosen")
@@ -142,12 +145,12 @@ internal fun PageRow(
                 text = title,
                 style = PageText.RowTitle,
                 color = ink,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
                 // A long title of the playing song passes by a few times, then it rests.
                 modifier = if (playing != null) Modifier.basicMarquee() else Modifier,
             )
-            if (second.isNotEmpty()) BasicText(second, style = PageText.RowSecond, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (second.isNotEmpty()) BasicText(second, style = PageText.RowSecond, color = quiet, maxLines = secondLines, overflow = TextOverflow.Ellipsis)
             under?.invoke()
         }
         if (playing != null && bars) PlayingBars(playing, ink, Modifier.padding(horizontal = 4.dp))

@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">Din Mix</string>
+    <string name="home_empty_placeholder_subtitle">Koble til Spotify, så dukker miksen din opp her.</string>
+    <string name="home_recently_added_title">Nylig lagt til</string>
+    <string name="home_your_mix_check_out_action">Se miksen din</string>
+    <string name="home_mix_artists">%1$s og flere</string>
+    <string name="home_jump_back_in">Fortsett å lytte</string>
+    <string name="home_made_for_you">Laget for deg</string>
+    <string name="home_friends">Venner</string>
+    <string name="home_new_for_you">Nytt for deg</string>
+    <string name="home_more">Mer</string>
+    <string name="home_see_all_of">Vis alle: %1$s</string>
+    <string name="home_show_less_of">Vis færre: %1$s</string>
+    <string name="home_shelf_open">Åpen</string>
+    <string name="home_shelf_closed">Lukket</string>
+    <string name="home_account">Konto og innstillinger</string>
+    <string name="home_start_party">Start en Listen Party</string>
+    <string name="home_new_picks">Finn nye forslag</string>
+    <string name="home_friend_listens">%1$s hører på %2$s</string>
+    <string name="home_friend_listened">%1$s hørte på %2$s</string>
+    <string name="home_friend_in_spotify">Åpne i Spotify</string>
+    <string name="home_ago_now">nå</string>
+    <string name="home_ago_minutes">%1$d min siden</string>
+    <string name="home_ago_hours">%1$d t siden</string>
+    <string name="home_ago_days">%1$d d siden</string>
+    <string name="home_friends_connect">Se venner</string>
+    <string name="home_friends_connect_line">hva de spiller</string>
+    <string name="home_friends_again">Logg inn igjen</string>
+    <string name="home_friends_again_line">for nye låter</string>
+    <string name="home_friends_loading">Et øyeblikk</string>
+    <string name="home_friends_loading_line">vi leter</string>
+    <string name="home_friends_nobody">Ingen ennå</string>
+    <string name="home_friends_nobody_line">trykk her</string>
+    <string name="home_friends_offline">Frakoblet</string>
+    <string name="home_friends_offline_line">prøver igjen</string>
+    <string name="home_friends_quiet">Helt stille</string>
+    <string name="home_friends_quiet_line">ingen lytter</string>
+    <string name="home_friends_invite">Inviter</string>
+    <string name="home_friends_invite_line">til ukens løp</string>
+    <string name="home_race">Ukens løp</string>
+    <string name="home_race_place">Plass %1$d av %2$d · %3$s</string>
+    <string name="home_race_alone">%1$s musikk så langt. Inviter venner til løpet.</string>
+    <string name="home_race_sign_in">Logg inn på Spotify for å være med.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">Din\nMix</string>
     <string name="home_empty_placeholder_title">Ingen data å vise ennå</string>
     <string name="home_empty_placeholder_refresh">Oppdater</string>
 
@@ -144,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">Lyttestatistikk</string>
-    <string name="home_stats_overview_total_plays">Totalt antall avspillinger</string>
     <string name="home_stats_overview_avg_per_day">Snitt per dag</string>
     <string name="home_stats_overview_top_track">Mest spilt</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d avspillinger</string>

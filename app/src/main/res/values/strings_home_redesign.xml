@@ -50,7 +50,7 @@
         <item>Same.</item>
         <item>snacks: songs.</item>
     </string-array>
-    <!-- Greeting: one song on repeat this week (the chip names it) -->
+    <!-- Greeting: one song on repeat this week -->
     <string-array name="home_wp_streak_a">
         <item>Make it</item>
         <item>Once more,</item>
@@ -62,9 +62,7 @@
         <item>Then again.</item>
     </string-array>
 
-    <!-- The chip above the greeting: the time, and the song on repeat when there is one. -->
-    <string name="home_wp_chip_repeat">%1$s · %2$s on repeat</string>
-    <!-- Under the greeting: this week's real play count. -->
+    <!-- In the quiet list: this week's real play count. -->
     <plurals name="home_wp_plays_0">
         <item quantity="one">%d play this week. Just warming up.</item>
         <item quantity="other">%d plays this week. No judgement. Mostly.</item>
@@ -78,47 +76,7 @@
         <item quantity="other">%d plays this week and counting.</item>
     </plurals>
 
-    <!-- Section titles: wide part + narrow accent part (the accent keeps its leading space). -->
-    <string-array name="home_wp_mixes_a">
-        <item>Mix</item>
-        <item>Mixed</item>
-        <item>Remix,</item>
-    </string-array>
-    <string-array name="home_wp_mixes_b">
-        <item>" &amp; match"</item>
-        <item>" feelings"</item>
-        <item>" repeat"</item>
-    </string-array>
-    <string-array name="home_wp_recent_a">
-        <item>Rewind,</item>
-        <item>Run it</item>
-        <item>Back</item>
-    </string-array>
-    <string-array name="home_wp_recent_b">
-        <item>" replay"</item>
-        <item>" back"</item>
-        <item>" for more"</item>
-    </string-array>
-    <string-array name="home_wp_fresh_a">
-        <item>Fresh</item>
-        <item>New</item>
-        <item>Fresh</item>
-    </string-array>
-    <string-array name="home_wp_fresh_b">
-        <item>" finds"</item>
-        <item>" to you"</item>
-        <item>" off the press"</item>
-    </string-array>
-    <string name="home_fresh_subtitle">New to you, not to the world.</string>
-
-    <string name="home_see_all">See all</string>
-    <string name="home_show_less">Show less</string>
-    <string name="home_your_mix_tag">FRESH-PRESSED DAILY</string>
-    <string name="home_your_mix_name">Your mix</string>
-    <string name="home_your_mix_line">Mixed to taste. Shaken, not skipped.</string>
-    <string name="home_your_mix_play_cd">Play your mix</string>
     <string name="home_endless_line">The never-ending story. Tap in, never tap out.</string>
-    <string name="home_endless_how_cd">Long press for how it works</string>
     <string name="home_taizo_card_title">Can\'t find the vibe? Ask Taizo</string>
     <string name="home_taizo_card_example">“Something like %1$s, but slower”</string>
     <string name="home_taizo_card_example_plain">“Something for a late drive”</string>
@@ -126,7 +84,6 @@
     <string name="home_beta_info">About the beta</string>
     <string name="home_spatial_entry">Spatial</string>
     <string name="home_shuffle_all_link">Shuffle all</string>
-    <string name="home_stats_link">Your stats</string>
 
     <!-- Mix page -->
     <string name="mix_made_for_you">Made for you</string>

@@ -79,7 +79,6 @@ fun AppNavigation(
     paddingValues: PaddingValues,
     userPreferencesRepository: UserPreferencesRepository,
     onSearchBarActiveChange: (Boolean) -> Unit,
-    onOpenSidebar: () -> Unit,
     /** The stored launch tab when already known (startup snapshot), so NavHost composes in the first frame. */
     initialLaunchTab: String? = null
 ) {
@@ -150,12 +149,7 @@ fun AppNavigation(
                 },
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
-                    HomeScreen(
-                        navController = navController, 
-                        paddingValuesParent = paddingValues, 
-                        playerViewModel = playerViewModel,
-                        onOpenSidebar = onOpenSidebar
-                    )
+                    HomeScreen(navController = navController, playerViewModel = playerViewModel)
                 }
             }
             composable(

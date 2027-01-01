@@ -124,5 +124,4 @@
     <string name="common_share_all">Del alle</string>
     <string name="common_play_album">Spill album</string>
     <string name="common_shuffle_play_album">Bland album</string>
-    <string name="common_album_art_for_title">Albumkunst for %1$s</string>
 </resources>

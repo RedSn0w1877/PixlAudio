@@ -124,5 +124,4 @@
     <string name="common_share_all">Поделиться всем</string>
     <string name="common_play_album">Воспроизвести альбом</string>
     <string name="common_shuffle_play_album">Перемешать альбом</string>
-    <string name="common_album_art_for_title">Обложка альбома: %1$s</string>
 </resources>

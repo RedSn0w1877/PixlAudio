@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">나의 믹스</string>
+    <string name="home_empty_placeholder_subtitle">Spotify를 연결하면 믹스가 여기에 표시됩니다.</string>
+    <string name="home_recently_added_title">최근 추가한 곡</string>
+    <string name="home_your_mix_check_out_action">내 믹스 보기</string>
+    <string name="home_mix_artists">%1$s 외</string>
+    <string name="home_jump_back_in">이어서 듣기</string>
+    <string name="home_made_for_you">당신을 위한 추천</string>
+    <string name="home_friends">친구</string>
+    <string name="home_new_for_you">새로운 음악</string>
+    <string name="home_more">더보기</string>
+    <string name="home_see_all_of">모두 보기: %1$s</string>
+    <string name="home_show_less_of">간단히 보기: %1$s</string>
+    <string name="home_shelf_open">열림</string>
+    <string name="home_shelf_closed">닫힘</string>
+    <string name="home_account">계정 및 설정</string>
+    <string name="home_start_party">Listen Party 시작</string>
+    <string name="home_new_picks">새 추천 찾기</string>
+    <string name="home_friend_listens">%1$s님이 %2$s 듣는 중</string>
+    <string name="home_friend_listened">%1$s님이 %2$s 들음</string>
+    <string name="home_friend_in_spotify">Spotify에서 열기</string>
+    <string name="home_ago_now">지금</string>
+    <string name="home_ago_minutes">%1$d분 전</string>
+    <string name="home_ago_hours">%1$d시간 전</string>
+    <string name="home_ago_days">%1$d일 전</string>
+    <string name="home_friends_connect">친구 보기</string>
+    <string name="home_friends_connect_line">듣고 있는 곡</string>
+    <string name="home_friends_again">다시 로그인</string>
+    <string name="home_friends_again_line">새 곡 보기</string>
+    <string name="home_friends_loading">잠시만요</string>
+    <string name="home_friends_loading_line">찾는 중</string>
+    <string name="home_friends_nobody">친구 없음</string>
+    <string name="home_friends_nobody_line">이유 보기</string>
+    <string name="home_friends_offline">연결 안 됨</string>
+    <string name="home_friends_offline_line">다시 시도 중</string>
+    <string name="home_friends_quiet">조용해요</string>
+    <string name="home_friends_quiet_line">듣는 친구 없음</string>
+    <string name="home_friends_invite">초대</string>
+    <string name="home_friends_invite_line">이번 주 경쟁</string>
+    <string name="home_race">이번 주 순위</string>
+    <string name="home_race_place">%2$d명 중 %1$d위 · %3$s</string>
+    <string name="home_race_alone">지금까지 %1$s 감상. 친구를 초대해 겨뤄 보세요.</string>
+    <string name="home_race_sign_in">Spotify에 로그인하면 함께 겨룰 수 있어요.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">나의\n믹스</string>
     <string name="home_empty_placeholder_title">표시할 데이터가 아직 없습니다</string>
     <string name="home_empty_placeholder_refresh">새로고침</string>
 
@@ -144,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">감상 통계</string>
-    <string name="home_stats_overview_total_plays">총 재생 횟수</string>
     <string name="home_stats_overview_avg_per_day">일평균</string>
     <string name="home_stats_overview_top_track">최고 인기 트랙</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d회 재생</string>

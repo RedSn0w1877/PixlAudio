@@ -33,6 +33,9 @@ internal class CoverColors(private val palette: CoverColorMath.Palette) {
     /** How bright the cover is as a grey of 0..1: its top edge, its darkest and brightest part. */
     val topLight: Float get() = palette.topLight
     val darkest: Float get() = palette.darkest
+
+    /** The same for its upper third, where the greeting of Home stands. */
+    val headLight: Float get() = palette.headLight
     val brightest: Float get() = palette.brightest
 
     /** The tiny picture to draw over a whole page. */
@@ -79,14 +82,14 @@ internal fun CoverColorMath.MainColor.styled(style: AlbumArtPaletteStyle): Cover
 
 /**
  * What a tile that is a picture wears: the second fill of that picture's own page, and what is written
- * on it.
+ * on it. The main colour in place of it when it is to be strong.
  */
 @Immutable
 internal data class CoverBox(val fill: Color, val ink: Color)
 
-internal fun coverBox(main: CoverColorMath.MainColor, style: AlbumArtPaletteStyle, dark: Boolean): CoverBox {
+internal fun coverBox(main: CoverColorMath.MainColor, style: AlbumArtPaletteStyle, dark: Boolean, strong: Boolean = false): CoverBox {
     val roles = CoverColorMath.roles(main.styled(style), dark)
-    return CoverBox(fill = Color(roles.container), ink = Color(roles.onContainer))
+    return if (strong) CoverBox(fill = Color(roles.primary), ink = Color(roles.onPrimary)) else CoverBox(fill = Color(roles.container), ink = Color(roles.onContainer))
 }
 
 /**

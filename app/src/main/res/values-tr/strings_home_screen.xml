@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">Senin Mix\'in</string>
+    <string name="home_empty_placeholder_subtitle">Spotify\'ı bağla, mix\'in burada görünsün.</string>
+    <string name="home_recently_added_title">Yeni eklenenler</string>
+    <string name="home_your_mix_check_out_action">Mix\'ini aç</string>
+    <string name="home_mix_artists">%1$s ve daha fazlası</string>
+    <string name="home_jump_back_in">Kaldığın yerden</string>
+    <string name="home_made_for_you">Senin için</string>
+    <string name="home_friends">Arkadaşlar</string>
+    <string name="home_new_for_you">Senin için yeni</string>
+    <string name="home_more">Daha fazla</string>
+    <string name="home_see_all_of">Tümünü gör: %1$s</string>
+    <string name="home_show_less_of">Daha az göster: %1$s</string>
+    <string name="home_shelf_open">Açık</string>
+    <string name="home_shelf_closed">Kapalı</string>
+    <string name="home_account">Hesap ve ayarlar</string>
+    <string name="home_start_party">Listen Party başlat</string>
+    <string name="home_new_picks">Yeni öneriler ara</string>
+    <string name="home_friend_listens">%1$s şu an %2$s dinliyor</string>
+    <string name="home_friend_listened">%1$s, %2$s dinledi</string>
+    <string name="home_friend_in_spotify">Spotify\'da aç</string>
+    <string name="home_ago_now">şimdi</string>
+    <string name="home_ago_minutes">%1$d dk önce</string>
+    <string name="home_ago_hours">%1$d sa önce</string>
+    <string name="home_ago_days">%1$d g önce</string>
+    <string name="home_friends_connect">Arkadaşlar</string>
+    <string name="home_friends_connect_line">ne dinliyorlar</string>
+    <string name="home_friends_again">Tekrar giriş</string>
+    <string name="home_friends_again_line">yeni şarkılar</string>
+    <string name="home_friends_loading">Bir saniye</string>
+    <string name="home_friends_loading_line">aranıyor</string>
+    <string name="home_friends_nobody">Henüz yok</string>
+    <string name="home_friends_nobody_line">nedenini gör</string>
+    <string name="home_friends_offline">Çevrimdışı</string>
+    <string name="home_friends_offline_line">deneniyor</string>
+    <string name="home_friends_quiet">Sessiz</string>
+    <string name="home_friends_quiet_line">dinleyen yok</string>
+    <string name="home_friends_invite">Davet et</string>
+    <string name="home_friends_invite_line">haftalık yarış</string>
+    <string name="home_race">Haftanın yarışı</string>
+    <string name="home_race_place">%2$d kişi içinde %1$d. · %3$s</string>
+    <string name="home_race_alone">Şimdiye kadar %1$s müzik. Arkadaşlarını yarışa davet et.</string>
+    <string name="home_race_sign_in">Yarışmak için Spotify\'da oturum aç.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">Sizin\nMix</string>
     <string name="home_empty_placeholder_title">Henüz gösterilecek veri yok</string>
     <string name="home_empty_placeholder_refresh">Yenile</string>
 
@@ -144,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">Dinleme istatistikleri</string>
-    <string name="home_stats_overview_total_plays">Toplam çalma</string>
     <string name="home_stats_overview_avg_per_day">Günlük ort.</string>
     <string name="home_stats_overview_top_track">En iyi parça</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d çalma</string>

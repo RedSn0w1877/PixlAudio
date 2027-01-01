@@ -38,6 +38,7 @@ import com.theveloper.pixelplay.presentation.components.player.newlook.statusScr
  * @param sidePx how large to load it. The size a list has shown already stands in until then.
  * @param melt where it fades, for the size it is drawn at.
  * @param topLight how bright its upper edge is, 0 to 1, for the dark veil behind the white clock.
+ * @param whiteDownTo how far down, in dp, something white stands on it: the clock, or a line of text too.
  */
 @Composable
 internal fun MeltingCover(
@@ -47,6 +48,7 @@ internal fun MeltingCover(
     melt: (Size) -> PlayerGroundMath.Melt,
     topLight: Float,
     modifier: Modifier = Modifier,
+    whiteDownTo: Float = PlayerGroundMath.CLOCK_BOTTOM_DP,
     instead: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -62,9 +64,10 @@ internal fun MeltingCover(
                     startY = 0f,
                     endY = height,
                 )
-                val veilHeight = PlayerGroundMath.STATUS_SCRIM_DP.dp.toPx().coerceAtMost(height)
+                val scrim = PlayerGroundMath.veil(topLight, whiteDownTo)
+                val veilHeight = scrim.height.dp.toPx().coerceAtMost(height)
                 val veil = statusScrim(veilHeight)
-                val dark = PlayerGroundMath.statusScrimAlpha(topLight).coerceAtMost(1f)
+                val dark = scrim.alpha
                 onDrawWithContent {
                     drawContent()
                     drawRect(veil, size = Size(size.width, veilHeight), alpha = dark)

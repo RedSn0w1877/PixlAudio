@@ -1185,7 +1185,6 @@ class MainActivity : ComponentActivity() {
                                     initialLaunchTab = startupPrefs?.launchTab,
                                     userPreferencesRepository = userPreferencesRepository,
                                     onSearchBarActiveChange = { isSearchBarActive = it },
-                                    onOpenSidebar = { scope.launch { drawerState.open() } }
                                 )
                             }
                         }

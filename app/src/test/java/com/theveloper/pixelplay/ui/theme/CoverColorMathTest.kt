@@ -228,8 +228,10 @@ class CoverColorMathTest {
     fun `measures how bright a cover is at the top and at most`() {
         val palette = palettes.getValue("black over white")
         assertEquals(0f, palette.topLight, 0.01f)
+        assertEquals(0f, palette.headLight, 0.01f)
         assertEquals(1f, palette.brightest, 0.01f)
         assertEquals(1f, palettes.getValue("white").topLight, 0.01f)
+        assertEquals(1f, palettes.getValue("white").headLight, 0.01f)
         assertEquals(0.5f, palettes.getValue("grey").topLight, 0.01f)
     }
 

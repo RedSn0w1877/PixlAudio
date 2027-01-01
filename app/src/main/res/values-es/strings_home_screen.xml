@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">Tu Mix</string>
+    <string name="home_empty_placeholder_subtitle">Conecta Spotify y tu mix aparecerá aquí.</string>
+    <string name="home_recently_added_title">Añadido hace poco</string>
+    <string name="home_your_mix_check_out_action">Ver tu mix</string>
+    <string name="home_mix_artists">%1$s y más</string>
+    <string name="home_jump_back_in">Vuelve a escuchar</string>
+    <string name="home_made_for_you">Hecho para ti</string>
+    <string name="home_friends">Amigos</string>
+    <string name="home_new_for_you">Novedades para ti</string>
+    <string name="home_more">Más</string>
+    <string name="home_see_all_of">Ver todo: %1$s</string>
+    <string name="home_show_less_of">Ver menos: %1$s</string>
+    <string name="home_shelf_open">Abierto</string>
+    <string name="home_shelf_closed">Cerrado</string>
+    <string name="home_account">Cuenta y ajustes</string>
+    <string name="home_start_party">Iniciar una Listen Party</string>
+    <string name="home_new_picks">Buscar nuevas sugerencias</string>
+    <string name="home_friend_listens">%1$s está escuchando %2$s</string>
+    <string name="home_friend_listened">%1$s escuchó %2$s</string>
+    <string name="home_friend_in_spotify">Abrir en Spotify</string>
+    <string name="home_ago_now">ahora</string>
+    <string name="home_ago_minutes">hace %1$d min</string>
+    <string name="home_ago_hours">hace %1$d h</string>
+    <string name="home_ago_days">hace %1$d d</string>
+    <string name="home_friends_connect">Ver amigos</string>
+    <string name="home_friends_connect_line">qué escuchan</string>
+    <string name="home_friends_again">Inicia sesión</string>
+    <string name="home_friends_again_line">para ver más</string>
+    <string name="home_friends_loading">Un momento</string>
+    <string name="home_friends_loading_line">buscándolos</string>
+    <string name="home_friends_nobody">Sin amigos aún</string>
+    <string name="home_friends_nobody_line">toca y verás</string>
+    <string name="home_friends_offline">Sin conexión</string>
+    <string name="home_friends_offline_line">reintentando</string>
+    <string name="home_friends_quiet">Todo en calma</string>
+    <string name="home_friends_quiet_line">nadie escucha</string>
+    <string name="home_friends_invite">Invitar</string>
+    <string name="home_friends_invite_line">compite con él</string>
+    <string name="home_race">Carrera de la semana</string>
+    <string name="home_race_place">Puesto %1$d de %2$d · %3$s</string>
+    <string name="home_race_alone">%1$s de música hasta ahora. Invita a amigos a competir.</string>
+    <string name="home_race_sign_in">Inicia sesión en Spotify para competir.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">Tu\nMix</string>
     <string name="home_empty_placeholder_title">Aun no hay datos para mostrar</string>
     <string name="home_empty_placeholder_refresh">Actualizar</string>
 
@@ -144,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">Estadísticas de escucha</string>
-    <string name="home_stats_overview_total_plays">Reproducciones totales</string>
     <string name="home_stats_overview_avg_per_day">Media por día</string>
     <string name="home_stats_overview_top_track">Pista más escuchada</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d repro.</string>

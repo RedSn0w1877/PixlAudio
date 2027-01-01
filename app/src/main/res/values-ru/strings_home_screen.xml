@@ -97,8 +97,51 @@
 
     <!-- Home Option -->
 
+    <!-- Home -->
+    <string name="home_your_mix_name">Ваш микс</string>
+    <string name="home_empty_placeholder_subtitle">Подключите Spotify, и ваш микс появится здесь.</string>
+    <string name="home_recently_added_title">Недавно добавленные</string>
+    <string name="home_your_mix_check_out_action">Открыть ваш микс</string>
+    <string name="home_mix_artists">%1$s и другие</string>
+    <string name="home_jump_back_in">Продолжить</string>
+    <string name="home_made_for_you">Создано для вас</string>
+    <string name="home_friends">Друзья</string>
+    <string name="home_new_for_you">Новое для вас</string>
+    <string name="home_more">Ещё</string>
+    <string name="home_see_all_of">Показать все: %1$s</string>
+    <string name="home_show_less_of">Свернуть: %1$s</string>
+    <string name="home_shelf_open">Открыто</string>
+    <string name="home_shelf_closed">Закрыто</string>
+    <string name="home_account">Аккаунт и настройки</string>
+    <string name="home_start_party">Начать Listen Party</string>
+    <string name="home_new_picks">Найти новые подборки</string>
+    <string name="home_friend_listens">%1$s слушает %2$s</string>
+    <string name="home_friend_listened">%1$s: недавно звучало %2$s</string>
+    <string name="home_friend_in_spotify">Открыть в Spotify</string>
+    <string name="home_ago_now">сейчас</string>
+    <string name="home_ago_minutes">%1$d мин назад</string>
+    <string name="home_ago_hours">%1$d ч назад</string>
+    <string name="home_ago_days">%1$d дн назад</string>
+    <string name="home_friends_connect">Друзья</string>
+    <string name="home_friends_connect_line">что слушают</string>
+    <string name="home_friends_again">Войти снова</string>
+    <string name="home_friends_again_line">новые песни</string>
+    <string name="home_friends_loading">Минутку</string>
+    <string name="home_friends_loading_line">ищем друзей</string>
+    <string name="home_friends_nobody">Пока никого</string>
+    <string name="home_friends_nobody_line">узнать почему</string>
+    <string name="home_friends_offline">Нет сети</string>
+    <string name="home_friends_offline_line">пробуем снова</string>
+    <string name="home_friends_quiet">Тишина</string>
+    <string name="home_friends_quiet_line">никто не слушает</string>
+    <string name="home_friends_invite">Позвать</string>
+    <string name="home_friends_invite_line">на гонку недели</string>
+    <string name="home_race">Гонка недели</string>
+    <string name="home_race_place">Место %1$d из %2$d · %3$s</string>
+    <string name="home_race_alone">Пока %1$s музыки. Пригласите друзей на гонку.</string>
+    <string name="home_race_sign_in">Войдите в Spotify, чтобы участвовать.</string>
+
     <!-- Your Mix -->
-    <string name="home_your_mix_title">Ваш\nмикс</string>
     <string name="home_empty_placeholder_title">Пока нет данных для отображения</string>
     <string name="home_empty_placeholder_refresh">Обновить</string>
 
@@ -144,7 +187,6 @@
 
     <!-- StatsOverviewCard -->
     <string name="home_stats_overview_title">Статистика прослушивания</string>
-    <string name="home_stats_overview_total_plays">Всего воспроизведений</string>
     <string name="home_stats_overview_avg_per_day">Среднее в день</string>
     <string name="home_stats_overview_top_track">Топ-трек</string>
     <string name="home_stats_overview_top_track_line">%1$s • %2$d прослушиваний</string>

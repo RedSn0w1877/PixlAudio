@@ -76,7 +76,7 @@ internal data class SongsSign(val color: Int? = null, val icon: ImageVector? = n
 private val LineHeight = SongsHeadMath.LINE.dp
 
 /** No cover needs to be read larger than this, however wide the window is. */
-private const val MAX_PICTURE_PX = 1600
+internal const val MAX_PICTURE_PX = 1600
 
 /**
  * The cover that melts into the page, the name in the player's stretched letters, one line about the list,
@@ -219,7 +219,7 @@ private fun Note(lead: String, words: String, colors: PageColors) {
 }
 
 @Composable
-private fun Sign(sign: SongsSign, colors: PageColors) {
+internal fun Sign(sign: SongsSign, colors: PageColors) {
     val fill = sign.color?.let { Color(it) }
     val ink = remember(sign.color, colors) {
         val own = sign.color?.let { resolvePlaylistCoverContentColor(it, colors.target) }

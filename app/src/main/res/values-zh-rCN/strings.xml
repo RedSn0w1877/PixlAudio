@@ -124,5 +124,4 @@
     <string name="common_share_all">分享全部</string>
     <string name="common_play_album">播放专辑</string>
     <string name="common_shuffle_play_album">随机播放专辑</string>
-    <string name="common_album_art_for_title">%1$s 的专辑封面</string>
 </resources>

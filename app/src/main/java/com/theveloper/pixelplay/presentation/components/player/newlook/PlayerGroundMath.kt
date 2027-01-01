@@ -120,6 +120,24 @@ internal object PlayerGroundMath {
         return max(STATUS_SCRIM_ALPHA, needed)
     }
 
+    /** The scrim over the top of a cover: how high it is in dp, and how dark at its upper edge. */
+    data class Veil(val height: Float, val alpha: Float)
+
+    /**
+     * The scrim for a page that has more than the clock in white on its cover: down to [down] dp. [light]
+     * is how bright the cover is up there, a grey of 0..1. Mostly the approved scrim is enough; over a
+     * bright cover it gets darker, and reaches further down so that it still runs out softly.
+     */
+    fun veil(light: Float, down: Float): Veil {
+        val left = 1f - STATUS_SCRIM_ALPHA * statusScrimAt(down / STATUS_SCRIM_DP)
+        if (light * left <= GREY_UNDER_WHITE) return Veil(STATUS_SCRIM_DP, STATUS_SCRIM_ALPHA)
+        val height = max(STATUS_SCRIM_DP, down * VEIL_REACH)
+        val needed = (1f - GREY_UNDER_WHITE / light) / statusScrimAt(down / height)
+        return Veil(height, needed.coerceIn(STATUS_SCRIM_ALPHA, 1f))
+    }
+
+    private const val VEIL_REACH = 2.55f
+
     // ---- The player on its side
 
     /**

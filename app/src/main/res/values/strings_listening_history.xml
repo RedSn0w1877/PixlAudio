@@ -54,6 +54,5 @@
     <!-- Home card -->
     <string name="listening_history_home_card_title">Make your mixes smarter</string>
     <string name="listening_history_home_card_body">Import your Spotify history and PixlAudio learns years of your listening in seconds.</string>
-    <string name="listening_history_home_card_action">Import</string>
     <string name="listening_history_home_card_dismiss">Not now</string>
 </resources>

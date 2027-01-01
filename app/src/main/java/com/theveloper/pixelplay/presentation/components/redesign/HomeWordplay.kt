@@ -1,8 +1,8 @@
 package com.theveloper.pixelplay.presentation.components.redesign
 
 /*
- * Home's wordplay (redesign batch 3, mockup Main.dc.html + the canvas "wordplayNote"): the greeting and the section titles
- * change with the time of day and with what the listener plays. The lines themselves live in strings_home_redesign.xml as
+ * Home's wordplay (redesign batch 3, mockup Main.dc.html + the canvas "wordplayNote"): the greeting
+ * changes with the time of day and with what the listener plays. The lines themselves live in strings_home_redesign.xml as
  * string arrays; this object only decides WHICH line, so it is pure and unit-tested (HomeWordplayTest).
  *
  * Rules:
@@ -21,9 +21,6 @@ object HomeWordplay {
 
     /** The greeting's line sets: one per time bucket, plus the streak set that wins over them. */
     enum class GreetingSet { MORNING, AFTERNOON, EVENING, LATE_NIGHT, STREAK }
-
-    /** The section titles that rotate. */
-    enum class Section { MIXES, RECENT, FRESH }
 
     /** Morning 5-11, afternoon 12-16, evening 17-21, late night 22-4. */
     fun timeBucket(hour: Int): TimeBucket {
@@ -53,9 +50,6 @@ object HomeWordplay {
         val set = greetingSet(hour, topSongPlaysThisWeek)
         return Greeting(set, rotate(epochDay, setSize(set), salt = SALT_GREETING + set.ordinal))
     }
-
-    fun section(epochDay: Long, section: Section, size: Int): Int =
-        rotate(epochDay, size, salt = SALT_SECTION + section.ordinal)
 
     /** The sub line under the greeting (only shown with a real play count). */
     fun subLine(epochDay: Long, size: Int): Int = rotate(epochDay, size, salt = SALT_SUB)
@@ -88,6 +82,5 @@ object HomeWordplay {
     private tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
 
     private const val SALT_GREETING = 11
-    private const val SALT_SECTION = 31
     private const val SALT_SUB = 53
 }

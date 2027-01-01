@@ -196,6 +196,21 @@ class PlayerGroundMathTest {
         }
     }
 
+    @Test
+    fun `whatever is white on a cover keeps 4,5 to 1, and for the clock alone it is the same scrim`() {
+        for (i in 0..100) {
+            val grey = i / 100f
+            assertEquals(PlayerGroundMath.Veil(PlayerGroundMath.STATUS_SCRIM_DP, PlayerGroundMath.statusScrimAlpha(grey)), PlayerGroundMath.veil(grey, PlayerGroundMath.CLOCK_BOTTOM_DP), "$grey")
+            val veil = PlayerGroundMath.veil(grey, 102f)
+            assertTrue(veil.height in 130f..261f && veil.alpha in 0.1f..0.85f, "$grey: $veil")
+            for (down in listOf(30f, 60f, 102f)) {
+                val left = grey * (1f - veil.alpha * PlayerGroundMath.statusScrimAt(down / veil.height))
+                val seen = contrast(Color.White, Color(left, left, left))
+                assertTrue(seen >= 4.45, "white at $down on $grey: $seen")
+            }
+        }
+    }
+
     /** The placeholder of a song without a cover is nearly white in light, and the clock stays white. */
     @Test
     fun `the white clock keeps 4,5 to 1 without a cover, in every accent`() {

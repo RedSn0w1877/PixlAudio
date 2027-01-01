@@ -45,6 +45,7 @@ import com.theveloper.pixelplay.presentation.components.newlook.PageHints
 import com.theveloper.pixelplay.presentation.components.player.newlook.PlayerPageCovers
 import com.theveloper.pixelplay.presentation.components.queue.queueSong
 import com.theveloper.pixelplay.presentation.screens.library.cover
+import com.theveloper.pixelplay.presentation.screens.Mix
 import com.theveloper.pixelplay.presentation.viewmodel.AlbumDetailUiState
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistUiState
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel.Companion.FOLDER_PLAYLIST_PREFIX
@@ -149,6 +150,17 @@ class SongsScreensTest {
         button("Favorite").performClick()
         compose.waitForIdle()
         assertEquals(setOf("another"), stage.favorites.value)
+    }
+
+    // ---- Mixes
+
+    @Test
+    fun `a mix wears the cover of its tile until its songs are there`() {
+        val reading = someMix(emptyList(), reading = true)
+        compose.setContent { stage.MixPage(true, Mix(reading.name, reading.songs, reading.reasons, reading.newIds, isReading = true, coverHint = cover("l-m1"))) }
+        compose.waitForIdle()
+        verify { stage.player.themeStateHolder.peekPlayerSchemes(cover("l-m1")) }
+        compose.onNode(hasText("Daily Mix") and isHeading()).assertIsDisplayed()
     }
 
     // ---- Low windows
