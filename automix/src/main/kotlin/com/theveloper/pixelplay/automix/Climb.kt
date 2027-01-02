@@ -30,7 +30,7 @@ class ClimbPlan(
 internal class Lanes(val drums: Bus, val bass: Bus, val rest: Bus, val voice: Bus)
 
 /** Both songs laid out on one beat, before anything is done to them. Made once; every idea is then tried on it. */
-internal class Stage(val p: MixPlan, a: Pcm, b: Pcm, pa: Parts, pb: Parts, flow: Boolean = false) {
+internal class Stage(val p: MixPlan, a: Pcm, b: Pcm, pa: Parts, pb: Parts, private val ride: Ride? = null) {
     val rate = a.rate; private val c = p.climb!!; val meter = p.a.meter; val beats = p.bars * meter
     private val after = 4 * meter; private val sa = old(a, pa); private val sb = new(b, pb)
     /** Every beat of the climb and 16 beats after it, in samples of the mix. */
@@ -42,31 +42,33 @@ internal class Stage(val p: MixPlan, a: Pcm, b: Pcm, pa: Parts, pb: Parts, flow:
     /** The first beat of the climb for which the new song has something. */
     val first: Int = sb.first
 
-    /** The speeds are too far apart to slide from one to the other unnoticed: the change is hidden where no beat plays. */
-    val hidden: Boolean
+    val pickup: Bus?
+    private fun b0(m: SongMap, bar: Int) = Math.round(m.beatTime(m.beatOfBar(bar)) * rate).toInt()
 
     private class Side(val whole: Pcm, val parts: Parts, val marks: IntArray, val first: Int, val lines: List<Span>)
 
     init {
-        var t = 0.0; val calm = p.b.beatLength(c.land, c.land + 4) * rate; val gap = abs(ln((sa.marks[beats] - sa.marks[0]) / (beats * calm))); hidden = flow && gap > 0.065; val s0 = if (hidden) 0.34 else 0.08; val s1 = if (hidden) 0.16 else 0.87
+        // From one speed to the other: as planned, or slowly over the whole climb.
+        var t = 0.0; val calm = p.b.beatLength(c.land, c.land + 4) * rate; val own = ride != null; val one = sb.marks[beats - sb.first]
         for (k in 0 until beats + after) {
-            val lb = if (k >= sb.first) (sb.marks[k - sb.first + 1] - sb.marks[k - sb.first]).toDouble() else calm
-            t += if (k >= beats) lb else { val u = (((k + 0.5) / beats - s0) / s1).coerceIn(0.0, 1.0); val s = u * u * (3 - 2 * u); exp(ln((sa.marks[k + 1] - sa.marks[k]).toDouble()) * (1 - s) + ln(lb) * s) }
+            val la = (if (k < beats) sa.marks[k + 1] - sa.marks[k] else 0).toDouble(); val lb = if (k >= sb.first) (sb.marks[k - sb.first + 1] - sb.marks[k - sb.first]).toDouble() else calm
+            val s = if (ride != null) (if (k < beats) ride.pace[k].coerceIn(0.0, 1.0) else 1.0) else { val u = (((k + 0.5) / beats - 0.08) / 0.87).coerceIn(0.0, 1.0); u * u * (3 - 2 * u) }
+            t += if (k >= beats) lb else if (s < 1e-9) la else if (s > 1 - 1e-9) lb else exp(ln(la) * (1 - s) + ln(lb) * s)
             at[k + 1] = Math.round(t).toInt()
         }
-        land = at[beats]; n = min(at[beats + after], land + (rate * 7)); fromA = sa.marks[0]; val startB = sb.marks[beats - sb.first]; toB = startB + (n - land)
-        a4 = lay(sa, at.copyOf(beats + 1), 0, land); b4 = lay(sb, at.copyOfRange(sb.first, at.size), at[sb.first], n)
+        // After the landing it is the song itself, to the sample.
+        if (own) for (k in 1..after) at[beats + k] = at[beats] + sb.marks[beats - sb.first + k] - one
+        land = at[beats]; n = min(at[beats + after], land + (rate * 7)); fromA = sa.marks[0]; val startB = one; toB = startB + (n - land)
+        a4 = lay(sa, at.copyOf(beats + 1), 0, land, false); b4 = lay(sb, at.copyOfRange(sb.first, at.size), at[sb.first], n, true)
         real = Bus(n); for (i in land until n) { real.l[i] = b.l(startB + i - land); real.r[i] = b.r(startB + i - land) }
         // The stretched copy may sit a few samples beside it. The handover goes to the song itself, or there would be a click.
         // Even after a round it is the song's own way into its moment, often with the first word.
         val lead = if (startB >= rate / 3) b else sb.whole; for (i in 1..min(land, rate / 3)) { real.l[land - i] = lead.l(startB - i); real.r[land - i] = lead.r(startB - i) }
+        // When its beginning goes round before the landing, the word the singer starts with just before the "one" has to come from the song itself.
+        pickup = if (c.lead > 0) null else { val one = b0(p.b, c.land); p.b.voice.firstOrNull { it.from * rate < one - rate / 25 && it.from * rate > one - rate * 1.3 && it.to * rate > one + rate / 10 }?.let { v -> val o = Bus(n); val from = max(one - land, (v.from * rate).toInt() - rate / 50); for (i in from until one + rate / 100) { val g = min(1f, (i - from) / (rate / 50f)) * (if (i < one) 1f else 1f - (i - one) / (rate / 100f)); val q = land + i - one; if (q in 0 until n) { o.l[q] = pb.voice.l(i) * g; o.r[q] = pb.voice.r(i) * g } }; o } }
         kit = Kit.of(pb.drums, IntArray(17) { Math.round(p.b.beatTime(p.b.beatOfBar(c.land) + it) * rate).toInt() }); note = Moments.note(p.b, c.land, c.land + 8)
         linesA = sa.lines.map { Span(inBeats(sa, it.from), inBeats(sa, it.to)) }.filter { it.to > 0 && it.from < beats }; linesB = sb.lines.map { Span(inBeats(sb, it.from) + sb.first, inBeats(sb, it.to) + sb.first) }.filter { it.to > sb.first && it.from < beats + 4 }
     }
-
-    /** What is left of each song when nothing but its harmonies hang in the air. Made when somebody asks for it. */
-    val padA: Bus by lazy { val x = Bus(n); x.add(a4.rest, 1f, 0, land); x.add(a4.voice, 0.7f, 0, land); Pad.of(x, 0, at[min(beats, 16)], n, 5.0, rate, 11) }
-    val padB: Bus by lazy { val x = Bus(n); x.add(b4.rest, 1f, land, n); x.add(b4.voice, 0.7f, land, n); Pad.of(x, land, n, n, 5.0, rate, 12) }
 
     private fun inBeats(s: Side, seconds: Double): Double { val x = seconds * rate; val m = s.marks; var k = m.indexOfLast { it <= x }.coerceIn(0, m.size - 2); if (x < m[0]) k = 0; return k + (x - m[k]) / (m[k + 1] - m[k]) }
 
@@ -102,17 +104,57 @@ internal class Stage(val p: MixPlan, a: Pcm, b: Pcm, pa: Parts, pb: Parts, flow:
         return Side(round(b, pb.voice), Parts(round(pb.drums, null), round(pb.bass, null), only(pb.voice)), marks, 0, p.b.voice.filter { it.from * rate >= m0 - rate / 10 })
     }
 
-    private fun lay(s: Side, to: IntArray, from: Int, until: Int): Lanes {
+    private fun lay(s: Side, to: IntArray, from: Int, until: Int, new: Boolean): Lanes {
+        if (ride != null) return tuned(s, to, from, until, new, ride)
         val jumps = Stretch.jumps(s.whole, s.marks, to); fun play(x: Pcm) = Bus(n).also { Stretch.play(x, s.marks[0], jumps, it.l, it.r, from, until) }
         val whole = play(s.whole); val drums = play(s.parts.drums); val bass = play(s.parts.bass); val voice = play(s.parts.voice)
         for (i in from until until) { whole.l[i] -= drums.l[i] + bass.l[i] + voice.l[i]; whole.r[i] -= drums.r[i] + bass.r[i] + voice.r[i] }
-        // Far from its own speed a drum would smear: every hit is placed on the new beat instead.
-        val bend = (0 until to.size - 1).maxOf { abs(ln((to[it + 1] - to[it]).toDouble() / (s.marks[it + 1] - s.marks[it]))) }
-        if (bend > 0.06) { val d = Bus(n); val own = if (s.first == 0 && from == 0) min(meter, to.size - 1) else 0; for (i in from until to[own]) { d.l[i] = drums.l[i]; d.r[i] = drums.r[i] }; for (k in own until s.marks.size - 1) for (q in 0..3) {
+        return Lanes(if (bend(s, to) > 0.06) cut(s, to, from, until) else drums, bass, whole, voice)
+    }
+
+    private fun bend(s: Side, to: IntArray) = (0 until to.size - 1).maxOf { abs(ln((to[it + 1] - to[it]).toDouble() / (s.marks[it + 1] - s.marks[it]))) }
+
+    /** Far from its own speed a drum would smear: every hit is placed on the new beat instead. */
+    private fun cut(s: Side, to: IntArray, from: Int, until: Int): Bus {
+        val d = Bus(n); val own = if (s.first == 0 && from == 0) min(if (ride != null) meter / 2 else meter, to.size - 1) else 0; if (own > 0) Stretch.play(s.parts.drums, s.marks[0], emptyList(), d.l, d.r, from, to[own])
+        for (k in own until s.marks.size - 1) for (q in 0..3) {
             val a = s.marks[k] + (s.marks[k + 1] - s.marks[k]) * q / 4; val z = s.marks[k] + (s.marks[k + 1] - s.marks[k]) * (q + 1) / 4; val o = to[k] + (to[k + 1] - to[k]) * q / 4; val e = to[k] + (to[k + 1] - to[k]) * (q + 1) / 4; val m = min(e - o, z - a + rate / 50); val fade = min(rate / 200, m / 3)
             for (i in 0 until m) { val w = o + i; if (w >= until || w < 0) break; val g = min(1f, (i + 8) / 32f) * min(1f, (m - i) / fade.toFloat()); d.l[w] += s.parts.drums.l(a + i) * g; d.r[w] += s.parts.drums.r(a + i) * g }
-        }; return Lanes(d, bass, whole, voice) }
-        return Lanes(drums, bass, whole, voice)
+        }
+        return d
+    }
+
+    /** What is still missing to the sample at the landing is made up for so slowly that nobody hears it. */
+    private fun settle(o: Bus, marks: IntArray, to: IntArray, jumps: List<Stretch.Jump>, from: Int, until: Int) {
+        val miss = (to[beats - first] - to[0]) - (marks[beats - first] - marks[0]) - jumps.filter { it.at < marks[beats - first] }.sumOf { it.by }; if (miss == 0) return; val z = land - rate / 3; val a = max(from, z - rate * 2)
+        for (c in listOf(o.l, o.r)) { val was = c.copyOf(); for (i in a until until) { val d = miss * (if (i >= z) 1.0 else { val u = (i - a).toDouble() / (z - a); u * u * (3 - 2 * u) }); val q = i - d; val j = Math.floor(q).toInt(); val f = (q - j).toFloat(); c[i] = if (j < from || j + 1 >= until) 0f else was[j] * (1 - f) + was[j + 1] * f } }
+    }
+
+    /**
+     * Like [lay], and in tune: both songs glide together from the old one's key to the new one's, a few hundredths of a semitone in a bar.
+     * A little is done by playing faster or slower and putting the beats back where they belong; a lot by taking the sound apart.
+     */
+    private fun tuned(s: Side, to: IntArray, from: Int, until: Int, new: Boolean, ride: Ride): Lanes {
+        val m = s.marks; val last = m.size - 1; fun share(k: Double): Double { val x = (k + (if (new) first else 0)).coerceIn(0.0, beats.toDouble()); val i = min(x.toInt(), beats - 1); return ride.tune[i] + (ride.tune[i + 1] - ride.tune[i]) * (x - i) }
+        fun moved(k: Double) = if (new) ride.key * (1 - share(k)) else -ride.key * share(k)
+        val off = abs(ride.key) > 0.02
+        val far = bend(s, to) + (if (off) abs(ride.key) * 0.0578 else 0.0); val a0 = m[0] - rate; val size = m[last] + rate * (if (new) 3 else 1) - a0
+        fun rest() = Pcm(FloatArray(size) { i -> val q = a0 + i; s.whole.l(q) - s.parts.drums.l(q) - s.parts.bass.l(q) - s.parts.voice.l(q) }, FloatArray(size) { i -> val q = a0 + i; s.whole.r(q) - s.parts.drums.r(q) - s.parts.bass.r(q) - s.parts.voice.r(q) }, rate, a0)
+        val drums = if (bend(s, to) > 0.05) cut(s, to, from, until) else Bus(n).also { o -> val jumps = Stretch.jumps(s.parts.drums, m, to); Stretch.play(s.parts.drums, m[0], jumps, o.l, o.r, from, until); if (new) settle(o, m, to, jumps, from, until) }
+        if (far > 0.075) {
+            val keep = if (new) min(until, land + 4096) else until; var k = 0; val move: ((Int) -> Double)? = if (!off) null else { i -> while (k < last - 1 && i >= to[k + 1]) k++; while (k > 0 && i < to[k]) k--; moved(k + ((i - to[k]).toDouble() / (to[k + 1] - to[k])).coerceIn(0.0, 1.0)) }
+            fun play(x: Pcm, w: Int): Bus { k = 0; val o = Glide.play(x, m, to, n, from, keep, new, w, move); if (new) for (i in land until until) { val q = m[beats - first] + i - land; o.l[i] = x.l(q); o.r[i] = x.r(q) }; return o }
+            return Lanes(drums, play(s.parts.bass, 4096), play(rest(), 4096), play(s.parts.voice, 2048))
+        }
+        // Everything but the drums on a tape that runs a touch faster or slower. Its beats lie elsewhere then, and are put back in place.
+        val way = DoubleArray(size / 64 + 2); if (off) { var k = 0; for (i in 1 until way.size) { val q = a0 + i * 64 - 32; while (k < last - 1 && q >= m[k + 1]) k++; way[i] = way[i - 1] + 64 / 2.0.pow(moved(if (q < m[0]) 0.0 else k + ((q - m[k]).toDouble() / (m[k + 1] - m[k])).coerceIn(0.0, 1.0)) / 12) } } else for (i in way.indices) way[i] = i * 64.0
+        fun on(q: Int): Double { val x = q - a0; val i = (x shr 6).coerceIn(0, way.size - 2); return way[i] + (way[i + 1] - way[i]) * (x - i * 64) / 64 }
+        val fix = if (new) m[beats - first] - on(m[beats - first]) else m[0] - on(m[0]); val marks = IntArray(m.size) { Math.round(on(m[it]) + fix).toInt() }
+        fun tape(x: Pcm): Pcm { if (!off) return x; val len = Math.floor(way.last() - 2).toInt(); val b = kotlin.math.ceil(fix).toInt(); val l = FloatArray(len); val r = FloatArray(len); var i = 0; for (j in 0 until len) { val u = b + j - fix; while (i < way.size - 2 && way[i + 1] <= u) i++; val q = a0 + i * 64 + 64 * (u - way[i]) / (way[i + 1] - way[i]); Glide.read(x, q) { a, c -> l[j] = a; r[j] = c } }; return Pcm(l, r, rate, b) }
+        val t = arrayOf(tape(s.parts.bass), tape(rest()), tape(s.parts.voice)); val lo = t[0].at; val all = if (off) Pcm(FloatArray(t[0].size) { t[0].left[it] + t[1].left[it] + t[2].left[it] }, FloatArray(t[0].size) { t[0].right[it] + t[1].right[it] + t[2].right[it] }, rate, lo) else Pcm(FloatArray(size) { s.whole.l(a0 + it) - s.parts.drums.l(a0 + it) }, FloatArray(size) { s.whole.r(a0 + it) - s.parts.drums.r(a0 + it) }, rate, a0)
+        val jumps = Stretch.jumps(all, marks, to); val out = t.map { x -> Bus(n).also { o -> Stretch.play(x, marks[0], jumps, o.l, o.r, from, until) } }
+        if (new) for (o in out) settle(o, marks, to, jumps, from, until)
+        return Lanes(drums, out[0], out[1], out[2])
     }
 }
 
@@ -120,7 +162,7 @@ internal class Stage(val p: MixPlan, a: Pcm, b: Pcm, pa: Parts, pb: Parts, flow:
 class Slot(val effect: Effect, val from: Double, val to: Double, val level: Double = 0.0)
 
 /** What one instrument does: how loud it is (beat to dB, straight lines between, two points on one beat are a step), and what is done to it. */
-class Lane(val loud: List<Pair<Double, Double>>, val slots: List<Slot> = emptyList(), /** In curves instead of lines: nothing begins or ends at a point you could name. */ val soft: Boolean = false, /** How much of it goes into the hall, in dB, whatever the instrument itself does. */ val hall: List<Pair<Double, Double>> = emptyList()) {
+class Lane(val loud: List<Pair<Double, Double>>, val slots: List<Slot> = emptyList(), /** In curves instead of lines: nothing begins or ends at a point you could name. */ val soft: Boolean = false, /** How much of it goes into the room, in dB. */ val hall: List<Pair<Double, Double>> = emptyList()) {
     /** Nothing to play. An effect may still look ahead at what comes after the landing. */
     val silent: Boolean get() = loud.all { it.second <= -50 } && slots.isEmpty()
     /** How loud at beat [x], as a factor. */
@@ -142,8 +184,10 @@ class Recipe(
     val dip: Double,
     /** When the first moment of the new song is chopped up and called out beforehand: beat and length of every piece, in beats. */
     val calls: List<Triple<Double, Double, Double>> = emptyList(), val callSlots: List<Slot> = emptyList(), val seed: Int = 1,
-    /** Flowing mixes only: the new bass, the floating chords of both songs, the hall they share and how much of its octave shines through. */
-    val bassB: Lane? = null, val padA: Lane? = null, val padB: Lane? = null, val flow: Boolean = false, val hall: Double = 0.9, val angels: Double = 0.0,
+    /** Blends only: the new bass, the size of the one room both songs are in, and how far instruments make room for each other, in dB. */
+    val bassB: Lane? = null, val flow: Boolean = false, val hall: Double = 0.755, val yields: Double = 4.0,
+    /** Blends only: what happens on which beat, in words ({a} and {b} are the songs), and by how many semitones the new song was moved to be in tune. */
+    val story: List<Pair<Double, String>> = emptyList(), val key: Double = 0.0,
 ) {
     val effects: List<Effect> get() = (listOfNotNull(drumsA, bassA, restA, voiceA, drumsB, restB, voiceB, bassB).filter { !it.silent }.flatMap { it.slots } + callSlots + extras).map { it.effect }
 }
@@ -151,7 +195,7 @@ class Recipe(
 /** Plays a [Recipe] on a [Stage]. */
 internal object Climb {
     fun render(s: Stage, r: Recipe): RenderedMix {
-        if (r.flow) return flow(s, r)
+        if (r.flow) return Blend.render(s, r)
         val n = s.n; val land = s.land; val rate = s.rate; val hush = s.sample(s.beats - r.breath); val before = Bus(n); val tails = Bus(n); var k = 0
 
         fun loud(src: Bus, lane: Lane, until: Int): Bus {
@@ -201,43 +245,7 @@ internal object Climb {
         return MixRenderer.finish(s.p, al.l, al.r, b.l, b.r, FloatArray(n), FloatArray(n), s.fromA, s.toB, meets, land, land, rate, s.at.copyOf(s.beats + 1)).also { it.recipe = r; it.hush = hush; it.onlyA = layerA; it.onlyB = layerB; it.stage = s }
     }
 
-    /** The same stage, but everything flows: see [Flow]. */
-    private fun flow(s: Stage, r: Recipe): RenderedMix {
-        val n = s.n; val land = s.land; val rate = s.rate; var k = 0; val clock = s.scene(0.0, s.beats.toDouble(), 1); val mixA = Bus(n); val mixB = Bus(n); val sendA = Bus(n); val sendB = Bus(n)
-        fun play(src: Bus, lane: Lane?, to: Bus, send: Bus, until: Int) {
-            if (lane == null || lane.silent) return; var x = src
-            if (lane.slots.isNotEmpty()) { x = src.copy(); for (q in lane.slots) { val sc = s.scene(q.from, q.to, r.seed + k++); val look = q.effect.machine == Machine.SWELL || q.effect.machine == Machine.GHOST
-                if (look) { val y = Bus(n); y.add(src, 1f, land, n); Fx.play(q.effect, y, sc); to.add(y, gain(q.level), 0, land) } else Fx.play(q.effect, x, sc) } }
-            var g = lane.amp(0.0); var h = lane.send(0.0); var i = 0
-            while (i < until) { val m = min(64, until - i); val b = clock.beat(i + m); val dg = (lane.amp(b) - g) / m; val dh = (lane.send(b) - h) / m; for (q in i until i + m) { g += dg; h += dh; to.l[q] += x.l[q] * g; to.r[q] += x.r[q] * g; if (h > 0f) { send.l[q] += x.l[q] * h; send.r[q] += x.r[q] * h } }; i += m }
-        }
-        play(s.a4.drums, r.drumsA, mixA, sendA, land); play(s.a4.bass, r.bassA, mixA, sendA, land); play(s.a4.rest, r.restA, mixA, sendA, land); play(s.a4.voice, r.voiceA, mixA, sendA, land)
-        // The new song itself, kept apart from its hall: at the landing it turns into the untouched song, whatever effect is still moving on it.
-        val near = Bus(n); play(s.b4.drums, r.drumsB, near, sendB, land); play(s.b4.bass, r.bassB, near, sendB, land); play(s.b4.rest, r.restB, near, sendB, land); play(s.b4.voice, r.voiceB, near, sendB, land)
-        if (r.padA?.silent == false) play(s.padA, r.padA, mixA, sendA, n); if (r.padB?.silent == false) play(s.padB, r.padB, mixB, sendB, n)
-        for (q in r.extras) { val x = Bus(n); x.add(s.real, 1f, land, n); Fx.play(q.effect, x, s.scene(q.from, q.to, r.seed + k++)); mixB.add(x, gain(q.level), 0, land) }
-        // One hall for each song: the old one goes away into it, the new one comes out of it, and its tail goes on over the landing.
-        for ((send, to) in listOf(sendA to mixA, sendB to mixB)) { val room = Room(rate, r.hall); val f = Filter(rate); f.set(230.0, 0.7); val up = Octave(rate); val shine = r.angels.toFloat() * 0.6f; for (i in 0 until n) { f.feed(send.l[i], send.r[i]); val o = if (shine > 0) up.feed(f.highL + f.highR) * shine * 0.5f else 0f; room.feed(f.highL + o, f.highR + o); to.l[i] += room.outL; to.r[i] += room.outR } }
-        // The new song starts softly where it is heard from the very beginning.
-        mixB.add(near); val before = Bus(n); before.add(mixA); before.add(mixB); calm(s, before, listOf(before, mixA, mixB, near), r)
-        val w = rate / 4; val end = (n - rate * 4.5).toInt(); val b = Bus(n); b.add(s.real, 1f, land, n)
-        for (i in land until n) { val q = if (i <= end) 1f else (0.5 + 0.5 * cos(PI * (i - end) / (n - 1 - end))).toFloat(); before.l[i] *= q; before.r[i] *= q }
-        // A quarter of a second from "almost there" to the song itself.
-        for (i in 1..w) { val o = land - i; if (o < 0) break; val g = (0.5 + 0.5 * cos(PI * i / w)).toFloat(); b.l[o] = s.real.l[o] * g; b.r[o] = s.real.r[o] * g
-            before.l[o] -= near.l[o] * g; before.r[o] -= near.r[o] * g }
-        val meets = (0 until land step 64).firstOrNull { abs(mixB.l[it]) + abs(mixB.r[it]) > 0.02f } ?: land
-        return MixRenderer.finish(s.p, before.l, before.r, b.l, b.r, FloatArray(n), FloatArray(n), s.fromA, s.toB, meets, land, land, rate, s.at.copyOf(s.beats + 1)).also { it.recipe = r; it.hush = land; it.onlyA = mixA; it.onlyB = mixB; it.stage = s }
-    }
-
-    /** A slow hand on the big fader. It sinks a little, then goes up all the way, and lets go before the landing. */
-    private fun calm(s: Stage, mix: Bus, all: List<Bus>, r: Recipe) {
-        val n = s.beats; val has = loudness(s, mix, s.land); val start = has.take(4).average(); val top = loudnessOf(s.real, s.land, min(s.at[n + s.meter * 2], s.n), s.rate) - 1.0; val low = min(start, top) - r.dip; val turn = 0.4
-        val want = DoubleArray(n) { k -> val u = (k + 0.5) / n; if (u < turn) start + (low - start) * (0.5 - 0.5 * cos(PI * u / turn)) else low + (top - low) * (0.5 - 0.5 * cos(PI * (u - turn) / (1 - turn))) }
-        val fix = DoubleArray(n) { k -> ((want[k] - has[k]) * 0.9).coerceIn(-7.0, 7.0) * min(1.0, k / 4.0) * min(1.0, (n - 0.5 - k) / 4.0) }; val even = DoubleArray(n + 1) { k -> var v = 0.0; var w = 0.0; for (q in -3..3) if (k + q in 0 until n) { val g = 4.0 - abs(q); v += fix[k + q] * g; w += g }; if (k == 0 || k == n) 0.0 else v / w }
-        for (k in 0 until n) { val p0 = s.at[k]; val p1 = s.at[k + 1]; val h0 = 10.0.pow(even[k] / 20).toFloat(); val h1 = 10.0.pow(even[k + 1] / 20).toFloat(); for (x in all) for (i in p0 until p1) { val g = h0 + (h1 - h0) * (i - p0) / (p1 - p0); x.l[i] *= g; x.r[i] *= g } }
-    }
-
-    private fun gain(dB: Double) = if (dB <= -50) 0f else 10.0.pow(dB / 20).toFloat()
+    fun gain(dB: Double) = if (dB <= -50) 0f else 10.0.pow(dB / 20).toFloat()
 
     /** How loud it feels, beat by beat: the lowest notes count less. */
     fun loudness(s: Stage, b: Bus, until: Int): DoubleArray {

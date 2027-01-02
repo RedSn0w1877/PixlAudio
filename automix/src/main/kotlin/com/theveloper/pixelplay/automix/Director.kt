@@ -53,20 +53,34 @@ internal object Director {
 
     /** The best of [tries] ideas, and what the ear said about it. */
     fun best(s: Stage, taste: MixTaste, memory: Memory, tries: Int, seed: Int): RenderedMix {
-        val f = Facts(s); val dice = Dice(seed); var top: RenderedMix? = null; var heard: Ear.Verdict? = null; val flow = taste != MixTaste.WILD
-        val order = (if (flow) Flow.SHAPES.filter { Flow.fits(it, f, s.hidden) } else SHAPES.filter { fits(it, f) }).sortedBy { memory.shapes.count { m -> m == it } * 2.0 + (memory.shapes.indexOf(it).let { i -> if (i == 0) 3.0 else 0.0 }) + dice.next() }
-        // Every idea stands on its own, so several are played at once. Which one wins does not depend on who finishes first.
-        val next = java.util.concurrent.atomic.AtomicInteger(); var won = Int.MAX_VALUE; val lock = Any()
-        val work = Runnable {
-            while (true) {
-                val k = next.getAndIncrement(); if (k >= tries) break
-                val shape = order[k % min(order.size, 4)]; val own = Dice(seed * 31 + k * 977); val r = if (flow) Flow.idea(shape, f, taste, memory, own, seed + k, s.hidden) else idea(shape, f, taste, memory, own, seed + k); val m = Climb.render(s, r); val v = if (flow) Flow.hear(s, m, f) else Ear.hear(s, m, f); m.onlyA = null; m.onlyB = null
-                val score = v.score - 0.25 * memory.shapes.take(2).count { it == r.shape }
-                synchronized(lock) { said?.invoke(r, v); val best = heard; if (best == null || score > best.score || (score == best.score && k < won)) { heard = Ear.Verdict(score, v.why, v.curve); top = m; won = k } }
-            }
-        }
+        val f = Facts(s); val dice = Dice(seed); val order = SHAPES.filter { fits(it, f) }.sortedBy { memory.shapes.count { m -> m == it } * 2.0 + (memory.shapes.indexOf(it).let { i -> if (i == 0) 3.0 else 0.0 }) + dice.next() }
+        return contest(tries) { k -> val shape = order[k % min(order.size, 4)]; val r = idea(shape, f, taste, memory, Dice(seed * 31 + k * 977), seed + k); val m = Climb.render(s, r); val v = Ear.hear(s, m, f); m to Ear.Verdict(v.score - 0.25 * memory.shapes.take(2).count { it == r.shape }, v.why, v.curve) }
+    }
+
+    /**
+     * The flowing tastes: nothing is chosen from a list. The [Composer] finds a few ways to bring these two songs together, each is played
+     * with different hands, and what sounded best is changed a little again and again, as long as it gets better. Null when these two
+     * songs don't belong on top of each other at all.
+     */
+    fun compose(plans: List<MixPlan>, a: Pcm, b: Pcm, pa: Parts, pb: Parts, taste: MixTaste, memory: Memory, tries: Int, seed: Int): RenderedMix? {
+        val paths = Composer.paths(plans, { m, first, count -> val old = plans.any { it.a === m }; Heard(m, if (old) a else b, if (old) pa else pb, first, count) }, memory, seed, max(1, min(4, tries / 2))); if (paths[0].cost > Composer.STRANGERS) return null; val top = paths[0].cost; val dice = Dice(seed * 7 + 3)
+        // Songs are laid out once for every meeting place, speed and key.
+        val stages = ArrayList<Pair<Path, Stage>>(); var best: RenderedMix? = null; var hand = Composer.Touch.any(dice); var path = paths[0]; val first = max(1, tries * 2 / 3); var left = tries
+        fun stage(q: Path): Stage = stages.firstOrNull { (x, _) -> x.p === q.p && x.ride.key == q.ride.key && x.ride.pace === q.ride.pace }?.second ?: Stage(q.p, a, b, pa, pb, q.ride).also { if (stages.size >= 2) stages.removeAt(0); stages += q to it }
+        fun round(q: Path, hands: List<Composer.Touch>) { if (hands.isEmpty()) return; val s = stage(q); val m = contest(hands.size) { k -> val r = Composer.play(q, hands[k], taste, seed + k); val m = Blend.render(s, r); val v = Blend.hear(s, m); m to Ear.Verdict(v.score - 0.45 * (q.cost - top), v.why, v.curve) }
+            left -= hands.size; if (best == null || m.verdict!!.score > best!!.verdict!!.score + 1e-9) { best = m; path = q; hand = hands[m.won] } }
+        for ((i, q) in paths.withIndex()) round(q, List((first + paths.size - 1 - i) / paths.size) { Composer.Touch.any(dice) })
+        while (left > 0) { val from = hand; round(path, List(min(left, 4)) { from.other(dice) }) }
+        return best!!
+    }
+
+    /** Every idea stands on its own, so several are played at once. Which one wins does not depend on who finishes first. */
+    private fun contest(tries: Int, one: (Int) -> Pair<RenderedMix, Ear.Verdict>): RenderedMix {
+        val next = java.util.concurrent.atomic.AtomicInteger(); val lock = Any(); var top: RenderedMix? = null; var broke: Throwable? = null
+        val work = Runnable { while (true) { val k = next.getAndIncrement(); if (k >= tries) break
+            try { val (m, v) = one(k); m.onlyA = null; m.onlyB = null; m.verdict = v; m.won = k; synchronized(lock) { said?.invoke(m.recipe!!, v); val b = top; if (b == null || v.score > b.verdict!!.score || (v.score == b.verdict!!.score && k < b.won)) top = m } } catch (e: Throwable) { synchronized(lock) { broke = broke ?: e }; break } } }
         val hands = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4).coerceAtMost(tries); val others = List(hands - 1) { Thread(work, "automix-$it").apply { isDaemon = true; start() } }; work.run(); for (t in others) t.join()
-        val best = top!!; best.verdict = heard; best.release(); return best
+        broke?.let { throw it }; return top!!.also { it.release() }
     }
 
     private fun fits(shape: String, f: Facts): Boolean = when (shape) {

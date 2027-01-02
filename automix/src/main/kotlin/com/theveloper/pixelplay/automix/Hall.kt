@@ -61,36 +61,3 @@ internal class Tones(private val n: Int) {
         if (back) for (i in 0 until n) { re[i] /= n.toDouble(); im[i] /= n.toDouble() }
     }
 }
-
-/**
- * A pad made of the song itself: a few bars of its melody and its voice, slowed down until only a floating chord is left. No attack,
- * no beat, no speed, so it goes together with any tempo.
- */
-internal object Pad {
-    private const val N = 16384
-
-    /** [n] samples of it. It walks through [src] from [from] to [to] and back again, [slow] times slower than the music. */
-    fun of(src: Bus, from: Int, to: Int, n: Int, slow: Double, rate: Int, seed: Int): Bus {
-        val out = Bus(n + N); val span = (to - from - N).coerceAtLeast(1); val hop = N / 4; val f = Tones(N); val dice = Dice(seed); val w = DoubleArray(N) { sin(PI * (it + 0.5) / N).pow(1.5) }
-        val re = DoubleArray(N); val im = DoubleArray(N); var usual = 0.0; for (k in 0 until 24) { val p = from + span * k / 24; var i = 0; while (i < N) { val j = p + i; if (j in 0 until src.size) usual += src.l[j] * src.l[j] + src.r[j] * src.r[j]; i += 8 } }; usual = usual / 24 + 1e-9; var at = -N / 2; val low = (170.0 * N / rate).toInt(); val high = (9500.0 * N / rate).toInt()
-        while (at < n) {
-            val walk = (max(0, at) / slow).toInt() % (2 * span); val p = from + if (walk < span) walk else 2 * span - walk
-            for (i in 0 until N) { val k = p + i; val g = w[i]; re[i] = if (k in 0 until src.size) src.l[k] * g else 0.0; im[i] = if (k in 0 until src.size) src.r[k] * g else 0.0 }
-            // Steady, even where the singer takes a breath.
-            var here = 1e-9; var q = 0; while (q < N) { val j = p + q; if (j in 0 until src.size) here += src.l[j] * src.l[j] + src.r[j] * src.r[j]; q += 8 }; val calm = (usual / here).pow(0.42).coerceIn(0.35, 3.0)
-            f.run(re, im, false)
-            // Both sides lie in one transform; every tone gets a new phase, the same left and right, so each stays where it was.
-            re[0] = 0.0; im[0] = 0.0; re[N / 2] = 0.0; im[N / 2] = 0.0
-            for (k in 1 until N / 2) {
-                val j = N - k; val lr = (re[k] + re[j]) / 2; val li = (im[k] - im[j]) / 2; val rr = (im[k] + im[j]) / 2; val ri = (re[j] - re[k]) / 2; val a = 2 * PI * dice.next(); val c = cos(a); val s = sin(a)
-                val g = calm * (if (k < low) (k / low.toDouble()).pow(3) else 1.0) * (if (k > high) (high / k.toDouble()).pow(3) else 1.0); val xr = (lr * c - li * s) * g; val xi = (lr * s + li * c) * g; val yr = (rr * c - ri * s) * g; val yi = (rr * s + ri * c) * g
-                re[k] = xr - yi; im[k] = xi + yr; re[j] = xr + yi; im[j] = -xi + yr
-            }
-            f.run(re, im, true); for (i in 0 until N) { val o = at + i; if (o in 0 until n) { out.l[o] += (re[i] * w[i]).toFloat(); out.r[o] += (im[i] * w[i]).toFloat() } }
-            at += hop
-        }
-        // As loud as the music it was made of.
-        fun power(b: Bus, x: Int, y: Int): Double { var e = 1e-9; var i = max(0, x); while (i < min(y, b.size)) { e += b.l[i] * b.l[i] + b.r[i] * b.r[i]; i += 3 }; return e / max(1, (min(y, b.size) - max(0, x)) / 3) }
-        val g = sqrt(power(src, from, to) / power(out, 0, n)).coerceAtMost(4.0).toFloat(); return Bus(FloatArray(n) { out.l[it] * g }, FloatArray(n) { out.r[it] * g })
-    }
-}

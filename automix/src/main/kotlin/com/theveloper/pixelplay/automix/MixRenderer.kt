@@ -35,7 +35,7 @@ class RenderedMix(
 ) {
     /** Climbs only: the idea behind it, what the ear said, and where the silence before the landing begins. */
     var recipe: Recipe? = null; internal var verdict: Ear.Verdict? = null; var hush: Int = 0
-    internal var onlyA: Bus? = null; internal var onlyB: Bus? = null; internal var stage: Stage? = null
+    internal var onlyA: Bus? = null; internal var onlyB: Bus? = null; internal var stage: Stage? = null; internal var won = 0
     internal fun release() { onlyA = null; onlyB = null; stage = null }
 }
 
@@ -45,7 +45,8 @@ class Parts(val drums: Pcm, val bass: Pcm, val voice: Pcm)
 object MixRenderer {
     /** [a] and [b] must hold the samples the plan needs; see [needs]. With [pa] and [pb] every instrument changes hands on its own. */
     fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.SMOOTH, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples): RenderedMix = when (plan.style) {
-        MixStyle.CLIMB -> if (pa != null && pb != null) (listOf(plan) + plan.others).let { all -> val each = max(3, (tries + all.size - 1) / all.size); all.map { p -> Director.best(Stage(p, a, b, pa, pb, taste != MixTaste.WILD), taste, memory, each, seed) }.maxBy { it.verdict!!.score + 0.4 * (it.plan.score - plan.score) } } else Moves.drop(plan, a, b)
+        MixStyle.CLIMB -> if (pa == null || pb == null) Moves.drop(plan, a, b) else if (taste == MixTaste.WILD) (listOf(plan) + plan.others.filter { it.b === plan.b && it.entry == plan.entry }.take(3)).let { all -> val each = max(3, (tries + all.size - 1) / all.size); all.map { p -> Director.best(Stage(p, a, b, pa, pb), taste, memory, each, seed) }.maxBy { it.verdict!!.score + 0.4 * (it.plan.score - plan.score) } }
+            else Director.compose(listOf(plan) + plan.others, a, b, pa, pb, taste, memory, tries, seed) ?: render(plan.instead ?: MixPlanner.plans(plan.a, plan.b).last(), a, b, pa, pb)
         MixStyle.BLEND, MixStyle.LOOP -> if (pa != null && pb != null) PartMixer.blend(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.MASHUP -> if (pa != null && pb != null) Moves.mashup(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.TAKEOVER -> if (pa != null && pb != null) Moves.takeover(plan, a, b, pa, pb) else blend(plan, a, b)

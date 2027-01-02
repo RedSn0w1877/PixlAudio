@@ -74,6 +74,8 @@ class MixPlan(
     var climb: ClimbPlan? = null
     /** The same landing from other places in the old song. Which one is the smoothest can only be heard. */
     var others: List<MixPlan> = emptyList()
+    /** What to do when it turns out that these two songs cannot be brought together well. */
+    var instead: MixPlan? = null
 }
 
 object MixPlanner {
@@ -110,7 +112,8 @@ object MixPlanner {
         // Climbs are made of many different things, so they wear out more slowly.
         // The smooth taste knows no tricks at all: it climbs, it blends, or it leaves in an echo.
         val turn = (up + best + hits).filter { !smooth || it.style == MixStyle.CLIMB || it.style == MixStyle.BLEND }.sortedByDescending { it.score + liked(it.style, taste) - (if (it.style == MixStyle.CLIMB) 0.15 else 1.1) * lately.take(3).count { s -> s == it.style } }
-        return turn + listOfNotNull(echo(a, b)) + fade(a, b)
+        val rest = listOfNotNull(echo(a, b)) + fade(a, b); for (p in turn) if (p.style == MixStyle.CLIMB) p.instead = rest[0]
+        return turn + rest
     }
 
     /** Smooth: the songs melt. Club: a move at every change. Wild: whatever gets a reaction. */
@@ -155,8 +158,10 @@ object MixPlanner {
                 }
             }
         }
-        val byLanding = out.groupBy { it.b.barTime(it.entry) }.values.map { l -> val best = l.sortedByDescending { it.score }; best[0].also { p -> val c = p.climb!!; p.others = best.filter { it.a === p.a && it.climb!!.from != c.from && it.score > p.score - 1.2 }.distinctBy { it.climb!!.from }.take(3) } }
-        return byLanding.sortedByDescending { it.score }.take(3)
+        val byLanding = out.groupBy { it.b.barTime(it.entry) }.values.map { l -> l.sortedByDescending { it.score }.distinctBy { p -> p.climb!!.let { it.from * 1000 + p.bars * 10 + min(it.loop, 1) } } }.sortedByDescending { it[0].score }; val top = byLanding.map { it[0] }.take(3)
+        // Which place is the best one to meet can only be said by someone who hears both songs there, so several are handed on.
+        for ((i, p) in top.withIndex()) p.others = (byLanding[i].drop(1).filter { it.score > p.score - 1.6 }.take(7) + (if (i == 0) byLanding.drop(1).flatMap { it.take(2) }.filter { it.score > p.score - 0.9 }.take(4) else emptyList()))
+        return top
     }
 
     private fun beats(s: SongMap, from: Int, to: Int): Double {

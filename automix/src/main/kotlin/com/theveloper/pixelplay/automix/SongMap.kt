@@ -42,6 +42,8 @@ class SongMap(
     val fadesOut: Boolean,
     /** Which of eight bars a phrase begins on; -1 when nobody knows. */
     val phrase: Int = -1,
+    /** How far the whole song is from the usual tuning, in hundredths of a semitone. */
+    val tuning: Double = 0.0,
 ) {
     val duration: Double get() = samples.toDouble() / rate
     val hasBeat: Boolean get() = bars.size >= 8
@@ -86,7 +88,7 @@ class SongMap(
                 r.voice, r.low, r.high, if (half == 0) r.fresh else 0.0, r.err, r.sure, r.chroma,
             )
         }
-        return SongMap(name, rate, samples, start, end, lufs, voice, b, meter, out, flags, fadesOut)
+        return SongMap(name, rate, samples, start, end, lufs, voice, b, meter, out, flags, fadesOut, tuning = tuning)
     }
 
     companion object {
@@ -108,7 +110,7 @@ class SongMap(
             return SongMap(
                 o["name"] as? String ?: "", o.num("rate").toInt(), o.num("samples").toInt(), o.num("start"), o.num("end"), o.num("lufs"), voice, beats,
                 (o["meter"] as? Double ?: 4.0).toInt(), bars, (o["flags"] as? List<*>).orEmpty().map { it.toString() }.toSet() + (if (o["clip"] == true) setOf("clip") else emptySet()), o["fade"] == true,
-                (o["phrase8"] as? Double)?.toInt() ?: -1,
+                (o["phrase8"] as? Double)?.toInt() ?: -1, o.num("tuning"),
             )
         }
 

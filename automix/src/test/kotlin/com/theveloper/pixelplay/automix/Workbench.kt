@@ -58,9 +58,9 @@ object Workbench {
             val y = song(home, names[i], false); val plans = MixPlanner.plans(x.map, y.map, parts = true, taste = taste, earliest = from / 44100.0 + hold); val p0 = plans.firstOrNull { it.style == MixStyle.CLIMB }; if (p0 == null) { println("no climb ${names[i - 1]} -> ${names[i]}"); return }
             val m = MixRenderer.render(p0, x.pcm, y.pcm, x.parts, y.parts, taste, memory, tries, (names[i - 1] + names[i]).hashCode()); val p = m.plan; val u = m.recipe!!; memory = memory.plus(u); add(x.pcm, from, m.fromA); val t0 = total / 44100.0; l += m.left; r += m.right; total += m.left.size; val grid = m.grid
             fun at(b: Double): Double { val k = b.toInt().coerceIn(0, grid.size - 2); return t0 + (grid[k] + (b - k) * (grid[k + 1] - grid[k])) / 44100 }
-            fun lane(who: String, e: Lane) = "{\"who\":${q(who)},\"dB\":[${(0 until (grid.size - 1) * 2).joinToString(",") { "%.1f".format(java.util.Locale.US, 20 * kotlin.math.log10(max(e.amp(it / 2.0 + 0.01), e.send(it / 2.0 + 0.01) * 0.5f) + 1e-3)) }}],\"fx\":[${e.slots.joinToString(",") { s -> "[${q(s.effect.name)},${at(s.from)},${at(s.to)},${q(s.effect.job.name)}]" }}]}"
+            fun lane(who: String, e: Lane) = "{\"who\":${q(who)},\"dB\":[${(0 until (grid.size - 1) * 2).joinToString(",") { "%.1f".format(java.util.Locale.US, 20 * kotlin.math.log10(e.amp(it / 2.0 + 0.01) + 1e-3)) }}],\"fx\":[${e.slots.joinToString(",") { s -> "[${q(s.effect.name)},${at(s.from)},${at(s.to)},${q(s.effect.job.name)}]" }}]}"
             val extra = (u.extras + u.callSlots).joinToString(",") { s -> val len = if (s.effect.machine in listOf(Machine.WIND, Machine.SYNTH, Machine.SUCK)) s.effect.p[0] else 99.0; "[${q(s.effect.name)},${at(max(s.from, s.to - len))},${at(s.to)},${q(s.effect.job.name)}]" }
-            json += "{\"a\":${q(names[i - 1])},\"b\":${q(names[i])},\"shape\":${q(u.shape)},\"start\":$t0,\"hush\":${t0 + m.hush / 44100.0},\"land\":${t0 + m.turns / 44100.0},\"bars\":${p.bars},\"bar\":${p.climb!!.land},\"score\":${m.verdict!!.score},\"hall\":${u.hall},\"angels\":${u.angels},\"flow\":${u.flow},\"calls\":[${u.calls.joinToString(",") { at(it.first).toString() }}],\"grid\":[${(0..p.bars).joinToString(",") { at(it * 4.0).toString() }}],\"extra\":[$extra],\"lanes\":[${listOf("old drums" to u.drumsA, "old bass" to u.bassA, "old melody" to u.restA, "old voice" to u.voiceA, "floating" to u.padA, "floating new" to u.padB, "new drums" to u.drumsB, "new bass" to u.bassB, "new melody" to u.restB, "new voice" to u.voiceB).filter { it.second != null }.joinToString(",") { lane(it.first, it.second!!) }}]}"
+            json += "{\"a\":${q(names[i - 1])},\"b\":${q(names[i])},\"shape\":${q(u.shape)},\"start\":$t0,\"hush\":${t0 + m.hush / 44100.0},\"land\":${t0 + m.turns / 44100.0},\"bars\":${p.bars},\"bar\":${p.climb!!.land},\"score\":${m.verdict!!.score},\"hall\":${u.hall},\"flow\":${u.flow},\"key\":${u.key},\"story\":[${u.story.joinToString(",") { (k, t) -> "[${at(k)},${q(t)}]" }}],\"calls\":[${u.calls.joinToString(",") { at(it.first).toString() }}],\"grid\":[${(0..p.bars).joinToString(",") { at(it * 4.0).toString() }}],\"extra\":[$extra],\"lanes\":[${listOf("old drums" to u.drumsA, "old bass" to u.bassA, "old melody" to u.restA, "old voice" to u.voiceA, "new drums" to u.drumsB, "new bass" to u.bassB, "new melody" to u.restB, "new voice" to u.voiceB).filter { it.second != null }.joinToString(",") { lane(it.first, it.second!!) }}]}"
             println("${names[i - 1]} -> ${names[i]}: ${u.shape}, ${p.bars} bars${if (p.dry) ", strangers" else ""}, loop ${p.climb!!.loop} after ${p.climb!!.own}, at ${"%.1f".format(t0)} lands ${"%.1f".format(t0 + m.turns / 44100.0)} on bar ${p.climb!!.land}, ${"%.0f".format(60 / p.a.beatLength(p.climb!!.from - 1, p.climb!!.from))} to ${"%.0f".format(60 / p.b.beatLength(p.climb!!.land, p.climb!!.land + 1))}, ear ${"%.2f".format(m.verdict!!.score)}, limiter ${"%.1f".format(m.held)}: ${u.effects.joinToString("; ")}")
             songs += "{\"n\":${q(names[i])},\"t\":${t0 + m.turns / 44100.0}}"; x = y; from = m.toB
         }
@@ -69,12 +69,34 @@ object Workbench {
         write(File(out, "set.wav"), bl, br); File(out, "set.json").writeText("{\"first\":${q(names[0])},\"length\":${total / 44100.0},\"songs\":[${songs.joinToString(",")}],\"mixes\":[${json.joinToString(",")}]}")
     }
 
+    /** `think a,b`: what the composer comes up with, without a sound. One line per instrument: old, new, both. */
+    private fun think(home: File, pair: String, seed: Int, into: File? = null) {
+        val (x, y) = pair.split(",").map { song(home, it, false) }; val t0 = System.nanoTime(); val p = MixPlanner.plans(x.map, y.map, parts = true).firstOrNull { it.style == MixStyle.CLIMB } ?: return println("$pair: no climb"); val out = StringBuilder()
+        val q = Composer.paths(listOf(p) + p.others, { m, f, n -> val s = if (m.name == x.map.name) x else y; Heard(m, s.pcm, s.parts!!, f, n) }, Memory(), seed)
+        out.append("\n$pair: ${1 + p.others.size} places to meet, ${(System.nanoTime() - t0) / 1000000} ms\n")
+        for (w in q) { val c = w.p.climb!!; out.append("  ${w.name}: cost %.2f, key %+.2f, speed %+.1f %%, %d bars from %d loop %d own %d, lands %d lead %d\n".format(w.cost, w.ride.key, -100 * w.table.gap, w.p.bars, c.from, c.loop, c.own, c.land, c.lead)); for ((l, n) in listOf("drums", "bass", "melody", "voice").withIndex()) out.append("    %-7s".format(n) + w.audible.joinToString("") { s -> val a = s shr l and 1 == 1; val b = s shr (4 + l) and 1 == 1; if (a && b) "X" else if (a) "-" else if (b) "=" else "." } + "\n") }
+        // `stems`: what rings and sings in both songs, laid out in time and in tune, each on its own. For checks by something that isn't this program.
+        if (into != null) { val w = q.first(); val s = Stage(w.p, x.pcm, y.pcm, x.parts!!, y.parts!!, w.ride); for ((n, l) in listOf("old" to s.a4, "new" to s.b4)) { val b = Bus(s.land); b.add(l.rest, 1f, 0, s.land); b.add(l.bass, 1f, 0, s.land); b.add(l.voice, 1f, 0, s.land); write(File(into, "${x.map.name}-${y.map.name}.$n.wav"), b.l, b.r) } }
+        synchronized(this) { print(out) }
+    }
+
+    /** `match a,b`: in which keys two songs would go together. */
+    private fun match(home: File, pair: String) {
+        val (x, y) = pair.split(",").map { song(home, it, false) }; fun all(s: Song) = Heard(s.map, s.pcm, s.parts!!, 0, s.map.beats.size)
+        val a = all(x); val b = all(y)
+        val row = (-5..6).map { by -> var v = 0.0; var w = 0.0; for (i in 0 until a.count step 2) for (j in 0 until b.count step 2) for ((p, q) in listOf(MELODY to MELODY, MELODY to BASS, BASS to MELODY)) { val g = kotlin.math.sqrt(a.loud[p][i] * b.loud[q][j]); v += g * Heard.clash(a.notes[p][i], b.notes[q][j], by); w += g }; by to v / w }
+        println("$pair: " + row.joinToString(" ") { "%+d %.3f".format(it.first, it.second) } + "  best ${row.minBy { it.second }.first}, tuned ${"%.0f".format(x.map.tuning - y.map.tuning)} cents apart, groove ${"%.2f".format(Heard.groove(a, x.map.bars[2].beat, b, y.map.bars[2].beat, 16))}")
+    }
+
     /** `style=CLIMB taste=WILD skip=30 tries=12 whole` may come anywhere. Every pair is `old,new`. */
     @JvmStatic fun main(args: Array<String>) {
         fun opt(k: String) = args.firstOrNull { it.startsWith("$k=") }?.drop(k.length + 1)
-        val home = File(args[0]); val out = File(args[1]).apply { mkdirs() }; val around = (opt("around")?.toDouble() ?: 14.0) * 44100; val taste = MixTaste.valueOf(opt("taste") ?: "SMOOTH"); val tries = opt("tries")?.toInt() ?: 12; val rest = args.drop(2).filter { "=" !in it && "," !in it && it !in setOf("order", "set", "ideas", "whole") }
+        val home = File(args[0]); val out = File(args[1]).apply { mkdirs() }; val around = (opt("around")?.toDouble() ?: 14.0) * 44100; val taste = MixTaste.valueOf(opt("taste") ?: "SMOOTH"); val tries = opt("tries")?.toInt() ?: 12; val rest = args.drop(2).filter { "=" !in it && "," !in it && it !in setOf("order", "set", "ideas", "whole", "ways", "match", "think", "stems") }
+        if ("think" in args) { val l = args.drop(2).filter { "," in it }; l.parallelStream().forEach { think(home, it, opt("seed")?.toInt() ?: 1, if ("stems" in args) out else null) }; return }
+        if ("match" in args) return args.drop(2).filter { "," in it }.forEach { match(home, it) }
         if ("order" in args) return order(home, rest, opt("n")?.toInt() ?: 8, opt("first")); if ("set" in args) return set(home, out, rest, taste, tries, opt("hold")?.toDouble() ?: 5.0, rest.associateWith { opt("at_$it")?.toDouble() ?: 0.0 })
         val whole = "whole" in args; val lately = ArrayList<MixStyle>(); var memory = Memory()
+        if ("ways" in args) Composer.said = { println("      $it") }
         if ("ideas" in args) Director.said = { r, v -> println("      ${"%.2f".format(v.score)} ${r.shape}: " + v.why.entries.filter { kotlin.math.abs(it.value) > 0.05 }.joinToString { "${it.key} ${"%.1f".format(it.value)}" } + " | " + v.curve.joinToString(" ")) }
         for (pair in args.drop(2).filter { "," in it }) {
             val (an, bn) = pair.split(","); val x = song(home, an, whole); val y = song(home, bn, whole); val am = x.map; val bm = y.map; val a = x.pcm; val b = y.pcm; val t0 = System.nanoTime()
