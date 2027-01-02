@@ -17,7 +17,7 @@ class RenderedMix(
     val left: FloatArray,
     val right: FloatArray,
     val rate: Int,
-    /** The old song's sample this starts with. Its first samples are the song's own. */
+    /** The old song's sample this starts with. It starts with the song's own sample; what changes, changes from there on. */
     val fromA: Int,
     /** The new song's sample that comes right after the last one here. */
     val toB: Int,
@@ -32,14 +32,20 @@ class RenderedMix(
     val held: Double,
     /** When each shared beat is heard, in samples. */
     val grid: IntArray,
-)
+) {
+    /** Climbs only: the idea behind it, what the ear said, and where the silence before the landing begins. */
+    var recipe: Recipe? = null; internal var verdict: Ear.Verdict? = null; var hush: Int = 0
+    internal var onlyA: Bus? = null; internal var onlyB: Bus? = null; internal var stage: Stage? = null
+    internal fun release() { onlyA = null; onlyB = null; stage = null }
+}
 
 /** A song's instruments on their own, as far as they are known. Whatever is missing between them and the song counts as the other instruments. */
 class Parts(val drums: Pcm, val bass: Pcm, val voice: Pcm)
 
 object MixRenderer {
     /** [a] and [b] must hold the samples the plan needs; see [needs]. With [pa] and [pb] every instrument changes hands on its own. */
-    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null): RenderedMix = when (plan.style) {
+    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.CLUB, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples): RenderedMix = when (plan.style) {
+        MixStyle.CLIMB -> if (pa != null && pb != null) Director.best(Stage(plan, a, b, pa, pb), taste, memory, tries, seed) else Moves.drop(plan, a, b)
         MixStyle.BLEND, MixStyle.LOOP -> if (pa != null && pb != null) PartMixer.blend(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.MASHUP -> if (pa != null && pb != null) Moves.mashup(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.TAKEOVER -> if (pa != null && pb != null) Moves.takeover(plan, a, b, pa, pb) else blend(plan, a, b)
@@ -53,6 +59,7 @@ object MixRenderer {
     /** The parts of both songs a plan touches, in seconds: the old one's, then the new one's. */
     fun needs(plan: MixPlan): Pair<Span, Span> = when (plan.style) {
         MixStyle.FADE -> Span(plan.fadeFromA - 1, plan.a.duration) to Span(0.0, plan.fadeFromB + plan.fadeSeconds + 1)
+        MixStyle.CLIMB -> plan.climb!!.let { c -> Span(plan.a.barTime(c.from - max(c.loop, 1)) - 1.5, plan.a.barTime(if (c.loop > 0) c.from else c.from + plan.bars) + 1.5) to Span(max(0.0, plan.b.barTime(c.land - max(c.lead, 1)) - 1.5), plan.b.barTime(c.land + max(plan.bars, 8)) + 8) }
         MixStyle.ECHO, MixStyle.DROP, MixStyle.BRAKE, MixStyle.BRIDGE -> Span(plan.a.barTime(plan.exit) - 8, plan.a.barTime(plan.exit) + 1) to Span(0.0, plan.b.barTime(plan.entry) + 20)
         else -> Span(plan.a.beatTime(plan.a.beatOfBar(plan.exit - plan.bars) - plan.easeIn) - 1, plan.a.barTime(plan.exit) + 1) to
             Span(0.0, plan.b.beatTime(plan.b.beatOfBar(plan.entry + plan.bars) + max(plan.easeOut, 8)) + 1)

@@ -8,6 +8,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 enum class MixStyle {
+    /** Instrument by instrument it goes up until the new song's big moment, and lands exactly there. */
+    CLIMB,
     /** The old song's beat stops on the "one" and the new one's starts, while the old voice sings on over it. */
     MASHUP,
     /** The new voice jumps onto the old beat; some bars later its own beat drops. */
@@ -61,6 +63,8 @@ class MixPlan(
     var fadeFromB: Double = 0.0
     /** The notes would fight: only the drums of the other song play along. */
     var dry: Boolean = false
+    /** Climbs only. */
+    var climb: ClimbPlan? = null
 }
 
 object MixPlanner {
@@ -77,7 +81,7 @@ object MixPlanner {
     const val GOOD = 0.9
 
     /** The ways to try, best first. Always at least one: a fade works for every pair. */
-    fun plans(a: SongMap, b: SongMap, loopAllowed: Boolean = true, parts: Boolean = false, lately: List<MixStyle> = emptyList(), skip: Double = MOST_SKIPPED_S, taste: MixTaste = MixTaste.CLUB): List<MixPlan> {
+    fun plans(a: SongMap, b: SongMap, loopAllowed: Boolean = true, parts: Boolean = false, lately: List<MixStyle> = emptyList(), skip: Double = MOST_SKIPPED_S, taste: MixTaste = MixTaste.CLUB, /** The old song was mixed in itself not long ago: it is not left before this moment (seconds). */ earliest: Double = 0.0): List<MixPlan> {
         val out = ArrayList<MixPlan>()
         if (steady(a) && steady(b) && a.meter == b.meter) {
             out += blends(a, b, loopAllowed, parts)
@@ -89,19 +93,55 @@ object MixPlanner {
             if (ratio < -0.45) out += blends(a, b.doubled(), loopAllowed, parts)
             if (parts) out += bridges(if (ratio > 0.35) a.doubled() else a, if (ratio < -0.35) b.doubled() else b)
         }
+        val up = if (parts && steady(a) && steady(b) && a.meter == b.meter) climbs(a, b, taste, earliest) else emptyList()
         val best = out.filter { it.score >= GOOD }.sortedByDescending { it.score }.distinctBy { it.exit * 1000 + it.entry }.take(3)
         val hits = drops(a, b).filter { it.score >= GOOD }
         // A move you can hear beats a blend, unless the blend is much the better fit.
         // The move of the last few changes is worth less: a trick is only good the first time.
-        val turn = (best + hits).sortedByDescending { it.score + liked(it.style, taste) - 1.1 * lately.take(3).count { s -> s == it.style } }
+        // Climbs are made of many different things, so they wear out more slowly.
+        val turn = (up + best + hits).sortedByDescending { it.score + liked(it.style, taste) - (if (it.style == MixStyle.CLIMB) 0.15 else 1.1) * lately.take(3).count { s -> s == it.style } }
         return turn + listOfNotNull(echo(a, b)) + fade(a, b)
     }
 
     /** Smooth: the songs melt. Club: a move at every change. Wild: whatever gets a reaction. */
     private fun liked(s: MixStyle, t: MixTaste): Double = when (t) {
-        MixTaste.SMOOTH -> when (s) { MixStyle.BLEND -> 3.0; MixStyle.TAKEOVER, MixStyle.BRIDGE -> -0.5; MixStyle.MASHUP -> -1.0; else -> -5.0 }
-        MixTaste.CLUB -> if (s == MixStyle.BRAKE) -1.0 else 0.0
-        MixTaste.WILD -> when (s) { MixStyle.DROP, MixStyle.MASHUP -> 0.8; MixStyle.BRAKE -> 0.6; MixStyle.BLEND -> -2.0; else -> 0.0 }
+        MixTaste.SMOOTH -> when (s) { MixStyle.BLEND -> 3.0; MixStyle.CLIMB -> 1.0; MixStyle.TAKEOVER, MixStyle.BRIDGE -> -0.5; MixStyle.MASHUP -> -1.0; else -> -5.0 }
+        MixTaste.CLUB -> when (s) { MixStyle.CLIMB -> 4.0; MixStyle.BRAKE -> -1.0; else -> 0.0 }
+        MixTaste.WILD -> when (s) { MixStyle.CLIMB -> 3.6; MixStyle.DROP, MixStyle.MASHUP -> 0.8; MixStyle.BRAKE -> 0.6; MixStyle.BLEND -> -2.0; else -> 0.0 }
+    }
+
+    /**
+     * Climbs: where could the old song begin to hand over, and which big moment of the new one is worth landing on? The way there is
+     * 10 to 27 seconds long and is made of what the songs play there anyway, so hardly anything is skipped.
+     */
+    private fun climbs(a0: SongMap, b0: SongMap, taste: MixTaste, earliest: Double): List<MixPlan> {
+        val out = ArrayList<MixPlan>(); val words = when (taste) { MixTaste.SMOOTH -> 0.25; MixTaste.CLUB -> 0.11; MixTaste.WILD -> 0.05 }
+        val moments = Moments.of(b0).take(12); if (moments.isEmpty()) return out; val clipA = "clip" in a0.flags; val clipB = "clip" in b0.flags
+        for (m in moments) {
+            val gap0 = ln(lastBeat(a0) / b0.beatLength(m.bar, m.bar + 4)); val a = if (gap0 > 0.36) a0.doubled() else a0; val b = if (gap0 < -0.36) b0.doubled() else b0; val land = if (b === b0) m.bar else m.bar * 2
+            if (!sound(b, land, min(land + 4, b.bars.size))) continue; val own = generateSequence(land - 1) { it - 1 }.takeWhile { it >= 0 && b.evenBars(it, it + 1) && b.bars[it].err <= 30 }.count()
+            val late = b.barTime(land) - b.start
+            // Only a piece of a song: there has to be enough of it left to enjoy.
+            if (clipB && b.end - b.barTime(land) < 13) continue
+            for (n in intArrayOf(4, 8, 16)) {
+                if (land + n.coerceAtMost(4) + 4 > b.bars.size) continue
+                val lead = when { own >= n -> n; own >= n * 5 / 8 -> own; else -> 0 }; val skipped = b.barTime(land - lead); val why0 = LinkedHashMap<String, Double>()
+                why0["moment"] = 1.0 * m.size; why0["own way up"] = if (lead == n) 0.5 else if (lead > 0) 0.3 else 0.0
+                if (!clipB) { why0["skipped words"] = -words * b.sung(0.0, skipped - 0.1) ; why0["skipped"] = -0.03 * (skipped - b.start).coerceAtLeast(0.0); why0["far in"] = -0.03 * (late - 45).coerceAtLeast(0.0); if (b.sung(0.0, skipped - 0.1) > 20 || late > 0.4 * (b.end - b.start)) continue }
+                for (loop in intArrayOf(0, 4)) for (from in (if (clipA) 4..a.bars.size else exits(a).let { (it.first - (if (loop == 0) n else 0)).coerceAtLeast(4)..it.last })) {
+                    val gone = if (loop > 0) from else from + n; if (gone > a.bars.size || from - 4 < 0 || a.barTime(from) < earliest || a.barTime(gone) > a.end + 0.15) continue; if (!clipA && a.barTime(gone) - a.start < PLAYED * (a.end - a.start)) continue
+                    val bedFrom = if (loop > 0) from - loop else from; val bedTo = if (loop > 0) from else from + n; if (!a.evenBars(bedFrom, bedTo) || !sound(a, bedFrom, bedTo)) continue
+                    val seconds = n * a.meter * (a.beatLength(bedFrom, bedTo) + b.beatLength(land, land + 4)) / 2; if (seconds < 9.5 || seconds > 28) continue
+                    val gap = ln(a.beatLength(bedFrom, bedTo) / b.beatLength(land, land + 4)); if (abs(gap) > 0.37) continue
+                    val why = LinkedHashMap(why0); val t0 = a.barTime(from); val t1 = a.barTime(gone); val drums = beats(a, bedFrom, bedTo); why["beat to build on"] = 0.9 * drums - 0.5
+                    if (!clipA) { why["unsung"] = -0.55 * min(12.0, a.sung(if (loop > 0) t0 else t0 + (t1 - t0) * 0.56, a.end)); why["left out"] = -0.018 * (a.end - t1).coerceAtLeast(0.0) } else { why["near the end"] = -0.02 * (a.end - t1); why["sung over"] = -0.06 * (if (loop > 0) 0.0 else a.sung(t0 + (t1 - t0) * 0.56, t1)) }
+                    why["part starts"] = 0.5 * (if (from < a.bars.size) min(1.3, a.bars[from].fresh) else 0.9); why["still loud"] = -0.07 * (a.full - mean(a, bedFrom, bedTo) { it.lufs } - 3).coerceAtLeast(0.0); if (loop > 0) why["round"] = -0.25
+                    val fit = if (lead > 0) fit(a, bedFrom, b, land - lead, min(lead, n)) else fit(a, bedFrom, b, land, 4); why["notes"] = 0.5 * fit.coerceIn(-0.4, 1.0); why["speed"] = -4.0 * (abs(gap) - 0.08).coerceAtLeast(0.0) - 3.0 * (-gap - 0.04).coerceAtLeast(0.0) /* building up while slowing down feels tired */; why["length"] = -0.05 * abs(seconds - 17); why["cut word"] = if (loop > 0 && a.voice.any { it.from < t0 - 0.2 && it.to > t0 + 0.35 }) -1.0 else 0.0
+                    out += MixPlan(MixStyle.CLIMB, a, b, gone, land, n, n * a.meter, 1.0, 1.0, 0, 0, why.values.sum(), why).also { it.climb = ClimbPlan(from, loop, land, lead, m, fit >= FITS); it.dry = fit < FITS }
+                }
+            }
+        }
+        return out.sortedByDescending { it.score }.distinctBy { it.entry }.take(3)
     }
 
     private fun beats(s: SongMap, from: Int, to: Int): Double {

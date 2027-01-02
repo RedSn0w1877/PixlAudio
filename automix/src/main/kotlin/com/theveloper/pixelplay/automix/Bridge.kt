@@ -77,6 +77,17 @@ internal class Room(private val rate: Int, private val size: Double) {
     private fun len(n: Int) = (n * rate / 44100.0).toInt().coerceAtLeast(8)
     private val combs = Array(2) { s -> COMBS.map { Comb(len(it + s * 23)) } }; private val passes = Array(2) { s -> PASSES.map { Pass(len(it + s * 23)) } }
 
+    var outL = 0f; var outR = 0f
+    private val g1 = size.toFloat()
+    /** A bigger room rings longer, not louder. */
+    private val even = kotlin.math.sqrt((1 - size * size) / 0.19).toFloat().coerceAtMost(1.3f)
+
+    /** One sample, both sides together. */
+    fun feed(m: Float) {
+        val x = m * 0.06f + 1e-15f
+        for (s in 0..1) { var y = 0f; for (c in combs[s]) y += c.run(x, g1); for (q in passes[s]) y = q.run(y); if (s == 0) outL = y * even else outR = y * even }
+    }
+
     fun run(inL: FloatArray, inR: FloatArray, outL: FloatArray, outR: FloatArray, from: Int, until: Int, gain: Float) {
         val g = size.toFloat()
         for (i in from until until) {
@@ -103,6 +114,16 @@ internal class DoubleLow(private val rate: Int) {
 
 /** A soft wind that rises before something happens. Always the same wind: the same mix sounds the same twice. */
 internal object Noise {
+    /** White noise, always the same for the same [seed]. */
+    class Wind(seed: Int) { private var x = 22222 + seed * 7919; fun next(): Float { x = x * 196314165 + 907633515; return (x shr 16) / 32768f } }
+
+    /** For songs without a clear drum hit of their own: a clap (0), a soft kick (1) or a tick (2). */
+    fun clap(rate: Int, kind: Int): Hit {
+        val n = (rate * doubleArrayOf(0.14, 0.15, 0.05)[kind]).toInt(); val l = FloatArray(n); val r = FloatArray(n); val w = Wind(5); val f = Filter(rate); f.set(doubleArrayOf(1700.0, 100.0, 8000.0)[kind], 1.1); var ph = 0.0
+        for (i in 0 until n) { val u = i.toDouble() / n; f.feed(w.next(), w.next()); val e = (kotlin.math.exp(-u * 6) * min(1.0, i / 30.0) * min(1.0, (1 - u) * 6)).toFloat(); ph += (50 + 110 * kotlin.math.exp(-u * 18)) / rate; val k = kotlin.math.sin(2 * PI * ph).toFloat(); l[i] = e * when (kind) { 1 -> k * 0.8f; 2 -> f.highL * 0.5f; else -> f.bandL * 0.9f }; r[i] = e * when (kind) { 1 -> k * 0.8f; 2 -> f.highR * 0.5f; else -> f.bandR * 0.9f } }
+        return Hit(l, r)
+    }
+
     fun rise(l: FloatArray, r: FloatArray, from: Int, until: Int, rate: Int, loud: Double) {
         var x = 22222; val hp = Highpass(rate, 2.2); val lp = DoubleLow(rate); val n = (until - from).toDouble()
         for (i in from until until) {

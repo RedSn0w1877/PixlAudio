@@ -23,4 +23,6 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Whole minutes of sound in eight layers, several ideas at once.
+    maxHeapSize = "1800m"
 }

@@ -40,6 +40,8 @@ class SongMap(
     val bars: List<Bar>,
     val flags: Set<String>,
     val fadesOut: Boolean,
+    /** Which of eight bars a phrase begins on; -1 when nobody knows. */
+    val phrase: Int = -1,
 ) {
     val duration: Double get() = samples.toDouble() / rate
     val hasBeat: Boolean get() = bars.size >= 8
@@ -105,7 +107,8 @@ class SongMap(
             val voice = (o["vocals"] as? List<*>).orEmpty().map { val s = it as List<*>; Span(s[0] as Double, s[1] as Double) }
             return SongMap(
                 o["name"] as? String ?: "", o.num("rate").toInt(), o.num("samples").toInt(), o.num("start"), o.num("end"), o.num("lufs"), voice, beats,
-                (o["meter"] as? Double ?: 4.0).toInt(), bars, (o["flags"] as? List<*>).orEmpty().map { it.toString() }.toSet(), o["fade"] == true,
+                (o["meter"] as? Double ?: 4.0).toInt(), bars, (o["flags"] as? List<*>).orEmpty().map { it.toString() }.toSet() + (if (o["clip"] == true) setOf("clip") else emptySet()), o["fade"] == true,
+                (o["phrase8"] as? Double)?.toInt() ?: -1,
             )
         }
 

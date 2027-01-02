@@ -84,8 +84,32 @@ class AutoMixTest {
         assertTrue(beat.zipWithNext().all { (x, y) -> y >= x - 2 }, "never back and forth"); assertTrue(p.a.barTime(p.exit) >= am.end - 2.1, "the old song plays to its end"); assertEquals(0, p.entry)
     }
 
+    /** Like [song], but the drums only begin at bar [drop]; before it there is just the chord. */
+    private fun dropSong(bpm: Double, drop: Int, bars: Int = 64, note: Double = 220.0): Triple<SongMap, Pcm, Parts> {
+        val (m, p) = song(bpm, bars, note = note); val at = Math.round(m.barTime(drop) * rate).toInt(); val x = FloatArray(p.size) { i -> val c = (0.08 * sin(2 * PI * note * i / rate)).toFloat(); if (i < at) c else p.left[i] }; val d = FloatArray(x.size) { i -> x[i] - (0.08 * sin(2 * PI * note * i / rate)).toFloat() }; val none = Pcm(FloatArray(x.size), FloatArray(x.size), rate)
+        val rows = m.bars.mapIndexed { i, b -> Bar(b.time, b.beat, if (i < drop) -24.0 else -14.0, if (i < drop) -60.0 else -18.0, b.bass, b.other, b.voice, b.low, b.high, if (i == drop) 1.5 else if (i % 8 == 0) 0.4 else 0.0, 1.0, 1.0, b.chroma) }
+        return Triple(SongMap("d", rate, x.size, 0.0, m.end, -14.0, emptyList(), m.beats, 4, rows, emptySet(), false, 0), Pcm(x, x.copyOf(), rate), Parts(Pcm(d, d.copyOf(), rate), none, none))
+    }
+
+    @Test fun `a climb lands on the drop, to the sample, and goes up all the way`() {
+        for ((x, y) in listOf(120.0 to 124.0, 128.0 to 100.0, 70.0 to 138.0)) {
+            val (am, a, pa) = dropSong(x, 0); val (bm, b, pb) = dropSong(y, 16); val p = MixPlanner.plans(am, bm, parts = true).first(); assertEquals(MixStyle.CLIMB, p.style, "$x to $y"); val c = p.climb!!
+            assertEquals(bm.barTime(16), p.b.barTime(c.land), 0.02, "the drop is at bar 16"); val m = MixRenderer.render(p, a, b, pa, pb, tries = 4)
+            // The drop of the new song is heard exactly at the landing, and from there on it is untouched at the end.
+            assertEquals(bm.barTime(16) * rate, (m.toB - (m.left.size - m.turns)).toDouble(), 2.0)
+            for (i in 0 until 40) assertEquals(a.left[m.fromA + i], m.left[i], 0.002f + i * 0.001f, "start, $x to $y, sample $i, loop ${c.loop} from ${c.from}, ${m.recipe!!.shape} ${m.recipe!!.effects}"); for (i in 1..400) assertEquals(b.left[m.toB - i], m.left[m.left.size - i], 1e-5f, "$x to $y, $i before the end of ${m.left.size}, landed at ${m.turns}, new at ${m.toB} of ${b.size}"); assertTrue(m.left.all { abs(it) <= 1f && !it.isNaN() })
+            val v = m.verdict!!; assertTrue(v.why["climbs"]!! > 0.8, "climbs ${v.why}"); assertTrue(v.why["holes"]!! > -0.5, "${v.why}")
+        }
+    }
+
+    @Test fun `the same songs make the same mix, and the next change is another idea`() {
+        val (am, a, pa) = dropSong(120.0, 0); val (bm, b, pb) = dropSong(122.0, 16); val p = MixPlanner.plans(am, bm, parts = true).first(); val m = MixRenderer.render(p, a, b, pa, pb, tries = 3); val again = MixRenderer.render(p, a, b, pa, pb, tries = 3)
+        assertArrayEquals(m.left, again.left); val next = MixRenderer.render(p, a, b, pa, pb, memory = Memory().plus(m.recipe!!), tries = 3)
+        assertTrue(next.recipe!!.shape != m.recipe!!.shape, m.recipe!!.shape); val both = next.recipe!!.effects.map { it.id }.toSet() intersect m.recipe!!.effects.map { it.id }.toSet(); assertTrue(both.size <= 3, "${both.map { Rack.all[it].name }}")
+    }
+
     @Test fun `the same trick doesn't come twice in a row`() {
-        val (am, _) = song(120.0); val (bm, _) = song(97.0); val first = MixPlanner.plans(am, bm, parts = true).first().style
-        assertTrue(MixPlanner.plans(am, bm, parts = true, lately = listOf(first, first)).first().style != first)
+        val (am, _) = song(120.0); val (bm, _) = song(97.0); val moves = { l: List<MixStyle> -> MixPlanner.plans(am, bm, parts = true, lately = l).first { it.style != MixStyle.CLIMB }.style }; val first = moves(emptyList())
+        assertTrue(moves(listOf(first, first)) != first)
     }
 }
