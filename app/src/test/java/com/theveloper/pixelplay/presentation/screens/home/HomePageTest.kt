@@ -347,8 +347,22 @@ class HomePageTest {
             this.content = content
         }
         compose.setContent { stage.Page(true) }
-        compose.waitForIdle()
+        settle()
         return stage
+    }
+
+    /** Pictures arrive from other threads, on a slow machine even after the page is idle. Counting starts when nothing has moved for a while. */
+    private fun settle() {
+        compose.waitForIdle()
+        var calm = 0
+        val latest = System.currentTimeMillis() + 5_000
+        while (calm < 5 && System.currentTimeMillis() < latest) {
+            val runs = count {
+                Thread.sleep(20)
+                compose.waitForIdle()
+            }
+            calm = if (runs.isEmpty()) calm + 1 else 0
+        }
     }
 
     private fun open(title: String) {
