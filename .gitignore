@@ -72,3 +72,6 @@ brain/build/
 songtap/build/
 listenparty/build/
 automix/build/
+
+# AutoMix's two models (150 MB, over GitHub's limit per file). Without them the app builds and simply has no AutoMix.
+app/src/main/assets/automix/

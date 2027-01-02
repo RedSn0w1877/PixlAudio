@@ -41,6 +41,7 @@ class TransitionController @Inject constructor(
     private val engine: DualPlayerEngine,
     private val transitionRepository: TransitionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val autoMix: com.theveloper.pixelplay.data.automix.AutoMixConductor,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var transitionListener: Player.Listener? = null
@@ -50,6 +51,13 @@ class TransitionController @Inject constructor(
     private companion object {
         /** How often a scheduler waiting out a pause checks whether playback was resumed. */
         const val PAUSED_POLL_MS = 1_000L
+
+        /** AutoMix: how often it is asked whether the mix is ready, and how long before the usual change it is too late for one. */
+        const val WAIT_FOR_MIX_MS = 1_000L
+        const val LAST_CHANCE_MS = 3_000L
+
+        /** AutoMix: so late the mix can still be brought in step before it is its turn. */
+        const val LATEST_MS = 1_500L
     }
 
     /**
@@ -245,16 +253,23 @@ class TransitionController @Inject constructor(
                 }
             }
 
-            combine(settingsFlow, isCrossfadeEnabledFlow) { resolution, isEnabled ->
-                Pair(resolution, isEnabled)
+            combine(settingsFlow, isCrossfadeEnabledFlow, autoMix.isOn) { resolution, isEnabled, isMixed ->
+                Triple(resolution, isEnabled, isMixed)
             }.distinctUntilChanged() // Crucial: prevents restarting the job if the same settings are emitted again
-            .collectLatest { (resolution, isEnabled) ->
+            .collectLatest { (resolution, isEnabled, isMixed) ->
 
                 // A settings change while the fade is already running must not touch it: the
                 // branches below cancel it or re-prepare (and so clear) the incoming player.
                 if (engine.isTransitionRunning()) return@collectLatest
 
                 val settings = resolution.settings
+                engine.setAutoMixOn(isMixed)
+                if (!isMixed) autoMix.stop()
+                // A change the person has set up for exactly these two songs stays as it is.
+                else if (resolution.source == TransitionSource.GLOBAL_DEFAULT || resolution.source == TransitionSource.PLAYLIST_DEFAULT) {
+                    val fadeMs = if (isEnabled && settings.mode != TransitionMode.NONE) settings.durationMs.toLong().coerceAtLeast(500L) else 0L
+                    if (mixInto(currentMediaItem, transitionTarget, repeatMode, fadeMs)) return@collectLatest
+                }
                 Timber.tag("TransitionDebug").d(
                     "Settings resolved: Mode=%s, Duration=%dms, GlobalEnabled=%s, Source=%s",
                     settings.mode, settings.durationMs, isEnabled, resolution.source
@@ -377,6 +392,48 @@ class TransitionController @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * AutoMix: waits until the mix into the next song lies ready and its place has come, and plays it. False when it will not happen (no good way
+     * between these two songs, not ready before the usual change is due, another speed, Sing or a Spatial render is heard): then the usual change follows.
+     */
+    private suspend fun mixInto(current: MediaItem, target: DualPlayerEngine.TransitionTarget, repeatMode: Int, fadeMs: Long): Boolean {
+        if (repeatMode == Player.REPEAT_MODE_ONE || target.mediaItem.mediaId == current.mediaId) return false
+        autoMix.prepare(current, target.mediaItem)
+        var mix = autoMix.ready(current, target.mediaItem)
+        while (mix == null) {
+            if (autoMix.isHopeless(current, target.mediaItem)) return false
+            val duration = livePlayer.duration
+            if (duration > 0 && duration - livePlayer.currentPosition < fadeMs + LAST_CHANCE_MS) return false
+            delay(WAIT_FOR_MIX_MS)
+            mix = autoMix.ready(current, target.mediaItem)
+        }
+        val fromMs = (mix.fromA * 1000).toLong()
+        // From here on this song must not run into the next one by itself.
+        engine.prepareNext(target, startPositionMs = (mix.inB(mix.turns) * 1000).toLong().let { (it - MixHandOver.LEAD_MS).coerceAtLeast(0L) })
+        engine.setPauseAtEndOfMediaItems(shouldPause = true)
+        countdownWakeups.tryReceive()
+        while (livePlayer.currentPosition < fromMs) {
+            val remaining = fromMs - livePlayer.currentPosition
+            val speed = livePlayer.playbackParameters.speed.coerceAtLeast(0.1f)
+            withTimeoutOrNull((if (remaining > 5_000) (remaining - 4_000) / speed else 50f).toLong().coerceIn(1L, 60_000L)) { countdownWakeups.receive() }
+            if (!mix.file.isFile) return false
+        }
+        awaitPlayIntent()
+        // Gone past its place (a jump into the last seconds), or something a mix can't go together with.
+        if (livePlayer.currentPosition > fromMs + LATEST_MS || livePlayer.playbackParameters != PlaybackParameters.DEFAULT || engine.mixBlocked()) return false
+        val started = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        engine.performMix(
+            mix,
+            started = { ok -> if (ok) autoMix.onMixStarted(mix, current, target.mediaItem, android.os.SystemClock.elapsedRealtime()); started.complete(ok) },
+            ended = { end ->
+                if (end != MixEnd.NOT_STARTED) autoMix.onMixEnded(mix)
+                // The person went on in the old song: its change has to be thought out again.
+                if (end == MixEnd.BACK_TO_OLD) scope.launch { engine.masterPlayer.currentMediaItem?.let { scheduleTransitionFor(it) } }
+            },
+        )
+        return started.await()
     }
 
     /** Suspends while the master is paused (playWhenReady off); returns at once when it is playing. */

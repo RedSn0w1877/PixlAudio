@@ -1,5 +1,9 @@
 package com.theveloper.pixelplay.automix
 
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+
 /** From [from] to [to], in seconds. */
 class Span(val from: Double, val to: Double)
 
@@ -21,6 +25,8 @@ class Bar(
     val err: Double,
     val sure: Double,
     val chroma: DoubleArray,
+    /** Whether the instruments were heard one by one here. On the phone only the beginning and the end of a song are taken apart. */
+    val known: Boolean = true,
 )
 
 /** What AutoMix knows about a song: made once by listening to it (cloud or phone), then only read. */
@@ -48,8 +54,12 @@ class SongMap(
     val duration: Double get() = samples.toDouble() / rate
     val hasBeat: Boolean get() = bars.size >= 8
 
+    /** Every bar from [from] until [to] was taken apart. */
+    fun known(from: Int, to: Int): Boolean = (max(0, from) until min(to, bars.size)).all { bars[it].known }
+
     /** When bar [i] starts; one past the last is its end. */
     fun barTime(i: Int): Double = when {
+        i < 0 -> beatTime(bars[0].beat + meter * i)
         i < bars.size -> bars[i].time
         else -> beatTime(bars.last().beat + meter * (i - bars.size + 1))
     }
@@ -85,10 +95,19 @@ class SongMap(
             val at = r.beat * 2 + half * meter
             out += Bar(
                 if (at < b.size) b[at] else r.time + half * (beatTime(r.beat + meter) - r.time) / 2, at, r.lufs, r.drums, r.bass, r.other,
-                r.voice, r.low, r.high, if (half == 0) r.fresh else 0.0, r.err, r.sure, r.chroma,
+                r.voice, r.low, r.high, if (half == 0) r.fresh else 0.0, r.err, r.sure, r.chroma, r.known,
             )
         }
         return SongMap(name, rate, samples, start, end, lufs, voice, b, meter, out, flags, fadesOut, tuning = tuning)
+    }
+
+    /** The record this was made from, or one like it: [parse] reads it again. */
+    fun json(): String {
+        fun n(v: Double, d: Int) = if (v.isNaN()) "-99" else String.format(Locale.US, "%.${d}f", v)
+        fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").filter { it >= ' ' } + "\""
+        return "{\"v\":1,\"name\":${q(name)},\"rate\":$rate,\"samples\":$samples,\"start\":${n(start, 2)},\"end\":${n(end, 2)},\"lufs\":${n(lufs, 2)},\"tuning\":${n(tuning, 1)},\"meter\":$meter,\"phrase8\":$phrase,\"fade\":$fadesOut,\"clip\":${"clip" in flags},\"flags\":[${flags.filter { it != "clip" }.joinToString(",") { q(it) }}]," +
+            "\"vocals\":[${voice.joinToString(",") { "[${n(it.from, 2)},${n(it.to, 2)}]" }}],\"beats\":[${beats.joinToString(",") { n(it, 4) }}],\"down\":[${bars.joinToString(",") { "${it.beat}" }}]," +
+            "\"bars\":[${bars.joinToString(",") { b -> "{\"err\":${n(b.err, 1)},\"sure\":${n(b.sure, 2)},\"lufs\":${n(b.lufs, 1)},\"d\":${n(b.drums, 1)},\"b\":${n(b.bass, 1)},\"o\":${n(b.other, 1)},\"v\":${n(b.voice, 1)},\"low\":${n(b.low, 1)},\"hi\":${n(b.high, 1)},\"new\":${n(b.fresh, 2)},\"known\":${b.known},\"chroma\":[${b.chroma.joinToString(",") { n(it, 3) }}]}" }}]}"
     }
 
     companion object {
@@ -103,7 +122,7 @@ class SongMap(
                 val m = r as Map<*, *>; val c = m["chroma"] as List<*>
                 Bar(
                     beats[down[i]], down[i], m.num("lufs"), m.num("d"), m.num("b"), m.num("o"), m.num("v"), m.num("low"), m.num("hi"),
-                    m.num("new"), m.num("err"), m.num("sure"), DoubleArray(12) { c[it] as Double },
+                    m.num("new"), m.num("err"), m.num("sure"), DoubleArray(12) { c[it] as Double }, m["known"] != false,
                 )
             }
             val voice = (o["vocals"] as? List<*>).orEmpty().map { val s = it as List<*>; Span(s[0] as Double, s[1] as Double) }

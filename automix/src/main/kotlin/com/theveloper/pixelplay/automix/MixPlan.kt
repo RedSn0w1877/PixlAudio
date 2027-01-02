@@ -132,7 +132,7 @@ object MixPlanner {
         val calm = taste != MixTaste.WILD; val moments = Moments.of(b0).take(12); if (moments.isEmpty()) return out; val clipA = "clip" in a0.flags; val clipB = "clip" in b0.flags
         for (m in moments) {
             val gap0 = ln(lastBeat(a0) / b0.beatLength(m.bar, m.bar + 4)); val a = if (gap0 > 0.36) a0.doubled() else a0; val b = if (gap0 < -0.36) b0.doubled() else b0; val land = if (b === b0) m.bar else m.bar * 2
-            if (!sound(b, land, min(land + 4, b.bars.size))) continue; val own = generateSequence(land - 1) { it - 1 }.takeWhile { it >= 0 && b.evenBars(it, it + 1) && b.bars[it].err <= 30 }.count()
+            if (!sound(b, land, min(land + 4, b.bars.size)) || !b.known(land, land + 5)) continue; val own = generateSequence(land - 1) { it - 1 }.takeWhile { it >= 0 && b.evenBars(it, it + 1) && b.bars[it].err <= 30 && b.bars[it].known }.count()
             val late = b.barTime(land) - b.start
             // Only a piece of a song: there has to be enough of it left to enjoy.
             if (clipB && b.end - b.barTime(land) < 13) continue
@@ -143,7 +143,7 @@ object MixPlanner {
                 if (!clipB) { why0["skipped words"] = -words * b.sung(0.0, skipped - 0.1) ; why0["skipped"] = -0.03 * (skipped - b.start).coerceAtLeast(0.0); why0["far in"] = -0.03 * (late - 45).coerceAtLeast(0.0); if (b.sung(0.0, skipped - 0.1) > 20 || late > 0.4 * (b.end - b.start)) continue }
                 for (loop in intArrayOf(0, 4, 8)) for (own in (if (loop == 0) intArrayOf(0) else intArrayOf(0, 2, 4, 6, 8))) for (from in (if (clipA) 4..a.bars.size else exits(a).let { (it.first - (if (loop == 0) n else own)).coerceAtLeast(4)..it.last })) {
                     if (own > n * 5 / 8) continue; val gone = if (loop > 0) from + own else from + n; if (gone > a.bars.size || from - 4 < 0 || a.barTime(from) < earliest || a.barTime(gone) > a.end + 0.15) continue; if (!clipA && a.barTime(gone) - a.start < PLAYED * (a.end - a.start)) continue
-                    val bedFrom = if (loop > 0) gone - loop else from; val bedTo = gone; if (bedFrom < 0 || !a.evenBars(min(from, bedFrom), bedTo) || !sound(a, bedFrom, bedTo)) continue
+                    val bedFrom = if (loop > 0) gone - loop else from; val bedTo = gone; if (bedFrom < 0 || !a.evenBars(min(from, bedFrom), bedTo) || !sound(a, bedFrom, bedTo) || !a.known(min(from, bedFrom) - 1, bedTo)) continue
                     val seconds = n * a.meter * (a.beatLength(bedFrom, bedTo) + b.beatLength(land, land + 4)) / 2; if (seconds < (if (calm) 13.0 else 9.5) || seconds > (if (calm) 34 else 28)) continue
                     val gap = ln(a.beatLength(bedFrom, bedTo) / b.beatLength(land, land + 4)); if (abs(gap) > 0.37) continue
                     val why = LinkedHashMap(why0); val t0 = a.barTime(from); val t1 = a.barTime(gone); val drums = beats(a, bedFrom, bedTo); why["beat to build on"] = 0.9 * drums - 0.5
@@ -165,7 +165,7 @@ object MixPlanner {
     }
 
     private fun beats(s: SongMap, from: Int, to: Int): Double {
-        val full = s.bars.map { it.drums }.sorted().let { it[it.size * 17 / 20] }
+        val full = s.bars.filter { it.known }.map { it.drums }.sorted().let { if (it.isEmpty()) return 0.0 else it[it.size * 17 / 20] }
         return (from until to).count { k -> s.bars.getOrNull(k)?.let { it.drums > max(full - 11, -36.0) } ?: false }.toDouble() / max(1, to - from)
     }
 
@@ -182,10 +182,10 @@ object MixPlanner {
     private fun moves(a: SongMap, b: SongMap, skip: Double): List<MixPlan> {
         val out = ArrayList<MixPlan>()
         for (n in intArrayOf(8, 4)) for (exit in exits(a)) {
-            if (exit - n < 5 || !a.evenBars(exit - n, exit) || !sound(a, exit - n, exit)) continue
+            if (exit - n < 5 || !a.evenBars(exit - n, exit) || !sound(a, exit - n, exit) || !a.known(exit - n - 1, exit)) continue
             val la = a.beatLength(exit - n, exit); val ta = a.barTime(exit - n); val te = a.barTime(exit); val sungA = a.sung(ta, te) / (te - ta)
             for (entry in entries(b, skip)) {
-                if (entry + n + 4 > b.bars.size || !b.evenBars(entry, entry + n) || !sound(b, entry, entry + n)) continue
+                if (entry + n + 4 > b.bars.size || !b.evenBars(entry, entry + n) || !sound(b, entry, entry + n) || !b.known(entry, entry + n + 4)) continue
                 val gap = ln(la / b.beatLength(entry, entry + n)); if (abs(gap) > MEET) continue
                 val tb = b.barTime(entry); val td = b.barTime(entry + n); val sungB = b.sung(tb, td) / (td - tb); val why = LinkedHashMap<String, Double>()
                 why["unsung"] = -0.55 * min(12.0, a.sung(te, a.end)); why["skipped words"] = if (skip > MOST_SKIPPED_S) 0.0 else -2.0 * b.sung(0.0, tb - 0.1)
@@ -275,9 +275,9 @@ object MixPlanner {
     private fun blends(a: SongMap, b: SongMap, loopAllowed: Boolean, parts: Boolean): List<MixPlan> {
         val out = ArrayList<MixPlan>()
         for (n in intArrayOf(16, 8, 4)) for (exit in exits(a)) {
-            if (!a.evenBars(exit - n, exit) || exit - n < 1 || !sound(a, exit - n, exit)) continue
+            if (!a.evenBars(exit - n, exit) || exit - n < 1 || !sound(a, exit - n, exit) || (parts && !a.known(exit - n - 4, exit))) continue
             for (entry in entries(b)) {
-                if (entry + n + 4 > b.bars.size || !b.evenBars(entry, entry + n) || !sound(b, entry, entry + n)) continue
+                if (entry + n + 4 > b.bars.size || !b.evenBars(entry, entry + n) || !sound(b, entry, entry + n) || (parts && !b.known(entry, entry + n + 4))) continue
                 blend(a, b, exit, entry, n, loopAllowed, parts)?.let { out += it }
             }
         }

@@ -10,10 +10,18 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** A piece of a song, stereo. Element 0 is sample [at] of the song; outside the piece there is silence. */
-class Pcm(val left: FloatArray, val right: FloatArray, val rate: Int, val at: Int = 0) {
-    val size: Int get() = left.size
-    fun l(i: Int): Float { val k = i - at; return if (k in left.indices) left[k] else 0f }
-    fun r(i: Int): Float { val k = i - at; return if (k in right.indices) right[k] else 0f }
+open class Pcm(val left: FloatArray, val right: FloatArray, val rate: Int, val at: Int = 0) {
+    open val size: Int get() = left.size
+    open fun l(i: Int): Float { val k = i - at; return if (k in left.indices) left[k] else 0f }
+    open fun r(i: Int): Float { val k = i - at; return if (k in right.indices) right[k] else 0f }
+}
+
+/** The same in half the memory: left and right in turns, 16 bits each, as loud as [gain] says. */
+class Packed(private val both: ShortArray, rate: Int, at: Int = 0, private val gain: Float = 1f / 32768) : Pcm(NOTHING, NOTHING, rate, at) {
+    override val size: Int get() = both.size / 2
+    override fun l(i: Int): Float { val k = (i - at) * 2; return if (k >= 0 && k < both.size) both[k] * gain else 0f }
+    override fun r(i: Int): Float { val k = (i - at) * 2 + 1; return if (k >= 1 && k < both.size) both[k] * gain else 0f }
+    private companion object { val NOTHING = FloatArray(0) }
 }
 
 /**

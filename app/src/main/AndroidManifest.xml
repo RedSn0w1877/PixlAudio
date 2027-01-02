@@ -248,6 +248,11 @@
             android:name=".data.service.wear.WatchTransferForegroundService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <!-- AutoMix listens to songs and makes its mixes here, in a process of its own: see MixerService. -->
+        <service
+            android:name=".data.automix.MixerService"
+            android:process=":mixer"
+            android:exported="false" />
         <!-- WorkManager's own library manifest declares this service with no
              foregroundServiceType, so any CoroutineWorker.setForeground() call using a type
              (TaisStudioWorker/StemSeparatorWorker, see TaisForegroundNotifications) crashes with

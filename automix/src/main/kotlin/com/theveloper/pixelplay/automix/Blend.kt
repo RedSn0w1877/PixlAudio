@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 /** Plays what the [Composer] thought up, so that two songs sound like one, and listens to the result. */
 internal object Blend {
     fun render(s: Stage, r: Recipe): RenderedMix {
-        val n = s.n; val land = s.land; val rate = s.rate; var k = 0; val clock = s.scene(0.0, s.beats.toDouble(), 1); val mixA = Bus(n); val mixB = Bus(n); val near = Bus(n); val send = Bus(n); val one = s.at[1] - s.at[0]
+        val n = s.n; val land = s.land; val rate = s.rate; var k = 0; val clock = s.scene(0.0, s.beats.toDouble(), 1); val mixA = Bus(n); val near = Bus(n); val send = Bus(n); val one = s.at[1] - s.at[0]
 
         /** One instrument with what is done to it, as loud as it should be. */
         fun hand(src: Bus, lane: Lane?, tails: Bus): Bus? {
@@ -20,7 +20,7 @@ internal object Blend {
             // Made from what comes after the landing, heard before it.
             for (q in lane.slots) if (q.effect.machine == Machine.GHOST) { val y = Bus(n); y.add(src, 1f, land, n); Fx.play(q.effect, y, s.scene(q.from, q.to, r.seed + k++)); tails.add(y, Climb.gain(q.level), 0, land) }
             val work = lane.slots.filter { it.effect.job != Job.LEAVE && it.effect.machine != Machine.GHOST }
-            for (q in work) { val sc = s.scene(q.from, q.to, r.seed + k++); val y = x.copy(); Fx.play(q.effect, y, sc)
+            for (q in work) { val sc = s.scene(q.from, q.to, r.seed + k++); val y = if (x === src || q.effect.job == Job.COLOUR) x.copy() else x; Fx.play(q.effect, y, sc)
                 // A colour comes and goes within a beat, so that it has no edge.
                 if (q.effect.job == Job.COLOUR) { val a = sc.from; val z = min(sc.to, n); for (i in 0 until n) { val g = if (i < a || i >= z) 0f else (min(1f, min((i - a) / one.toFloat(), (z - i) / one.toFloat()))); y.l[i] = x.l[i] + (y.l[i] - x.l[i]) * g; y.r[i] = x.r[i] + (y.r[i] - x.r[i]) * g } }; x = y }
             val o = Bus(n); var g = lane.amp(0.0); var h = lane.send(0.0); var i = 0
@@ -28,21 +28,22 @@ internal object Blend {
             for (q in lane.slots) if (q.effect.job == Job.LEAVE) { val y = o.copy(); Fx.play(q.effect, y, s.scene(q.from, q.to, r.seed + k++)); val v = Climb.gain(q.level); for (j in 0 until n) { tails.l[j] += (y.l[j] - o.l[j]) * v; tails.r[j] += (y.r[j] - o.r[j]) * v } }
             return o
         }
-        val tails = Bus(n); val da = hand(s.a4.drums, r.drumsA, tails); val ba = hand(s.a4.bass, r.bassA, tails); val ma = hand(s.a4.rest, r.restA, tails); val va = hand(s.a4.voice, r.voiceA, tails)
-        val db = hand(s.b4.drums, r.drumsB, tails); val bb = hand(s.b4.bass, r.bassB, tails); val mb = hand(s.b4.rest, r.restB, tails); val vb = hand(s.b4.voice, r.voiceB, tails)
+        // Drums and bass go straight into the mix. Melodies and voices wait for each other: they make room first.
+        val da = hand(s.a4.drums, r.drumsA, mixA); da?.let { mixA.add(it, 1f, 0, land) }; val ba = hand(s.a4.bass, r.bassA, mixA); ba?.let { mixA.add(it, 1f, 0, land) }; val db = hand(s.b4.drums, r.drumsB, mixA); db?.let { near.add(it, 1f, 0, land) }; val bb = hand(s.b4.bass, r.bassB, mixA); bb?.let { near.add(it, 1f, 0, land) }
+        val ma = hand(s.a4.rest, r.restA, mixA); val va = hand(s.a4.voice, r.voiceA, mixA); val mb = hand(s.b4.rest, r.restB, mixA); val vb = hand(s.b4.voice, r.voiceB, mixA)
         // Whoever sings is in front; of two melodies the host's is, and in the second half it is the guest who is the host.
         if (ma != null && mb != null) { makeRoom(ma, mb, rate, 0, land) { u -> r.yields * smooth((u - 0.35) / 0.4) }; makeRoom(mb, ma, rate, 0, land) { u -> r.yields * smooth((0.65 - u) / 0.4) } }
         if (va != null && mb != null) makeRoom(mb, va, rate, 0, land) { r.yields * 0.8 }; if (vb != null && ma != null) makeRoom(ma, vb, rate, 0, land) { r.yields * 0.8 }
-        for (x in listOf(da, ba, ma, va)) if (x != null) mixA.add(x, 1f, 0, land); for (x in listOf(db, bb, mb, vb)) if (x != null) near.add(x, 1f, 0, land)
-        s.pickup?.let { near.add(it, 1f, 0, land) }; mixA.add(tails); val room = Room(rate, r.hall); val f = Filter(rate); f.set(260.0, 0.7); for (i in 0 until n) { f.feed(send.l[i], send.r[i]); room.feed(f.highL, f.highR); mixA.l[i] += room.outL; mixA.r[i] += room.outR }
-        mixB.add(near); val before = Bus(n); before.add(mixA); before.add(mixB); calm(s, before, listOf(before, mixA, mixB, near), r)
-        val w = if (s.p.climb!!.lead > 0) rate / 4 else rate / 70; val end = (n - rate * 4.5).toInt().coerceAtLeast(land); val b = Bus(n); b.add(s.real, 1f, land, n)
+        for (x in listOf(ma, va)) if (x != null) mixA.add(x, 1f, 0, land); for (x in listOf(mb, vb)) if (x != null) near.add(x, 1f, 0, land)
+        s.pickup?.let { near.add(it, 1f, 0, land) }; val room = Room(rate, r.hall); val f = Filter(rate); f.set(260.0, 0.7); for (i in 0 until n) { f.feed(send.l[i], send.r[i]); room.feed(f.highL, f.highR); mixA.l[i] += room.outL; mixA.r[i] += room.outR }
+        val before = mixA.copy(); before.add(near); calm(s, before, listOf(before, mixA, near), r)
+        val w = if (s.p.climb!!.lead > 0) rate / 4 else rate / 70; val end = (n - rate * 4.5).toInt().coerceAtLeast(land); 
         for (i in land until n) { val q = if (i <= end) 1f else (0.5 + 0.5 * cos(PI * (i - end) / (n - 1 - end))).toFloat(); before.l[i] *= q; before.r[i] *= q }
         // A quarter of a second from "almost there" to the song itself. Where its beginning went round, the music before its "one" is another one,
         // often a pause: there the round goes on right up to the landing, and only the singer's first word comes from the song.
-        for (i in 1..w) { val o = land - i; if (o < 0) break; val g = (0.5 + 0.5 * cos(PI * i / w)).toFloat(); b.l[o] = s.real.l[o] * g; b.r[o] = s.real.r[o] * g; before.l[o] -= near.l[o] * g; before.r[o] -= near.r[o] * g }
-        val meets = (0 until land step 64).firstOrNull { abs(mixB.l[it]) + abs(mixB.r[it]) > 0.02f } ?: land
-        return MixRenderer.finish(s.p, before.l, before.r, b.l, b.r, FloatArray(n), FloatArray(n), s.fromA, s.toB, meets, land, land, rate, s.at.copyOf(s.beats + 1)).also { it.recipe = r; it.hush = land; it.onlyA = mixA; it.onlyB = mixB; it.stage = s }
+        for (i in 1..w) { val o = land - i; if (o < 0) break; val g = (0.5 + 0.5 * cos(PI * i / w)).toFloat(); before.l[o] += (s.real.l[o] - near.l[o]) * g; before.r[o] += (s.real.r[o] - near.r[o]) * g }; before.add(s.real, 1f, land, n)
+        val meets = (0 until land step 64).firstOrNull { abs(near.l[it]) + abs(near.r[it]) > 0.02f } ?: land
+        return MixRenderer.whole(s.p, before.l, before.r, s.fromA, s.toB, meets, land, rate, s.at.copyOf(s.beats + 1)).also { it.recipe = r; it.hush = land; it.onlyA = mixA; it.onlyB = near; it.stage = s }
     }
 
     private fun smooth(u: Double): Double { val x = u.coerceIn(0.0, 1.0); return x * x * (3 - 2 * x) }

@@ -38,8 +38,12 @@ object Workbench {
     /** Both songs equally loud, as the app plays them. */
     fun levelled(p: Pcm, m: SongMap): Pcm { val g = gain(m); return Pcm(FloatArray(p.size) { p.left[it] * g }, FloatArray(p.size) { p.right[it] * g }, p.rate) }
 
+    /** As on the phone: 16 bits. */
+    private fun pack(p: Pcm) = Packed(ShortArray(p.size * 2) { val v = if (it % 2 == 0) p.left[it / 2] else p.right[it / 2]; (v * 32767 / 2).toInt().coerceIn(-32768, 32767).toShort() }, p.rate, 0, 2f / 32767)
+    private var tight = false
     private class Song(val map: SongMap, val pcm: Pcm, val parts: Parts?)
-    private fun song(home: File, n: String, whole: Boolean): Song { val m = SongMap.parse(File(home, "records/$n.json").readText())!!; return Song(m, levelled(read(File(home, "songs/$n.wav").takeIf { it.exists() } ?: File(home, "clips/$n.wav")), m), if (whole) null else parts(File(home, "stems/$n.npy"), gain(m))) }
+    private fun song(home: File, n: String, whole: Boolean): Song { val m = SongMap.parse(File(home, "records/$n.json").readText())!!; fun p(x: Pcm) = if (tight) pack(x) else x
+        return Song(m, p(levelled(read(File(home, "songs/$n.wav").takeIf { it.exists() } ?: File(home, "clips/$n.wav")), m)), if (whole) null else parts(File(home, "stems/$n.npy"), gain(m))?.let { Parts(p(it.drums), p(it.bass), p(it.voice)) }) }
 
     /** `order n=8 a b c ...`: which songs follow each other best. */
     private fun order(home: File, names: List<String>, n: Int, first: String?) {
@@ -69,6 +73,46 @@ object Workbench {
         write(File(out, "set.wav"), bl, br); File(out, "set.json").writeText("{\"first\":${q(names[0])},\"length\":${total / 44100.0},\"songs\":[${songs.joinToString(",")}],\"mixes\":[${json.joinToString(",")}]}")
     }
 
+    /** The phone's model files, run by Python next to this program. */
+    private class Served(home: File, name: String) { val p: Process = ProcessBuilder("python", "phone/serve.py", name).directory(home).redirectError(ProcessBuilder.Redirect.DISCARD).start(); val to = p.outputStream; val from = java.io.DataInputStream(p.inputStream.buffered(1 shl 16))
+        fun send(x: FloatArray) { val b = ByteBuffer.allocate(x.size * 4).order(ByteOrder.LITTLE_ENDIAN); b.asFloatBuffer().put(x); to.write(b.array()) }
+        fun take(x: FloatArray) { val b = ByteArray(x.size * 4); from.readFully(b); ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(x) } }
+
+    /** `phone a b`: a song goes the whole way it goes on a phone, and is compared with what the PC made of it. */
+    private fun phone(home: File, names: List<String>) {
+        val split = Served(home, "split"); val beat = Served(home, "beat"); val splitter = Splitter(object : SplitModel { override fun run(mix: FloatArray, spec: FloatArray, out: FloatArray, wave: FloatArray) { split.send(mix); split.send(spec); split.to.flush(); split.take(out); split.take(wave) } }); val beats = BeatListener(object : BeatModel { override fun run(mel: FloatArray, b: FloatArray, d: FloatArray) { beat.send(mel); beat.to.flush(); beat.take(b); beat.take(d) } })
+        File(home, "phone/one_piece.f32").takeIf { it.exists() }?.let { f -> val want = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); val x = read(File(home, "clips/asitwas.wav")); val w = Splitter.PIECE; val s = StringBuilder("one piece against the original model:")
+            splitter.split(x.left.copyOf(w), x.right.copyOf(w)) { i, l, r -> var e = 1e-12; var d = 1e-12; for (j in 0 until w) { val a = want.get((2 * i) * w + j); val c = want.get((2 * i + 1) * w + j); e += a * a + c * c; d += (a - l[j]) * (a - l[j]) + (c - r[j]) * (c - r[j]) }; s.append(" ${listOf("drums", "bass", "rest", "voice")[i]} %.0f dB".format(10 * kotlin.math.log10(e / d))) }; println(s) }
+        for (n in names) { val x = read(File(home, "songs/$n.wav").takeIf { it.exists() } ?: File(home, "clips/$n.wav")); val p = parts(File(home, "stems/$n.npy"), 1f)!!; val t = System.nanoTime(); val ref = ByteBuffer.wrap(File(home, "stems/$n.beats.f32").readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); val k = ref.remaining() / 2
+            val (b, d) = beats.listen(Signal.resample(FloatArray(x.size) { (x.left[it] + x.right[it]) / 2 }, 44100, 22050)); var far = 0f; for (i in 0 until minOf(k, b.size)) far = maxOf(far, kotlin.math.abs(b[i] - ref.get(i)), kotlin.math.abs(d[i] - ref.get(k + i))); val s = StringBuilder(); val w = minOf(x.size, 40 * 44100)
+            splitter.split(x.left.copyOf(w), x.right.copyOf(w)) { i, l, r -> val q = when (i) { 0 -> p.drums; 1 -> p.bass; 3 -> p.voice; else -> null }; if (q != null) { var e = 1e-9; var f = 1e-9; for (j in 44100 until w - 44100) { e += q.left[j] * q.left[j] + q.right[j] * q.right[j]; f += (q.left[j] - l[j]).let { it * it } + (q.right[j] - r[j]).let { it * it } }; s.append(" %s %.0f dB (level %.0f)".format(listOf("drums", "bass", "rest", "voice")[i], 10 * kotlin.math.log10(e / f), 10 * kotlin.math.log10(e / w / 2))) } }
+            println("$n: beat model at most %.3f off over ${b.size}/$k moments; split against the PC:$s; ${(System.nanoTime() - t) / 1000000} ms".format(far)) }
+        split.p.destroy(); beat.p.destroy()
+    }
+
+    /** `cook a,b ends=50`: one mix the way the phone makes it, from the beginning and the end of two songs, heard by the phone's own ears. Writes what is played, with some seconds of both songs around it. */
+    private fun cook(home: File, pair: String, ends: Int, out: File, tries: Int) {
+        fun of(n: String): Pair<Ingredient, Pcm> { val x = read(File(home, "songs/$n.wav").takeIf { it.exists() } ?: File(home, "clips/$n.wav")); val p = parts(File(home, "stems/$n.npy"), 1f)!!; val w = ends * 44100; val b = ByteBuffer.wrap(File(home, "stems/$n.beats.f32").readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); val k = b.remaining() / 2; val beat = FloatArray(k) { b.get(it) }; val down = FloatArray(k) { b.get(k + it) }
+            fun cut(q: Pcm, a: Int, z: Int) = Packed(ShortArray((z - a) * 2) { val v = if (it % 2 == 0) q.left[a + it / 2] else q.right[a + it / 2]; (v * 16383).toInt().coerceIn(-32768, 32767).toShort() }, 44100, a, 1f / 16383)
+            val at = if (x.size < 2 * w) listOf(0 to x.size) else listOf(0 to w, x.size - w to x.size); val loose = at.map { (a, z) -> Ingredient.Loose(cut(x, a, z), cut(p.drums, a, z), cut(p.bass, a, z), cut(p.voice, a, z)) }; return Ingredient(Listen.to(n, x.left, x.right, beat, down, loose.map { Piece(it.whole.at, Parts(it.drums, it.bass, it.voice)) }), loose) to x }
+        val (an, bn) = pair.split(","); val (a, x) = of(an); val (b, y) = of(bn); val t = System.nanoTime(); val s = Cook.mix(a, b, MixTaste.SMOOTH, tries = tries) ?: return println("$pair: nothing good"); val r = s.rate; val pre = minOf(8 * r, (s.fromA * r).toInt()); val go = s.left.size; val later = Math.round((s.atB + s.seconds - s.turns) * r).toInt(); val post = minOf(8 * r, y.size - later)
+        fun side(u: FloatArray, m: FloatArray, v: FloatArray) = FloatArray(pre + go + post) { i -> if (i < pre) u[Math.round(s.fromA * r).toInt() - pre + i] else if (i < pre + go) m[i - pre] else v[later + i - pre - go] }
+        write(File(out, "$an-$bn.wav"), side(x.left, s.left, y.left), side(x.right, s.right, y.right)); println("$pair: ${s.style}, ${s.shape}, %.1f s, starts at %.1f of %.1f s with a run-in of %.1f, lands after %.1f on %.1f s, key %+.2f, %d ms".format(s.seconds, s.fromA + s.runIn, a.map.duration, s.runIn, s.turns, s.atB, s.key, (System.nanoTime() - t) / 1000000)); s.story.forEach { (k, q) -> println("     %.1f %s".format(k, q)) }
+        // Both ends have to be the songs themselves.
+        fun far(u: (Int) -> Float, v: (Int) -> Float, n: Int): Double { var e = 1e-9; var d = 1e-9; for (i in 0 until n) { e += u(i) * u(i); d += (u(i) - v(i)) * (u(i) - v(i)) }; return 10 * kotlin.math.log10(e / d) }
+        println("     first second against the old song %.0f dB, last second against the new one %.0f dB".format(far({ x.left[Math.round(s.fromA * r).toInt() + it] }, { s.left[it] }, r), far({ y.left[later - r + it] }, { s.left[go - r + it] }, r)))
+    }
+
+    /** `listen a b`: what the phone's own ears write down, next to what the PC wrote. With `ends=60` only the first and last 60 seconds are taken apart, as on the phone. */
+    private fun listen(home: File, n: String, ends: Int, out: File) {
+        val f = File(home, "songs/$n.wav").takeIf { it.exists() } ?: File(home, "clips/$n.wav"); val x = read(f); val pc = SongMap.parse(File(home, "records/$n.json").readText())!!; val p = parts(File(home, "stems/$n.npy"), 1f)!!; val w = ends * 44100; val b = ByteBuffer.wrap(File(home, "stems/$n.beats.f32").readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); val k = b.remaining() / 2; val beat = FloatArray(k) { b.get(it) }; val down = FloatArray(k) { b.get(k + it) }
+        fun cut(a: Int, z: Int) = Piece(a, Parts(Pcm(p.drums.left.copyOfRange(a, z), p.drums.right.copyOfRange(a, z), 44100, a), Pcm(p.bass.left.copyOfRange(a, z), p.bass.right.copyOfRange(a, z), 44100, a), Pcm(p.voice.left.copyOfRange(a, z), p.voice.right.copyOfRange(a, z), 44100, a)))
+        val pieces = if (ends == 0 || x.size < 2 * w) listOf(cut(0, x.size)) else listOf(cut(0, w), cut(x.size - w, x.size)); val t0 = System.nanoTime(); val m = Listen.to(n, x.left, x.right, beat, down, pieces, pc.flags.filter { it == "clip" }.toSet()); val ms = (System.nanoTime() - t0) / 1000000; File(out, "$n.json").writeText(m.json())
+        fun far(u: DoubleArray, v: DoubleArray) = u.map { q -> v.minOf { kotlin.math.abs(it - q) } * 1000 }.sorted().let { if (it.isEmpty()) "-" else "%.1f ms, worst %.0f".format(it[it.size / 2], it.last()) }
+        val q = m.bars.mapNotNull { a -> pc.bars.minByOrNull { kotlin.math.abs(it.time - a.time) }?.let { a to it } }.filter { it.first.known }; fun apart(g: (Bar) -> Double) = q.map { (a, c) -> kotlin.math.abs(g(a).coerceAtLeast(-50.0) - g(c).coerceAtLeast(-50.0)) }.sorted().let { if (it.isEmpty()) 99.0 else it[it.size * 9 / 10] }
+        println("%-11s %5d ms  beats %d/%d %s | bars %d/%d, on the same beat %.0f %% | loud %.2f/%.2f tuned %.0f/%.0f phrase %d/%d | sung %.0f/%.0f s | nine of ten bars within: lufs %.1f drums %.1f bass %.1f rest %.1f voice %.1f bright %.1f new %.2f notes %.2f | %s / %s".format(n, ms, m.beats.size, pc.beats.size, far(m.beats, pc.beats), m.bars.size, pc.bars.size, 100.0 * m.bars.count { a -> pc.bars.any { kotlin.math.abs(it.time - a.time) < .05 } } / max(1, m.bars.size), m.lufs, pc.lufs, m.tuning, pc.tuning, m.phrase, pc.phrase, m.sung(0.0, 999.0), pc.sung(0.0, 999.0), apart { it.lufs }, apart { it.drums }, apart { it.bass }, apart { it.other }, apart { it.voice }, apart { it.high }, apart { it.fresh }, q.map { (a, c) -> (0..11).sumOf { (a.chroma[it] - c.chroma[it]) * (a.chroma[it] - c.chroma[it]) } }.sorted().let { if (it.isEmpty()) 9.0 else kotlin.math.sqrt(it[it.size * 9 / 10]) }, m.flags, pc.flags))
+    }
+
     /** `think a,b`: what the composer comes up with, without a sound. One line per instrument: old, new, both. */
     private fun think(home: File, pair: String, seed: Int, into: File? = null) {
         val (x, y) = pair.split(",").map { song(home, it, false) }; val t0 = System.nanoTime(); val p = MixPlanner.plans(x.map, y.map, parts = true).firstOrNull { it.style == MixStyle.CLIMB } ?: return println("$pair: no climb"); val out = StringBuilder()
@@ -91,7 +135,11 @@ object Workbench {
     /** `style=CLIMB taste=WILD skip=30 tries=12 whole` may come anywhere. Every pair is `old,new`. */
     @JvmStatic fun main(args: Array<String>) {
         fun opt(k: String) = args.firstOrNull { it.startsWith("$k=") }?.drop(k.length + 1)
-        val home = File(args[0]); val out = File(args[1]).apply { mkdirs() }; val around = (opt("around")?.toDouble() ?: 14.0) * 44100; val taste = MixTaste.valueOf(opt("taste") ?: "SMOOTH"); val tries = opt("tries")?.toInt() ?: 12; val rest = args.drop(2).filter { "=" !in it && "," !in it && it !in setOf("order", "set", "ideas", "whole", "ways", "match", "think", "stems") }
+        val home = File(args[0]); val out = File(args[1]).apply { mkdirs() }; val around = (opt("around")?.toDouble() ?: 14.0) * 44100; val taste = MixTaste.valueOf(opt("taste") ?: "SMOOTH"); val tries = opt("tries")?.toInt() ?: 12; val rest = args.drop(2).filter { "=" !in it && "," !in it && it !in setOf("order", "set", "ideas", "whole", "ways", "match", "think", "stems", "listen", "phone", "tight", "cook") }
+        tight = "tight" in args; val hands = opt("hands")?.toInt() ?: 4
+        if ("phone" in args) return phone(home, rest)
+        if ("cook" in args) return args.drop(2).filter { "," in it }.forEach { cook(home, it, opt("ends")?.toInt() ?: 50, out, opt("tries")?.toInt() ?: 5) }
+        if ("listen" in args) return rest.forEach { listen(home, it, opt("ends")?.toInt() ?: 0, out) }
         if ("think" in args) { val l = args.drop(2).filter { "," in it }; l.parallelStream().forEach { think(home, it, opt("seed")?.toInt() ?: 1, if ("stems" in args) out else null) }; return }
         if ("match" in args) return args.drop(2).filter { "," in it }.forEach { match(home, it) }
         if ("order" in args) return order(home, rest, opt("n")?.toInt() ?: 8, opt("first")); if ("set" in args) return set(home, out, rest, taste, tries, opt("hold")?.toDouble() ?: 5.0, rest.associateWith { opt("at_$it")?.toDouble() ?: 0.0 })
@@ -101,7 +149,7 @@ object Workbench {
         for (pair in args.drop(2).filter { "," in it }) {
             val (an, bn) = pair.split(","); val x = song(home, an, whole); val y = song(home, bn, whole); val am = x.map; val bm = y.map; val a = x.pcm; val b = y.pcm; val t0 = System.nanoTime()
             val plans = MixPlanner.plans(am, bm, parts = x.parts != null && y.parts != null, skip = opt("skip")?.toDouble() ?: MixPlanner.MOST_SKIPPED_S, taste = taste, lately = lately); val t1 = System.nanoTime()
-            val p0 = opt("style")?.let { w -> plans.firstOrNull { it.style.name == w } } ?: plans.first(); val m = MixRenderer.render(p0, a, b, x.parts, y.parts, taste, memory, tries, opt("seed")?.toInt() ?: (an + bn).hashCode()); val p = m.plan; val t2 = System.nanoTime(); lately.add(0, p.style); m.recipe?.let { memory = memory.plus(it) }
+            val p0 = opt("style")?.let { w -> plans.firstOrNull { it.style.name == w } } ?: plans.first(); val m = MixRenderer.render(p0, a, b, x.parts, y.parts, taste, memory, tries, opt("seed")?.toInt() ?: (an + bn).hashCode(), hands); val p = m.plan; val t2 = System.nanoTime(); lately.add(0, p.style); m.recipe?.let { memory = memory.plus(it) }
             val pre = minOf(around.toInt(), m.fromA - (if (p.climb?.loop ?: 0 > 0) 0 else 0)); val post = minOf(around.toInt(), b.size - m.toB); val n = pre + m.left.size + post
             val l = FloatArray(n) { i -> when { i < pre -> a.l(m.fromA - pre + i); i < pre + m.left.size -> m.left[i - pre]; else -> b.l(m.toB + i - pre - m.left.size) } }
             val r = FloatArray(n) { i -> when { i < pre -> a.r(m.fromA - pre + i); i < pre + m.left.size -> m.right[i - pre]; else -> b.r(m.toB + i - pre - m.left.size) } }

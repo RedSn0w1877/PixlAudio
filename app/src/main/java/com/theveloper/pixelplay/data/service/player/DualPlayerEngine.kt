@@ -1716,7 +1716,7 @@ class DualPlayerEngine @Inject constructor(
     private var partyHosting = false
 
     private val offloadAllowed: Boolean
-        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive && !partyHosting &&
+        get() = audioOffloadEnabled && exactTimingSessions == 0 && !pcmAnalysisActive && !partyHosting && !autoMixOn &&
             (!spatialProfileSelected || nativeDolbyAtmosActive)
 
     private fun hasHardwareAtmosDecoderFor(mimeType: String?, codecs: String?): Boolean {
@@ -2355,6 +2355,79 @@ class DualPlayerEngine @Inject constructor(
         }
     }
 
+    /** One of AutoMix's mixes is being played: every level that is written to a player now is its own, not the person's. */
+    var isMixing = false
+        private set
+
+    /** Asked before a mix begins: Sing or a Spatial audio render owns the sound right now. */
+    var mixBlocked: () -> Boolean = { false }
+
+    /** AutoMix is switched on: like a party, it follows positions that offload reports too coarsely. */
+    private var autoMixOn = false
+
+    /** Main thread. */
+    fun setAutoMixOn(on: Boolean) {
+        if (autoMixOn == on) return
+        autoMixOn = on
+        if (isReleased || !::playerA.isInitialized || exactTimingSessions > 0) return
+        if (on) cancelAudioOffloadFallback()
+        applyOffloadMode(playerA, enabled = offloadAllowed)
+        playerB?.let { applyOffloadMode(it, enabled = offloadAllowed) }
+    }
+
+    /**
+     * AutoMix: a finished piece of sound takes the place of the end of this song and the beginning of the next ([MixHandOver]). The next song must be
+     * prepared ([prepareNext]). [started] says whether the mix is really heard: if not, this song plays on untouched and another change is still possible.
+     */
+    fun performMix(mix: com.theveloper.pixelplay.data.automix.ReadyMix, started: (Boolean) -> Unit, ended: (MixEnd) -> Unit) {
+        hostDuck.abort("transition")
+        transitionJob?.cancel()
+        transitionRunning = true
+        transitionStartedAtMs = SystemClock.elapsedRealtime()
+        transitionJob = scope.launch {
+            val outgoing = playerA
+            val incoming = playerB
+            var end = MixEnd.NOT_STARTED
+            var file: ExoPlayer? = null
+            var said = false
+            fun say(ok: Boolean) { if (!said) { said = true; started(ok) } }
+            try {
+                if (incoming != null && incoming.mediaItemCount > 0 && outgoing.isPlaying) {
+                    isMixing = true
+                    file = ExoPlayer.Builder(context).build().apply {
+                        setAudioAttributes(Media3AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), /* handleAudioFocus = */ false)
+                        setWakeMode(C.WAKE_MODE_LOCAL)
+                        // The same session as the song, so that the equalizer colours both alike.
+                        outgoing.audioSessionId.takeIf { it > 0 }?.let { setAudioSessionId(it) }
+                        volume = 0f
+                        setMediaItem(MediaItem.fromUri(Uri.fromFile(mix.file)))
+                        prepare()
+                    }
+                    incoming.repeatMode = outgoing.repeatMode
+                    incoming.shuffleModeEnabled = outgoing.shuffleModeEnabled
+                    outgoing.pauseAtEndOfMediaItems = true
+                    incoming.pauseAtEndOfMediaItems = false
+                    end = MixHandOver(
+                        outgoing, incoming, file, mix, outgoing.volume.coerceIn(0f, 1f), { incomingTrackReplayGainVolume ?: 1f },
+                        onTurn = { onTransitionDisplayPlayerListeners.forEach { it(incoming) } }, onStarted = { say(true) }, clock = SystemClock::elapsedRealtime,
+                    ).run(this)
+                }
+                if (end == MixEnd.NEW_SONG && incoming != null) takeOver(outgoing, incoming) else { incoming?.pause(); setPauseAtEndOfMediaItems(false) }
+            } finally {
+                isMixing = false
+                file?.release()
+                transitionRunning = false
+                watchForStall()
+                lastTransitionFinishedAtMs = SystemClock.elapsedRealtime()
+                if (end != MixEnd.NOT_STARTED) PerformanceMetrics.recordTiming(PerformanceMetrics.Timings.TRANSITION, SystemClock.elapsedRealtime() - transitionStartedAtMs)
+                transitionStartedAtMs = 0L
+                say(false)
+                if (end != MixEnd.NOT_STARTED) onTransitionFinishedListeners.forEach { it() }
+                ended(end)
+            }
+        }
+    }
+
     private suspend fun performOverlapTransition(settings: TransitionSettings) {
         val auxiliaryPlayer = playerB
         if (auxiliaryPlayer == null || auxiliaryPlayer.mediaItemCount == 0) {
@@ -2415,6 +2488,11 @@ class DualPlayerEngine @Inject constructor(
             delay(stepMs)
         }
 
+        takeOver(outgoingPlayer, incomingPlayer)
+    }
+
+    /** The incoming player is the master from here on; the outgoing one is emptied and kept for the next change. */
+    private fun takeOver(outgoingPlayer: ExoPlayer, incomingPlayer: ExoPlayer) {
         outgoingPlayer.volume = 0f
         incomingPlayer.volume = incomingTrackReplayGainVolume ?: 1f
         incomingTrackReplayGainVolume = null

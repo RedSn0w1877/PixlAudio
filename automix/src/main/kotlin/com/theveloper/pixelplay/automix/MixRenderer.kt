@@ -44,9 +44,9 @@ class Parts(val drums: Pcm, val bass: Pcm, val voice: Pcm)
 
 object MixRenderer {
     /** [a] and [b] must hold the samples the plan needs; see [needs]. With [pa] and [pb] every instrument changes hands on its own. */
-    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.SMOOTH, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples): RenderedMix = when (plan.style) {
-        MixStyle.CLIMB -> if (pa == null || pb == null) Moves.drop(plan, a, b) else if (taste == MixTaste.WILD) (listOf(plan) + plan.others.filter { it.b === plan.b && it.entry == plan.entry }.take(3)).let { all -> val each = max(3, (tries + all.size - 1) / all.size); all.map { p -> Director.best(Stage(p, a, b, pa, pb), taste, memory, each, seed) }.maxBy { it.verdict!!.score + 0.4 * (it.plan.score - plan.score) } }
-            else Director.compose(listOf(plan) + plan.others, a, b, pa, pb, taste, memory, tries, seed) ?: render(plan.instead ?: MixPlanner.plans(plan.a, plan.b).last(), a, b, pa, pb)
+    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.SMOOTH, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples, /** How many ideas are played at once. Each one more needs about 130 MB. */ hands: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)): RenderedMix = when (plan.style) {
+        MixStyle.CLIMB -> if (pa == null || pb == null) Moves.drop(plan, a, b) else if (taste == MixTaste.WILD) (listOf(plan) + plan.others.filter { it.b === plan.b && it.entry == plan.entry }.take(3)).let { all -> val each = max(3, (tries + all.size - 1) / all.size); all.map { p -> Director.best(Stage(p, a, b, pa, pb), taste, memory, each, seed, hands) }.maxBy { it.verdict!!.score + 0.4 * (it.plan.score - plan.score) } }
+            else Director.compose(listOf(plan) + plan.others, a, b, pa, pb, taste, memory, tries, seed, hands) ?: render(plan.instead ?: MixPlanner.plans(plan.a, plan.b).last(), a, b, pa, pb)
         MixStyle.BLEND, MixStyle.LOOP -> if (pa != null && pb != null) PartMixer.blend(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.MASHUP -> if (pa != null && pb != null) Moves.mashup(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.TAKEOVER -> if (pa != null && pb != null) Moves.takeover(plan, a, b, pa, pb) else blend(plan, a, b)
@@ -60,7 +60,7 @@ object MixRenderer {
     /** The parts of both songs a plan touches, in seconds: the old one's, then the new one's. */
     fun needs(plan: MixPlan): Pair<Span, Span> = when (plan.style) {
         MixStyle.FADE -> Span(plan.fadeFromA - 1, plan.a.duration) to Span(0.0, plan.fadeFromB + plan.fadeSeconds + 1)
-        MixStyle.CLIMB -> plan.climb!!.let { c -> Span(plan.a.barTime(max(0, min(c.from - 1, if (c.loop > 0) c.from + c.own - c.loop else c.from))) - 1.5, plan.a.barTime(if (c.loop > 0) c.from + c.own else c.from + plan.bars) + 1.5) to Span(max(0.0, plan.b.barTime(c.land - max(c.lead, 1)) - 1.5), plan.b.barTime(c.land + max(plan.bars, 8)) + 8) }
+        MixStyle.CLIMB -> plan.climb!!.let { c -> Span(plan.a.barTime(max(0, min(c.from - 1, if (c.loop > 0) c.from + c.own - c.loop else c.from))) - 1.5, plan.a.barTime(if (c.loop > 0) c.from + c.own else c.from + plan.bars) + 1.5) to Span(max(0.0, plan.b.barTime(c.land - max(c.lead, 1)) - 1.5), max(plan.b.barTime(c.land + 5), plan.b.barTime(c.land) + 8) + 1) }
         MixStyle.ECHO, MixStyle.DROP, MixStyle.BRAKE, MixStyle.BRIDGE -> Span(plan.a.barTime(plan.exit) - 8, plan.a.barTime(plan.exit) + 1) to Span(0.0, plan.b.barTime(plan.entry) + 20)
         else -> Span(plan.a.beatTime(plan.a.beatOfBar(plan.exit - plan.bars) - plan.easeIn) - 1, plan.a.barTime(plan.exit) + 1) to
             Span(0.0, plan.b.beatTime(plan.b.beatOfBar(plan.entry + plan.bars) + max(plan.easeOut, 8)) + 1)
@@ -217,6 +217,9 @@ object MixRenderer {
         return finish(p, al, ar, bl, br, FloatArray(n), FloatArray(n), start, from + n, 0, m / 2, m, rate, IntArray(0))
     }
 
+    /** A mix that is already put together. */
+    internal fun whole(p: MixPlan, l: FloatArray, r: FloatArray, fromA: Int, toB: Int, meets: Int, turns: Int, rate: Int, grid: IntArray): RenderedMix { val held = limit(l, r, rate); val none = Pcm(FloatArray(0), FloatArray(0), rate); return RenderedMix(p, l, r, rate, fromA, toB, meets, turns, turns, none, none, held, grid) }
+
     internal fun finish(
         p: MixPlan, al: FloatArray, ar: FloatArray, bl: FloatArray, br: FloatArray, el: FloatArray, er: FloatArray, fromA: Int, toB: Int,
         meets: Int, turns: Int, leaves: Int, rate: Int, grid: IntArray,
@@ -227,6 +230,8 @@ object MixRenderer {
         val held = limit(l, r, rate)
         return RenderedMix(p, l, r, rate, fromA, toB, meets, turns, leaves, Pcm(al, ar, rate), Pcm(bl, br, rate), held, grid)
     }
+
+    internal fun hold(l: FloatArray, r: FloatArray, rate: Int) = limit(l, r, rate)
 
     /** Keeps two loud songs from clipping. Looks 4 ms ahead; a single song on its own passes untouched. */
     private fun limit(l: FloatArray, r: FloatArray, rate: Int): Double {

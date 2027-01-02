@@ -11,16 +11,16 @@ class Moment(val bar: Int, val size: Double, val why: Map<String, Double>)
 object Moments {
     /** The big moments of a song, biggest first. */
     fun of(s: SongMap): List<Moment> {
-        val n = s.bars.size; if (n < 9) return emptyList()
-        fun top(f: (Bar) -> Double) = s.bars.map(f).sorted().let { it[it.size * 17 / 20] }
+        val n = s.bars.size; if (n < 9 || s.bars.count { it.known } < 5) return emptyList()
+        fun top(f: (Bar) -> Double) = s.bars.filter { it.known }.map(f).sorted().let { it[it.size * 17 / 20] }
         val drums = top { it.drums }; val bass = top { it.bass }; val full = s.full
         fun mean(from: Int, to: Int, f: (Bar) -> Double): Double { val a = from.coerceIn(0, n - 1); val b = to.coerceIn(a + 1, n); var v = 0.0; for (i in a until b) v += f(s.bars[i]); return v / (b - a) }
         fun on(i: Int, f: (Bar) -> Double, top: Double) = ((f(s.bars[i]) - (top - 14)) / 12).coerceIn(0.0, 1.0)
         // How often these four bars come back later or came before: a chorus repeats.
-        fun like(i: Int, j: Int): Double { var v = 0.0; for (k in 0 until 4) { val p = s.bars[i + k]; val q = s.bars[j + k]; var c = 0.0; for (x in 0 until 12) c += p.chroma[x] * q.chroma[x]; v += c - 0.03 * (abs(p.lufs - q.lufs) + 0.5 * abs(p.voice.coerceAtLeast(-45.0) - q.voice.coerceAtLeast(-45.0)) + 0.5 * abs(p.drums.coerceAtLeast(-45.0) - q.drums.coerceAtLeast(-45.0))) }; return v / 4 }
+        fun like(i: Int, j: Int): Double { var v = 0.0; for (k in 0 until 4) { val p = s.bars[i + k]; val q = s.bars[j + k]; var c = 0.0; for (x in 0 until 12) c += p.chroma[x] * q.chroma[x]; v += c - 0.03 * abs(p.lufs - q.lufs) - (if (!p.known || !q.known) 0.03 * abs(p.high - q.high) else 0.03 * (0.5 * abs(p.voice.coerceAtLeast(-45.0) - q.voice.coerceAtLeast(-45.0)) + 0.5 * abs(p.drums.coerceAtLeast(-45.0) - q.drums.coerceAtLeast(-45.0)))) }; return v / 4 }
         val again = DoubleArray(n) { i -> if (i + 4 > n) 0.0 else (0..n - 4).count { j -> abs(j - i) >= 8 && like(i, j) > 0.86 }.coerceAtMost(4) / 4.0 }
         return (0..n - 5).mapNotNull { i ->
-            if (!s.evenBars(i, i + 4)) return@mapNotNull null
+            if (!s.evenBars(i, i + 4) || !s.known(i - 2, i + 5)) return@mapNotNull null
             val b = s.bars[i]; val why = LinkedHashMap<String, Double>(); val first = i == 0
             val db = (0 until 2).sumOf { on(i + it, Bar::drums, drums) } / 2; val da = if (first) 0.0 else (1..min(2, i)).sumOf { on(i - it, Bar::drums, drums) } / min(2, i)
             val bb = (0 until 2).sumOf { on(i + it, Bar::bass, bass) } / 2; val ba = if (first) 0.0 else (1..min(2, i)).sumOf { on(i - it, Bar::bass, bass) } / min(2, i)
