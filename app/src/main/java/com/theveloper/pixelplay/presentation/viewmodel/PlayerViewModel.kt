@@ -244,8 +244,15 @@ class PlayerViewModel @Inject constructor(
     /** The music brain's UI state: the Autoplay line, engine-owned queue items, non-library songs. */
     val brainSession: BrainSessionStateHolder,
     /** Animated covers in the full player (data/canvas): the playing song's motion cover and its prefetch. */
-    val animatedCover: AnimatedCoverStateHolder
+    val animatedCover: AnimatedCoverStateHolder,
+    /** AutoMix (facade only; what is prepared and when lives in the conductor). */
+    private val autoMix: com.theveloper.pixelplay.data.automix.AutoMixConductor,
 ) : ViewModel() {
+
+    /** AutoMix is taking one song into the next right now. */
+    val isAutoMixing: StateFlow<Boolean> = autoMix.state.map { it is com.theveloper.pixelplay.data.automix.AutoMixState.Mixing }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
     val playerUiState: StateFlow<PlayerUiState> = _playerUiState.asStateFlow()

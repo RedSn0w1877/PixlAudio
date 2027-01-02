@@ -53,12 +53,13 @@ fun SettingsScreen(
     val accounts by accountsViewModel.uiState.collectAsStateWithLifecycle()
     val storage by settingsViewModel.storageUsage.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { settingsViewModel.refreshStorageUsage() }
+    val change by settingsViewModel.change.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val onPhone = storage?.let { stringResource(R.string.settings_home_on_phone, Formatter.formatShortFileSize(context, it.downloadedBytes + it.autoCachedBytes)) }
     val content = SettingsHomeContent(
         name = accounts.connectedAccounts.firstOrNull()?.accountLabel?.takeIf { it.isNotBlank() },
-        lines = settingsLines(uiState) + listOfNotNull(
+        lines = settingsLines(uiState, autoMixes = change == SettingsViewModel.Change.AUTO_MIX) + listOfNotNull(
             onPhone?.let { SettingsCategory.LIBRARY to it },
             SettingsCategory.ABOUT to stringResource(R.string.settings_home_version, BuildConfig.VERSION_NAME),
         ),
@@ -116,7 +117,7 @@ fun SettingsScreen(
 
 /** How the pages are set right now, in a few words. */
 @Composable
-private fun settingsLines(state: SettingsUiState): Map<SettingsCategory, String> {
+private fun settingsLines(state: SettingsUiState, autoMixes: Boolean): Map<SettingsCategory, String> {
     val quality = stringResource(
         when (state.audioQuality) {
             AudioQuality.LOW -> R.string.settings_audio_quality_low
@@ -135,7 +136,8 @@ private fun settingsLines(state: SettingsUiState): Map<SettingsCategory, String>
     )
     return mapOf(
         SettingsCategory.PLAYBACK to
-            if (state.isCrossfadeEnabled) stringResource(R.string.settings_home_playback_crossfade, state.crossfadeDuration / 1000, quality)
+            if (autoMixes) stringResource(R.string.settings_home_playback_auto_mix, quality)
+            else if (state.isCrossfadeEnabled) stringResource(R.string.settings_home_playback_crossfade, state.crossfadeDuration / 1000, quality)
             else stringResource(R.string.settings_home_playback, quality),
         SettingsCategory.APPEARANCE to theme,
         SettingsCategory.BEHAVIOR to stringResource(if (state.hapticsEnabled) R.string.settings_home_vibration_on else R.string.settings_home_vibration_off),

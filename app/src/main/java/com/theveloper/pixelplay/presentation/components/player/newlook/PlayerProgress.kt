@@ -1,5 +1,6 @@
 package com.theveloper.pixelplay.presentation.components.player.newlook
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -405,14 +406,16 @@ internal fun PlayerProgressBadge(text: String?, scheme: () -> ColorScheme, modif
     val style = timeStyle()
     val currentScheme by rememberUpdatedState(scheme)
     val color = remember { ColorProducer { PlayerInk.quiet(currentScheme()) } }
-    BasicText(
-        text = text.orEmpty(),
-        modifier = modifier,
-        style = remember(style) { style.copy(textAlign = TextAlign.Center) },
-        color = color,
-        overflow = TextOverflow.Ellipsis,
-        maxLines = 1,
-    )
+    Crossfade(text.orEmpty(), modifier, label = "badge") { shown ->
+        BasicText(
+            text = shown,
+            modifier = Modifier.fillMaxWidth(),
+            style = remember(style) { style.copy(textAlign = TextAlign.Center) },
+            color = color,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+        )
+    }
 }
 
 /** 12 sp with digits of one width, so nothing shakes while the seconds count. */

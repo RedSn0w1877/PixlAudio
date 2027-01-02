@@ -42,7 +42,9 @@ class SettingsSearchTest {
     }
 
     @Test fun `names come before what only has the words in its line, and pages before settings`() {
-        assertEquals("Crossfade", find("cross").first().name)
+        assertEquals("Between songs", find("betw").first().name)
+        assertEquals("Between songs", find("crossfade").first().name)
+        assertEquals("Between songs", find("automix").first().name)
         assertEquals(SettingsCategory.PLAYBACK, find("battery").first().page)
         val lyrics = find("lyrics")
         assertTrue(lyrics.first().isPage)

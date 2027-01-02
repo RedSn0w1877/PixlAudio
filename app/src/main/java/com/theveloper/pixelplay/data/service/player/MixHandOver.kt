@@ -41,7 +41,7 @@ internal class MixHandOver(
     private val onStarted: () -> Unit,
     clock: () -> Long,
 ) {
-    private val steps = StepKeeper(clock); private val newSteps = StepKeeper(clock); private var shown: Player = old; private var broken = false; private var left = false; private var linedUp = false; private var heard = false; private var done = false
+    private val steps = StepKeeper(clock); private val newSteps = StepKeeper(clock); private var shown: Player = old; private var broken = false; private var left = false; private var linedUp = false; private var running = false; private var heard = false; private var done = false
     private val runIn = ms(plan.runIn); private val turns = ms(plan.turns); private val clear = ms(plan.clear); private val length = ms(plan.seconds)
     private fun ms(s: Double) = Math.round(s * 1000)
     private fun fromOld(at: Long) = at - ms(plan.fromA)
@@ -50,16 +50,19 @@ internal class MixHandOver(
 
     private val mixListener = object : Player.Listener { override fun onPlayerError(error: PlaybackException) { Timber.tag(TAG).w(error, "The mix could not be played"); broken = true } }
     private val oldListener = watch(old) { true }
-    // Its own jumps, while it is brought in step, are not the person's.
-    private val newListener = watch(new) { linedUp }
-    private fun watch(p: Player, counts: () -> Boolean) = object : Player.Listener {
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (shown === p && !done) follow(playWhenReady, reason) }
-        override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) { if (shown === p && reason == Player.DISCONTINUITY_REASON_SEEK && counts()) left = true }
+    // The small jumps that bring it in step are not the person's.
+    private val newListener = watch(new) { to -> to.mediaItemIndex != newIndex || abs(to.positionMs - toNew(mix.currentPosition)) > STEP_MS }
+    private var newIndex = 0
+    private fun watch(p: Player, counts: (Player.PositionInfo) -> Boolean) = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (shown === p && !done) follow(playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE, reason) }
+        // A phone call, for example: the song is held although nobody has pressed pause.
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) { if (shown === p && !done) follow(p.playWhenReady && reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) }
+        override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) { if (shown === p && reason == Player.DISCONTINUITY_REASON_SEEK && counts(to)) left = true }
     }
     private fun follow(play: Boolean, reason: Int) {
         // The old song may come to its end in silence. That is no pause.
         if (!play && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
-        mix.playWhenReady = play; if (shown === new) old.playWhenReady = false else if (new.currentPosition > 0 && linedUp) new.playWhenReady = play
+        mix.playWhenReady = play; if (shown === new) old.playWhenReady = false else if (running) new.playWhenReady = play
     }
 
     suspend fun run(scope: CoroutineScope): MixEnd {
@@ -68,14 +71,14 @@ internal class MixHandOver(
             // In step with the old song, unheard.
             if (!ready(mix)) return end; mix.volume = 0f; mix.seekTo(fromOld(old.currentPosition + steps.ahead(old)).coerceAtLeast(0)); steps.hasJumped(mix); mix.play()
             val off = steps.lineUp(old, mix, ::fromOld, { fine }, runIn - fromOld(old.currentPosition) - GUARD_MS); if (off == null || abs(off) > StepKeeper.APART_MS || !fine) { Timber.tag(TAG).w("Not in step (%s ms): no mix this time", off); return end }
-            waitFor(runIn); if (!fine || mix.currentPosition > runIn + LATE_MS) return end
+            waitFor(runIn); if (!fine || mix.currentPosition > runIn + LATE_MS || steps.areApart(old, mix, ::fromOld)) return end
             heard = true; end = MixEnd.BACK_TO_OLD; cross(old, oldVolume, mix, oldVolume); onStarted(); Timber.tag(TAG).i("The mix is heard, %d ms off", off)
 
             // It is shown at the landing, or earlier if the old song would be over before.
             val turn = minOf(turns, fromOld(old.duration) - ENDS_MS); val first = turns - ms(plan.atB)
             // Its player starts a few seconds ahead, if it has that much music before the landing.
             val start = minOf(turns - LEAD_MS, turn - ENDS_MS).coerceAtLeast(maxOf(first, runIn + CROSS_MS)); glide(start); if (!fine) return end
-            new.volume = 0f; if (abs(new.currentPosition - toNew(start)) > 300) new.seekTo(toNew(start).coerceAtLeast(0)); newSteps.hasJumped(new); new.play(); job = scope.launch { newSteps.lineUp(mix, new, ::toNew, { fine }, length - start - 2 * GUARD_MS); linedUp = true }
+            new.volume = 0f; if (abs(new.currentPosition - toNew(start)) > 300) new.seekTo(toNew(start).coerceAtLeast(0)); newSteps.hasJumped(new); newIndex = new.currentMediaItemIndex; running = true; new.play(); job = scope.launch { stayInStep() }
             glide(turn); if (!fine) return end
             shown = new; onTurn(); end = MixEnd.NEW_SONG
             // The old one must not reach its end and stop on its own before the other one has really taken over.
@@ -87,6 +90,16 @@ internal class MixHandOver(
             // Whatever happened: exactly one song is heard, at its own level.
             if (end == MixEnd.NEW_SONG) new.volume = newVolume() else if (heard) old.volume = oldVolume
             mix.volume = 0f
+        }
+    }
+
+    /** Brings the new song in step with the mix, and again after every pause. */
+    private suspend fun stayInStep() {
+        while (fine) {
+            while (fine && !mix.isPlaying) delay(LOOK_MS)
+            val off = newSteps.lineUp(mix, new, ::toNew, { fine }, (length - mix.currentPosition - 2 * GUARD_MS).coerceAtLeast(0)); linedUp = off != null
+            while (fine && linedUp && mix.isPlaying) delay(LOOK_MS)
+            linedUp = false
         }
     }
 
@@ -104,6 +117,8 @@ internal class MixHandOver(
         /** So long before its place the mix has to be in step. */
         private const val GUARD_MS = 250L
         private const val LATE_MS = 400L
+        /** What the new song jumps at most to get in step. Further is a person's jump. */
+        private const val STEP_MS = 2_500L
         private const val ENDS_MS = 800L
         /** The new song runs along so long before it is shown. */
         const val LEAD_MS = 6_000L
