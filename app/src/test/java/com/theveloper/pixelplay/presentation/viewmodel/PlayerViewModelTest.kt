@@ -358,6 +358,9 @@ class PlayerViewModelTest {
             mediaControllerFactory = mockMediaControllerFactory,
             brainSession = mockk(relaxed = true),
             animatedCover = mockk(relaxed = true),
+            autoMix = mockk(relaxed = true) {
+                every { state } returns MutableStateFlow<com.theveloper.pixelplay.data.automix.AutoMixState>(com.theveloper.pixelplay.data.automix.AutoMixState.Idle)
+            },
         )
     }
 

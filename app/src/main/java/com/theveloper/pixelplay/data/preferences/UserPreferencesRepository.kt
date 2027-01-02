@@ -254,6 +254,8 @@ class UserPreferencesRepository @Inject constructor(
         val TAIS_ROFORMER_EXTRA_ARG = stringPreferencesKey("tais_roformer_extra_arg")
         val TAIS_ROFORMER_BACKEND_TYPE = stringPreferencesKey("tais_roformer_backend_type")
         val CROSSFADE_DURATION = intPreferencesKey("crossfade_duration")
+        val AUTO_MIX_ENABLED = booleanPreferencesKey("auto_mix_enabled")
+        val AUTO_MIX_TASTE = stringPreferencesKey("auto_mix_taste")
         val CUSTOM_GENRES = stringSetPreferencesKey("custom_genres")
         val CUSTOM_GENRE_ICONS = stringPreferencesKey("custom_genre_icons")
         val REPEAT_MODE = intPreferencesKey("repeat_mode")
@@ -552,6 +554,21 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setCrossfadeDuration(duration: Int) {
         dataStore.edit { it[PreferencesKeys.CROSSFADE_DURATION] = duration.coerceIn(1000, 12000) }
+    }
+
+    /** AutoMix takes the place of the crossfade where it finds a good way from one song into the next. */
+    val autoMixEnabledFlow: Flow<Boolean> =
+        pref { it[PreferencesKeys.AUTO_MIX_ENABLED] ?: false }
+
+    suspend fun setAutoMixEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferencesKeys.AUTO_MIX_ENABLED] = enabled }
+    }
+
+    val autoMixTasteFlow: Flow<com.theveloper.pixelplay.automix.MixTaste> =
+        pref { p -> com.theveloper.pixelplay.automix.MixTaste.entries.firstOrNull { it.name == p[PreferencesKeys.AUTO_MIX_TASTE] } ?: com.theveloper.pixelplay.automix.MixTaste.SMOOTH }
+
+    suspend fun setAutoMixTaste(taste: com.theveloper.pixelplay.automix.MixTaste) {
+        dataStore.edit { it[PreferencesKeys.AUTO_MIX_TASTE] = taste.name }
     }
 
     val hiFiModeEnabledFlow: Flow<Boolean> =

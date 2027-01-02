@@ -36,6 +36,8 @@ include(":shared")
 include(":wear")
 include(":baselineprofile")
 include(":brain")
+// AutoMix: plans and renders the way from one song into the next. Pure Kotlin, no Android, so iOS can have the same one.
+include(":automix")
 include(":songtap")
 include(":listenparty")
 // The Music Brain's offline evaluation and tuning tool (tools/eval/README.md). JVM only, uses :brain, never the app.

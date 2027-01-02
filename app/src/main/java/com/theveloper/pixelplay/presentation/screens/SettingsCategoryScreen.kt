@@ -146,6 +146,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.theveloper.pixelplay.R
+import com.theveloper.pixelplay.automix.MixTaste
 import com.theveloper.pixelplay.data.backup.model.BackupHistoryEntry
 import com.theveloper.pixelplay.data.backup.model.BackupOperationType
 import com.theveloper.pixelplay.data.backup.model.BackupSection
@@ -717,15 +718,47 @@ fun SettingsCategoryScreen(
                 item(key = "playback_queue", contentType = "settings_subsection") {
                     Column {
                         SettingsSubsection(title = stringResource(R.string.settings_queue_transitions_section)) {
+                            val change by settingsViewModel.change.collectAsStateWithLifecycle()
                             ThemeSelectorItem(
-                                label = stringResource(R.string.settings_crossfade_title),
-                                description = stringResource(R.string.settings_crossfade_subtitle),
-                                options = mapOf("true" to stringResource(R.string.settings_label_enabled), "false" to stringResource(R.string.settings_label_disabled)),
-                                selectedKey = if (uiState.isCrossfadeEnabled) "true" else "false",
-                                onSelectionChanged = { settingsViewModel.setCrossfadeEnabled(it.toBoolean()) },
+                                label = stringResource(R.string.settings_between_songs_title),
+                                description = stringResource(
+                                    when (change) {
+                                        SettingsViewModel.Change.OFF -> R.string.settings_between_songs_off
+                                        SettingsViewModel.Change.CROSSFADE -> R.string.settings_between_songs_crossfade
+                                        SettingsViewModel.Change.AUTO_MIX -> R.string.settings_between_songs_auto_mix
+                                    }
+                                ),
+                                options = buildMap {
+                                    put(SettingsViewModel.Change.OFF.name, stringResource(R.string.settings_label_off))
+                                    put(SettingsViewModel.Change.CROSSFADE.name, stringResource(R.string.settings_crossfade_title))
+                                    if (settingsViewModel.canAutoMix) put(SettingsViewModel.Change.AUTO_MIX.name, stringResource(R.string.settings_auto_mix))
+                                },
+                                selectedKey = change.name,
+                                onSelectionChanged = { settingsViewModel.setChange(SettingsViewModel.Change.valueOf(it)) },
                                 leadingIcon = { Icon(painterResource(R.drawable.rounded_align_justify_space_even_24), null, tint = MaterialTheme.colorScheme.secondary) }
                             )
-                            if (uiState.isCrossfadeEnabled) {
+                            if (change == SettingsViewModel.Change.AUTO_MIX) {
+                                val taste by settingsViewModel.autoMixTaste.collectAsStateWithLifecycle()
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.settings_auto_mix_taste_title),
+                                    description = stringResource(
+                                        when (taste) {
+                                            MixTaste.SMOOTH -> R.string.settings_auto_mix_smooth_line
+                                            MixTaste.CLUB -> R.string.settings_auto_mix_club_line
+                                            MixTaste.WILD -> R.string.settings_auto_mix_wild_line
+                                        }
+                                    ),
+                                    options = mapOf(
+                                        MixTaste.SMOOTH.name to stringResource(R.string.settings_auto_mix_smooth),
+                                        MixTaste.CLUB.name to stringResource(R.string.settings_auto_mix_club),
+                                        MixTaste.WILD.name to stringResource(R.string.settings_auto_mix_wild)
+                                    ),
+                                    selectedKey = taste.name,
+                                    onSelectionChanged = { settingsViewModel.setAutoMixTaste(MixTaste.valueOf(it)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_instant_mix_24), null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
+                            }
+                            if (change == SettingsViewModel.Change.CROSSFADE) {
                                 SliderSettingsItem(
                                     label = stringResource(R.string.settings_crossfade_duration_title),
                                     value = uiState.crossfadeDuration.toFloat(),

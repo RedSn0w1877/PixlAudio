@@ -205,8 +205,28 @@ class SettingsViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val audioCacheManager: com.theveloper.pixelplay.data.cache.AudioCacheManager,
     private val playbackStatsRepository: com.theveloper.pixelplay.data.stats.PlaybackStatsRepository,
+    private val autoMix: com.theveloper.pixelplay.data.automix.AutoMixConductor,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    /** What happens between two songs. */
+    enum class Change { OFF, CROSSFADE, AUTO_MIX }
+
+    /** Whether this build can mix at all (its two models are in it). */
+    val canAutoMix: Boolean get() = autoMix.isHere
+
+    val change: StateFlow<Change> = combine(userPreferencesRepository.isCrossfadeEnabledFlow, autoMix.isOn) { fades, mixes -> if (mixes) Change.AUTO_MIX else if (fades) Change.CROSSFADE else Change.OFF }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Change.OFF)
+    val autoMixTaste: StateFlow<com.theveloper.pixelplay.automix.MixTaste> = userPreferencesRepository.autoMixTasteFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.theveloper.pixelplay.automix.MixTaste.SMOOTH)
+
+    /** With AutoMix the crossfade stays on for the changes that find no good mix. */
+    fun setChange(change: Change) {
+        viewModelScope.launch {
+            userPreferencesRepository.setAutoMixEnabled(change == Change.AUTO_MIX)
+            userPreferencesRepository.setCrossfadeEnabled(change != Change.OFF)
+        }
+    }
+    fun setAutoMixTaste(taste: com.theveloper.pixelplay.automix.MixTaste) { viewModelScope.launch { userPreferencesRepository.setAutoMixTaste(taste) } }
 
     /** Developer › Regenerate stats: every live stats screen rebuilds its summaries from the recorded plays. */
     fun requestStatsRefresh() {

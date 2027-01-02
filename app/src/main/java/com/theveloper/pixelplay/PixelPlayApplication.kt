@@ -171,6 +171,11 @@ class PixelPlayApplication : Application(), ImageLoaderFactory, Configuration.Pr
     override fun onCreate() {
         instance = this
         super.onCreate()
+        // AutoMix's kitchen runs in a process of its own and needs nothing of what follows.
+        if (com.theveloper.pixelplay.data.automix.MixerService.isMixer()) {
+            Timber.plant(if (BuildConfig.DEBUG) Timber.DebugTree() else ReleaseTree())
+            return
+        }
 
         // Benchmark variant intentionally restarts/kills app process during tests.
         // Avoid persisting those events as user-facing crash reports.

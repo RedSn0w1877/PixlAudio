@@ -58,7 +58,7 @@ internal class SettingsEntry(@StringRes val nameRes: Int, val page: SettingsCate
 
 /** What the search knows beside the pages themselves. SettingsSearchTest checks that every one of them is really on its page. */
 internal val SettingsEntries = listOf(
-    SettingsEntry(R.string.settings_crossfade_title, PLAYBACK, R.string.settings_crossfade_subtitle),
+    SettingsEntry(R.string.settings_between_songs_title, PLAYBACK, R.string.settings_between_songs_subtitle),
     SettingsEntry(R.string.settings_persistent_shuffle_title, PLAYBACK, R.string.settings_persistent_shuffle_subtitle),
     SettingsEntry(R.string.settings_show_queue_history_title, PLAYBACK, R.string.settings_show_queue_history_subtitle),
     SettingsEntry(R.string.settings_audio_quality_title, PLAYBACK, R.string.settings_audio_quality_subtitle),

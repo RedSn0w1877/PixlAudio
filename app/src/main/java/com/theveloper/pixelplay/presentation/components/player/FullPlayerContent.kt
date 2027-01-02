@@ -609,7 +609,8 @@ internal fun FullPlayerContent(
     // ---- The page's state. All of it lives above the parts that wait while the player opens
     // (DelayedContent drops its content on every close), so nothing starts over.
     val audioQuality by playerViewModel.audioQuality.collectAsStateWithLifecycle()
-    val badge = rememberNowPlayingAudioBadge(
+    val isAutoMixing by playerViewModel.isAutoMixing.collectAsStateWithLifecycle()
+    val quality = rememberNowPlayingAudioBadge(
         song = song,
         metadata = playbackAudioMetadata,
         // Codec, bitrate and sample rate are jargon: only shown when the setting is on AND
@@ -617,6 +618,7 @@ internal fun FullPlayerContent(
         showAudioFileInfo = showPlayerFileInfo && LocalDeveloperMode.current,
         fallbackTierLabel = audioQuality.youTubeLabel
     )
+    val badge = if (isAutoMixing) stringResource(R.string.player_mixing) else quality
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val pageSizes = PlayerPageSizes.of(windowHeight.value, isLandscape)
     val latestLiveUpdates by rememberUpdatedState(allowRealtimeUpdates)
