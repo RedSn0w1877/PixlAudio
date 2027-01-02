@@ -68,37 +68,6 @@ internal object Bridge {
     }
 }
 
-/** A big room: what goes in comes out as a long, soft tail. */
-internal class Room(private val rate: Int, private val size: Double) {
-    private class Comb(n: Int) { val b = FloatArray(n); var i = 0; var z = 0f
-        fun run(x: Float, g: Float): Float { val y = b[i]; z += (y - z) * 0.72f; b[i] = x + z * g; i = (i + 1) % b.size; return y } }
-    private class Pass(n: Int) { val b = FloatArray(n); var i = 0
-        fun run(x: Float): Float { val y = b[i]; val o = y - x; b[i] = x + y * 0.5f; i = (i + 1) % b.size; return o } }
-    private fun len(n: Int) = (n * rate / 44100.0).toInt().coerceAtLeast(8)
-    private val combs = Array(2) { s -> COMBS.map { Comb(len(it + s * 23)) } }; private val passes = Array(2) { s -> PASSES.map { Pass(len(it + s * 23)) } }
-
-    var outL = 0f; var outR = 0f
-    private val g1 = size.toFloat()
-    /** A bigger room rings longer, not louder. */
-    private val even = kotlin.math.sqrt((1 - size * size) / 0.19).toFloat().coerceAtMost(1.3f)
-
-    /** One sample, both sides together. */
-    fun feed(m: Float) {
-        val x = m * 0.06f + 1e-15f
-        for (s in 0..1) { var y = 0f; for (c in combs[s]) y += c.run(x, g1); for (q in passes[s]) y = q.run(y); if (s == 0) outL = y * even else outR = y * even }
-    }
-
-    fun run(inL: FloatArray, inR: FloatArray, outL: FloatArray, outR: FloatArray, from: Int, until: Int, gain: Float) {
-        val g = size.toFloat()
-        for (i in from until until) {
-            val x = (inL[i] + inR[i]) * 0.06f
-            for (s in 0..1) { var y = 0f; for (c in combs[s]) y += c.run(x, g); for (q in passes[s]) y = q.run(y); if (s == 0) outL[i] += y * gain else outR[i] += y * gain }
-        }
-    }
-
-    private companion object { val COMBS = intArrayOf(1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617); val PASSES = intArrayOf(556, 441, 341, 225) }
-}
-
 /** 24 dB an octave from above, and its edge can move. */
 internal class DoubleLow(private val rate: Int) {
     var l = 0f; var r = 0f

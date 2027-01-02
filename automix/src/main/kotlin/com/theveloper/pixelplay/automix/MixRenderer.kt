@@ -44,8 +44,8 @@ class Parts(val drums: Pcm, val bass: Pcm, val voice: Pcm)
 
 object MixRenderer {
     /** [a] and [b] must hold the samples the plan needs; see [needs]. With [pa] and [pb] every instrument changes hands on its own. */
-    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.CLUB, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples): RenderedMix = when (plan.style) {
-        MixStyle.CLIMB -> if (pa != null && pb != null) Director.best(Stage(plan, a, b, pa, pb), taste, memory, tries, seed) else Moves.drop(plan, a, b)
+    fun render(plan: MixPlan, a: Pcm, b: Pcm, pa: Parts? = null, pb: Parts? = null, taste: MixTaste = MixTaste.SMOOTH, memory: Memory = Memory(), tries: Int = 12, seed: Int = plan.a.samples xor plan.b.samples): RenderedMix = when (plan.style) {
+        MixStyle.CLIMB -> if (pa != null && pb != null) (listOf(plan) + plan.others).let { all -> val each = max(3, (tries + all.size - 1) / all.size); all.map { p -> Director.best(Stage(p, a, b, pa, pb, taste != MixTaste.WILD), taste, memory, each, seed) }.maxBy { it.verdict!!.score + 0.4 * (it.plan.score - plan.score) } } else Moves.drop(plan, a, b)
         MixStyle.BLEND, MixStyle.LOOP -> if (pa != null && pb != null) PartMixer.blend(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.MASHUP -> if (pa != null && pb != null) Moves.mashup(plan, a, b, pa, pb) else blend(plan, a, b)
         MixStyle.TAKEOVER -> if (pa != null && pb != null) Moves.takeover(plan, a, b, pa, pb) else blend(plan, a, b)
@@ -59,7 +59,7 @@ object MixRenderer {
     /** The parts of both songs a plan touches, in seconds: the old one's, then the new one's. */
     fun needs(plan: MixPlan): Pair<Span, Span> = when (plan.style) {
         MixStyle.FADE -> Span(plan.fadeFromA - 1, plan.a.duration) to Span(0.0, plan.fadeFromB + plan.fadeSeconds + 1)
-        MixStyle.CLIMB -> plan.climb!!.let { c -> Span(plan.a.barTime(c.from - max(c.loop, 1)) - 1.5, plan.a.barTime(if (c.loop > 0) c.from else c.from + plan.bars) + 1.5) to Span(max(0.0, plan.b.barTime(c.land - max(c.lead, 1)) - 1.5), plan.b.barTime(c.land + max(plan.bars, 8)) + 8) }
+        MixStyle.CLIMB -> plan.climb!!.let { c -> Span(plan.a.barTime(max(0, min(c.from - 1, if (c.loop > 0) c.from + c.own - c.loop else c.from))) - 1.5, plan.a.barTime(if (c.loop > 0) c.from + c.own else c.from + plan.bars) + 1.5) to Span(max(0.0, plan.b.barTime(c.land - max(c.lead, 1)) - 1.5), plan.b.barTime(c.land + max(plan.bars, 8)) + 8) }
         MixStyle.ECHO, MixStyle.DROP, MixStyle.BRAKE, MixStyle.BRIDGE -> Span(plan.a.barTime(plan.exit) - 8, plan.a.barTime(plan.exit) + 1) to Span(0.0, plan.b.barTime(plan.entry) + 20)
         else -> Span(plan.a.beatTime(plan.a.beatOfBar(plan.exit - plan.bars) - plan.easeIn) - 1, plan.a.barTime(plan.exit) + 1) to
             Span(0.0, plan.b.beatTime(plan.b.beatOfBar(plan.entry + plan.bars) + max(plan.easeOut, 8)) + 1)

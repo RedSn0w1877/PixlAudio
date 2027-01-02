@@ -29,6 +29,7 @@ internal object Director {
             0.3 * quick + 0.3 * drums + 0.2 * bass + 0.2 * old
         }
         /** The beat after which the old song has sung its last line, and the one where the new song may sing. */
+        val linesB = s.linesB
         val sings = s.linesB.any { it.from > beats - 0.6 && it.from < beats + 2.5 }
         val lastWord: Double; val cutsWord: Boolean; val firstWord: Double?
         val drumsA = (0 until beats / s.meter).count { mean(a, c.from + it, c.from + it + 1) { x -> x.drums } > -30 || c.loop > 0 } * s.meter > beats / 2
@@ -52,14 +53,14 @@ internal object Director {
 
     /** The best of [tries] ideas, and what the ear said about it. */
     fun best(s: Stage, taste: MixTaste, memory: Memory, tries: Int, seed: Int): RenderedMix {
-        val f = Facts(s); val dice = Dice(seed); var top: RenderedMix? = null; var heard: Ear.Verdict? = null
-        val order = SHAPES.filter { fits(it, f) }.sortedBy { memory.shapes.count { m -> m == it } * 2.0 + (memory.shapes.indexOf(it).let { i -> if (i == 0) 3.0 else 0.0 }) + dice.next() }
+        val f = Facts(s); val dice = Dice(seed); var top: RenderedMix? = null; var heard: Ear.Verdict? = null; val flow = taste != MixTaste.WILD
+        val order = (if (flow) Flow.SHAPES.filter { Flow.fits(it, f, s.hidden) } else SHAPES.filter { fits(it, f) }).sortedBy { memory.shapes.count { m -> m == it } * 2.0 + (memory.shapes.indexOf(it).let { i -> if (i == 0) 3.0 else 0.0 }) + dice.next() }
         // Every idea stands on its own, so several are played at once. Which one wins does not depend on who finishes first.
         val next = java.util.concurrent.atomic.AtomicInteger(); var won = Int.MAX_VALUE; val lock = Any()
         val work = Runnable {
             while (true) {
                 val k = next.getAndIncrement(); if (k >= tries) break
-                val r = idea(order[k % min(order.size, 4)], f, taste, memory, Dice(seed * 31 + k * 977), seed + k); val m = Climb.render(s, r); val v = Ear.hear(s, m, f); m.onlyA = null; m.onlyB = null
+                val shape = order[k % min(order.size, 4)]; val own = Dice(seed * 31 + k * 977); val r = if (flow) Flow.idea(shape, f, taste, memory, own, seed + k, s.hidden) else idea(shape, f, taste, memory, own, seed + k); val m = Climb.render(s, r); val v = if (flow) Flow.hear(s, m, f) else Ear.hear(s, m, f); m.onlyA = null; m.onlyB = null
                 val score = v.score - 0.25 * memory.shapes.take(2).count { it == r.shape }
                 synchronized(lock) { said?.invoke(r, v); val best = heard; if (best == null || score > best.score || (score == best.score && k < won)) { heard = Ear.Verdict(score, v.why, v.curve); top = m; won = k } }
             }

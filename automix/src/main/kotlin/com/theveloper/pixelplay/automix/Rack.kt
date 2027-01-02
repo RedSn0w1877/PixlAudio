@@ -34,6 +34,8 @@ object Rack {
         for ((w, wn) in listOf(0.0 to "soft", 1.0 to "saw", 2.0 to "endless")) for (l in listOf(8.0, 16.0)) for ((t, tn) in listOf(12.0 to "an octave", 7.0 to "a fifth")) for (st in listOf(0.0, 1.0)) add(Machine.SYNTH, Job.LIFT, "Siren in key, $wn, ${b(l)}, $tn${if (st > 0) ", steps" else ""}", .3 + w * .15 + (if (st > 0) .1 else .0), l, w, if (w == 2.0) 0.0 else -t, if (w == 2.0) t else 0.0, st, if (st > 0) 2.0 else 0.0)
         for (i in Fx.DRUMROLLS.indices) for ((h, hn) in listOf(0.0 to "snare", 1.0 to "kick", 2.0 to "hat")) for (up in listOf(0.0, 5.0)) { if (h == 1.0 && up > 0) continue; add(Machine.SNARES, Job.LIFT, "Its own $hn, ${ROLLNAMES[i]}${if (up > 0) ", climbing" else ""}", .35 + (if (up > 0) .15 else .0) + i % 3 * .08, i.toDouble(), up, h, if (i % 2 == 0) .0 else .6) }
 
+        for (i in Fx.CLOUDS.indices) for ((ms, n) in listOf(120.0 to "fine", 420.0 to "slow")) for (k in listOf(5.0, 9.0)) add(Machine.CLOUD, Job.LIFT, "Dissolves into a cloud, ${CLOUD_NAMES[i]}, $n${if (k > 6) ", thick" else ""}", .1 + i * .04 + (if (ms < 200) .1 else .0), i.toDouble(), k, ms, .9)
+
         // ---- character
         for (st in listOf(4.0, 8.0)) for ((per, n) in listOf(2.0 to "quick", 8.0 to "slow", 16.0 to "very slow")) for (fb in listOf(.2, .65)) add(Machine.PHASE, Job.COLOUR, "Swirl, $n${if (st > 5) ", deep" else ""}${if (fb > .5) ", sharp" else ""}", .15 + fb * .3 + (if (per < 4) .15 else .0), st, per, fb, 220.0, 4200.0, 0.0)
         for ((per, n) in listOf(4.0 to "one bar", 16.0 to "four bars")) for (fb in listOf(.3, .7)) add(Machine.FLANGE, Job.COLOUR, "Jet flies round, $n${if (fb > .5) ", metal" else ""}", .2 + fb * .3, .4, 7.0, per, fb, 1.0)
@@ -72,6 +74,8 @@ object Rack {
         for (to in listOf(4.0, 6.0)) add(Machine.CRUSH, Job.ARRIVE, "Loads like a console game${if (to < 5) ", coarse" else ""}", .5, to, 15.0, 12.0, 1.0)
         for (g in listOf(6.0, 18.0)) add(Machine.DRIVE, Job.ARRIVE, "Cools down${if (g > 9) " from burning" else ""}", .3 + g * .015, g, 1.0, 14000.0)
 
+        for (i in Fx.CLOUDS.indices) for ((ms, n) in listOf(140.0 to "fine", 450.0 to "slow")) add(Machine.CLOUD, Job.ARRIVE, "Gathers out of a cloud, ${CLOUD_NAMES[i]}, $n", .1 + i * .04, i.toDouble(), 7.0, ms, 1.0)
+
         // ---- the moment itself
         for ((f, n) in listOf(3.0 to "falls far", 1.6 to "falls")) for (sec in listOf(.7, 1.6)) for (g in listOf(1.1, 2.6)) add(Machine.BOOM, Job.HIT, "Deep hit, $n${if (sec > 1) ", long" else ""}${if (g > 2) ", rough" else ""}", .25 + (f - 1.6) * .1 + (if (g > 2) .15 else .0), f, .8, sec, g)
         for (sec in listOf(1.2, 2.8)) for (lo in listOf(1200.0, 4500.0)) for (sh in listOf(3.0, 6.0)) add(Machine.CRASH, Job.HIT, "Splash${if (sec > 2) ", long" else ""}${if (lo > 3000) ", fine" else ", big"}${if (sh > 4) ", short" else ""}", .2 + (if (lo < 3000) .15 else .0), sec, lo, sh)
@@ -88,4 +92,5 @@ object Rack {
 private val ROLL_NAMES = listOf("halves for four bars", "halves for two bars", "on every beat", "in eighths", "halves for one bar", "in three against two", "every two beats", "halves down to a buzz", "in triplets", "stumbles", "every bar", "in sixteenths")
 private val GATE_NAMES = listOf("in eighths", "in gallop", "in tresillo", "in threes", "in off-beat", "in long and short", "in syncopes", "on the beat", "in pairs", "in clave", "behind the beat", "broken")
 private val ROLLNAMES = listOf("gets tighter", "builds to a buzz", "from beats to a buzz", "half time, then fast", "steady eighths", "double time")
+private val CLOUD_NAMES = listOf("as it is", "with its octave", "like a choir", "deep", "like glass")
 private val WORD_NAMES = listOf("wow", "oi", "aye-ee", "you-o-a-e", "yeoo", "a-oh")

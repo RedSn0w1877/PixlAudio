@@ -29,7 +29,7 @@ enum class Job {
 }
 
 /** The machines. Every effect of the [Rack] is one of them with its own settings. */
-enum class Machine { SWEEP, PHASE, FLANGE, TUNE, TALK, GATE, PUMP, PAN, CRUSH, DRIVE, RING, WOW, WIDE, ROLL, WASH, REPEAT, ECHO, ROOM, STOP, SPIN, FREEZE, BACK, SWELL, GHOST, WIND, SYNTH, SNARES, BOOM, CRASH, FALL, SUCK, STAB }
+enum class Machine { SWEEP, PHASE, FLANGE, TUNE, TALK, GATE, PUMP, PAN, CRUSH, DRIVE, RING, WOW, WIDE, ROLL, WASH, REPEAT, ECHO, ROOM, STOP, SPIN, FREEZE, BACK, SWELL, GHOST, WIND, SYNTH, SNARES, BOOM, CRASH, FALL, SUCK, STAB, CLOUD }
 
 /** One effect. [wild] is 0 for calm and 1 for a stunt. */
 class Effect(val id: Int, val machine: Machine, val job: Job, val name: String, val wild: Double, vararg val p: Double) { override fun toString() = name }
@@ -52,6 +52,8 @@ internal object Fx {
     )
     private val VOWELS = arrayOf(doubleArrayOf(800.0, 1150.0, 2900.0), doubleArrayOf(420.0, 1800.0, 2600.0), doubleArrayOf(300.0, 2300.0, 3000.0), doubleArrayOf(450.0, 800.0, 2830.0), doubleArrayOf(325.0, 700.0, 2700.0))
     private val WORDS = listOf(intArrayOf(4, 0), intArrayOf(3, 2), intArrayOf(0, 1, 2), intArrayOf(4, 3, 0, 1), intArrayOf(2, 4), intArrayOf(0, 3, 4))
+    /** How far the pieces of a cloud are moved, in semitones. */
+    val CLOUDS = listOf(doubleArrayOf(0.0), doubleArrayOf(0.0, 12.0), doubleArrayOf(12.0, 7.0, 0.0), doubleArrayOf(0.0, -12.0), doubleArrayOf(12.0, 24.0))
     /** Where a drum roll gets twice as fast, and how fast it starts (beats between two hits). */
     val DRUMROLLS = listOf(doubleArrayOf(1.0, .5, .75, .9), doubleArrayOf(.5, .5, .8, 2.0), doubleArrayOf(1.0, .5, .8, 2.0), doubleArrayOf(2.0, .25, .5, .75), doubleArrayOf(.5, .6, 2.0, 2.0), doubleArrayOf(1.0, .25, .5, .75))
 
@@ -108,6 +110,7 @@ internal object Fx {
             Machine.FALL -> fallFx(e, b, s)
             Machine.SUCK -> suckFx(e, b, s)
             Machine.STAB -> stabFx(e, b, s)
+            Machine.CLOUD -> cloudFx(e, b, s)
         }
     }
 
@@ -220,8 +223,8 @@ internal object Fx {
     /** size, tone Hz, how much at the end, an octave above */
     private fun washFx(e: Effect, b: Bus, s: Scene) {
         val p = e.p; val rate = s.rate; val home = e.job == Job.ARRIVE
-        val room = Room(rate, p[0]); val f = Filter(rate); f.set(p[1], 0.6); val up = Octave(rate); var w = 0f; var d = 1f; var ol = 0f; var or = 0f; val sh = p[3].toFloat()
-        through(b, s, home, { u, _ -> val k = p[2] * (if (home) 1 - u else soft(u)); w = (k * 1.1).toFloat(); d = (1 - 0.75 * k).toFloat() }, { x, y -> f.feed(x, y); val m = (f.lowL + f.lowR); val o = if (sh > 0) up.feed(m) * sh else 0f; room.feed(m * 0.75f + o * 0.6f); ol = x * d + room.outL * w; or = y * d + room.outR * w }, { ol }, { or })
+        val room = Room(rate, p[0], p[1] * 0.8); val f = Filter(rate); f.set(p[1], 0.6); val up = Octave(rate); var w = 0f; var d = 1f; var ol = 0f; var or = 0f; val sh = p[3].toFloat()
+        through(b, s, home, { u, _ -> val k = p[2] * (if (home) 1 - u else soft(u)); w = (k * 1.1).toFloat(); d = (1 - 0.75 * k).toFloat() }, { x, y -> f.feed(x, y); val m = (f.lowL + f.lowR); val o = if (sh > 0) up.feed(m) * sh else 0f; room.feed(f.lowL + o * 0.5f, f.lowR + o * 0.5f); ol = x * d + room.outL * w; or = y * d + room.outR * w }, { ol }, { or })
     }
 
     /** beats, feedback at the start, at the end, tone Hz, how much, from side to side */
@@ -236,8 +239,8 @@ internal object Fx {
     /** size, tone Hz, an octave above, beats thrown, pumping */
     private fun roomFx(e: Effect, b: Bus, s: Scene) {
         val p = e.p; val rate = s.rate
-        val room = Room(rate, p[0]); val f = Filter(rate); f.set(p[1], 0.6); val c = Filter(rate); c.set(220.0, 0.7); val up = Octave(rate); val send = (p[3] * s.length(s.to - 1)).toInt(); val a = max(0, s.to - send); val end = b.size; val sh = p[2].toFloat(); val beat = s.length(s.to - 1)
-        for (i in a until end) { val w = if (i < s.to) sin(PI / 2 * (i - a) / send).toFloat() else 0f; f.feed(b.l[i] * w, b.r[i] * w); c.feed(f.lowL, f.lowR); val m = c.highL + c.highR; room.feed(m * 1.15f + if (sh > 0) up.feed(m) * sh else 0f)
+        val room = Room(rate, p[0], p[1] * 0.8); val f = Filter(rate); f.set(p[1], 0.6); val c = Filter(rate); c.set(220.0, 0.7); val up = Octave(rate); val send = (p[3] * s.length(s.to - 1)).toInt(); val a = max(0, s.to - send); val end = b.size; val sh = p[2].toFloat(); val beat = s.length(s.to - 1)
+        for (i in a until end) { val w = if (i < s.to) sin(PI / 2 * (i - a) / send).toFloat() else 0f; f.feed(b.l[i] * w, b.r[i] * w); c.feed(f.lowL, f.lowR); val m = c.highL + c.highR; val o = if (sh > 0) up.feed(m) * sh * 0.5f else 0f; room.feed(c.highL + o, c.highR + o)
             val q = (if (i < s.to) w * 0.5f else 1f) * (if (p[4] > 0 && i >= s.to) (1 - p[4] * (1 - ((i - s.to).toDouble() / beat).mod(1.0)).pow(1.6)).toFloat() else 1f); b.l[i] += room.outL * q; b.r[i] += room.outR * q }
     }
 
@@ -275,7 +278,7 @@ internal object Fx {
         val p = e.p; val rate = s.rate
         val beat = s.length(s.to - 1); val n = (p[0] * beat).toInt(); val m = min(beat, b.size - s.to); if (m < 64) return; val room = Room(rate, p[1]); val f = Filter(rate); f.set(p[2], 0.6); val a = max(0, s.to - n)
         val k = s.to - a; val wl = FloatArray(k); val wr = FloatArray(k); var most = 1e-4f
-        for (i in 0 until k + m / 2) { val j = m - 1 - i; val w = if (j in 0 until m) min(1f, min(i, j) / 400f) else 0f; val x = if (j in 0 until m) b.l[s.to + j] * w else 0f; val y = if (j in 0 until m) b.r[s.to + j] * w else 0f; f.feed(x, y); room.feed(f.lowL + f.lowR); val o = i - m / 2; if (o in 0 until k) { wl[k - 1 - o] = room.outL; wr[k - 1 - o] = room.outR } }
+        for (i in 0 until k + m / 2) { val j = m - 1 - i; val w = if (j in 0 until m) min(1f, min(i, j) / 400f) else 0f; val x = if (j in 0 until m) b.l[s.to + j] * w else 0f; val y = if (j in 0 until m) b.r[s.to + j] * w else 0f; f.feed(x, y); room.feed(f.lowL, f.lowR); val o = i - m / 2; if (o in 0 until k) { wl[k - 1 - o] = room.outL; wr[k - 1 - o] = room.outR } }
         for (i in 0 until k) { val u = i.toDouble() / k; val g = u.pow(1.6).toFloat(); wl[i] *= g; wr[i] *= g; most = max(most, max(abs(wl[i]), abs(wr[i]))) }; val g = min(3f, 0.42f / most); for (i in 0 until k) { val q = g * min(1f, (k - i) / 200f); b.l[a + i] += wl[i] * q; b.r[a + i] += wr[i] * q }
     }
 
@@ -346,6 +349,19 @@ internal object Fx {
         val n = (p[1] * rate).toInt(); val f = Filter(rate); val ph = DoubleArray(8) { it * 0.13 }; val ks = doubleArrayOf(0.0, 7.0, 12.0, 19.0)
         for (i in 0 until min(n, b.size - s.to)) { val u = i.toDouble() / n; if (i % BLOCK == 0) f.set(p[2] * (1 - u * 0.85) + 120, 0.9); var x = 0.0; var y = 0.0; for (k in 0 until 8) { ph[k] += root(s, 3) * semis(ks[k / 2]) * (1 + (k % 2 - 0.5) * 0.006) / rate; ph[k] -= floor(ph[k]); val o = if (p[0] > 0) 2 * ph[k] - 1 else sin(2 * PI * ph[k]); if (k % 2 == 0) x += o else y += o }
             f.feed((x + y * .3).toFloat(), (y + x * .3).toFloat()); val q = (0.05 * (1 - u).pow(2.2) * min(1.0, i / 100.0)).toFloat(); b.l[s.to + i] += f.lowL * q; b.r[s.to + i] += f.lowR * q }
+    }
+
+    /** pitches, how many at once, length in ms, how much at the most: a cloud of small soft pieces of the sound itself */
+    private fun cloudFx(e: Effect, b: Bus, s: Scene) {
+        val p = e.p; val rate = s.rate; val home = e.job == Job.ARRIVE; val set = CLOUDS[p[0].toInt()]; val t = Tape(2.0, rate); val dice = Dice(s.seed + e.id); val room = Room(rate, 0.9); val most = p[1].toInt(); val long = (p[2] * rate / 1000).toInt()
+        val age = IntArray(most) { -it * long / most }; val back = DoubleArray(most); val speed = DoubleArray(most); val pl = FloatArray(most); val pr = FloatArray(most); var w = 0f; var d = 1f; var ol = 0f; var or = 0f; val even = 1.5f / sqrt(most.toFloat())
+        fun born(k: Int) { speed[k] = semis(set[dice.of(set.size)]); back[k] = long * max(0.0, speed[k] - 1) + 40 + dice.next() * 0.5 * rate; val pan = dice.next().toFloat(); pl[k] = sqrt(1 - pan) * 1.3f; pr[k] = sqrt(pan) * 1.3f }
+        for (k in 0 until most) born(k)
+        through(b, s, home, { u, _ -> val k = p[3] * (if (home) 1 - u else soft(u)); w = k.toFloat(); d = (1 - 0.6 * k).toFloat() }, { x, y ->
+            t.write(x, y); var cl = 0f; var cr = 0f
+            for (k in 0 until most) { if (age[k] >= long) { age[k] = 0; born(k) }; if (age[k] >= 0) { t.read(back[k] - age[k] * (speed[k] - 1)); val u = age[k].toFloat() / long; val g = 4 * u * (1 - u); cl += t.outL * g * g * pl[k]; cr += t.outR * g * g * pr[k] }; age[k]++ }
+            room.feed(cl * even, cr * even); ol = x * d + (cl * even * 0.5f + room.outL * 0.8f) * w; or = y * d + (cr * even * 0.5f + room.outR * 0.8f) * w
+        }, { ol }, { or })
     }
 
     /** For effects that only change the loudness. */
